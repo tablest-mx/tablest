@@ -1,0 +1,11 @@
+{
+  "common": {
+    "login": "Iniciar sesión",
+    "logout": "Cerrar sesión",
+    "theme": "Tema",
+    "language": "Idioma"
+  },
+  "home": {
+    "title": "Bienvenido a {appName}"
+  }
+}
