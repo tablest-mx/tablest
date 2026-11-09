@@ -1,0 +1,7 @@
+# Bitácora — Table St.
+
+- 2026-11-09: Brainstorming de alcance con Luis. Plataforma única multi-negocio; Next.js + Supabase; inventario por recetas; CFDI y reloj checador y propinas incluidos; tres fases (ver PROJECT_CONTEXT.md).
+- 2026-11-09: Presentación para Mary Kekas creada (Artifact, láminas con logos de Ing. Wolf y Mary Kekas). Aprobada por el cliente.
+- 2026-11-09: Búsqueda de nombre. Revisados en MARCia (IMPI): MesaSoft (conflicto con MESSOFT, registro 1792757, clase 42, vigente hasta 29/05/2027), MesaControl, MesaST, TableST, Table Street (sin marca exacta). Decisión: **Table St.** provisional, a cambiar en el futuro. MesaWolf quedó sin buscar.
+- 2026-11-09: Carpeta `TableSt` y repositorio git creados (sin código).
+- 2026-11-09: Diseño técnico aprobado por secciones (multi-negocio/RLS, roles y PIN, modelo de datos con promociones automáticas, impresión 80 mm). Especificación escrita en docs/superpowers/specs/2026-11-09-table-st-design.md, pendiente de revisión.
