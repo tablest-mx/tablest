@@ -1,0 +1,778 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Client } from "pg";
+import { randomUUID } from "node:crypto";
+import { loadLocalEnv } from "./helpers/local-env";
+import {
+  anonClient,
+  cleanup,
+  createOrgWithOwner,
+  createUser,
+  type OrgWithOwner,
+  type TestUser,
+} from "./helpers";
+
+/**
+ * COMPUERTA DE AISLAMIENTO ENTRE NEGOCIOS (especificación, secciones 1 y 5).
+ *
+ * Los ataques se hacen por la API real (PostgREST) con usuarios reales y su JWT
+ * firmado. Toda verificación se hace por fuera, con una conexión de administrador
+ * a Postgres: una escritura cruzada se considera denegada solo si (a) la API
+ * respondió 42501 o 0 filas Y (b) los datos del negocio atacado quedaron idénticos.
+ * Así un "0 filas" no puede esconder un cambio real, ni un error esconder una fuga.
+ *
+ * Las escrituras por la API van SIN `returning` (sin `.select()`): pedir las filas
+ * de vuelta haría intervenir a la política de lectura y podría tapar una política
+ * de escritura rota. Por la misma razón hay además ataques en SQL directo SIN
+ * `where` (rol y claims del mismo usuario, en una transacción que se revierte):
+ * un `update`/`delete` con filtro siempre pasa también por la política de lectura,
+ * así que solo el ataque sin filtro prueba cada política de escritura por sí sola.
+ * La API no permite escrituras sin filtro (safeupdate), pero eso es configuración
+ * del servidor, no una política: el aislamiento no debe depender de ello.
+ *
+ * Las tablas se descubren en el catálogo: toda tabla de `public` con columna
+ * `org_id`, más `orgs` (cuya columna de negocio es `id`). Una tabla nueva entra
+ * sola; si la batería no tiene datos de ella en ambos negocios, falla y obliga a
+ * sembrarlos en `seedOrgData`.
+ *
+ * Si esta suite falla, NO se debilita la prueba: se corrige la política.
+ */
+
+const env = loadLocalEnv();
+
+// ---------------------------------------------------------------------------
+// Descubrimiento en el catálogo (antes de declarar las pruebas)
+// ---------------------------------------------------------------------------
+
+interface Column {
+  name: string;
+  type: string;
+  enumLabels: string[] | null;
+  hasDefault: boolean;
+  generated: boolean;
+  isPk: boolean;
+  /** Privilegios de columna del rol `authenticated`. */
+  sel: boolean;
+  ins: boolean;
+  upd: boolean;
+}
+
+interface OrgTable {
+  name: string;
+  /** Columna que dice de qué negocio es la fila. */
+  orgCol: string;
+  columns: Column[];
+  /** Columnas que `authenticated` puede leer, listas para `select(...)`. */
+  selectList: string;
+}
+
+async function discoverOrgTables(): Promise<OrgTable[]> {
+  const client = new Client({ connectionString: env.dbUrl });
+  await client.connect();
+  try {
+    const { rows } = await client.query<
+      { table: string; org_col: string } & Omit<Column, "enumLabels" | "hasDefault" | "isPk"> & {
+          enum_labels: string[] | null;
+          has_default: boolean;
+          is_pk: boolean;
+        }
+    >(
+      `select c.relname as "table",
+              case when c.relname = 'orgs' then 'id' else 'org_id' end as org_col,
+              a.attname as name,
+              format_type(a.atttypid, a.atttypmod) as type,
+              (select array_agg(e.enumlabel::text order by e.enumsortorder)
+                 from pg_enum e where e.enumtypid = a.atttypid) as enum_labels,
+              a.atthasdef as has_default,
+              (a.attgenerated <> '' or a.attidentity <> '') as generated,
+              coalesce(a.attnum = any (pk.conkey), false) as is_pk,
+              has_column_privilege('authenticated', c.oid, a.attnum, 'select') as sel,
+              has_column_privilege('authenticated', c.oid, a.attnum, 'insert') as ins,
+              has_column_privilege('authenticated', c.oid, a.attnum, 'update') as upd
+         from pg_class c
+         join pg_namespace n on n.oid = c.relnamespace
+         join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+         left join pg_constraint pk on pk.conrelid = c.oid and pk.contype = 'p'
+        where n.nspname = 'public'
+          and c.relkind in ('r', 'p')
+          and (c.relname = 'orgs'
+               or exists (select 1 from pg_attribute o
+                           where o.attrelid = c.oid and o.attname = 'org_id' and not o.attisdropped))
+        order by c.relname, a.attnum`,
+    );
+    const byTable = new Map<string, OrgTable>();
+    for (const r of rows) {
+      let t = byTable.get(r.table);
+      if (!t) {
+        t = { name: r.table, orgCol: r.org_col, columns: [], selectList: "" };
+        byTable.set(r.table, t);
+      }
+      t.columns.push({
+        name: r.name,
+        type: r.type,
+        enumLabels: r.enum_labels,
+        hasDefault: r.has_default,
+        generated: r.generated,
+        isPk: r.is_pk,
+        sel: r.sel,
+        ins: r.ins,
+        upd: r.upd,
+      });
+    }
+    for (const t of byTable.values()) {
+      t.selectList = t.columns
+        .filter((c) => c.sel)
+        .map((c) => c.name)
+        .join(",");
+    }
+    return [...byTable.values()];
+  } finally {
+    await client.end();
+  }
+}
+
+const TABLES = await discoverOrgTables();
+
+// ---------------------------------------------------------------------------
+// Datos de prueba: dos negocios con dueño, y usuarios sin acceso
+// ---------------------------------------------------------------------------
+
+let db: Client;
+let a: OrgWithOwner;
+let b: OrgWithOwner;
+/** Usuario real sin ninguna membresía. */
+let outsider: TestUser;
+/** Usuario cuya única membresía (de dueño, en A) está desactivada. */
+let inactive: TestUser;
+/** Usuario real sin membresía que nadie usa para iniciar ataques: sirve de `user_id` válido. */
+let spare: TestUser;
+
+/**
+ * Siembra en un negocio lo que `createOrgWithOwner` no crea. Cuando llegue una
+ * tabla nueva con `org_id`, la prueba "hay datos en ambos negocios" fallará hasta
+ * que se agregue aquí una fila suya.
+ */
+async function seedOrgData(org: OrgWithOwner): Promise<void> {
+  await db.query(
+    "insert into public.access_log (org_id, membership_id, event) values ($1, $2, 'login')",
+    [org.orgId, org.membershipId],
+  );
+}
+
+beforeAll(async () => {
+  db = new Client({ connectionString: env.dbUrl });
+  await db.connect();
+  const run = randomUUID().slice(0, 8);
+  a = await createOrgWithOwner(`Aislamiento A ${run}`);
+  b = await createOrgWithOwner(`Aislamiento B ${run}`);
+  outsider = await createUser("outsider");
+  inactive = await createUser("inactive");
+  spare = await createUser("spare");
+  await db.query(
+    `insert into public.memberships (org_id, user_id, role, display_name, active)
+     values ($1, $2, 'owner', 'Dueño desactivado', false)`,
+    [a.orgId, inactive.userId],
+  );
+  await seedOrgData(a);
+  await seedOrgData(b);
+}, 60_000);
+
+afterAll(async () => {
+  try {
+    await cleanup(
+      [a, b].filter(Boolean).map((o) => o.orgId),
+      [a, b, outsider, inactive, spare].filter(Boolean).map((u) => u.userId),
+    );
+  } finally {
+    await db?.end();
+  }
+}, 60_000);
+
+// ---------------------------------------------------------------------------
+// Utilidades
+// ---------------------------------------------------------------------------
+
+type Row = Record<string, unknown>;
+interface ApiResult {
+  data: Row[] | null;
+  error: { code?: string; message: string } | null;
+  /** Filas afectadas, cuando la consulta se hizo con `{ count: "exact" }`. */
+  count: number | null;
+}
+
+/** Ejecuta una consulta de supabase-js y la reduce a `{ data, error, count }`. */
+async function api(
+  builder: PromiseLike<{ data: unknown; error: unknown; count?: number | null }>,
+): Promise<ApiResult> {
+  const { data, error, count } = await builder;
+  return {
+    data: data as Row[] | null,
+    error: error as ApiResult["error"],
+    count: count ?? null,
+  };
+}
+
+const COUNT = { count: "exact" } as const;
+
+const ident = (name: string) => `"${name.replace(/"/g, '""')}"`;
+
+/** Filas completas (todas las columnas) de un negocio en una tabla, vistas por el administrador. */
+async function snapshot(t: OrgTable, orgId: string): Promise<Row[]> {
+  const { rows } = await db.query<{ rows: Row[] }>(
+    `select coalesce(jsonb_agg(to_jsonb(x) order by to_jsonb(x)::text), '[]'::jsonb) as rows
+       from public.${ident(t.name)} x
+      where x.${ident(t.orgCol)} = $1`,
+    [orgId],
+  );
+  return rows[0].rows;
+}
+
+/** Cuántas filas de TODA la tabla coinciden con `probe` en todas sus columnas. */
+async function countMatching(t: OrgTable, probe: Row): Promise<number> {
+  const { rows } = await db.query<{ n: number }>(
+    `select count(*)::int as n from public.${ident(t.name)} x where to_jsonb(x) @> $1::jsonb`,
+    [JSON.stringify(probe)],
+  );
+  return rows[0].n;
+}
+
+/**
+ * Escritura (hecha con COUNT) denegada: 42501 (privilegio o política) o, sin
+ * error, 0 filas afectadas. Cualquier otro error significa que el ataque estaba
+ * mal formado y no probó nada: también falla.
+ */
+function expectDenied(res: ApiResult, what: string): void {
+  if (res.error) {
+    expect(res.error.code, `${what}: error inesperado "${res.error.message}"`).toBe("42501");
+  } else {
+    expect(res.count, `${what}: afectó filas`).toBe(0);
+  }
+}
+
+/**
+ * Ejecuta SQL directo como el atacante (su rol y los claims de su JWT) dentro de
+ * la transacción abierta. Si la sentencia tiene éxito sus efectos quedan visibles
+ * para que el llamador los inspeccione antes de revertir la transacción.
+ */
+async function sqlAs(attacker: Attacker, sql: string, params: unknown[] = []) {
+  const role = attacker.kind === "anon" ? "anon" : "authenticated";
+  const claims = attacker.kind === "anon" ? { role } : { sub: attacker.userId!(), role };
+  await db.query("savepoint attack");
+  await db.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify(claims)]);
+  await db.query(`set local role ${role}`);
+  try {
+    const { rowCount } = await db.query(sql, params);
+    await db.query("reset role");
+    return { code: undefined, rowCount };
+  } catch (e) {
+    await db.query("rollback to savepoint attack");
+    await db.query("reset role");
+    return { code: (e as { code?: string }).code ?? "desconocido", rowCount: null };
+  }
+}
+
+/** Columnas con las que se intenta un update: las concedidas, o una cualquiera si no hay. */
+function updateTargets(t: OrgTable): Column[] {
+  const granted = t.columns.filter((c) => c.upd);
+  // Sin columnas concedidas se intenta de todos modos: debe negarlo el privilegio.
+  return granted.length > 0
+    ? granted
+    : [t.columns.find((c) => c.name !== t.orgCol) ?? t.columns[0]];
+}
+
+/** Un valor válido para la columna y distinto del actual, para que un cambio real se note. */
+function differentValue(col: Column, current: unknown): unknown {
+  if (col.enumLabels) return col.enumLabels.find((label) => label !== current);
+  switch (col.type) {
+    case "boolean":
+      return !current;
+    case "text":
+    case "character varying":
+      return `aislamiento-${randomUUID()}`;
+    case "uuid":
+      return randomUUID();
+    case "smallint":
+    case "integer":
+    case "bigint":
+    case "numeric":
+      return Number(current ?? 0) + 1;
+    case "timestamp with time zone":
+    case "timestamp without time zone":
+    case "date":
+      return "2001-01-01";
+    case "jsonb":
+    case "json":
+      return { aislamiento: randomUUID() };
+    default:
+      throw new Error(
+        `differentValue no sabe generar un valor de tipo "${col.type}" (columna ${col.name}). Extiéndela.`,
+      );
+  }
+}
+
+/**
+ * Fila VÁLIDA para intentar insertar en el negocio `orgId`: si la política
+ * faltara, la inserción tendría éxito (no chocaría con otra restricción).
+ * Por omisión se clona una fila existente del negocio quitando su llave
+ * autogenerada; las tablas donde eso chocaría con una unicidad van aquí.
+ */
+const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
+  memberships: (orgId) => ({
+    org_id: orgId,
+    user_id: spare.userId,
+    role: "manager",
+    display_name: "Intruso",
+    active: true,
+  }),
+  // cashier no tiene permisos sembrados: la fila no existe todavía.
+  role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
+};
+
+function probeRow(t: OrgTable, orgId: string, sample: Row): Row {
+  const custom = PROBE_ROWS[t.name];
+  if (custom) return custom(orgId);
+  const usable = t.columns.filter((c) => !c.generated && !(c.isPk && c.hasDefault));
+  // Con columnas concedidas se ataca la política (RLS); sin ninguna, el privilegio.
+  const granted = usable.filter((c) => c.ins);
+  const row: Row = {};
+  for (const c of granted.length > 0 ? granted : usable) row[c.name] = sample[c.name];
+  if (t.orgCol in row) row[t.orgCol] = orgId;
+  return row;
+}
+
+// ---------------------------------------------------------------------------
+// Batería genérica: cada atacante contra cada tabla
+// ---------------------------------------------------------------------------
+
+interface Attacker {
+  label: string;
+  /** member: tiene un negocio propio; none: sesión válida sin acceso; anon: sin sesión. */
+  kind: "member" | "none" | "anon";
+  client: () => SupabaseClient;
+  /** Id del usuario de la sesión (no aplica a `anon`). */
+  userId?: () => string;
+  /** Negocio propio del atacante (solo `member`). */
+  home?: () => string;
+  /** Negocio atacado. */
+  target: () => string;
+}
+
+const ATTACKERS: Attacker[] = [
+  {
+    label: "dueño de A contra el negocio B",
+    kind: "member",
+    client: () => a.client,
+    userId: () => a.userId,
+    home: () => a.orgId,
+    target: () => b.orgId,
+  },
+  {
+    label: "dueño de B contra el negocio A",
+    kind: "member",
+    client: () => b.client,
+    userId: () => b.userId,
+    home: () => b.orgId,
+    target: () => a.orgId,
+  },
+  {
+    label: "usuario sin membresía contra el negocio A",
+    kind: "none",
+    client: () => outsider.client,
+    userId: () => outsider.userId,
+    target: () => a.orgId,
+  },
+  {
+    label: "dueño desactivado de A contra el negocio A",
+    kind: "none",
+    client: () => inactive.client,
+    userId: () => inactive.userId,
+    target: () => a.orgId,
+  },
+  {
+    label: "clave anónima (sin sesión) contra el negocio A",
+    kind: "anon",
+    client: () => anonClient(),
+    target: () => a.orgId,
+  },
+];
+
+describe("descubrimiento y datos de prueba", () => {
+  it("el catálogo descubre las tablas por negocio, incluidas las del núcleo", () => {
+    expect(TABLES.map((t) => t.name)).toEqual(
+      expect.arrayContaining(["orgs", "branches", "memberships", "role_permissions", "access_log"]),
+    );
+  });
+
+  it.each(TABLES)("$name: authenticated puede leer la columna del negocio", (t) => {
+    // Sin ella la batería no podría comprobar de qué negocio es cada fila visible.
+    expect(t.selectList.split(",")).toContain(t.orgCol);
+  });
+
+  it.each(TABLES)("$name: hay datos en ambos negocios (la batería no pasa en vacío)", async (t) => {
+    expect((await snapshot(t, a.orgId)).length, `sin filas de A en ${t.name}`).toBeGreaterThan(0);
+    expect((await snapshot(t, b.orgId)).length, `sin filas de B en ${t.name}`).toBeGreaterThan(0);
+  });
+
+  it("las sesiones son reales: cada cliente es el usuario que dice ser", async () => {
+    for (const user of [a, b, outsider, inactive]) {
+      const { data, error } = await user.client.auth.getUser();
+      expect(error).toBeNull();
+      expect(data.user?.id).toBe(user.userId);
+    }
+  });
+});
+
+describe.each(ATTACKERS)("aislamiento: $label", (attacker) => {
+  describe.each(TABLES)("tabla $name", (t) => {
+    it("lectura: no ve ninguna fila del negocio atacado", async () => {
+      const all = await api(attacker.client().from(t.name).select(t.selectList));
+      const filtered = await api(
+        attacker.client().from(t.name).select(t.selectList).eq(t.orgCol, attacker.target()),
+      );
+      if (attacker.kind === "anon") {
+        for (const res of [all, filtered]) {
+          expect(res.data).toBeNull();
+          expect(res.error?.code).toBe("42501");
+        }
+        return;
+      }
+      expect(all.error, all.error?.message).toBeNull();
+      expect(filtered.error, filtered.error?.message).toBeNull();
+      expect(filtered.data).toEqual([]);
+      if (attacker.kind === "member") {
+        // Ve su negocio (la prueba no pasa por ver nada) y solo su negocio.
+        expect(all.data!.length).toBeGreaterThan(0);
+        expect([...new Set(all.data!.map((r) => r[t.orgCol]))]).toEqual([attacker.home!()]);
+      } else {
+        expect(all.data).toEqual([]);
+      }
+    });
+
+    it("insert: no puede crear filas en el negocio atacado", async () => {
+      const target = attacker.target();
+      const before = await snapshot(t, target);
+      const probe = probeRow(t, target, before[0]);
+      const matchesBefore = await countMatching(t, probe);
+
+      const res = await api(attacker.client().from(t.name).insert(probe));
+
+      expect(res.data).toBeNull();
+      expect(res.error?.code, `insert: "${res.error?.message}"`).toBe("42501");
+      expect(await snapshot(t, target)).toEqual(before);
+      expect(await countMatching(t, probe)).toBe(matchesBefore);
+    });
+
+    it("update: no puede modificar filas del negocio atacado", async () => {
+      const target = attacker.target();
+      const before = await snapshot(t, target);
+      for (const col of updateTargets(t)) {
+        const res = await api(
+          attacker
+            .client()
+            .from(t.name)
+            .update({ [col.name]: differentValue(col, before[0][col.name]) }, COUNT)
+            .eq(t.orgCol, target),
+        );
+        expectDenied(res, `update ${t.name}.${col.name}`);
+      }
+      expect(await snapshot(t, target)).toEqual(before);
+    });
+
+    it("update sin WHERE (SQL directo): no toca el negocio atacado", async () => {
+      const target = attacker.target();
+      const before = await snapshot(t, target);
+      await db.query("begin");
+      try {
+        for (const col of updateTargets(t)) {
+          const res = await sqlAs(
+            attacker,
+            `update public.${ident(t.name)} set ${ident(col.name)} = $1`,
+            [differentValue(col, before[0][col.name])],
+          );
+          if (res.code) expect(res.code, `update ${t.name}.${col.name}`).toBe("42501");
+          expect(await snapshot(t, target), `update ${t.name}.${col.name}`).toEqual(before);
+        }
+      } finally {
+        await db.query("rollback");
+      }
+    });
+
+    it("delete: no puede borrar filas del negocio atacado", async () => {
+      const target = attacker.target();
+      const before = await snapshot(t, target);
+      const res = await api(attacker.client().from(t.name).delete(COUNT).eq(t.orgCol, target));
+      expectDenied(res, `delete ${t.name}`);
+      expect(await snapshot(t, target)).toEqual(before);
+    });
+
+    it("delete sin WHERE (SQL directo): no toca el negocio atacado", async () => {
+      const target = attacker.target();
+      const before = await snapshot(t, target);
+      await db.query("begin");
+      try {
+        const res = await sqlAs(attacker, `delete from public.${ident(t.name)}`);
+        if (res.code) expect(res.code, `delete ${t.name}`).toBe("42501");
+        expect(await snapshot(t, target)).toEqual(before);
+      } finally {
+        await db.query("rollback");
+      }
+    });
+
+    it.skipIf(attacker.kind !== "member")(
+      "update: no puede mudar sus propias filas al negocio atacado",
+      async () => {
+        const home = attacker.home!();
+        const target = attacker.target();
+        const beforeHome = await snapshot(t, home);
+        const beforeTarget = await snapshot(t, target);
+        const res = await api(
+          attacker
+            .client()
+            .from(t.name)
+            .update({ [t.orgCol]: target }, COUNT)
+            .eq(t.orgCol, home),
+        );
+        expectDenied(res, `mudar ${t.name}`);
+        expect(await snapshot(t, home)).toEqual(beforeHome);
+        expect(await snapshot(t, target)).toEqual(beforeTarget);
+      },
+    );
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Casos dirigidos
+// ---------------------------------------------------------------------------
+
+const membershipsTable = () => TABLES.find((t) => t.name === "memberships")!;
+
+describe("control positivo: el dueño sí opera su propio negocio", () => {
+  // Sin esto, una base que negara TODO pasaría la batería de arriba.
+  it("crea, renombra y borra una sucursal propia por la API", async () => {
+    const created = await api(
+      a.client.from("branches").insert({ org_id: a.orgId, name: "Sucursal de control" }).select("id"),
+    );
+    expect(created.error, created.error?.message).toBeNull();
+    const id = created.data![0].id;
+    const renamed = await api(
+      a.client.from("branches").update({ name: "Renombrada" }).eq("id", id).select("id,name"),
+    );
+    expect(renamed.data).toEqual([{ id, name: "Renombrada" }]);
+    const removed = await api(a.client.from("branches").delete().eq("id", id).select("id"));
+    expect(removed.data).toEqual([{ id }]);
+  });
+
+  it("administra empleados de su negocio", async () => {
+    const created = await api(
+      a.client
+        .from("memberships")
+        .insert({ org_id: a.orgId, user_id: spare.userId, role: "waiter", display_name: "Mesero" })
+        .select("id"),
+    );
+    expect(created.error, created.error?.message).toBeNull();
+    const id = created.data![0].id;
+    const removed = await api(a.client.from("memberships").delete().eq("id", id).select("id"));
+    expect(removed.data).toEqual([{ id }]);
+  });
+});
+
+describe("membresías entre negocios", () => {
+  it("el dueño de A no puede modificar ni borrar la membresía del dueño de B", async () => {
+    const t = membershipsTable();
+    const before = await snapshot(t, b.orgId);
+    for (const change of [{ role: "cashier" }, { active: false }, { display_name: "Tomado" }]) {
+      const res = await api(
+        a.client.from("memberships").update(change, COUNT).eq("id", b.membershipId),
+      );
+      expectDenied(res, `update ${JSON.stringify(change)}`);
+    }
+    const del = await api(a.client.from("memberships").delete(COUNT).eq("id", b.membershipId));
+    expectDenied(del, "delete");
+    expect(await snapshot(t, b.orgId)).toEqual(before);
+  });
+
+  it("el dueño de A no puede darse a sí mismo una membresía en B", async () => {
+    const t = membershipsTable();
+    const before = await snapshot(t, b.orgId);
+    for (const role of ["owner", "manager", "cashier", "waiter"]) {
+      const res = await api(
+        a.client
+          .from("memberships")
+          .insert({ org_id: b.orgId, user_id: a.userId, role, display_name: "Infiltrado" }),
+      );
+      expect(res.data).toBeNull();
+      expect(res.error?.code, role).toBe("42501");
+    }
+    expect(await snapshot(t, b.orgId)).toEqual(before);
+  });
+
+  it("un usuario sin membresía no puede darse una en ningún negocio", async () => {
+    const res = await api(
+      outsider.client
+        .from("memberships")
+        .insert({ org_id: a.orgId, user_id: outsider.userId, role: "owner", display_name: "Yo" }),
+    );
+    expect(res.error?.code).toBe("42501");
+    const { rows } = await db.query("select 1 from public.memberships where user_id = $1", [
+      outsider.userId,
+    ]);
+    expect(rows).toEqual([]);
+  });
+
+  it("un miembro desactivado no puede reactivarse", async () => {
+    const res = await api(
+      inactive.client
+        .from("memberships")
+        .update({ active: true }, COUNT)
+        .eq("user_id", inactive.userId),
+    );
+    expectDenied(res, "reactivarse");
+    const { rows } = await db.query<{ active: boolean }>(
+      "select active from public.memberships where user_id = $1",
+      [inactive.userId],
+    );
+    expect(rows).toEqual([{ active: false }]);
+  });
+});
+
+describe("funciones auxiliares por la API", () => {
+  const rpc = async (client: SupabaseClient, fn: string, args?: Record<string, unknown>) => {
+    const { data, error } = await client.rpc(fn, args);
+    return { data: data as unknown, error };
+  };
+
+  it("responden solo por el negocio del usuario de la sesión", async () => {
+    expect((await rpc(a.client, "auth_org_ids")).data).toEqual([a.orgId]);
+    expect((await rpc(b.client, "auth_org_ids")).data).toEqual([b.orgId]);
+    const perm = (client: SupabaseClient, org: string) =>
+      rpc(client, "has_permission", { p_org: org, p_key: "settings.manage" });
+    expect((await perm(a.client, a.orgId)).data).toBe(true);
+    expect((await perm(a.client, b.orgId)).data).toBe(false);
+    expect((await rpc(a.client, "is_org_owner", { p_org: a.orgId })).data).toBe(true);
+    expect((await rpc(a.client, "is_org_owner", { p_org: b.orgId })).data).toBe(false);
+  });
+
+  it("un usuario sin membresía o desactivado no pertenece a ningún negocio", async () => {
+    for (const user of [outsider, inactive]) {
+      const orgs = await rpc(user.client, "auth_org_ids");
+      expect(orgs.error).toBeNull();
+      expect(orgs.data).toEqual([]);
+      for (const key of ["settings.manage", "staff.manage"]) {
+        const perm = await rpc(user.client, "has_permission", { p_org: a.orgId, p_key: key });
+        expect(perm.error).toBeNull();
+        expect(perm.data).toBe(false);
+      }
+      const owner = await rpc(user.client, "is_org_owner", { p_org: a.orgId });
+      expect(owner.error).toBeNull();
+      expect(owner.data).toBe(false);
+    }
+  });
+
+  it("la clave anónima no puede ejecutar ninguna", async () => {
+    const anon = anonClient();
+    const calls: [string, Record<string, unknown> | undefined][] = [
+      ["auth_org_ids", undefined],
+      ["has_permission", { p_org: a.orgId, p_key: "settings.manage" }],
+      ["is_org_owner", { p_org: a.orgId }],
+      ["seed_role_permissions", undefined],
+    ];
+    for (const [fn, args] of calls) {
+      const res = await rpc(anon, fn, args);
+      expect(res.error, fn).not.toBeNull();
+      expect(res.data, fn).toBeNull();
+    }
+  });
+
+  it("nadie con sesión puede ejecutar seed_role_permissions", async () => {
+    const before = await snapshot(TABLES.find((t) => t.name === "role_permissions")!, a.orgId);
+    const res = await rpc(a.client, "seed_role_permissions");
+    expect(res.error).not.toBeNull();
+    expect(res.data).toBeNull();
+    expect(await snapshot(TABLES.find((t) => t.name === "role_permissions")!, a.orgId)).toEqual(before);
+  });
+});
+
+describe("columnas del PIN por la API, incluso para el dueño", () => {
+  const PIN_COLUMNS = ["pin_hash", "pin_locked_until", "pin_failed_attempts"];
+  const KNOWN_HASH = `hash-conocido-${randomUUID()}`;
+
+  beforeAll(async () => {
+    await db.query("update public.memberships set pin_hash = $1 where id = $2", [
+      KNOWN_HASH,
+      a.membershipId,
+    ]);
+  });
+
+  const pinState = async () =>
+    (
+      await db.query(
+        `select id, pin_hash, pin_locked_until, pin_failed_attempts
+           from public.memberships where org_id = $1 order by id`,
+        [a.orgId],
+      )
+    ).rows;
+
+  it("no se pueden leer", async () => {
+    for (const select of ["*", ...PIN_COLUMNS, ...PIN_COLUMNS.map((c) => `id,${c}`)]) {
+      const res = await api(a.client.from("memberships").select(select).eq("org_id", a.orgId));
+      expect(res.data, select).toBeNull();
+      expect(res.error?.code, select).toBe("42501");
+    }
+  });
+
+  it("no se pueden adivinar filtrando ni ordenando por ellas", async () => {
+    // Si filtrar por pin_hash estuviera permitido, serviría de oráculo para probar PINs.
+    const byHash = await api(a.client.from("memberships").select("id").eq("pin_hash", KNOWN_HASH));
+    expect(byHash.data).toBeNull();
+    expect(byHash.error?.code).toBe("42501");
+    const ordered = await api(a.client.from("memberships").select("id").order("pin_hash"));
+    expect(ordered.data).toBeNull();
+    expect(ordered.error?.code).toBe("42501");
+  });
+
+  it("no se pueden escribir", async () => {
+    const before = await pinState();
+    const changes: Row[] = [
+      { pin_hash: "hash-del-atacante" },
+      { pin_hash: null },
+      { pin_locked_until: null },
+      { pin_failed_attempts: 0 },
+      { display_name: "Con PIN", pin_hash: "hash-del-atacante" },
+    ];
+    for (const change of changes) {
+      const res = await api(
+        a.client.from("memberships").update(change).eq("id", a.membershipId),
+      );
+      expect(res.data, JSON.stringify(change)).toBeNull();
+      expect(res.error?.code, JSON.stringify(change)).toBe("42501");
+    }
+    const inserted = await api(
+      a.client
+        .from("memberships")
+        .insert({
+          org_id: a.orgId,
+          user_id: spare.userId,
+          role: "waiter",
+          display_name: "Con PIN",
+          pin_hash: "hash-del-atacante",
+        }),
+    );
+    expect(inserted.data).toBeNull();
+    expect(inserted.error?.code).toBe("42501");
+    expect(await pinState()).toEqual(before);
+  });
+});
+
+describe("clave anónima: nada de nada", () => {
+  it("no lee ninguna tabla de public, tampoco el catálogo de permisos", async () => {
+    const { rows } = await db.query<{ tablename: string }>(
+      "select tablename from pg_tables where schemaname = 'public'",
+    );
+    const anon = anonClient();
+    for (const { tablename } of rows) {
+      const res = await api(anon.from(tablename).select("*").limit(1));
+      expect(res.data, tablename).toBeNull();
+      expect(res.error, tablename).not.toBeNull();
+    }
+  });
+});
