@@ -1,0 +1,150 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { Client } from "pg";
+import { loadLocalEnv } from "./helpers/local-env";
+
+/**
+ * Cerrado por defecto (migración 0002) y sin concesiones inesperadas.
+ * Son comprobaciones de catálogo con conexión de administrador.
+ */
+
+const env = loadLocalEnv();
+
+/**
+ * Funciones de `public` que `authenticated` puede ejecutar. Lista cerrada a
+ * propósito: exponer una función nueva por la API exige agregarla aquí.
+ * `is_org_owner` está porque las políticas de `memberships` la invocan con el rol
+ * del usuario de la sesión; sin `execute` esas políticas fallarían.
+ */
+const AUTHENTICATED_FUNCTIONS = ["auth_org_ids", "has_permission", "is_org_owner"];
+
+const CLIENT_ROLES = ["anon", "authenticated"];
+
+let db: Client;
+
+beforeAll(async () => {
+  db = new Client({ connectionString: env.dbUrl });
+  await db.connect();
+});
+
+afterAll(async () => {
+  await db?.end();
+});
+
+describe("privilegios por defecto: todo objeto nuevo de public nace cerrado", () => {
+  it("las migraciones corren con el rol al que se le cambiaron los privilegios por defecto", async () => {
+    const { rows } = await db.query<{ current_user: string }>("select current_user");
+    expect(rows[0].current_user).toBe("postgres");
+  });
+
+  it("una tabla, una secuencia y una función recién creadas no conceden nada a anon ni authenticated", async () => {
+    await db.query("begin");
+    try {
+      await db.query(
+        "create table public.zz_probe_default_privs (id bigint generated always as identity primary key, note text)",
+      );
+      await db.query("create sequence public.zz_probe_default_privs_seq");
+      await db.query(
+        "create function public.zz_probe_default_privs_fn() returns integer language sql as 'select 1'",
+      );
+      for (const role of CLIENT_ROLES) {
+        const { rows } = await db.query(
+          `select has_table_privilege($1, 'public.zz_probe_default_privs',
+                    'select, insert, update, delete, truncate, references, trigger') as "table",
+                  has_any_column_privilege($1, 'public.zz_probe_default_privs',
+                    'select, insert, update, references') as columns,
+                  has_sequence_privilege($1, 'public.zz_probe_default_privs_seq',
+                    'usage, select, update') as sequence,
+                  has_sequence_privilege($1, 'public.zz_probe_default_privs_id_seq',
+                    'usage, select, update') as identity_sequence,
+                  has_function_privilege($1, 'public.zz_probe_default_privs_fn()', 'execute') as function`,
+          [role],
+        );
+        expect(rows[0], role).toEqual({
+          table: false,
+          columns: false,
+          sequence: false,
+          identity_sequence: false,
+          function: false,
+        });
+      }
+      // PUBLIC tampoco: ni siquiera el `execute` que Postgres da por defecto a toda función.
+      const { rows } = await db.query<{ acl: string | null }>(
+        "select proacl::text as acl from pg_proc where oid = 'public.zz_probe_default_privs_fn()'::regprocedure",
+      );
+      expect(rows[0].acl).not.toBeNull();
+      expect(rows[0].acl).not.toMatch(/[{,]=X/);
+      // El servidor sí conserva el acceso.
+      const service = await db.query<{ ok: boolean }>(
+        "select has_table_privilege('service_role', 'public.zz_probe_default_privs', 'select, insert, update, delete') as ok",
+      );
+      expect(service.rows[0].ok).toBe(true);
+    } finally {
+      await db.query("rollback");
+    }
+    const { rows } = await db.query("select to_regclass('public.zz_probe_default_privs') as t");
+    expect(rows[0].t).toBeNull();
+  });
+});
+
+describe("catálogo: sin concesiones inesperadas", () => {
+  it("anon no tiene ningún privilegio sobre tablas, vistas ni secuencias de public", async () => {
+    const { rows } = await db.query<{ relname: string }>(
+      `select c.relname
+         from pg_class c
+        where c.relnamespace = 'public'::regnamespace
+          and (
+            (c.relkind in ('r', 'p', 'v', 'm', 'f')
+              and (has_table_privilege('anon', c.oid,
+                     'select, insert, update, delete, truncate, references, trigger')
+                   or has_any_column_privilege('anon', c.oid, 'select, insert, update, references')))
+            or (c.relkind = 'S' and has_sequence_privilege('anon', c.oid, 'usage, select, update'))
+          )
+        order by 1`,
+    );
+    expect(rows.map((r) => r.relname)).toEqual([]);
+  });
+
+  it("anon no puede ejecutar ninguna función de public", async () => {
+    const { rows } = await db.query<{ fn: string }>(
+      `select p.oid::regprocedure::text as fn
+         from pg_proc p
+        where p.pronamespace = 'public'::regnamespace
+          and has_function_privilege('anon', p.oid, 'execute')
+        order by 1`,
+    );
+    expect(rows.map((r) => r.fn)).toEqual([]);
+  });
+
+  it("authenticated solo puede ejecutar las funciones de la lista cerrada", async () => {
+    const { rows } = await db.query<{ proname: string }>(
+      `select distinct p.proname
+         from pg_proc p
+        where p.pronamespace = 'public'::regnamespace
+          and has_function_privilege('authenticated', p.oid, 'execute')
+        order by 1`,
+    );
+    expect(rows.map((r) => r.proname)).toEqual([...AUTHENTICATED_FUNCTIONS].sort());
+  });
+
+  it("authenticated no puede truncar ni crear disparadores o referencias en ninguna tabla", async () => {
+    const { rows } = await db.query<{ relname: string }>(
+      `select c.relname
+         from pg_class c
+        where c.relnamespace = 'public'::regnamespace
+          and c.relkind in ('r', 'p')
+          and has_table_privilege('authenticated', c.oid, 'truncate, references, trigger')
+        order by 1`,
+    );
+    expect(rows.map((r) => r.relname)).toEqual([]);
+  });
+
+  it("anon y authenticated no pueden crear objetos en el esquema public", async () => {
+    for (const role of CLIENT_ROLES) {
+      const { rows } = await db.query<{ ok: boolean }>(
+        "select has_schema_privilege($1, 'public', 'create') as ok",
+        [role],
+      );
+      expect(rows[0].ok, role).toBe(false);
+    }
+  });
+});
