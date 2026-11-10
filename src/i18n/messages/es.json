@@ -23,12 +23,16 @@
       "invalidEmail": "Escribe un correo válido.",
       "signInFailed": "Ese correo ya tiene cuenta y la contraseña no coincide.",
       "registerFailed": "Tu cuenta se creó pero no pudimos registrar el negocio. Vuelve a enviar el formulario con los mismos datos.",
-      "generic": "No pudimos crear la cuenta. Inténtalo de nuevo."
-    }
+      "generic": "No pudimos crear la cuenta. Inténtalo de nuevo.",
+      "orgLimit": "Ya tienes el máximo de 10 negocios."
+    },
+    "confirmEmail": "Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.",
+    "orgOnlyHint": "Tu cuenta no tiene negocio todavía. Crea el negocio para continuar."
   },
   "dashboard": {
     "title": "Inicio de {appName}",
     "business": "Negocio: {name}",
-    "noBusiness": "Aún no tienes un negocio registrado."
+    "noBusiness": "Aún no tienes un negocio registrado.",
+    "registerLink": "Registrar mi negocio"
   }
 }

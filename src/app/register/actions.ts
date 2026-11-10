@@ -3,22 +3,19 @@
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { createServerClient } from "@/lib/supabase/server";
-
-export type RegisterErrorKey =
-  | "invalidFields"
-  | "weakPassword"
-  | "invalidEmail"
-  | "signInFailed"
-  | "registerFailed"
-  | "generic";
+import {
+  classifySignUp,
+  mapRegisterOrgError,
+  validateRegistration,
+  type RegisterErrorKey,
+} from "./logic";
 
 export interface RegisterState {
   error?: RegisterErrorKey;
+  /** Alta hecha, falta confirmar el correo: no hay sesión todavía. */
+  confirmEmail?: boolean;
   values?: { email: string; orgName: string; displayName: string };
 }
-
-const MAX_NAME = 120;
-const MIN_PASSWORD = 8;
 
 function field(form: FormData, name: string): string {
   const v = form.get(name);
@@ -27,50 +24,59 @@ function field(form: FormData, name: string): string {
 
 /**
  * Crea el usuario en Auth y, como ESE usuario, llama a register_org.
- * Si el alta de usuario sale bien pero register_org falla, la sesión queda abierta
- * sin negocio: se muestra el error y, al reintentar con el mismo correo y
- * contraseña, el correo ya existe, se inicia sesión y se reintenta solo el negocio.
+ * - Con sesión ya abierta (usuario sin negocio): solo crea el negocio.
+ * - Si el alta sale bien pero register_org falla, la sesión queda abierta sin
+ *   negocio; /register entonces ofrece crear solo el negocio.
+ * - Con confirmación de correo activada no hay sesión: se pide confirmar.
  */
 export async function registerAction(
   _prev: RegisterState,
   form: FormData,
 ): Promise<RegisterState> {
-  const email = field(form, "email").trim();
-  const password = field(form, "password");
-  const orgName = field(form, "orgName").trim();
-  const displayName = field(form, "displayName").trim();
-  const values = { email, orgName, displayName };
-
-  if (!email || !email.includes("@")) return { error: "invalidEmail", values };
-  if (password.length < MIN_PASSWORD) return { error: "weakPassword", values };
-  if (
-    !orgName || orgName.length > MAX_NAME ||
-    !displayName || displayName.length > MAX_NAME
-  ) {
-    return { error: "invalidFields", values };
-  }
+  const input = {
+    email: field(form, "email").trim(),
+    password: field(form, "password"),
+    orgName: field(form, "orgName").trim(),
+    displayName: field(form, "displayName").trim(),
+  };
+  const values = { email: input.email, orgName: input.orgName, displayName: input.displayName };
 
   const supabase = await createServerClient();
-  const signUp = await supabase.auth.signUp({ email, password });
+  const { data: auth } = await supabase.auth.getUser();
+  const signedIn = Boolean(auth.user);
 
-  if (signUp.error) {
-    if (signUp.error.code === "weak_password") return { error: "weakPassword", values };
-    if (signUp.error.code !== "user_already_exists") return { error: "generic", values };
-    // Reintento tras un alta a medias (o correo ya usado): solo entra con la contraseña correcta.
-    const signIn = await supabase.auth.signInWithPassword({ email, password });
-    if (signIn.error) return { error: "signInFailed", values };
-  } else if (!signUp.data.session) {
-    // Con confirmación de correo activada no hay sesión todavía: no se puede crear el negocio.
-    return { error: "generic", values };
+  const invalid = validateRegistration(input, signedIn ? "orgOnly" : "full");
+  if (invalid) return { error: invalid, values };
+
+  if (!signedIn) {
+    const signUp = await supabase.auth.signUp({ email: input.email, password: input.password });
+    const outcome = classifySignUp({
+      errorCode: signUp.error?.code,
+      hasUser: Boolean(signUp.data?.user),
+      hasSession: Boolean(signUp.data?.session),
+    });
+    if (outcome.kind === "error") return { error: outcome.error, values };
+    if (outcome.kind === "confirmEmail") return { confirmEmail: true, values };
+    if (outcome.kind === "trySignIn") {
+      // Cuenta existente (o alta a medias): solo entra con la contraseña correcta.
+      const signIn = await supabase.auth.signInWithPassword({
+        email: input.email,
+        password: input.password,
+      });
+      if (signIn.error) return { error: outcome.onFail, values };
+    }
   }
 
   const t = await getTranslations("register");
   const { error } = await supabase.rpc("register_org", {
-    p_org_name: orgName,
+    p_org_name: input.orgName,
     p_branch_name: t("defaultBranch"),
-    p_display_name: displayName,
+    p_display_name: input.displayName,
   });
-  if (error) return { error: "registerFailed", values };
+  if (error) {
+    console.error("register_org falló", { code: error.code, message: error.message });
+    return { error: mapRegisterOrgError(error), values };
+  }
 
   redirect("/dashboard");
 }

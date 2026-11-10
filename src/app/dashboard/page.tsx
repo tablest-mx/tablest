@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { APP_NAME } from "@/config/app";
 import { createServerClient } from "@/lib/supabase/server";
@@ -22,7 +23,9 @@ export default async function DashboardPage() {
           ))}
         </ul>
       ) : (
-        <p>{t("noBusiness")}</p>
+        <p>
+          {t("noBusiness")} <Link href="/register" className="underline">{t("registerLink")}</Link>
+        </p>
       )}
     </main>
   );

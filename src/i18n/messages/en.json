@@ -23,12 +23,16 @@
       "invalidEmail": "Enter a valid email.",
       "signInFailed": "That email already has an account and the password does not match.",
       "registerFailed": "Your account was created but we could not register the business. Submit the form again with the same details.",
-      "generic": "We could not create the account. Please try again."
-    }
+      "generic": "We could not create the account. Please try again.",
+      "orgLimit": "You already have the maximum of 10 businesses."
+    },
+    "confirmEmail": "Account created. Check your email to confirm it, then sign in.",
+    "orgOnlyHint": "Your account has no business yet. Create it to continue."
   },
   "dashboard": {
     "title": "{appName} home",
     "business": "Business: {name}",
-    "noBusiness": "You have no registered business yet."
+    "noBusiness": "You have no registered business yet.",
+    "registerLink": "Register my business"
   }
 }

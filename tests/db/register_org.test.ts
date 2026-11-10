@@ -160,3 +160,46 @@ describe("register_org", () => {
     expect(theirMs.data).toEqual([]);
   });
 });
+
+describe("register_org: tope y códigos exactos", () => {
+  it("códigos: 42501 sin sesión, 22023 nombre inválido; límite 120/121", async () => {
+    const anon = await anonClient().rpc("register_org", { p_org_name: "A", p_branch_name: "B", p_display_name: "C" });
+    expect(anon.error?.code).toBe("42501");
+    const u = await newUser("codes");
+    const bad = await register(u, "   ", "M", "A");
+    expect(bad.error?.code).toBe("22023");
+    expect((await register(u, "x".repeat(121), "M", "A")).error?.code).toBe("22023");
+    expect((await register(u, "x".repeat(120), "M", "A")).error).toBeNull();
+  });
+
+  it("un usuario puede ser dueño de 10 negocios; el 11 falla con org_limit_reached y no crea nada", async () => {
+    const u = await newUser("cap");
+    for (let i = 0; i < 10; i++) {
+      const r = await register(u, `Negocio ${i}`);
+      expect(r.error, String(i)).toBeNull();
+    }
+    const before = await countOrgs();
+    const eleventh = await register(u, "Negocio 11");
+    expect(eleventh.error?.code).toBe("P0001");
+    expect(eleventh.error?.message).toBe("org_limit_reached");
+    expect(await countOrgs()).toBe(before);
+    // Otro usuario no se ve afectado.
+    const other = await newUser("cap2");
+    expect((await register(other)).error).toBeNull();
+  });
+
+  it("registros concurrentes del mismo usuario no superan el tope", async () => {
+    const u = await newUser("race");
+    const results = await Promise.all(Array.from({ length: 14 }, (_, i) => register(u, `R${i}`)));
+    expect(results.filter((r) => !r.error)).toHaveLength(10);
+    const ms = await adminClient().from("memberships").select("id").eq("user_id", u.userId).eq("role", "owner");
+    expect(ms.data).toHaveLength(10);
+  });
+});
+
+describe("GoTrue: longitud mínima de contraseña", () => {
+  it("rechaza en el servidor un registro con contraseña de 7 caracteres", async () => {
+    const res = await anonClient().auth.signUp({ email: `short-${Date.now()}@test.local`, password: "1234567" });
+    expect(res.error?.code).toBe("weak_password");
+  });
+});

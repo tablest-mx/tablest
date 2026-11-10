@@ -8,7 +8,7 @@ const initial: RegisterState = {};
 const inputClass =
   "w-full rounded border border-foreground/30 bg-background px-3 py-2 text-foreground";
 
-export default function RegisterForm() {
+export default function RegisterForm({ orgOnly = false }: { orgOnly?: boolean }) {
   const t = useTranslations("register");
   const [state, action, pending] = useActionState(registerAction, initial);
 
@@ -22,6 +22,7 @@ export default function RegisterForm() {
         {t("displayName")}
         <input name="displayName" required maxLength={120} defaultValue={state.values?.displayName} className={inputClass} />
       </label>
+      {!orgOnly && (<>
       <label className="flex flex-col gap-1 text-sm">
         {t("email")}
         <input name="email" type="email" required autoComplete="email" defaultValue={state.values?.email} className={inputClass} />
@@ -30,6 +31,12 @@ export default function RegisterForm() {
         {t("password")}
         <input name="password" type="password" required minLength={8} autoComplete="new-password" className={inputClass} />
       </label>
+      </>)}
+      {state.confirmEmail && (
+        <p role="status" className="text-sm">
+          {t("confirmEmail")}
+        </p>
+      )}
       {state.error && (
         <p role="alert" className="text-sm text-red-600">
           {t(`errors.${state.error}`)}
