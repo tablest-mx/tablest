@@ -21,9 +21,20 @@ export default function AuthPinForm({ orgId }: { orgId: string }) {
           inputMode="numeric"
           autoComplete="off"
           required
-          minLength={4}
+          minLength={6}
           maxLength={6}
-          pattern="[0-9]{4,6}"
+          pattern="[0-9]{6}"
+          className="w-full rounded border border-foreground/30 bg-background px-3 py-2 text-foreground"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        {t("password")}
+        <input
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+          maxLength={1024}
           className="w-full rounded border border-foreground/30 bg-background px-3 py-2 text-foreground"
         />
       </label>

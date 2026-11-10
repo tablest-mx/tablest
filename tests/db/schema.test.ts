@@ -24,7 +24,14 @@ const SEEDED_PERMISSIONS = [
   "staff.manage",
 ];
 
-const PIN_COLUMNS = ["pin_hash", "pin_locked_until", "pin_failed_attempts"];
+const PIN_COLUMNS = [
+  "pin_hash",
+  "pin_locked_until",
+  "pin_failed_attempts",
+  "pin_length",
+  "pin_lock_level",
+  "pin_last_failure_at",
+];
 
 let db: Client;
 
@@ -78,13 +85,20 @@ describe("esquema base", () => {
     expect(rows.map((r) => r.key)).toEqual(SEEDED_PERMISSIONS);
   });
 
-  it("el PIN es único por negocio", async () => {
+  it("el PIN de entrada (cajero y mesero) es único por negocio", async () => {
+    // Desde la migración 0008 la unicidad es un índice parcial: los PIN de
+    // autorización de gerentes y dueños no participan (no deben servir de oráculo).
     const { rows } = await db.query<{ def: string }>(
-      `select pg_get_constraintdef(oid) as def
-         from pg_constraint
-        where conrelid = 'public.memberships'::regclass and contype = 'u'`,
+      `select indexdef as def from pg_indexes
+        where schemaname = 'public' and tablename = 'memberships'`,
     );
-    expect(rows.map((r) => r.def)).toContain("UNIQUE (org_id, pin_hash)");
+    const unique = rows.map((r) => r.def).filter((d) => /UNIQUE/.test(d) && /pin_hash/.test(d));
+    expect(unique).toHaveLength(1);
+    expect(unique[0]).toMatch(/\(org_id, pin_hash\)/);
+    expect(unique[0]).toMatch(/WHERE/);
+    expect(unique[0]).toMatch(/cashier/);
+    expect(unique[0]).toMatch(/waiter/);
+    expect(unique[0]).not.toMatch(/manager|owner/);
   });
 
   it("las funciones auxiliares son SECURITY DEFINER con search_path fijo", async () => {
@@ -256,11 +270,11 @@ describe("políticas (humo, transacción revertida)", () => {
       ids.orgB,
     ]);
     await db.query(
-      `insert into public.memberships (org_id, user_id, role, display_name, pin_hash) values
-         ($1, $3, 'owner',   'Dueña A',  'hash-owner-a'),
-         ($1, $4, 'manager', 'Gerente A','hash-manager-a'),
-         ($1, $5, 'cashier', 'Cajero A', 'hash-cashier-a'),
-         ($2, $6, 'owner',   'Dueño B',  'hash-owner-b')`,
+      `insert into public.memberships (org_id, user_id, role, display_name, pin_hash, pin_length) values
+         ($1, $3, 'owner',   'Dueña A',  'hash-owner-a', 6),
+         ($1, $4, 'manager', 'Gerente A','hash-manager-a', 6),
+         ($1, $5, 'cashier', 'Cajero A', 'hash-cashier-a', 4),
+         ($2, $6, 'owner',   'Dueño B',  'hash-owner-b', 6)`,
       [ids.orgA, ids.orgB, ids.ownerA, ids.managerA, ids.cashierA, ids.ownerB],
     );
     await db.query("insert into public.branches (org_id, name) values ($1, 'Centro'), ($2, 'Norte')", [

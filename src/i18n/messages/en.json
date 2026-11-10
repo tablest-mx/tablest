@@ -200,8 +200,8 @@
       "title": "My authorization PIN",
       "business": "Business: {name}",
       "switchBusiness": "Switch business",
-      "hint": "With this PIN you authorize, at the register, cancellations, refunds and discounts an employee asks for. It cannot be used to log in. Do not share it: whatever it authorizes is recorded under your name.",
-      "pin": "New PIN (4 to 6 digits)",
+      "hint": "With this 6-digit PIN you authorize, at the register, cancellations, refunds and discounts an employee asks for. It cannot be used to log in. Do not share it: whatever it authorizes is recorded under your name. We ask for your password to set or change it.",
+      "pin": "New PIN (6 digits)",
       "submit": "Save PIN",
       "submitting": "Saving…",
       "done": "Authorization PIN saved.",
@@ -211,10 +211,11 @@
       "errors": {
         "unauthenticated": "Your session ended. Log in again.",
         "forbidden": "You cannot set an authorization PIN in this business.",
-        "invalid": "The PIN must have 4 to 6 digits.",
-        "pin_taken": "Someone else in this business already uses that PIN. Choose another.",
-        "failed": "We could not save the PIN. Try again."
-      }
+        "invalid": "The PIN must have exactly 6 digits.",
+        "failed": "We could not save the PIN. Try again.",
+        "wrong_password": "That password is not correct."
+      },
+      "password": "Your current password"
     }
   },
   "managerAuth": {
@@ -235,7 +236,7 @@
     "errors": {
       "invalid": "Incorrect PIN.",
       "no_permission": "That person is not allowed to authorize this.",
-      "locked": "Too many attempts. That PIN is locked for 5 minutes."
+      "locked": "Too many attempts. Try again later."
     }
   }
 }

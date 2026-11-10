@@ -200,8 +200,8 @@
       "title": "Mi PIN de autorización",
       "business": "Negocio: {name}",
       "switchBusiness": "Cambiar de negocio",
-      "hint": "Con este PIN autorizas en la caja cancelaciones, devoluciones y descuentos que pide un empleado. No sirve para entrar al sistema. No lo compartas: lo que se autorice con él queda a tu nombre.",
-      "pin": "PIN nuevo (4 a 6 dígitos)",
+      "hint": "Con este PIN de 6 dígitos autorizas en la caja cancelaciones, devoluciones y descuentos que pide un empleado. No sirve para entrar al sistema. No lo compartas: lo que se autorice con él queda a tu nombre. Para fijarlo o cambiarlo te pedimos tu contraseña.",
+      "pin": "PIN nuevo (6 dígitos)",
       "submit": "Guardar PIN",
       "submitting": "Guardando…",
       "done": "PIN de autorización guardado.",
@@ -211,10 +211,11 @@
       "errors": {
         "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
         "forbidden": "No puedes fijar un PIN de autorización en este negocio.",
-        "invalid": "El PIN debe tener de 4 a 6 dígitos.",
-        "pin_taken": "Ese PIN ya lo usa otra persona de este negocio. Elige otro.",
-        "failed": "No pudimos guardar el PIN. Inténtalo de nuevo."
-      }
+        "invalid": "El PIN debe tener exactamente 6 dígitos.",
+        "failed": "No pudimos guardar el PIN. Inténtalo de nuevo.",
+        "wrong_password": "La contraseña no es correcta."
+      },
+      "password": "Tu contraseña actual"
     }
   },
   "managerAuth": {
@@ -235,7 +236,7 @@
     "errors": {
       "invalid": "PIN incorrecto.",
       "no_permission": "Esa persona no tiene permiso para autorizar esto.",
-      "locked": "Demasiados intentos. Ese PIN queda bloqueado 5 minutos."
+      "locked": "Demasiados intentos. Vuelve a intentarlo más tarde."
     }
   }
 }

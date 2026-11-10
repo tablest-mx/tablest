@@ -1,6 +1,8 @@
 "use server";
 
 import { setOwnAuthorizationPin, type OwnPinError } from "@/lib/auth/authorize";
+import { verifyAccountPassword } from "@/lib/auth/reauth";
+import { publicEnv } from "@/lib/supabase/env";
 import { createAdminClient, createServerClient } from "@/lib/supabase/server";
 
 export interface AuthPinState {
@@ -11,7 +13,9 @@ export interface AuthPinState {
 /**
  * El gerente o dueño con sesión de correo se fija SU PIN de autorización. El negocio
  * del formulario solo elige entre sus propias membresías (se comprueba con su sesión).
- * El PIN nunca se devuelve al navegador ni se escribe en ningún registro.
+ * Exige la contraseña actual de la cuenta, que se comprueba en un cliente aparte (no
+ * toca las cookies de esta sesión). Ni el PIN ni la contraseña se devuelven al
+ * navegador ni se escriben en ningún registro.
  */
 export async function setAuthorizationPinAction(
   _prev: AuthPinState,
@@ -22,10 +26,13 @@ export async function setAuthorizationPinAction(
     return typeof v === "string" ? v : "";
   };
   try {
-    const result = await setOwnAuthorizationPin(await createServerClient(), createAdminClient(), {
-      orgId: field("orgId"),
-      pin: field("pin"),
-    });
+    const { url, anonKey } = publicEnv();
+    const result = await setOwnAuthorizationPin(
+      await createServerClient(),
+      createAdminClient(),
+      { orgId: field("orgId"), pin: field("pin"), password: field("password") },
+      (email, password) => verifyAccountPassword(url, anonKey, email, password),
+    );
     return result.ok ? { done: true } : { error: result.error };
   } catch (e) {
     console.error("setAuthorizationPinAction falló", e instanceof Error ? e.message : "error");

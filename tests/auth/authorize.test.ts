@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import bcrypt from "bcryptjs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Client } from "pg";
@@ -47,6 +47,7 @@ import {
   setOwnAuthorizationPin,
 } from "@/lib/auth/authorize";
 import { hashPin } from "@/lib/auth/pin";
+import { verifyAccountPassword } from "@/lib/auth/reauth";
 import { openStaffSession, unlockStaff } from "@/lib/auth/pin-access";
 import { createStaff, resetStaffPin } from "@/lib/auth/staff";
 
@@ -64,7 +65,16 @@ interface Member extends TestUser {
 }
 
 let pinSeq = 2000;
+/** PIN de entrada (4 dígitos) que no se repite en esta corrida. */
 const freshPin = () => String(pinSeq++);
+let authPinSeq = 200000;
+/** PIN de autorización (6 dígitos). */
+const freshAuthPin = () => String(authPinSeq++);
+/** Reautenticación real contra Auth local, en un cliente aislado. */
+const verify = (email: string, password: string) =>
+  verifyAccountPassword(env.url, env.anonKey, email, password);
+const setPin = (m: TestUser, orgId: string, pin: string, password = m.password) =>
+  setOwnAuthorizationPin(m.client, admin, { orgId, pin, password }, verify);
 
 /** Miembro con cuenta de correo (gerente, dueño o cajero con correo). */
 async function emailMember(org: OrgWithOwner, role: string): Promise<Member> {
@@ -81,8 +91,8 @@ async function emailMember(org: OrgWithOwner, role: string): Promise<Member> {
 /** Gerente (o dueño) con correo que se fijó a sí mismo un PIN de autorización. */
 async function managerWithPin(org: OrgWithOwner, role: "manager" | "owner" = "manager"): Promise<Member> {
   const m = await emailMember(org, role);
-  m.pin = freshPin();
-  const res = await setOwnAuthorizationPin(m.client, admin, { orgId: org.orgId, pin: m.pin });
+  m.pin = freshAuthPin();
+  const res = await setPin(m, org.orgId, m.pin);
   if (!res.ok) throw new Error(`fijar PIN de autorización: ${res.error}`);
   return m;
 }
@@ -188,6 +198,14 @@ afterAll(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+// Los fallos de una prueba no deben frenar al solicitante compartido en la siguiente
+// (10 fallos en 15 minutos lo bloquean). Las pruebas del freno crean los suyos.
+beforeEach(async () => {
+  await db.query("delete from public.pin_authorize_failures where org_id = any($1)", [
+    [a.orgId, b.orgId],
+  ]);
 });
 
 describe("autorizar con PIN de gerente", () => {
@@ -504,7 +522,7 @@ describe("autorizar con PIN de gerente", () => {
   it("un gerente sin PIN de autorización, o una cuenta interna ascendida a gerente: invalid", async () => {
     const noPin = await emailMember(a, "manager");
     at(cashier.session, a);
-    expect(await authorizeWithManagerPin(noPin.membershipId, "1234", PERMISSION)).toEqual({
+    expect(await authorizeWithManagerPin(noPin.membershipId, "123456", PERMISSION)).toEqual({
       ok: false,
       reason: "invalid",
     });
@@ -515,7 +533,20 @@ describe("autorizar con PIN de gerente", () => {
     await db.query("update public.memberships set role = 'manager' where id = $1", [
       promoted.membershipId,
     ]);
-    expect(await authorizeWithManagerPin(promoted.membershipId, promoted.pin, PERMISSION)).toEqual({
+    // Al cruzar a gerente su PIN de entrada se borra: no hereda una firma.
+    expect((await pinState(promoted.membershipId)).pin_hash).toBeNull();
+    for (const pin of [promoted.pin, "123456"]) {
+      expect(await authorizeWithManagerPin(promoted.membershipId, pin, PERMISSION)).toEqual({
+        ok: false,
+        reason: "invalid",
+      });
+    }
+    // Ni poniéndole un PIN de 6 dígitos directamente en la base: una cuenta interna no firma.
+    await db.query("update public.memberships set pin_hash = $1, pin_length = 6 where id = $2", [
+      await hashPin(a.orgId, "123456"),
+      promoted.membershipId,
+    ]);
+    expect(await authorizeWithManagerPin(promoted.membershipId, "123456", PERMISSION)).toEqual({
       ok: false,
       reason: "invalid",
     });
@@ -774,77 +805,116 @@ describe("quién aparece para autorizar", () => {
   });
 });
 
-describe("PIN de autorización: lo fija cada gerente o dueño para sí mismo", () => {
-  it("lo fija con su sesión de correo; se guarda solo el hash y no se cierra su sesión", async () => {
+describe("PIN de autorización: lo fija cada gerente o dueño para sí mismo, con su contraseña", () => {
+  it("lo fija con su sesión de correo y su contraseña; se guarda solo el hash y no se cierra su sesión", async () => {
     const m = await emailMember(a, "manager");
-    const pin = freshPin();
+    const pin = freshAuthPin();
     const before = await sessionCount([m.userId]);
-    expect(await setOwnAuthorizationPin(m.client, admin, { orgId: a.orgId, pin })).toEqual({ ok: true });
+    expect(await setPin(m, a.orgId, pin)).toEqual({ ok: true });
     const state = await pinState(m.membershipId);
     expect(state.pin_hash).toBe(await hashPin(a.orgId, pin));
     expect(state.pin_hash).not.toContain(pin);
+    // Reautenticar no deja sesiones de más ni cierra la que tenía.
     expect(await sessionCount([m.userId])).toBe(before);
+    expect((await m.client.auth.getUser()).data.user?.id).toBe(m.userId);
     expect(await log(a.orgId, m.membershipId)).toEqual([
       { event: "pin_set", actor_membership_id: m.membershipId, detail: null },
     ]);
     // Cambiarlo: el viejo deja de servir.
-    const next = freshPin();
-    expect(await setOwnAuthorizationPin(m.client, admin, { orgId: a.orgId, pin: next })).toEqual({ ok: true });
+    const next = freshAuthPin();
+    expect(await setPin(m, a.orgId, next)).toEqual({ ok: true });
     at(cashier.session, a);
     expect((await authorizeWithManagerPin(m.membershipId, pin, PERMISSION)).ok).toBe(false);
     expect((await authorizeWithManagerPin(m.membershipId, next, PERMISSION)).ok).toBe(true);
   });
 
-  it("no acepta un PIN repetido en el negocio ni uno mal formado", async () => {
+  it("sin la contraseña correcta de la cuenta no se fija ni se cambia", async () => {
     const m = await emailMember(a, "manager");
-    expect(await setOwnAuthorizationPin(m.client, admin, { orgId: a.orgId, pin: manager.pin })).toEqual({
-      ok: false,
-      error: "pin_taken",
-    });
-    for (const bad of ["123", "1234567", "12a4", ""]) {
-      expect(await setOwnAuthorizationPin(m.client, admin, { orgId: a.orgId, pin: bad })).toEqual({
-        ok: false,
-        error: "invalid",
-      });
+    const pin = freshAuthPin();
+    for (const bad of ["", "no-es-la-contraseña", a.password]) {
+      expect(await setPin(m, a.orgId, pin, bad), bad).toEqual({ ok: false, error: "wrong_password" });
     }
-    expect(await setOwnAuthorizationPin(m.client, admin, { orgId: "x", pin: freshPin() })).toEqual({
-      ok: false,
-      error: "invalid",
-    });
     expect((await pinState(m.membershipId)).pin_hash).toBeNull();
+    expect((await events(a.orgId, m.membershipId)).filter((e) => e === "pin_set_reauth_failed")).toHaveLength(3);
+
+    // Con un PIN ya puesto tampoco se cambia sin contraseña (p. ej. sesión desatendida).
+    expect(await setPin(m, a.orgId, pin)).toEqual({ ok: true });
+    const before = await pinState(m.membershipId);
+    expect(await setPin(m, a.orgId, freshAuthPin(), "otra")).toEqual({ ok: false, error: "wrong_password" });
+    expect(await pinState(m.membershipId)).toEqual(before);
+    // La contraseña nunca queda en la bitácora.
+    const { rows } = await db.query<{ n: number }>(
+      "select count(*)::int as n from public.access_log where org_id = $1 and (event like $2 or detail like $2)",
+      [a.orgId, `%${m.password}%`],
+    );
+    expect(rows[0].n).toBe(0);
+  });
+
+  it("la reautenticación comprueba la contraseña de ESA cuenta, en un cliente aparte", async () => {
+    const m = await emailMember(a, "manager");
+    expect(await verify(m.email, m.password)).toBe(true);
+    expect(await verify(m.email, a.password)).toBe(false);
+    expect(await verify(m.email, "")).toBe(false);
+    expect(await verify(`nadie-${randomUUID()}@test.local`, m.password)).toBe(false);
+    expect(await verify(m.email, "x".repeat(2000))).toBe(false);
+  });
+
+  it("debe tener exactamente 6 dígitos", async () => {
+    const m = await emailMember(a, "manager");
+    for (const bad of ["1234", "12345", "1234567", "12a456", "", "      "]) {
+      expect(await setPin(m, a.orgId, bad), bad).toEqual({ ok: false, error: "invalid" });
+    }
+    expect(await setPin(m, "x", freshAuthPin())).toEqual({ ok: false, error: "invalid" });
+    expect((await pinState(m.membershipId)).pin_hash).toBeNull();
+
+    // La base tampoco lo acepta, ni por la función ni escribiendo la fila.
+    const short = await admin.rpc("set_member_pin", {
+      p_org: a.orgId,
+      p_membership: m.membershipId,
+      p_pin_hash: await hashPin(a.orgId, "12345"),
+      p_pin_length: 5,
+      p_actor: m.membershipId,
+      p_event: "pin_set",
+    });
+    expect(short.error?.code).toBe("22023");
+    await expect(
+      db.query("update public.memberships set pin_hash = $1, pin_length = 4 where id = $2", [
+        await hashPin(a.orgId, "1234"),
+        m.membershipId,
+      ]),
+    ).rejects.toThrow(/memberships_authorization_pin_length/);
+    expect((await pinState(m.membershipId)).pin_hash).toBeNull();
+
+    // Y un PIN de gerente que no fuera de 6 dígitos no autoriza (4 a 5 dígitos: fallo normal).
+    expect(await setPin(m, a.orgId, "135790")).toEqual({ ok: true });
+    at(cashier.session, a);
+    expect(await authorizeWithManagerPin(m.membershipId, "1357", PERMISSION)).toEqual({
+      ok: false,
+      reason: "invalid",
+    });
+    expect((await authorizeWithManagerPin(m.membershipId, "135790", PERMISSION)).ok).toBe(true);
   });
 
   it("solo gerentes y dueños activos con cuenta de correo, y solo en su negocio", async () => {
-    const pin = freshPin();
-    expect(await setOwnAuthorizationPin(anonClient(), admin, { orgId: a.orgId, pin })).toEqual({
-      ok: false,
-      error: "unauthenticated",
-    });
-    // Cajero con sesión de PIN: no (y su PIN de entrada no cambia).
+    const pin = freshAuthPin();
+    expect(
+      await setOwnAuthorizationPin(anonClient(), admin, { orgId: a.orgId, pin, password: "x" }, verify),
+    ).toEqual({ ok: false, error: "unauthenticated" });
+    // Cajero con sesión de PIN: no (y su PIN de entrada no cambia). No tiene contraseña.
     const before = await pinState(cashier.membershipId);
-    expect(await setOwnAuthorizationPin(cashier.session, admin, { orgId: a.orgId, pin })).toEqual({
-      ok: false,
-      error: "forbidden",
-    });
+    expect(
+      await setOwnAuthorizationPin(cashier.session, admin, { orgId: a.orgId, pin, password: "x" }, verify),
+    ).toEqual({ ok: false, error: "forbidden" });
     expect(await pinState(cashier.membershipId)).toEqual(before);
     // Cajero con correo: no.
     const emailCashier = await emailMember(a, "cashier");
-    expect(await setOwnAuthorizationPin(emailCashier.client, admin, { orgId: a.orgId, pin })).toEqual({
-      ok: false,
-      error: "forbidden",
-    });
+    expect(await setPin(emailCashier, a.orgId, pin)).toEqual({ ok: false, error: "forbidden" });
     // Gerente de A en el negocio B: no.
-    expect(await setOwnAuthorizationPin(manager.client, admin, { orgId: b.orgId, pin })).toEqual({
-      ok: false,
-      error: "forbidden",
-    });
+    expect(await setPin(manager, b.orgId, pin)).toEqual({ ok: false, error: "forbidden" });
     // Gerente desactivado: no.
     const off = await emailMember(a, "manager");
     await db.query("update public.memberships set active = false where id = $1", [off.membershipId]);
-    expect(await setOwnAuthorizationPin(off.client, admin, { orgId: a.orgId, pin })).toEqual({
-      ok: false,
-      error: "forbidden",
-    });
+    expect(await setPin(off, a.orgId, pin)).toEqual({ ok: false, error: "forbidden" });
     // Cuenta interna ascendida a gerente con la sesión recién abierta por el servidor.
     const promoted = await cashierSession(a);
     await db.query("update public.memberships set role = 'manager' where id = $1", [
@@ -852,26 +922,383 @@ describe("PIN de autorización: lo fija cada gerente o dueño para sí mismo", (
     ]);
     const session = anonClient();
     await openStaffSession(admin, session, promoted.userId);
-    expect(await setOwnAuthorizationPin(session, admin, { orgId: a.orgId, pin })).toEqual({
+    expect(
+      await setOwnAuthorizationPin(session, admin, { orgId: a.orgId, pin, password: "x" }, verify),
+    ).toEqual({ ok: false, error: "forbidden" });
+  });
+});
+
+describe("I-1: nadie le pone el PIN a otro gerente o dueño (lo impone la base)", () => {
+  it("ni el dueño ni otro gerente, ni por la pantalla de empleados ni llamando a la función", async () => {
+    const m = await managerWithPin(a);
+    const before = await pinState(m.membershipId);
+    for (const actor of [a, manager]) {
+      expect(
+        await resetStaffPin(actor.client, admin, {
+          orgId: a.orgId,
+          membershipId: m.membershipId,
+          pin: freshAuthPin(),
+        }),
+      ).toEqual({ ok: false, error: "forbidden" });
+    }
+    // Tampoco el propio gerente por esa vía: su PIN exige reautenticarse.
+    expect(
+      await resetStaffPin(m.client, admin, { orgId: a.orgId, membershipId: m.membershipId, pin: freshAuthPin() }),
+    ).toEqual({ ok: false, error: "forbidden" });
+    // La función de la base se niega aunque el servidor se equivocara.
+    const hash = await hashPin(a.orgId, "111111");
+    for (const actor of [a.membershipId, manager.membershipId, null]) {
+      const res = await admin.rpc("set_member_pin", {
+        p_org: a.orgId,
+        p_membership: m.membershipId,
+        p_pin_hash: hash,
+        p_pin_length: 6,
+        p_actor: actor,
+        p_event: "pin_reset",
+      });
+      expect(res.error?.code, String(actor)).toBe("42501");
+    }
+    expect(await pinState(m.membershipId)).toEqual(before);
+  });
+
+  it("el atajo degradar → poner un PIN conocido → volver a ascender no deja un PIN utilizable", async () => {
+    const victim = await managerWithPin(a);
+    const known = "424242";
+    at(cashier.session, a);
+    expect((await authorizeWithManagerPin(victim.membershipId, victim.pin, PERMISSION)).ok).toBe(true);
+
+    // El gerente atacante (tiene staff.manage) lo degrada a cajero por la API...
+    const down = await manager.client.from("memberships").update({ role: "cashier" }).eq("id", victim.membershipId);
+    expect(down.error).toBeNull();
+    // ...en ese instante el PIN de autorización desaparece.
+    expect((await pinState(victim.membershipId)).pin_hash).toBeNull();
+    // Como cajero, restablecerle el PIN está permitido (es un PIN de entrada)...
+    expect(
+      await resetStaffPin(manager.client, admin, { orgId: a.orgId, membershipId: victim.membershipId, pin: known }),
+    ).toEqual({ ok: true });
+    // ...pero un cajero no autoriza, con ese PIN ni con ninguno.
+    expect(await authorizeWithManagerPin(victim.membershipId, known, PERMISSION)).toEqual({
       ok: false,
-      error: "forbidden",
+      reason: "no_permission",
+    });
+    // Al volver a ascenderlo el PIN conocido se borra.
+    const up = await manager.client.from("memberships").update({ role: "manager" }).eq("id", victim.membershipId);
+    expect(up.error).toBeNull();
+    const state = await pinState(victim.membershipId);
+    expect(state.pin_hash).toBeNull();
+    expect(state.pin_failed_attempts).toBe(0);
+    expect(state.pin_locked_until).toBeNull();
+    for (const pin of [known, victim.pin]) {
+      expect(await authorizeWithManagerPin(victim.membershipId, pin, PERMISSION)).toEqual({
+        ok: false,
+        reason: "invalid",
+      });
+    }
+    expect((await listAuthorizers(PERMISSION)).map((x) => x.id)).not.toContain(victim.membershipId);
+    // Solo él, con su contraseña, vuelve a tener firma.
+    const own = freshAuthPin();
+    expect(await setPin(victim, a.orgId, own)).toEqual({ ok: true });
+    expect((await authorizeWithManagerPin(victim.membershipId, own, PERMISSION)).ok).toBe(true);
+  });
+
+  it("cruzar la frontera también levanta bloqueos y niveles; cambiar entre cajero y mesero conserva el PIN", async () => {
+    const c = await cashierSession(a);
+    const before = await pinState(c.membershipId);
+    await db.query("update public.memberships set role = 'waiter' where id = $1", [c.membershipId]);
+    expect(await pinState(c.membershipId)).toEqual(before);
+    await db.query(
+      `update public.memberships
+          set pin_failed_attempts = 3, pin_locked_until = now() + interval '1 hour', role = 'owner'
+        where id = $1`,
+      [c.membershipId],
+    );
+    expect(await pinState(c.membershipId)).toEqual({
+      pin_hash: null,
+      pin_failed_attempts: 0,
+      pin_locked_until: null,
     });
   });
 
-  it("nadie le fija el PIN de autorización a otro gerente o dueño, ni el dueño", async () => {
+  it("el dueño sí restablece el PIN de entrada de un cajero, como siempre", async () => {
+    const c = await cashierSession(a);
+    const next = freshPin();
+    expect(
+      await resetStaffPin(a.client, admin, { orgId: a.orgId, membershipId: c.membershipId, pin: next }),
+    ).toEqual({ ok: true });
+    expect((await unlockStaff(admin, anonClient(), { orgId: a.orgId }, c.membershipId, c.pin)).ok).toBe(false);
+    expect((await unlockStaff(admin, anonClient(), { orgId: a.orgId }, c.membershipId, next)).ok).toBe(true);
+  });
+});
+
+describe("I-2: fijar un PIN de autorización no revela los PIN de nadie", () => {
+  it("un gerente, otro gerente, el dueño y un cajero pueden tener los mismos dígitos", async () => {
+    const digits = "246813";
+    const created = await createStaff(a.client, admin, {
+      orgId: a.orgId,
+      role: "cashier",
+      displayName: "Mismos dígitos",
+      pin: digits,
+    });
+    if (!created.ok) throw new Error(created.error);
+    const one = await emailMember(a, "manager");
+    const two = await emailMember(a, "manager");
+    const owner = await emailMember(a, "owner");
+    for (const m of [one, two, owner]) {
+      expect(await setPin(m, a.orgId, digits)).toEqual({ ok: true });
+    }
+    // Ninguno dejó rastro de "PIN ocupado": no hay nada que tantear.
+    for (const m of [one, two, owner]) {
+      expect(await events(a.orgId, m.membershipId)).toEqual(["pin_set"]);
+    }
+    // Todos funcionan, cada uno para lo suyo.
+    at(cashier.session, a);
+    for (const m of [one, two, owner]) {
+      expect(await authorizeWithManagerPin(m.membershipId, digits, PERMISSION)).toEqual({
+        ok: true,
+        authorizedBy: m.membershipId,
+      });
+    }
+    expect(
+      (await unlockStaff(admin, anonClient(), { orgId: a.orgId }, created.membershipId, digits)).ok,
+    ).toBe(true);
+  });
+
+  it("dar de alta un cajero con los dígitos de un gerente se permite; con los de otro cajero, no", async () => {
     const m = await managerWithPin(a);
-    const before = await pinState(m.membershipId);
+    const sameAsManager = await createStaff(a.client, admin, {
+      orgId: a.orgId,
+      role: "waiter",
+      displayName: "Como el gerente",
+      pin: m.pin,
+    });
+    expect(sameAsManager.ok).toBe(true);
+    const sameAsCashier = await createStaff(a.client, admin, {
+      orgId: a.orgId,
+      role: "cashier",
+      displayName: "Repetido",
+      pin: m.pin,
+    });
+    expect(sameAsCashier).toEqual({ ok: false, error: "pin_taken" });
+    // Tantear PIN de entrada sigue quedando en la bitácora.
+    const { rows } = await db.query<{ actor_membership_id: string }>(
+      `select actor_membership_id from public.access_log
+        where org_id = $1 and event = 'pin_taken_probe' order by created_at desc limit 1`,
+      [a.orgId],
+    );
+    expect(rows).toEqual([{ actor_membership_id: a.membershipId }]);
+  });
+});
+
+describe("I-3: fuerza bruta contra el PIN de autorización", () => {
+  const fail = async (m: Member, times: number) => {
+    let last: Awaited<ReturnType<typeof authorizeWithManagerPin>> | undefined;
+    for (let i = 0; i < times; i++) {
+      last = await authorizeWithManagerPin(m.membershipId, "999999", PERMISSION);
+    }
+    return last;
+  };
+  const expire = (m: Member) =>
+    db.query("update public.memberships set pin_locked_until = now() - interval '1 second' where id = $1", [
+      m.membershipId,
+    ]);
+  const forget = () =>
+    db.query("delete from public.pin_authorize_failures where org_id = $1", [a.orgId]);
+  const lockMinutes = async (m: Member) => {
+    const until = (await pinState(m.membershipId)).pin_locked_until;
+    return until ? (until.getTime() - Date.now()) / 60_000 : 0;
+  };
+  const level = async (m: Member) =>
+    (
+      await db.query<{ pin_lock_level: number }>(
+        "select pin_lock_level from public.memberships where id = $1",
+        [m.membershipId],
+      )
+    ).rows[0].pin_lock_level;
+  const near = (minutes: number, expected: number) => {
+    expect(minutes).toBeGreaterThan(expected * 0.95 - 0.2);
+    expect(minutes).toBeLessThan(expected * 1.05 + 0.2);
+  };
+
+  it("cada ciclo de bloqueo dura el doble: 5, 10, 20 minutos…", async () => {
+    const m = await managerWithPin(a);
+    at(cashier.session, a);
+    for (const expected of [5, 10, 20]) {
+      expect(await fail(m, 5), `${expected} min`).toEqual({ ok: false, reason: "locked" });
+      near(await lockMinutes(m), expected);
+      await expire(m);
+      await forget();
+    }
+    expect(await level(m)).toBe(3);
+
+    // Acertar justo después NO borra el nivel: el siguiente bloqueo sigue escalado.
+    expect((await authorizeWithManagerPin(m.membershipId, m.pin, PERMISSION)).ok).toBe(true);
+    expect((await pinState(m.membershipId)).pin_failed_attempts).toBe(0);
+    expect(await level(m)).toBe(3);
+    expect(await fail(m, 5)).toEqual({ ok: false, reason: "locked" });
+    near(await lockMinutes(m), 40);
     expect(
-      await resetStaffPin(a.client, admin, { orgId: a.orgId, membershipId: m.membershipId, pin: freshPin() }),
-    ).toEqual({ ok: false, error: "forbidden" });
-    expect(
-      await resetStaffPin(manager.client, admin, {
-        orgId: a.orgId,
-        membershipId: m.membershipId,
-        pin: freshPin(),
-      }),
-    ).toEqual({ ok: false, error: "forbidden" });
-    expect(await pinState(m.membershipId)).toEqual(before);
+      (await events(a.orgId, m.membershipId)).filter((e) => e === "pin_authorize_locked"),
+    ).toHaveLength(4);
+  });
+
+  it("el nivel vuelve a cero al acertar pasada 1 h del último fallo, o tras 24 h sin fallos", async () => {
+    const m = await managerWithPin(a);
+    at(cashier.session, a);
+    const set = (lvl: number, lastFailure: string) =>
+      db.query(
+        `update public.memberships
+            set pin_lock_level = $2, pin_last_failure_at = now() - $3::interval,
+                pin_failed_attempts = 0, pin_locked_until = null
+          where id = $1`,
+        [m.membershipId, lvl, lastFailure],
+      );
+
+    // Último fallo hace 2 h + acierto → nivel 0.
+    await set(4, "2 hours");
+    expect((await authorizeWithManagerPin(m.membershipId, m.pin, PERMISSION)).ok).toBe(true);
+    expect(await level(m)).toBe(0);
+
+    // Último fallo hace 30 min + acierto → el nivel se conserva.
+    await set(4, "30 minutes");
+    expect((await authorizeWithManagerPin(m.membershipId, m.pin, PERMISSION)).ok).toBe(true);
+    expect(await level(m)).toBe(4);
+
+    // 23 h sin fallos no basta...
+    await set(2, "23 hours");
+    await forget();
+    expect(await fail(m, 5)).toEqual({ ok: false, reason: "locked" });
+    near(await lockMinutes(m), 20);
+    // ...25 h sí: vuelve a empezar en 5 minutos.
+    await set(6, "25 hours");
+    await forget();
+    expect(await fail(m, 5)).toEqual({ ok: false, reason: "locked" });
+    near(await lockMinutes(m), 5);
+    expect(await level(m)).toBe(1);
+  });
+
+  it("el bloqueo tiene tope de 24 h", async () => {
+    const m = await managerWithPin(a);
+    at(cashier.session, a);
+    await db.query(
+      "update public.memberships set pin_lock_level = 15, pin_last_failure_at = now() where id = $1",
+      [m.membershipId],
+    );
+    expect(await fail(m, 5)).toEqual({ ok: false, reason: "locked" });
+    near(await lockMinutes(m), 24 * 60);
+  });
+
+  it("intercalar aciertos no esquiva el bloqueo: 10 fallos en una hora bloquean aunque nunca haya 5 seguidos", async () => {
+    const m = await managerWithPin(a);
+    at(cashier.session, a);
+    // Los fallos se envejecen 16 minutos para que no actúe el freno a quien pide
+    // (10 en 15 minutos), que se prueba aparte: aquí se mide el tope por persona.
+    const age = () =>
+      db.query(
+        "update public.pin_authorize_failures set created_at = created_at - interval '16 minutes' where membership_id = $1",
+        [m.membershipId],
+      );
+    for (let round = 0; round < 2; round++) {
+      expect(await fail(m, 4)).toEqual({ ok: false, reason: "invalid" });
+      expect((await authorizeWithManagerPin(m.membershipId, m.pin, PERMISSION)).ok).toBe(true);
+      expect((await pinState(m.membershipId)).pin_failed_attempts).toBe(0);
+      await age();
+    }
+    expect(await fail(m, 1)).toEqual({ ok: false, reason: "invalid" });
+    // El décimo fallo de la hora bloquea, con solo 2 seguidos.
+    expect(await fail(m, 1)).toEqual({ ok: false, reason: "locked" });
+    expect((await pinState(m.membershipId)).pin_failed_attempts).toBe(2);
+    near(await lockMinutes(m), 5);
+    expect(await authorizeWithManagerPin(m.membershipId, m.pin, PERMISSION)).toEqual({
+      ok: false,
+      reason: "locked",
+    });
+
+    // Vencido el bloqueo, mientras siga habiendo 10 en la hora, UN fallo vuelve a
+    // bloquear, y el doble de tiempo.
+    await expire(m);
+    await age();
+    expect(await fail(m, 1)).toEqual({ ok: false, reason: "locked" });
+    near(await lockMinutes(m), 10);
+
+    // Cuando esos fallos salen de la última hora, un fallo suelto ya no bloquea.
+    await expire(m);
+    await db.query(
+      "update public.pin_authorize_failures set created_at = created_at - interval '2 hours' where membership_id = $1",
+      [m.membershipId],
+    );
+    expect(await fail(m, 1)).toEqual({ ok: false, reason: "invalid" });
+  });
+
+  it("freno a quien pide: con 10 fallos en 15 minutos, contra quien sea, no puede pedir más durante 15 minutos", async () => {
+    const requester = await cashierSession(a);
+    const targets = [await managerWithPin(a), await managerWithPin(a), await managerWithPin(a)];
+    const fresh = await managerWithPin(a);
+    at(requester.session, a);
+    // 4 + 4 + 2: ningún gerente llega a bloquearse.
+    expect(await fail(targets[0], 4)).toEqual({ ok: false, reason: "invalid" });
+    expect(await fail(targets[1], 4)).toEqual({ ok: false, reason: "invalid" });
+    expect(await fail(targets[2], 2)).toEqual({ ok: false, reason: "invalid" });
+    for (const t of targets) expect((await pinState(t.membershipId)).pin_locked_until).toBeNull();
+
+    // A partir de ahí: locked, con el PIN correcto de un gerente intacto y contra quien sea.
+    const before = await pinState(fresh.membershipId);
+    expect(await authorizeWithManagerPin(fresh.membershipId, fresh.pin, PERMISSION)).toEqual({
+      ok: false,
+      reason: "locked",
+    });
+    expect(await authorizeWithManagerPin(fresh.membershipId, "999999", PERMISSION)).toEqual({
+      ok: false,
+      reason: "locked",
+    });
+    expect(await authorizeWithManagerPin(cashier.membershipId, cashier.pin, PERMISSION)).toEqual({
+      ok: false,
+      reason: "locked",
+    });
+    expect(await pinState(fresh.membershipId)).toEqual(before);
+    const { rows } = await db.query<{ n: number }>(
+      `select count(*)::int as n from public.access_log
+        where org_id = $1 and actor_membership_id = $2 and event = 'pin_authorize_requester_locked'`,
+      [a.orgId, requester.membershipId],
+    );
+    expect(rows[0].n).toBe(3);
+
+    // Otro empleado no está frenado: el freno es por quien pide.
+    at(cashier.session, a);
+    expect((await authorizeWithManagerPin(fresh.membershipId, fresh.pin, PERMISSION)).ok).toBe(true);
+
+    // Pasados 14 minutos sigue frenado; pasados 15, ya no.
+    const age = (interval: string) =>
+      db.query(
+        "update public.pin_authorize_failures set created_at = created_at - $2::interval where requester_id = $1",
+        [requester.membershipId, interval],
+      );
+    at(requester.session, a);
+    await age("14 minutes");
+    expect(await authorizeWithManagerPin(fresh.membershipId, fresh.pin, PERMISSION)).toEqual({
+      ok: false,
+      reason: "locked",
+    });
+    await age("90 seconds");
+    expect((await authorizeWithManagerPin(fresh.membershipId, fresh.pin, PERMISSION)).ok).toBe(true);
+  });
+
+  it("los fallos quedan en la bitácora a nombre de quien pidió", async () => {
+    const m = await managerWithPin(a);
+    at(cashier.session, a);
+    await fail(m, 5);
+    const rows = (await log(a.orgId, m.membershipId)).filter((r) => r.event.startsWith("pin_authorize"));
+    expect(rows.map((r) => r.event)).toEqual([
+      "pin_authorize_failed",
+      "pin_authorize_failed",
+      "pin_authorize_failed",
+      "pin_authorize_failed",
+      "pin_authorize_failed",
+      "pin_authorize_locked",
+    ]);
+    for (const r of rows) {
+      expect(r.actor_membership_id).toBe(cashier.membershipId);
+      expect(r.detail).toBe(PERMISSION);
+    }
   });
 });
 
@@ -905,6 +1332,21 @@ describe("funciones de autorización: solo el servidor", () => {
         },
       ],
       ["settle_staff_session", { p_user: cashier.userId, p_session: randomUUID() }],
+      [
+        "register_authorize_failure",
+        { p_membership: manager.membershipId, p_requester: a.membershipId, p_detail: null },
+      ],
+      [
+        "set_member_pin",
+        {
+          p_org: a.orgId,
+          p_membership: manager.membershipId,
+          p_pin_hash: hash,
+          p_pin_length: 6,
+          p_actor: manager.membershipId,
+          p_event: "pin_set",
+        },
+      ],
     ];
     const before = await pinState(manager.membershipId);
     for (const client of [a.client, anonClient()]) {
@@ -939,5 +1381,18 @@ describe("funciones de autorización: solo el servidor", () => {
     // El cajero ni siquiera los lee.
     const read = await cashier.session.from("pin_authorizations").select("id");
     expect(read.data).toEqual([]);
+
+    // Lo mismo con el registro de fallos: quien pide no puede borrar los suyos.
+    await authorizeWithManagerPin(manager.membershipId, "999999", PERMISSION);
+    for (const client of [cashier.session, a.client]) {
+      const wiped = await client.from("pin_authorize_failures").delete().eq("org_id", a.orgId);
+      expect(wiped.error?.code).toBe("42501");
+    }
+    const { rows } = await db.query<{ n: number }>(
+      "select count(*)::int as n from public.pin_authorize_failures where requester_id = $1",
+      [cashier.membershipId],
+    );
+    expect(rows[0].n).toBe(1);
+    expect((await authorizeWithManagerPin(manager.membershipId, manager.pin, PERMISSION)).ok).toBe(true);
   });
 });

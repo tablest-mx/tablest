@@ -507,10 +507,13 @@ describe("entrada con PIN", () => {
   });
 
   it("un PIN nunca abre la sesión de una cuenta con correo (dueño), aunque tenga PIN", async () => {
-    const pin = freshPin();
-    expect(
-      await resetStaffPin(a.client, admin, { orgId: a.orgId, membershipId: a.membershipId, pin }),
-    ).toEqual({ ok: true });
+    // El PIN de autorización del dueño (6 dígitos; se lo fija él mismo en otra
+    // pantalla). Aquí se pone directamente en la base: lo que se prueba es que no abre sesión.
+    const pin = "654321";
+    await db.query("update public.memberships set pin_hash = $1, pin_length = 6 where id = $2", [
+      await hashPin(a.orgId, pin),
+      a.membershipId,
+    ]);
     const session = anonClient();
     expect(await unlock(a, a.membershipId, pin, session)).toEqual({ ok: false, reason: "invalid" });
     expect((await session.auth.getSession()).data.session).toBeNull();
@@ -561,8 +564,16 @@ describe("solo cajeros y meseros entran con PIN", () => {
       } finally {
         await db.query("update public.memberships set role = 'cashier' where id = $1", [id]);
       }
-      // De vuelta a cajero entra otra vez: lo que decide es el puesto.
-      expect(await unlock(a, id, pin)).toEqual({ ok: true });
+      // Cruzar la frontera de puestos borra el PIN (migración 0008): de vuelta a cajero
+      // el PIN viejo ya no sirve...
+      expect((await pinState(id)).pin_hash).toBeNull();
+      expect(await unlock(a, id, pin)).toEqual({ ok: false, reason: "invalid" });
+      // ...y entra otra vez en cuanto el dueño le pone uno nuevo: lo que decide es el puesto.
+      const next = freshPin();
+      expect(
+        await resetStaffPin(a.client, admin, { orgId: a.orgId, membershipId: id, pin: next }),
+      ).toEqual({ ok: true });
+      expect(await unlock(a, id, next)).toEqual({ ok: true });
     },
   );
 
@@ -978,7 +989,14 @@ describe("funciones de PIN: solo el servidor", () => {
       ["reset_pin_failures", { p_membership: id }],
       [
         "set_member_pin",
-        { p_org: a.orgId, p_membership: id, p_pin_hash: hash, p_actor: null, p_event: "pin_reset" },
+        {
+          p_org: a.orgId,
+          p_membership: id,
+          p_pin_hash: hash,
+          p_pin_length: 4,
+          p_actor: null,
+          p_event: "pin_reset",
+        },
       ],
       ["list_pin_staff", { p_org: a.orgId }],
       ["log_email_login", { p_email: a.email, p_ok: true }],

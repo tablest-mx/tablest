@@ -37,6 +37,8 @@ function must<T>(result: { data: T | null; error: { message: string } | null }, 
 export interface TestUser {
   userId: string;
   email: string;
+  /** Contraseña de la cuenta de prueba (para probar la reautenticación). */
+  password: string;
   /** Cliente con sesión iniciada como este usuario (JWT real). */
   client: SupabaseClient;
 }
@@ -58,7 +60,7 @@ export async function createUser(label = "user"): Promise<TestUser> {
   if (signedIn.error || !signedIn.data.session) {
     throw new Error(`iniciar sesión: ${signedIn.error?.message ?? "sin sesión"}`);
   }
-  return { userId: created.data.user.id, email, client };
+  return { userId: created.data.user.id, email, password, client };
 }
 
 export interface OrgWithOwner extends TestUser {

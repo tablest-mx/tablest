@@ -165,6 +165,11 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      values ($1, $2, $2, 'sale.cancel', now() + interval '2 minutes')`,
     [org.orgId, org.membershipId],
   );
+  // Fallo de autorización con PIN (ronda 1 de la Tarea 6): solo lo escribe el servidor.
+  await db.query(
+    "insert into public.pin_authorize_failures (org_id, membership_id, requester_id) values ($1, $2, $2)",
+    [org.orgId, org.membershipId],
+  );
 }
 
 beforeAll(async () => {
@@ -429,7 +434,7 @@ const ATTACKERS: Attacker[] = [
  * negocio. Toda tabla que no esté aquí debe ser legible para él: una tabla nueva
  * obliga a decidirlo explícitamente.
  */
-const NOT_READABLE_BY_PLAIN_MEMBER = new Set(["access_log", "pin_authorizations"]);
+const NOT_READABLE_BY_PLAIN_MEMBER = new Set(["access_log", "pin_authorizations", "pin_authorize_failures"]);
 
 describe("descubrimiento y datos de prueba", () => {
   it("el catálogo descubre las tablas por negocio, incluidas las del núcleo", () => {
@@ -803,7 +808,7 @@ describe("columnas del PIN por la API, incluso para el dueño", () => {
   const KNOWN_HASH = `hash-conocido-${randomUUID()}`;
 
   beforeAll(async () => {
-    await db.query("update public.memberships set pin_hash = $1 where id = $2", [
+    await db.query("update public.memberships set pin_hash = $1, pin_length = 6 where id = $2", [
       KNOWN_HASH,
       a.membershipId,
     ]);

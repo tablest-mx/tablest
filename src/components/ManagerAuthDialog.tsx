@@ -5,8 +5,9 @@ import { useEffect, useState, useTransition } from "react";
 import type { AuthorizeFailure, Authorizer } from "@/lib/auth/authorize";
 import { authorizeAction, listAuthorizersAction } from "./manager-auth-actions";
 
+// El PIN de autorización tiene exactamente 6 dígitos.
 const MAX_PIN = 6;
-const MIN_PIN = 4;
+const MIN_PIN = 6;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const keyClass =
   "rounded border border-foreground/30 px-4 py-3 text-xl font-medium disabled:opacity-50";

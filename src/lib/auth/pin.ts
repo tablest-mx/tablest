@@ -25,6 +25,15 @@ export function isValidPin(pin: string): boolean {
   return typeof pin === "string" && /^[0-9]{4,6}$/.test(pin) && pin.length <= 6;
 }
 
+/**
+ * PIN de AUTORIZACIÓN (gerente o dueño): exactamente 6 dígitos. Es una firma que se
+ * puede intentar desde la sesión de cualquier empleado, así que no se admiten los de
+ * 4 o 5 dígitos que sí valen para entrar a la caja. La base lo exige también.
+ */
+export function isValidAuthorizationPin(pin: string): boolean {
+  return typeof pin === "string" && /^[0-9]{6}$/.test(pin) && pin.length === 6;
+}
+
 /** Secreto del servidor. Falla cerrado: sin secreto (o corto) no se hashea nada. */
 function pepper(): string {
   const value = process.env.PIN_PEPPER;

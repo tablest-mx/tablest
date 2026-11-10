@@ -4,7 +4,7 @@ import { createAdminClient, createServerClient } from "@/lib/supabase/server";
 import { isStaffAccount } from "./accounts";
 import { resolveSessionContext, type SessionContext } from "./context";
 import { isPermissionKey } from "./permissions";
-import { hashPin, isValidPin } from "./pin";
+import { hashPin, isValidAuthorizationPin, isValidPin } from "./pin";
 import { readDevice } from "./session";
 
 /**
@@ -15,9 +15,15 @@ import { readDevice } from "./session";
  * Qué es y qué no es ese PIN:
  *   - Gerentes y dueños entran con correo. Su PIN es SOLO de autorización: se guarda
  *     en las mismas columnas que el PIN de entrada de los empleados (mismo hash con
- *     secreto de servidor, único por negocio, mismo contador y mismo bloqueo de
- *     5 fallos → 5 minutos), pero nunca abre una sesión ni aparece en la pantalla de
- *     PIN de la caja. Cada quien se lo fija a sí mismo desde su sesión de correo.
+ *     secreto de servidor y mismo contador), pero nunca abre una sesión ni aparece
+ *     en la pantalla de PIN de la caja. Tiene exactamente 6 dígitos, no es único en
+ *     el negocio (fijarlo no revela el de nadie) y cada quien se lo fija a sí mismo
+ *     desde su sesión de correo, reautenticándose con su contraseña.
+ *   - Contra la fuerza bruta desde la sesión de un empleado (todo en la base):
+ *     5 fallos seguidos bloquean y cada bloqueo dura el doble que el anterior (5 min,
+ *     10, 20… hasta 24 h); 10 fallos en una hora bloquean aunque haya aciertos entre
+ *     medias; y quien acumula 10 fallos en 15 minutos, contra quien sea, no puede
+ *     pedir autorizaciones durante 15 minutos (responde `locked`).
  *
  * Reparto de trabajo (igual que la entrada con PIN):
  *   - El negocio y quién pide salen de la sesión actual, en el servidor
@@ -227,29 +233,43 @@ export async function listAuthorizers(permissionKey: string): Promise<Authorizer
   }
 }
 
-export type OwnPinError = "unauthenticated" | "forbidden" | "invalid" | "pin_taken" | "failed";
+export type OwnPinError = "unauthenticated" | "forbidden" | "invalid" | "wrong_password" | "failed";
 export type OwnPinResult = { ok: true } | { ok: false; error: OwnPinError };
+
+/** Comprueba la contraseña actual de una cuenta sin tocar la sesión de quien pide. */
+export type PasswordVerifier = (email: string, password: string) => Promise<boolean>;
 
 /**
  * Un gerente o dueño se fija (o cambia) SU PIN de autorización en `orgId`.
  *
- * Solo para sí mismo, con sesión de correo (una cuenta interna de empleado no: su PIN
- * es de entrada y lo administra quien la dio de alta) y con membresía activa de
- * gerente o dueño en ese negocio, leída con su propia sesión. `orgId` solo elige
- * entre SUS negocios. No cierra ninguna sesión. El PIN no puede repetirse dentro del
- * negocio; un intento con un PIN ocupado queda en la bitácora (`pin_taken_probe`).
+ *   - Solo para sí mismo, con sesión de correo (una cuenta interna de empleado no) y
+ *     con membresía activa de gerente o dueño en ese negocio, leída con su propia
+ *     sesión. `orgId` solo elige entre SUS negocios.
+ *   - Exige REAUTENTICARSE con la contraseña actual de la cuenta, también para
+ *     cambiar un PIN que ya existe: una sesión de correo desatendida no basta para
+ *     ponerle a un gerente una firma conocida. La contraseña se comprueba con
+ *     `verifyPassword` (un inicio de sesión aparte, ver `reauth.ts`).
+ *   - Exactamente 6 dígitos.
+ *   - No hay "PIN repetido": los PIN de autorización no son únicos en el negocio, así
+ *     que la respuesta no dice nada sobre el PIN de nadie más.
+ *   - No cierra ninguna sesión. Ni el PIN ni la contraseña se anotan en ningún lado.
  */
 export async function setOwnAuthorizationPin(
   caller: SupabaseClient,
   admin: SupabaseClient,
-  input: { orgId: string; pin: string },
+  input: { orgId: string; pin: string; password: string },
+  verifyPassword: PasswordVerifier,
 ): Promise<OwnPinResult> {
-  if (typeof input.orgId !== "string" || !UUID.test(input.orgId) || !isValidPin(input.pin)) {
+  if (
+    typeof input.orgId !== "string" ||
+    !UUID.test(input.orgId) ||
+    !isValidAuthorizationPin(input.pin)
+  ) {
     return { ok: false, error: "invalid" };
   }
   const { data: auth, error: authError } = await caller.auth.getUser();
   if (authError || !auth.user) return { ok: false, error: "unauthenticated" };
-  if (isStaffAccount(auth.user)) return { ok: false, error: "forbidden" };
+  if (isStaffAccount(auth.user) || !auth.user.email) return { ok: false, error: "forbidden" };
 
   const own = await caller
     .from("memberships")
@@ -262,25 +282,33 @@ export async function setOwnAuthorizationPin(
     return { ok: false, error: "forbidden" };
   }
 
+  let passwordOk = false;
+  try {
+    passwordOk = await verifyPassword(auth.user.email, typeof input.password === "string" ? input.password : "");
+  } catch {
+    passwordOk = false;
+  }
+  if (!passwordOk) {
+    const logged = await admin.from("access_log").insert({
+      org_id: input.orgId,
+      membership_id: m.id,
+      actor_membership_id: m.id,
+      event: "pin_set_reauth_failed",
+    });
+    if (logged.error) console.error("access_log falló", { code: logged.error.code });
+    return { ok: false, error: "wrong_password" };
+  }
+
   const pinHash = await hashPin(input.orgId, input.pin);
   const { data, error } = await admin.rpc("set_member_pin", {
     p_org: input.orgId,
     p_membership: m.id,
     p_pin_hash: pinHash,
+    p_pin_length: input.pin.length,
     p_actor: m.id,
     p_event: "pin_set",
   });
   if (error) {
-    if (error.code === "23505" && (error.message ?? "").includes("pin_hash")) {
-      const logged = await admin.from("access_log").insert({
-        org_id: input.orgId,
-        membership_id: m.id,
-        actor_membership_id: m.id,
-        event: "pin_taken_probe",
-      });
-      if (logged.error) console.error("access_log falló", { code: logged.error.code });
-      return { ok: false, error: "pin_taken" };
-    }
     console.error("set_member_pin falló", { code: error.code });
     return { ok: false, error: "failed" };
   }

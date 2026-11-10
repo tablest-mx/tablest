@@ -158,6 +158,7 @@ export async function createStaff(
       role: input.role,
       display_name: displayName,
       pin_hash: pinHash,
+      pin_length: input.pin.length,
     })
     .select("id")
     .single<{ id: string }>();
@@ -182,9 +183,12 @@ export async function createStaff(
  * La base cierra además sus sesiones abiertas (`set_member_pin`); al desactivarlo o
  * cambiarlo de puesto, también (disparador).
  *
- * El PIN de un gerente o dueño es su firma para autorizar acciones sensibles: solo se
- * lo fija él mismo (aquí, o con `setOwnAuthorizationPin`). Nadie más, tampoco un
- * dueño: quien conociera el PIN de otro podría autorizar en su nombre.
+ * El PIN de un gerente o dueño es su firma para autorizar acciones sensibles: por
+ * aquí no se toca nunca, ni el propio. Solo se lo fija él mismo, con su contraseña,
+ * en `setOwnAuthorizationPin`. La base lo impone igual (`set_member_pin` exige que
+ * quien lo fija sea esa misma membresía) y borra el PIN al cambiar de puesto entre
+ * cajero/mesero y gerente/dueño, así que tampoco sirve degradar, poner un PIN y
+ * volver a ascender.
  */
 export async function resetStaffPin(
   caller: SupabaseClient,
@@ -206,18 +210,14 @@ export async function resetStaffPin(
 
   const member = await target(admin, input.orgId, input.membershipId);
   if (!member) return fail("not_found");
-  if (
-    (member.role === "owner" || member.role === "manager") &&
-    member.id !== auth.caller.membershipId
-  ) {
-    return fail("forbidden");
-  }
+  if (member.role === "owner" || member.role === "manager") return fail("forbidden");
 
   const pinHash = await hashPin(input.orgId, input.pin);
   const { data, error } = await admin.rpc("set_member_pin", {
     p_org: input.orgId,
     p_membership: input.membershipId,
     p_pin_hash: pinHash,
+    p_pin_length: input.pin.length,
     p_actor: auth.caller.membershipId,
     p_event: "pin_reset",
   });
@@ -226,6 +226,8 @@ export async function resetStaffPin(
       await log(admin, input.orgId, input.membershipId, auth.caller.membershipId, "pin_taken_probe");
       return fail("pin_taken");
     }
+    // El puesto cambió a gerente o dueño entre la lectura y la escritura.
+    if (error.code === "42501") return fail("forbidden");
     console.error("set_member_pin falló", { code: error.code });
     return fail("failed");
   }
