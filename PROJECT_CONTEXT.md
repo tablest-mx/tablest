@@ -32,13 +32,13 @@ Computadora + impresora térmica USB (modelo pendiente de compartir). Tabletas a
 
 ## Estado
 - Presentación al cliente publicada y **aprobada por Mary Kekas**: https://claude.ai/artifact/F2nJ1iC86qt6prjtLxS8CP (privada; compartir desde el menú Compartir).
-- Carpeta y repositorio creados. **Sin código todavía.**
-- Diseño técnico (4 secciones) **aprobado por Luis** el 2026-11-09, con ajuste: promociones automáticas detectadas y aplicadas por el sistema.
-- Especificación escrita: `docs/superpowers/specs/2026-11-09-table-st-design.md` (pendiente de revisión de Luis).
-- Proceso: ruta arquitectónica. Falta: Luis revisa la especificación → plan de implementación del bloque 1 (writing-plans) → construir. Luis quiere probar el modelo Fable cuando empiece el trabajo fuerte.
+- Diseño técnico y especificación aprobados: `docs/superpowers/specs/2026-11-09-table-st-design.md`.
+- **Bloque 1 (base de la plataforma) construido y probado en la rama `bloque-1`** (sin fusionar a main ni publicar). Pruebas: 511 pasan, 21 omitidas; `npm run build` y `npm run lint` sin errores.
+- Incluye: esquema multi-negocio con RLS y pruebas de aislamiento; registro del negocio; acceso con correo (dueño/gerente) y PIN (cajero/mesero) atado a la caja; permisos editables y autorización con PIN de gerente.
+- Pendientes antes de producción y para el bloque de ventas: `docs/PRE_PRODUCCION.md`.
 
 ## Siguiente paso
-Luis revisa la especificación. Al aprobarla, invocar writing-plans para el bloque 1 (base de la plataforma).
+Revisión final de la rama `bloque-1` por Luis, decidir la fusión a main, y brainstorming/plan del Bloque 2 (catálogo).
 
 ## Preferencias de Luis
 Español, hora Cancún, Windows sin Python. Llamarlo Sr Wayne. Pasos pequeños: resumir y esperar revisión antes de avanzar.

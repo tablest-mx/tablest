@@ -5,3 +5,4 @@
 - 2026-11-09: Búsqueda de nombre. Revisados en MARCia (IMPI): MesaSoft (conflicto con MESSOFT, registro 1792757, clase 42, vigente hasta 29/05/2027), MesaControl, MesaST, TableST, Table Street (sin marca exacta). Decisión: **Table St.** provisional, a cambiar en el futuro. MesaWolf quedó sin buscar.
 - 2026-11-09: Carpeta `TableSt` y repositorio git creados (sin código).
 - 2026-11-09: Diseño técnico aprobado por secciones (multi-negocio/RLS, roles y PIN, modelo de datos con promociones automáticas, impresión 80 mm). Especificación escrita en docs/superpowers/specs/2026-11-09-table-st-design.md, pendiente de revisión.
+- 2026-11-10: Bloque 1 (base de la plataforma) completado en la rama bloque-1: RLS multi-negocio, registro, acceso con correo y PIN, permisos y autorización de gerente; 511 pruebas pasan; pendientes de despliegue en docs/PRE_PRODUCCION.md.
