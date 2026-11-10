@@ -10,6 +10,8 @@ import {
 } from "./actions";
 
 const initial: StaffFormState = {};
+// Solo puestos que entran con PIN; gerentes y dueños usan cuenta con correo.
+const STAFF_ROLE_OPTIONS = ["cashier", "waiter"] as const;
 const inputClass =
   "w-full rounded border border-foreground/30 bg-background px-3 py-2 text-foreground";
 const buttonClass = "rounded bg-foreground px-3 py-2 text-sm text-background disabled:opacity-50";
@@ -25,7 +27,7 @@ const PIN_PROPS = {
   pattern: "[0-9]{4,6}",
 } as const;
 
-const ROLES = ["cashier", "waiter", "manager"] as const;
+const ROLES = STAFF_ROLE_OPTIONS;
 
 function Feedback({ state, done }: { state: StaffFormState; done: string }) {
   const t = useTranslations("staff");

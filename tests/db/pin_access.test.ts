@@ -4,7 +4,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { randomUUID } from "node:crypto";
 import { loadLocalEnv } from "./helpers/local-env";
-import { adminClient, anonClient, cleanup, createOrgWithOwner, type OrgWithOwner } from "./helpers";
+import {
+  adminClient,
+  anonClient,
+  cleanup,
+  createOrgWithOwner,
+  createUser,
+  type OrgWithOwner,
+} from "./helpers";
 import { hashPin } from "@/lib/auth/pin";
 import { attemptPin, listPinStaff, unlockStaff } from "@/lib/auth/pin-access";
 import { createStaff, resetStaffPin, setStaffActive } from "@/lib/auth/staff";
@@ -58,6 +65,9 @@ async function staffUserIds(orgId: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
+/** Usuarios con correo creados por pruebas sueltas (se borran al final). */
+const extraUserIds: string[] = [];
+
 let pinSeq = 1000;
 /** PIN de 4 dígitos que no se repite dentro de esta corrida. */
 const freshPin = () => String(pinSeq++);
@@ -65,7 +75,7 @@ const freshPin = () => String(pinSeq++);
 async function employee(
   org: OrgWithOwner,
   pin: string,
-  role: "manager" | "cashier" | "waiter" = "cashier",
+  role: "cashier" | "waiter" = "cashier",
 ): Promise<string> {
   const res = await createStaff(org.client, admin, {
     orgId: org.orgId,
@@ -108,6 +118,7 @@ beforeAll(async () => {
 afterAll(async () => {
   try {
     for (const org of [a, b].filter(Boolean)) await removeOrg(org);
+    await cleanup([], extraUserIds);
   } finally {
     await db?.end();
   }
@@ -173,6 +184,8 @@ describe("alta de empleados y unicidad del PIN", () => {
       { ...base, displayName: "   " },
       { ...base, displayName: "x".repeat(121) },
       { ...base, role: "owner" as unknown as "cashier" },
+      // Tampoco gerentes: el poder de administración exige cuenta con correo.
+      { ...base, role: "manager" as unknown as "cashier" },
       { ...base, orgId: "no-es-uuid" },
     ]) {
       expect(await createStaff(a.client, admin, bad), JSON.stringify(bad)).toEqual({
@@ -259,9 +272,14 @@ describe("quién puede administrar personal", () => {
   });
 
   it("un gerente administra empleados pero no toca al dueño", async () => {
-    const pin = freshPin();
-    const managerId = await employee(a, pin, "manager");
-    const manager = await employeeSession(a, managerId, pin);
+    // Gerente con cuenta de correo (los gerentes ya no se dan de alta con PIN).
+    const user = await createUser("gerente");
+    extraUserIds.push(user.userId);
+    await db.query(
+      "insert into public.memberships (org_id, user_id, role, display_name) values ($1, $2, 'manager', 'Gerente')",
+      [a.orgId, user.userId],
+    );
+    const manager = user.client;
     const created = await createStaff(manager, admin, {
       orgId: a.orgId,
       role: "waiter",
@@ -523,6 +541,159 @@ describe("entrada con PIN", () => {
   });
 });
 
+describe("solo cajeros y meseros entran con PIN", () => {
+  it.each(["manager", "owner"])(
+    "una cuenta interna ascendida a %s con un UPDATE directo no entra con PIN ni aparece en la lista",
+    async (role) => {
+      const pin = freshPin();
+      const id = await employee(a, pin);
+      expect(await unlock(a, id, pin)).toEqual({ ok: true });
+      await db.query("update public.memberships set role = $1 where id = $2", [role, id]);
+      try {
+        const session = anonClient();
+        expect(await unlock(a, id, pin, session)).toEqual({ ok: false, reason: "invalid" });
+        expect((await session.auth.getSession()).data.session).toBeNull();
+        expect((await events(a.orgId, id)).at(-1)).toBe("pin_login_not_allowed");
+        // No gasta intentos: no es un PIN equivocado, es un puesto sin entrada con PIN.
+        expect((await pinState(id)).pin_failed_attempts).toBe(0);
+        expect((await listPinStaff(admin, a.orgId)).map((s) => s.id)).not.toContain(id);
+      } finally {
+        await db.query("update public.memberships set role = 'cashier' where id = $1", [id]);
+      }
+      // De vuelta a cajero entra otra vez: lo que decide es el puesto.
+      expect(await unlock(a, id, pin)).toEqual({ ok: true });
+    },
+  );
+
+  it("un mesero sí entra con PIN", async () => {
+    const pin = freshPin();
+    const id = await employee(a, pin, "waiter");
+    expect(await unlock(a, id, pin)).toEqual({ ok: true });
+  });
+});
+
+describe("sesiones de empleado: una sola y revocable", () => {
+  /** ¿El token de refresco de esta sesión sigue sirviendo? */
+  const refreshWorks = async (session: SupabaseClient) => {
+    const { data, error } = await session.auth.refreshSession();
+    return !error && Boolean(data.session);
+  };
+  const openSessions = async (membershipId: string) =>
+    (
+      await db.query<{ n: number }>(
+        `select count(*)::int as n from auth.sessions s
+           join public.memberships m on m.user_id = s.user_id where m.id = $1`,
+        [membershipId],
+      )
+    ).rows[0].n;
+
+  it("una segunda entrada con PIN mata la sesión anterior", async () => {
+    const pin = freshPin();
+    const id = await employee(a, pin);
+    const first = await employeeSession(a, id, pin);
+    expect(await refreshWorks(first)).toBe(true);
+    const second = await employeeSession(a, id, pin);
+    expect(await openSessions(id)).toBe(1);
+    expect(await refreshWorks(first)).toBe(false);
+    expect(await refreshWorks(second)).toBe(true);
+  });
+
+  it("un PIN incorrecto no cierra la sesión abierta del empleado", async () => {
+    const pin = freshPin();
+    const id = await employee(a, pin);
+    const session = await employeeSession(a, id, pin);
+    expect(await unlock(a, id, "999999")).toEqual({ ok: false, reason: "invalid" });
+    expect(await refreshWorks(session)).toBe(true);
+  });
+
+  it("desactivar al empleado mata su sesión, también con un UPDATE directo del dueño por la API", async () => {
+    const pin1 = freshPin();
+    const one = await employee(a, pin1);
+    const s1 = await employeeSession(a, one, pin1);
+    await setStaffActive(a.client, admin, { orgId: a.orgId, membershipId: one, active: false });
+    expect(await openSessions(one)).toBe(0);
+    expect(await refreshWorks(s1)).toBe(false);
+
+    const pin2 = freshPin();
+    const two = await employee(a, pin2);
+    const s2 = await employeeSession(a, two, pin2);
+    const direct = await a.client.from("memberships").update({ active: false }).eq("id", two);
+    expect(direct.error).toBeNull();
+    expect(await openSessions(two)).toBe(0);
+    expect(await refreshWorks(s2)).toBe(false);
+  });
+
+  it("restablecer el PIN mata la sesión abierta", async () => {
+    const pin = freshPin();
+    const id = await employee(a, pin);
+    const session = await employeeSession(a, id, pin);
+    expect(
+      await resetStaffPin(a.client, admin, { orgId: a.orgId, membershipId: id, pin: freshPin() }),
+    ).toEqual({ ok: true });
+    expect(await openSessions(id)).toBe(0);
+    expect(await refreshWorks(session)).toBe(false);
+  });
+
+  it("no toca las sesiones de una cuenta con correo ni las de otros empleados", async () => {
+    const pin1 = freshPin();
+    const pin2 = freshPin();
+    const one = await employee(a, pin1);
+    const two = await employee(a, pin2);
+    const other = await employeeSession(a, two, pin2);
+    const ownerSessions = async () =>
+      (
+        await db.query<{ n: number }>(
+          "select count(*)::int as n from auth.sessions where user_id = $1",
+          [a.userId],
+        )
+      ).rows[0].n;
+    const before = await ownerSessions();
+    expect(before).toBeGreaterThan(0);
+    await employeeSession(a, one, pin1);
+    await setStaffActive(a.client, admin, { orgId: a.orgId, membershipId: one, active: false });
+    // Restablecer el PIN del dueño (cuenta con correo) no le cierra sus sesiones.
+    await resetStaffPin(a.client, admin, {
+      orgId: a.orgId,
+      membershipId: a.membershipId,
+      pin: freshPin(),
+    });
+    const direct = await admin.rpc("revoke_staff_sessions", { p_user: a.userId });
+    expect(direct.error).toBeNull();
+    expect(direct.data).toBe(0);
+    expect(await ownerSessions()).toBe(before);
+    expect(await refreshWorks(other)).toBe(true);
+  });
+});
+
+describe("tantear PIN ocupados queda en la bitácora", () => {
+  it("cada PIN repetido (alta o restablecimiento) anota pin_taken_probe con quién lo intentó", async () => {
+    const c = await createOrgWithOwner(`PIN D ${randomUUID().slice(0, 8)}`);
+    try {
+      const taken = freshPin();
+      await employee(c, taken);
+      const id = await employee(c, freshPin());
+      await createStaff(c.client, admin, {
+        orgId: c.orgId,
+        role: "waiter",
+        displayName: "Sonda",
+        pin: taken,
+      });
+      await resetStaffPin(c.client, admin, { orgId: c.orgId, membershipId: id, pin: taken });
+      const { rows } = await db.query<{ membership_id: string | null; actor_membership_id: string }>(
+        `select membership_id, actor_membership_id from public.access_log
+          where org_id = $1 and event = 'pin_taken_probe' order by created_at`,
+        [c.orgId],
+      );
+      expect(rows).toEqual([
+        { membership_id: null, actor_membership_id: c.membershipId },
+        { membership_id: id, actor_membership_id: c.membershipId },
+      ]);
+    } finally {
+      await removeOrg(c);
+    }
+  });
+});
+
 describe("pantalla de caja: lista de empleados", () => {
   it("solo empleados activos, con PIN, del negocio vinculado; solo id y nombre", async () => {
     const c = await createOrgWithOwner(`PIN C ${randomUUID().slice(0, 8)}`);
@@ -707,6 +878,7 @@ describe("funciones de PIN: solo el servidor", () => {
       ["list_pin_staff", { p_org: a.orgId }],
       ["log_email_login", { p_email: a.email, p_ok: true }],
       ["is_staff_email", { p_email: a.email }],
+      ["revoke_staff_sessions", { p_user: a.userId }],
     ];
     const before = await pinState(id);
     for (const client of [a.client, anonClient()]) {

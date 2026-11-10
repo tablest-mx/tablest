@@ -17,8 +17,14 @@ import { hashPin, isValidPin } from "./pin";
  * mismo negocio.
  */
 
-export type StaffRole = "manager" | "cashier" | "waiter";
-export const STAFF_ROLES: readonly StaffRole[] = ["manager", "cashier", "waiter"];
+/**
+ * Puestos que se dan de alta aquí (cuenta interna, entran con PIN): solo cajero y
+ * mesero. Un PIN de 4 a 6 dígitos no debe dar poder de administración, así que
+ * gerentes y dueños tienen cuenta con correo; la base (`pin_attempt`) tampoco deja
+ * entrar con PIN a una membresía de otro puesto.
+ */
+export type StaffRole = "cashier" | "waiter";
+export const STAFF_ROLES: readonly StaffRole[] = ["cashier", "waiter"];
 
 export type StaffError =
   | "unauthenticated"
@@ -88,7 +94,7 @@ async function target(admin: SupabaseClient, orgId: string, membershipId: string
 async function log(
   admin: SupabaseClient,
   orgId: string,
-  membershipId: string,
+  membershipId: string | null,
   actor: string | null,
   event: string,
 ): Promise<void> {
@@ -105,7 +111,9 @@ const isPinTaken = (e: { code?: string; message?: string }) =>
  * Alta de un empleado: cuenta interna de Auth (sin correo real ni contraseña) más su
  * membresía con el hash del PIN. Si la membresía falla (p. ej. PIN repetido) se
  * borra la cuenta recién creada para no dejar huérfanas.
- * No crea dueños: un dueño necesita cuenta con correo y nace en el registro.
+ * No crea dueños ni gerentes: necesitan cuenta con correo.
+ * Un "PIN repetido" le dice a quien pregunta que ese PIN existe en el negocio; cada
+ * vez se anota `pin_taken_probe` en la bitácora para que tantear PIN sea visible.
  */
 export async function createStaff(
   caller: SupabaseClient,
@@ -157,7 +165,10 @@ export async function createStaff(
   if (inserted.error || !inserted.data) {
     const removed = await admin.auth.admin.deleteUser(userId);
     if (removed.error) console.error("no se pudo borrar la cuenta interna huérfana", { userId });
-    if (inserted.error && isPinTaken(inserted.error)) return fail("pin_taken");
+    if (inserted.error && isPinTaken(inserted.error)) {
+      await log(admin, input.orgId, null, auth.caller.membershipId, "pin_taken_probe");
+      return fail("pin_taken");
+    }
     console.error("alta de membresía falló", { code: inserted.error?.code });
     return fail("failed");
   }
@@ -168,7 +179,8 @@ export async function createStaff(
 
 /**
  * Restablece el PIN de una membresía del negocio y levanta su bloqueo. El PIN de un
- * dueño solo lo cambia un dueño.
+ * dueño solo lo cambia un dueño. Si es un empleado con cuenta interna, la base cierra
+ * además sus sesiones abiertas (`set_member_pin`); al desactivarlo, también (disparador).
  */
 export async function resetStaffPin(
   caller: SupabaseClient,
@@ -201,7 +213,10 @@ export async function resetStaffPin(
     p_event: "pin_reset",
   });
   if (error) {
-    if (isPinTaken(error)) return fail("pin_taken");
+    if (isPinTaken(error)) {
+      await log(admin, input.orgId, input.membershipId, auth.caller.membershipId, "pin_taken_probe");
+      return fail("pin_taken");
+    }
     console.error("set_member_pin falló", { code: error.code });
     return fail("failed");
   }

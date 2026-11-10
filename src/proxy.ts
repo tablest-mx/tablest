@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isStaffAccount, staffOrgId } from "@/lib/auth/accounts";
 import { DEVICE_COOKIE, verifyDevice } from "@/lib/auth/device";
 import { decideRoute } from "@/lib/auth/routing";
 import { authCookieOptions } from "@/lib/supabase/cookie-options";
@@ -11,6 +12,8 @@ import { publicEnv } from "@/lib/supabase/env";
  *  1. Refresca la cookie de sesión de Supabase (el token de acceso dura poco).
  *  2. Redirige temprano: sin sesión → /login; computadora de caja vinculada pero
  *     bloqueada → pantalla de PIN.
+ *  3. Cierra la sesión de una cuenta de empleado que no esté en una caja vinculada a
+ *     su propio negocio.
  *
  * NO es la barrera de seguridad: cada página y cada Server Action vuelve a comprobar
  * sesión y permisos, y los datos los protege el RLS. La sesión se confirma con el
@@ -37,16 +40,34 @@ export async function proxy(request: NextRequest) {
   });
 
   const { data } = await supabase.auth.getUser();
-  const target = decideRoute({
+  const device = verifyDevice(request.cookies.get(DEVICE_COOKIE)?.value);
+  const decision = decideRoute({
     pathname: request.nextUrl.pathname,
     hasUser: Boolean(data.user),
-    deviceLinked: verifyDevice(request.cookies.get(DEVICE_COOKIE)?.value) !== null,
+    deviceOrgId: device?.orgId ?? null,
+    staffAccount: isStaffAccount(data.user),
+    staffOrgId: staffOrgId(data.user),
   });
-  if (!target) return response;
+  if (!decision) return response;
 
-  const redirect = NextResponse.redirect(new URL(target, request.url));
+  if (decision.signOut) {
+    try {
+      const { error } = await supabase.auth.signOut({ scope: "global" });
+      if (error) console.error("proxy: signOut falló", { code: error.code });
+    } catch {
+      console.error("proxy: signOut falló");
+    }
+  }
+
+  const redirect = NextResponse.redirect(new URL(decision.redirect, request.url));
   // La redirección debe llevar las cookies de sesión refrescadas (o borradas).
   for (const cookie of response.cookies.getAll()) redirect.cookies.set(cookie);
+  if (decision.signOut) {
+    // Falle o no la llamada a Auth, este navegador se queda sin cookies de sesión.
+    for (const { name } of request.cookies.getAll()) {
+      if (name.startsWith("sb-")) redirect.cookies.set(name, "", { ...authCookieOptions(), maxAge: 0 });
+    }
+  }
   for (const name of ["cache-control", "expires", "pragma"]) {
     const value = response.headers.get(name);
     if (value) redirect.headers.set(name, value);

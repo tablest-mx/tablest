@@ -22,9 +22,11 @@ export async function readDevice(): Promise<DeviceLink | null> {
 export async function endSession(supabase: SupabaseClient, scope: "global" | "local"): Promise<void> {
   try {
     const { error } = await supabase.auth.signOut({ scope });
-    if (error) console.error("signOut falló", { code: error.code });
-  } catch {
-    console.error("signOut falló");
+    // No se calla: si Auth no revocó la sesión, el token de refresco sigue vivo en
+    // el servidor aunque aquí se borren las cookies. Queda en el registro del servidor.
+    if (error) console.error("endSession: Auth no cerró la sesión", { scope, code: error.code, status: error.status });
+  } catch (e) {
+    console.error("endSession: Auth no cerró la sesión", { scope, error: e instanceof Error ? e.message : "error" });
   }
   const store = await cookies();
   for (const c of store.getAll()) {

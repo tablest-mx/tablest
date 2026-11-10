@@ -1,5 +1,6 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import { endSession, readDevice } from "@/lib/auth/session";
@@ -34,12 +35,24 @@ async function logLock(orgId: string, userId: string): Promise<void> {
  * un dueño o gerente con correo, solo en esta computadora.
  */
 export async function lockAction(): Promise<void> {
-  const supabase = await createServerClient();
   const device = await readDevice();
-  const { data } = await supabase.auth.getUser();
-  if (data.user) {
-    if (device) await logLock(device.orgId, data.user.id);
-    await endSession(supabase, isStaffAccount(data.user) ? "global" : "local");
+  try {
+    const supabase = await createServerClient();
+    const { data } = await supabase.auth.getUser();
+    if (data.user) {
+      if (device) await logLock(device.orgId, data.user.id);
+      await endSession(supabase, isStaffAccount(data.user) ? "global" : "local");
+    }
+  } catch (e) {
+    console.error("lockAction: fallo al cerrar la sesión", e instanceof Error ? e.message : "error");
+  } finally {
+    // Pase lo que pase arriba (Auth caído, sesión ya inválida), este navegador se
+    // queda sin cookies de sesión. La cookie de vinculación NO se toca: la caja
+    // sigue vinculada y vuelve a la pantalla de PIN.
+    const store = await cookies();
+    for (const c of store.getAll()) {
+      if (c.name.startsWith("sb-") && c.value) store.delete(c.name);
+    }
   }
   redirect(device ? "/caja/unlock" : "/login");
 }

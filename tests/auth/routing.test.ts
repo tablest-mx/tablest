@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { isStaffAccount } from "@/lib/auth/accounts";
+import { isStaffAccount, staffOrgId } from "@/lib/auth/accounts";
 import { decideRoute } from "@/lib/auth/routing";
 
+const ORG_A = "11111111-1111-4111-8111-111111111111";
+const ORG_B = "22222222-2222-4222-8222-222222222222";
+
+/** Sesión de dueño/gerente con correo (o sin sesión): a dónde redirige, o null. */
 const route = (pathname: string, hasUser: boolean, deviceLinked: boolean) =>
-  decideRoute({ pathname, hasUser, deviceLinked });
+  decideRoute({ pathname, hasUser, deviceOrgId: deviceLinked ? ORG_A : null })?.redirect ?? null;
 
 describe("rutas del proxy", () => {
   it("sin sesión y sin vinculación: lo protegido va a /login; lo público pasa", () => {
@@ -46,20 +50,79 @@ describe("rutas del proxy", () => {
     // Subrutas de las públicas sí lo son.
     expect(route("/login/algo", false, false)).toBeNull();
   });
+
+  it("nunca pide cerrar la sesión de una cuenta con correo", () => {
+    for (const deviceOrgId of [null, ORG_A, ORG_B]) {
+      for (const path of ["/", "/dashboard", "/caja", "/caja/unlock", "/login"]) {
+        const decision = decideRoute({ pathname: path, hasUser: true, deviceOrgId, staffAccount: false });
+        expect(decision?.signOut ?? false, `${path} ${deviceOrgId}`).toBe(false);
+      }
+    }
+  });
+});
+
+describe("una cuenta de empleado solo vale en una caja vinculada a su negocio", () => {
+  const staff = (pathname: string, deviceOrgId: string | null, staffOrg: string | null = ORG_A) =>
+    decideRoute({ pathname, hasUser: true, deviceOrgId, staffAccount: true, staffOrgId: staffOrg });
+  const PATHS = ["/", "/caja", "/dashboard", "/staff", "/caja/link", "/caja/unlock", "/login", "/register"];
+
+  it("en la caja de su negocio pasa (y la pantalla de PIN lo manda a la caja)", () => {
+    for (const path of PATHS.filter((p) => p !== "/caja/unlock")) {
+      expect(staff(path, ORG_A), path).toBeNull();
+    }
+    expect(staff("/caja/unlock", ORG_A)).toEqual({ redirect: "/caja" });
+  });
+
+  it("sin cookie de vinculación válida (falta, venció o firma mala): se cierra la sesión y va a /login", () => {
+    // verifyDevice devuelve null en los tres casos; el proxy pasa deviceOrgId = null.
+    for (const path of PATHS) {
+      expect(staff(path, null), path).toEqual({ redirect: "/login", signOut: true });
+    }
+  });
+
+  it("en una caja vinculada a OTRO negocio: se cierra la sesión", () => {
+    for (const path of PATHS) {
+      expect(staff(path, ORG_B), path).toEqual({ redirect: "/login", signOut: true });
+    }
+  });
+
+  it("si la cuenta no dice de qué negocio es, no se le cree: se cierra la sesión", () => {
+    expect(staff("/caja", ORG_A, null)).toEqual({ redirect: "/login", signOut: true });
+    expect(
+      decideRoute({ pathname: "/caja", hasUser: true, deviceOrgId: ORG_A, staffAccount: true }),
+    ).toEqual({ redirect: "/login", signOut: true });
+  });
 });
 
 describe("isStaffAccount", () => {
+  const STAFF = { staff: true, org_id: ORG_A };
+
   it("reconoce la cuenta interna por el dominio reservado, sin importar mayúsculas", () => {
-    expect(isStaffAccount({ email: "0b1c2d3e-0000-4000-8000-000000000000@staff.invalid" })).toBe(true);
-    expect(isStaffAccount({ email: "X@STAFF.INVALID" })).toBe(true);
+    expect(
+      isStaffAccount({ email: "0b1c2d3e-0000-4000-8000-000000000000@staff.invalid", app_metadata: STAFF }),
+    ).toBe(true);
+    expect(isStaffAccount({ email: "X@STAFF.INVALID", app_metadata: STAFF })).toBe(true);
   });
 
-  it("una cuenta con correo real, sin correo o inexistente no es interna", () => {
-    expect(isStaffAccount({ email: "ana@ejemplo.mx" })).toBe(false);
-    expect(isStaffAccount({ email: "ana@staff.invalid.mx" })).toBe(false);
-    expect(isStaffAccount({ email: "staff.invalid@ejemplo.mx" })).toBe(false);
-    expect(isStaffAccount({ email: null })).toBe(false);
+  it("el dominio solo no basta: exige la marca app_metadata.staff, igual que la base", () => {
+    expect(isStaffAccount({ email: "x@staff.invalid" })).toBe(false);
+    expect(isStaffAccount({ email: "x@staff.invalid", app_metadata: {} })).toBe(false);
+    expect(isStaffAccount({ email: "x@staff.invalid", app_metadata: { staff: "true" } })).toBe(false);
+    expect(isStaffAccount({ email: "x@staff.invalid", app_metadata: null })).toBe(false);
+  });
+
+  it("una cuenta con correo real, sin correo o inexistente no es interna, aunque traiga la marca", () => {
+    expect(isStaffAccount({ email: "ana@ejemplo.mx", app_metadata: STAFF })).toBe(false);
+    expect(isStaffAccount({ email: "ana@staff.invalid.mx", app_metadata: STAFF })).toBe(false);
+    expect(isStaffAccount({ email: "staff.invalid@ejemplo.mx", app_metadata: STAFF })).toBe(false);
+    expect(isStaffAccount({ email: null, app_metadata: STAFF })).toBe(false);
     expect(isStaffAccount({})).toBe(false);
     expect(isStaffAccount(null)).toBe(false);
+  });
+
+  it("staffOrgId: el negocio de la cuenta interna; null para cualquier otra", () => {
+    expect(staffOrgId({ email: "x@staff.invalid", app_metadata: { staff: true, org_id: ORG_A.toUpperCase() } })).toBe(ORG_A);
+    expect(staffOrgId({ email: "x@staff.invalid", app_metadata: { staff: true } })).toBeNull();
+    expect(staffOrgId({ email: "ana@ejemplo.mx", app_metadata: STAFF })).toBeNull();
   });
 });

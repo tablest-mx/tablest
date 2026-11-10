@@ -15,8 +15,21 @@ export interface RouteContext {
   pathname: string;
   /** Hay una sesión válida (confirmada con el servidor de Auth). */
   hasUser: boolean;
-  /** La computadora trae una cookie de vinculación con firma válida. */
-  deviceLinked: boolean;
+  /**
+   * Negocio de la cookie de vinculación, solo si su firma es válida y no venció;
+   * `null` si falta, venció o está alterada.
+   */
+  deviceOrgId: string | null;
+  /** La sesión es de una cuenta interna de empleado (entró con PIN). */
+  staffAccount?: boolean;
+  /** Negocio de esa cuenta interna (`app_metadata.org_id`). */
+  staffOrgId?: string | null;
+}
+
+export interface RouteDecision {
+  redirect: string;
+  /** Además de redirigir hay que cerrar la sesión y borrar sus cookies. */
+  signOut?: boolean;
 }
 
 const samePath = (pathname: string, path: string) =>
@@ -27,14 +40,24 @@ function isPublic(pathname: string): boolean {
   return pathname === "/" || samePath(pathname, LOGIN_PATH) || samePath(pathname, REGISTER_PATH);
 }
 
-/** Devuelve la ruta a la que hay que redirigir, o `null` para dejar pasar. */
-export function decideRoute(ctx: RouteContext): string | null {
-  const { pathname, hasUser, deviceLinked } = ctx;
+/** Devuelve a dónde redirigir (y si hay que cerrar la sesión), o `null` para dejar pasar. */
+export function decideRoute(ctx: RouteContext): RouteDecision | null {
+  const { pathname, hasUser, deviceOrgId } = ctx;
+  const deviceLinked = deviceOrgId !== null;
+
+  // Una cuenta de empleado solo vale en una caja vinculada a SU negocio. Sin cookie
+  // de vinculación válida (falta, venció, firma mala) o con la de otro negocio, la
+  // sesión se cierra: un token de empleado sacado de la caja no sirve en otro lado.
+  if (hasUser && ctx.staffAccount) {
+    const ownDevice =
+      deviceLinked && typeof ctx.staffOrgId === "string" && ctx.staffOrgId === deviceOrgId;
+    if (!ownDevice) return { redirect: LOGIN_PATH, signOut: true };
+  }
 
   if (samePath(pathname, PIN_PATH)) {
     // La pantalla de PIN solo existe en una computadora vinculada y sin sesión.
-    if (hasUser) return REGISTER_SCREEN_PATH;
-    return deviceLinked ? null : LOGIN_PATH;
+    if (hasUser) return { redirect: REGISTER_SCREEN_PATH };
+    return deviceLinked ? null : { redirect: LOGIN_PATH };
   }
 
   if (hasUser) return null;
@@ -42,7 +65,9 @@ export function decideRoute(ctx: RouteContext): string | null {
   // Sin sesión. Computadora de caja vinculada y bloqueada: a la pantalla de PIN,
   // salvo el login y el registro (el dueño o gerente debe poder entrar con correo).
   if (deviceLinked) {
-    return samePath(pathname, LOGIN_PATH) || samePath(pathname, REGISTER_PATH) ? null : PIN_PATH;
+    return samePath(pathname, LOGIN_PATH) || samePath(pathname, REGISTER_PATH)
+      ? null
+      : { redirect: PIN_PATH };
   }
-  return isPublic(pathname) ? null : LOGIN_PATH;
+  return isPublic(pathname) ? null : { redirect: LOGIN_PATH };
 }

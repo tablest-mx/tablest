@@ -44,9 +44,11 @@ async function member(org: OrgWithOwner, label: string, role: string, active = t
 
 /** Sesión real de un empleado con cuenta interna (PIN), del puesto indicado. */
 async function pinSession(org: OrgWithOwner, role: "manager" | "cashier", pin: string): Promise<SupabaseClient> {
+  // Con PIN solo entran cajeros y meseros; el "gerente con PIN" es una cuenta interna
+  // ascendida después con un UPDATE directo, con su sesión todavía abierta.
   const created = await createStaff(org.client, admin, {
     orgId: org.orgId,
-    role,
+    role: "cashier",
     displayName: `PIN ${role}`,
     pin,
   });
@@ -54,6 +56,12 @@ async function pinSession(org: OrgWithOwner, role: "manager" | "cashier", pin: s
   const session = anonClient();
   const res = await unlockStaff(admin, session, { orgId: org.orgId }, created.membershipId, pin);
   if (!res.ok) throw new Error(res.reason);
+  if (role !== "cashier") {
+    await db.query("update public.memberships set role = $1 where id = $2", [
+      role,
+      created.membershipId,
+    ]);
+  }
   return session;
 }
 
