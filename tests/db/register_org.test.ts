@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
+import { randomUUID } from "node:crypto";
 import { loadLocalEnv } from "./helpers/local-env";
 import { adminClient, anonClient, cleanup, createUser } from "./helpers";
 
@@ -37,8 +38,26 @@ async function register(
   return res;
 }
 
-async function countOrgs(): Promise<number> {
-  const { count } = await adminClient().from("orgs").select("id", { count: "exact", head: true });
+/**
+ * Conteos acotados a lo que crea ESTA prueba. Un conteo global de `orgs` era
+ * inestable: otros archivos de prueba crean y borran negocios en paralelo.
+ */
+async function countOrgsNamed(name: string): Promise<number> {
+  const { count, error } = await adminClient()
+    .from("orgs")
+    .select("id", { count: "exact", head: true })
+    .eq("name", name);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
+/** Membresías (de cualquier rol y estado) del usuario: una por negocio que registró. */
+async function countOrgsOf(userId: string): Promise<number> {
+  const { count, error } = await adminClient()
+    .from("memberships")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", userId);
+  if (error) throw new Error(error.message);
   return count ?? 0;
 }
 
@@ -94,36 +113,36 @@ describe("register_org", () => {
   });
 
   it("sin sesión (anon) falla y no crea nada", async () => {
-    const before = await countOrgs();
+    const name = `Intruso ${randomUUID()}`;
     const res = await anonClient().rpc("register_org", {
-      p_org_name: "Intruso",
+      p_org_name: name,
       p_branch_name: "X",
       p_display_name: "X",
     });
     expect(res.error).not.toBeNull();
-    expect(await countOrgs()).toBe(before);
+    expect(await countOrgsNamed(name)).toBe(0);
   });
 
   it("con un rol authenticated pero auth.uid() nulo rechaza el registro", async () => {
     const db = new Client({ connectionString: env.dbUrl });
     await db.connect();
-    const before = await countOrgs();
+    const name = `Sin uid ${randomUUID()}`;
     try {
       await db.query("begin");
       await db.query("set local role authenticated");
       await db.query("select set_config('request.jwt.claims', '{}', true)");
-      await expect(db.query("select public.register_org('Sin uid', 'M', 'X')")).rejects.toThrow();
+      await expect(db.query("select public.register_org($1, 'M', 'X')", [name])).rejects.toThrow();
     } finally {
       await db.query("rollback");
       await db.end();
     }
-    expect(await countOrgs()).toBe(before);
+    expect(await countOrgsNamed(name)).toBe(0);
   });
 
   it("rechaza nombres vacíos o demasiado largos, y no deja nada a medias", async () => {
     const u = await newUser("val");
-    const before = await countOrgs();
-    const long = "x".repeat(201);
+    // Nombre largo único de esta corrida, para poder buscar el negocio por nombre.
+    const long = `${randomUUID()}-`.padEnd(201, "x");
     const cases: [string, string, string][] = [
       ["   ", "Matriz", "Ana"],
       ["Negocio", "", "Ana"],
@@ -136,7 +155,11 @@ describe("register_org", () => {
       const res = await register(u, o, b, d);
       expect(res.error, JSON.stringify([o.length, b.length, d.length])).not.toBeNull();
     }
-    expect(await countOrgs()).toBe(before);
+    // Ningún negocio quedó a nombre del usuario (el alta es atómica: sin membresía
+    // de dueño no hay negocio) ni existe uno con el nombre largo de esta corrida.
+    expect(await countOrgsOf(u.userId)).toBe(0);
+    expect(await countOrgsNamed(long)).toBe(0);
+    expect(await countOrgsNamed(long.trim())).toBe(0);
     const ms = await adminClient().from("memberships").select("id").eq("user_id", u.userId);
     expect(ms.data).toEqual([]);
   });
@@ -178,11 +201,13 @@ describe("register_org: tope y códigos exactos", () => {
       const r = await register(u, `Negocio ${i}`);
       expect(r.error, String(i)).toBeNull();
     }
-    const before = await countOrgs();
-    const eleventh = await register(u, "Negocio 11");
+    const name = `Negocio 11 ${randomUUID()}`;
+    expect(await countOrgsOf(u.userId)).toBe(10);
+    const eleventh = await register(u, name);
     expect(eleventh.error?.code).toBe("P0001");
     expect(eleventh.error?.message).toBe("org_limit_reached");
-    expect(await countOrgs()).toBe(before);
+    expect(await countOrgsOf(u.userId)).toBe(10);
+    expect(await countOrgsNamed(name)).toBe(0);
     // Otro usuario no se ve afectado.
     const other = await newUser("cap2");
     expect((await register(other)).error).toBeNull();

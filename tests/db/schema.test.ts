@@ -354,15 +354,27 @@ describe("políticas (humo, transacción revertida)", () => {
 
   it("el gerente administra empleados pero no puede volverse dueño ni tocar al dueño", async () => {
     const m = ids.managerA;
-    const inserted = await as(m, async () =>
-      (
-        await db.query(
-          "insert into public.memberships (org_id, user_id, role, display_name) values ($1, $2, 'waiter', 'Mesero')",
-          [ids.orgA, ids.newUser],
-        )
+    // Desde 0005 el alta de personal pasa por el servidor: el cliente ya no inserta
+    // membresías, ni siquiera quien tiene staff.manage (tests/db/pin_access.test.ts
+    // cubre el alta por el servidor). Lo que sí conserva es editar y dar de baja.
+    expect(
+      await denied(m, "insert into public.memberships (org_id, user_id, role, display_name) values ($1, $2, 'waiter', 'Mesero')", [
+        ids.orgA,
+        ids.newUser,
+      ]),
+    ).toBe(true);
+    const managed = await as(m, async () => ({
+      renamed: (
+        await db.query("update public.memberships set display_name = 'Cajero renombrado' where user_id = $1", [
+          ids.cashierA,
+        ])
       ).rowCount,
-    );
-    expect(inserted).toBe(1);
+      deactivated: (
+        await db.query("update public.memberships set active = false where user_id = $1", [ids.cashierA])
+      ).rowCount,
+      removed: (await db.query("delete from public.memberships where user_id = $1", [ids.cashierA])).rowCount,
+    }));
+    expect(managed).toEqual({ renamed: 1, deactivated: 1, removed: 1 });
     expect(await denied(m, "update public.memberships set role = 'owner' where user_id = $1", [m])).toBe(true);
     expect(await denied(m, "update public.memberships set active = false where user_id = $1", [ids.ownerA])).toBe(true);
     expect(await denied(m, "delete from public.memberships where user_id = $1", [ids.ownerA])).toBe(true);

@@ -1,0 +1,64 @@
+import "server-only";
+import bcrypt from "bcryptjs";
+import { createHmac, timingSafeEqual } from "node:crypto";
+
+/**
+ * Hash del PIN de empleado.
+ *
+ *   hashPin(orgId, pin) = bcrypt( HMAC-SHA256(PIN_PEPPER, orgId + ":" + pin), sal fija del negocio )
+ *
+ * - Es DETERMINISTA por negocio a propósito: la base exige `unique (org_id, pin_hash)`
+ *   para que dos empleados del mismo negocio no compartan PIN. La sal sale del
+ *   `orgId` (y del secreto), así que el mismo PIN en dos negocios da hashes distintos.
+ * - Un PIN tiene como mucho un millón de valores: bcrypt solo no lo protege de quien
+ *   robe la base. La protección real es PIN_PEPPER, un secreto que vive únicamente en
+ *   el servidor: sin él los hashes no se pueden probar fuera de línea.
+ * - Cambiar PIN_PEPPER o el costo invalida todos los PIN guardados (hay que
+ *   restablecerlos) porque el hash deja de coincidir.
+ */
+
+const BCRYPT_COST = 10;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** PIN de 4 a 6 dígitos ASCII, sin nada más. */
+export function isValidPin(pin: string): boolean {
+  return typeof pin === "string" && /^[0-9]{4,6}$/.test(pin) && pin.length <= 6;
+}
+
+/** Secreto del servidor. Falla cerrado: sin secreto (o corto) no se hashea nada. */
+function pepper(): string {
+  const value = process.env.PIN_PEPPER;
+  if (!value || value.length < 32) {
+    throw new Error("Falta PIN_PEPPER o es demasiado corto (mínimo 32 caracteres)");
+  }
+  return value;
+}
+
+function hmac(secret: string, message: string): Buffer {
+  return createHmac("sha256", secret).update(message, "utf8").digest();
+}
+
+/** Sal de bcrypt fija para el negocio: 16 bytes derivados del secreto y del `orgId`. */
+function orgSalt(secret: string, orgId: string): string {
+  const bytes = hmac(secret, `pin-salt:${orgId}`).subarray(0, 16);
+  return `$2b$${BCRYPT_COST}$${bcrypt.encodeBase64(bytes, 16)}`;
+}
+
+export async function hashPin(orgId: string, pin: string): Promise<string> {
+  const secret = pepper();
+  const org = typeof orgId === "string" ? orgId.toLowerCase() : "";
+  if (!UUID.test(org)) throw new Error("hashPin: negocio inválido");
+  if (!isValidPin(pin)) throw new Error("hashPin: el PIN debe tener de 4 a 6 dígitos");
+  // 44 caracteres en base64: por debajo del límite de 72 bytes de bcrypt y sin nulos.
+  const peppered = hmac(secret, `${org}:${pin}`).toString("base64");
+  return bcrypt.hash(peppered, orgSalt(secret, org));
+}
+
+/** Compara en tiempo constante el hash del PIN tecleado con el guardado. */
+export async function verifyPin(orgId: string, pin: string, hash: string): Promise<boolean> {
+  pepper();
+  if (!isValidPin(pin) || typeof hash !== "string") return false;
+  const computed = Buffer.from(await hashPin(orgId, pin), "utf8");
+  const stored = Buffer.from(hash, "utf8");
+  return computed.length === stored.length && timingSafeEqual(computed, stored);
+}

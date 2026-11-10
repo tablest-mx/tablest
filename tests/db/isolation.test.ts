@@ -609,16 +609,32 @@ describe("control positivo: el dueño sí opera su propio negocio", () => {
   });
 
   it("administra empleados de su negocio", async () => {
-    const created = await api(
-      a.client
-        .from("memberships")
-        .insert({ org_id: a.orgId, user_id: spare.userId, role: "waiter", display_name: "Mesero" })
-        .select("id"),
+    // Desde 0005 el alta de personal pasa por el servidor (el cliente no inserta
+    // membresías; ver tests/db/last_owner.test.ts y pin_access.test.ts). Aquí la
+    // membresía la crea el servidor y el dueño, por la API, la edita y la da de baja.
+    const { rows } = await db.query<{ id: string }>(
+      `insert into public.memberships (org_id, user_id, role, display_name)
+       values ($1, $2, 'waiter', 'Mesero') returning id`,
+      [a.orgId, spare.userId],
     );
-    expect(created.error, created.error?.message).toBeNull();
-    const id = created.data![0].id;
-    const removed = await api(a.client.from("memberships").delete().eq("id", id).select("id"));
-    expect(removed.data).toEqual([{ id }]);
+    const id = rows[0].id;
+    try {
+      const renamed = await api(
+        a.client
+          .from("memberships")
+          .update({ display_name: "Mesero de control", role: "cashier", active: false })
+          .eq("id", id)
+          .select("id,display_name,role,active"),
+      );
+      expect(renamed.error, renamed.error?.message).toBeNull();
+      expect(renamed.data).toEqual([
+        { id, display_name: "Mesero de control", role: "cashier", active: false },
+      ]);
+      const removed = await api(a.client.from("memberships").delete().eq("id", id).select("id"));
+      expect(removed.data).toEqual([{ id }]);
+    } finally {
+      await db.query("delete from public.memberships where id = $1", [id]);
+    }
   });
 });
 

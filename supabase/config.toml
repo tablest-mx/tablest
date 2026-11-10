@@ -213,7 +213,11 @@ token_refresh = 150
 # alojado de Supabase.
 sign_in_sign_ups = 10000
 # Number of OTP / Magic link verifications that can be made in a 5 minute interval per IP address.
-token_verifications = 30
+# SOLO DESARROLLO LOCAL: cada entrada con PIN abre la sesión del empleado verificando
+# en el servidor un enlace de un solo uso (Tarea 5), y las pruebas lo hacen varias
+# veces por corrida. En producción este límite se fija en el proyecto alojado y debe
+# dimensionarse para los cambios de turno (todas las entradas salen de la IP del servidor).
+token_verifications = 10000
 # Number of Web3 logins that can be made in a 5 minute interval per IP address.
 web3 = 30
 
