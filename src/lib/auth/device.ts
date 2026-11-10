@@ -23,6 +23,8 @@ export interface DeviceLink {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const VERSION = 1;
+/** Vigencia de una vinculación: pasado un año hay que volver a vincular la computadora. */
+export const DEVICE_LINK_MAX_AGE_S = 60 * 60 * 24 * 365;
 
 function secret(): string {
   const value = process.env.DEVICE_COOKIE_SECRET;
@@ -37,24 +39,29 @@ function sign(key: string, payload: string): Buffer {
 }
 
 /** Valor de la cookie para esta vinculación. Falla si falta el secreto. */
-export function signDevice(link: DeviceLink): string {
+export function signDevice(link: DeviceLink, now: number = Date.now()): string {
   const key = secret();
   const orgId = link.orgId.toLowerCase();
   const branchId = link.branchId.toLowerCase();
   if (!UUID.test(orgId) || !UUID.test(branchId)) throw new Error("signDevice: vinculación inválida");
   const payload = Buffer.from(
-    JSON.stringify({ v: VERSION, o: orgId, b: branchId, t: Date.now() }),
+    JSON.stringify({ v: VERSION, o: orgId, b: branchId, t: now }),
     "utf8",
   ).toString("base64url");
   return `${payload}.${sign(key, payload).toString("base64url")}`;
 }
 
 /**
- * Devuelve la vinculación si la firma es válida; si no (ausente, alterada, firmada
- * con otro secreto o sin secreto configurado), `null`: la computadora se trata como
- * no vinculada. Nunca lanza: se usa en cada petición.
+ * Devuelve la vinculación si la firma es válida y no ha vencido; si no (ausente,
+ * alterada, firmada con otro secreto, vencida o sin secreto configurado), `null`: la
+ * computadora se trata como no vinculada. Nunca lanza: se usa en cada petición.
+ * La vigencia se comprueba aquí con la fecha FIRMADA: no depende de que el navegador
+ * respete la caducidad de la cookie.
  */
-export function verifyDevice(value: string | undefined | null): DeviceLink | null {
+export function verifyDevice(
+  value: string | undefined | null,
+  now: number = Date.now(),
+): DeviceLink | null {
   if (!value || typeof value !== "string" || value.length > 1024) return null;
   const parts = value.split(".");
   if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
@@ -72,9 +79,14 @@ export function verifyDevice(value: string | undefined | null): DeviceLink | nul
       v?: unknown;
       o?: unknown;
       b?: unknown;
+      t?: unknown;
     };
     if (data.v !== VERSION || typeof data.o !== "string" || typeof data.b !== "string") return null;
     if (!UUID.test(data.o) || !UUID.test(data.b)) return null;
+    if (typeof data.t !== "number" || !Number.isFinite(data.t)) return null;
+    const ageMs = now - data.t;
+    // Ni vencida ni fechada en el futuro (más allá de un desfase de reloj razonable).
+    if (ageMs > DEVICE_LINK_MAX_AGE_S * 1000 || ageMs < -5 * 60 * 1000) return null;
     return { orgId: data.o, branchId: data.b };
   } catch {
     return null;
@@ -88,6 +100,6 @@ export function deviceCookieOptions() {
     sameSite: "lax" as const,
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: DEVICE_LINK_MAX_AGE_S,
   };
 }

@@ -3,7 +3,14 @@
     "login": "Log in",
     "logout": "Log out",
     "theme": "Theme",
-    "language": "Language"
+    "language": "Language",
+    "register": "Register my business",
+    "roles": {
+      "owner": "Owner",
+      "manager": "Manager",
+      "cashier": "Cashier",
+      "waiter": "Waiter"
+    }
   },
   "home": {
     "title": "Welcome to {appName}"
@@ -21,18 +28,129 @@
       "invalidFields": "Check the business name and your name: they cannot be empty or longer than 120 characters.",
       "weakPassword": "That password is too weak. Use at least 8 characters.",
       "invalidEmail": "Enter a valid email.",
-      "signInFailed": "That email already has an account and the password does not match.",
+      "signInFailed": "We could not create the account with those details. If you already have an account, log in.",
       "registerFailed": "Your account was created but we could not register the business. Submit the form again with the same details.",
-      "generic": "We could not create the account. Please try again.",
+      "generic": "We could not create the account with those details. If you already have an account, log in.",
       "orgLimit": "You already have the maximum of 10 businesses."
     },
     "confirmEmail": "Account created. Check your email to confirm it, then sign in.",
-    "orgOnlyHint": "Your account has no business yet. Create it to continue."
+    "orgOnlyHint": "Your account has no business yet. Create it to continue.",
+    "haveAccount": "Already have an account?"
+  },
+  "login": {
+    "title": "Log in to {appName}",
+    "hint": "For owners and managers. Employees sign in with their PIN on the register computer.",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Log in",
+    "submitting": "Logging in…",
+    "noAccount": "No account yet?",
+    "backToPin": "Back to the PIN screen",
+    "errors": {
+      "invalidCredentials": "Incorrect email or password.",
+      "tooMany": "Too many attempts. Wait a few minutes and try again."
+    }
   },
   "dashboard": {
     "title": "{appName} home",
     "business": "Business: {name}",
     "noBusiness": "You have no registered business yet.",
-    "registerLink": "Register my business"
+    "registerLink": "Register my business",
+    "staffLink": "Employees",
+    "registerScreenLink": "Cash register",
+    "linkDeviceLink": "Link this computer as a register"
+  },
+  "staff": {
+    "title": "Employees",
+    "business": "Business: {name}",
+    "switchBusiness": "Switch business",
+    "noAccess": "You do not have permission to manage employees in this business.",
+    "noBusiness": "You do not belong to any business.",
+    "back": "Back to home",
+    "empty": "There are no employees yet.",
+    "add": {
+      "title": "Add employee",
+      "hint": "The employee signs in on the register computer with their PIN. No email needed.",
+      "name": "Name",
+      "role": "Position",
+      "pin": "PIN (4 to 6 digits)",
+      "submit": "Add",
+      "submitting": "Adding…",
+      "done": "Employee added."
+    },
+    "list": {
+      "title": "Business staff",
+      "name": "Name",
+      "role": "Position",
+      "status": "Status",
+      "actions": "Actions",
+      "active": "Active",
+      "inactive": "Deactivated",
+      "activate": "Reactivate",
+      "deactivate": "Deactivate",
+      "newPin": "New PIN",
+      "resetPin": "Reset PIN",
+      "pinDone": "PIN reset.",
+      "statusDone": "Status updated.",
+      "working": "Saving…"
+    },
+    "errors": {
+      "unauthenticated": "Your session ended. Log in again.",
+      "forbidden": "You do not have permission to do that.",
+      "invalid": "Check the details: the name cannot be empty and the PIN must have 4 to 6 digits.",
+      "pin_taken": "Another employee of this business already uses that PIN. Choose a different one.",
+      "not_found": "That employee no longer exists in this business.",
+      "last_owner": "The business cannot be left without an active owner.",
+      "failed": "We could not save the change. Please try again."
+    }
+  },
+  "caja": {
+    "title": "Cash register",
+    "signedInAs": "Serving: {name}",
+    "branch": "Branch: {name}",
+    "switchUser": "Switch user",
+    "switching": "Closing…",
+    "idleNotice": "The register locks itself after {minutes, plural, one {# minute} other {# minutes}} of inactivity.",
+    "notLinked": "This computer is not linked as a register.",
+    "placeholder": "The sales screen will go here.",
+    "unlock": {
+      "title": "Who is serving?",
+      "pickName": "Choose your name",
+      "enterPin": "Enter your PIN, {name}",
+      "pin": "PIN",
+      "digits": "{count, plural, =0 {No digits} one {# digit} other {# digits}}",
+      "delete": "Delete",
+      "clear": "Clear",
+      "submit": "Enter",
+      "submitting": "Checking…",
+      "back": "Choose another name",
+      "empty": "There are no employees with a PIN in this business. An owner or manager must add them.",
+      "emailLogin": "Log in with email (owner or manager)",
+      "invalidLink": "This computer's link is no longer valid. An owner or manager must link it again.",
+      "errors": {
+        "invalid": "Incorrect PIN.",
+        "locked": "Too many attempts. This employee is locked for 5 minutes.",
+        "inactive": "This employee is deactivated. Talk to your manager."
+      }
+    },
+    "link": {
+      "title": "Link this computer as a register",
+      "hint": "Choose the branch where this computer is. Linking it closes your session here and leaves the register ready for employees to sign in with their PIN.",
+      "branch": "Branch",
+      "branchOption": "{org} — {branch}",
+      "submit": "Link and close my session",
+      "submitting": "Linking…",
+      "current": "This computer is already linked to: {org} — {branch}.",
+      "currentOther": "This computer is already linked to a business you do not manage.",
+      "unlink": "Unlink this computer",
+      "unlinking": "Unlinking…",
+      "noBranches": "You do not manage any branch. Only an owner or manager with an email account can link the register.",
+      "staffAccount": "Only an owner or manager with an email session can link the register.",
+      "errors": {
+        "unauthenticated": "Your session ended. Log in again.",
+        "forbidden": "You cannot link this computer to that branch.",
+        "invalid": "Choose a branch."
+      }
+    }
   }
 }

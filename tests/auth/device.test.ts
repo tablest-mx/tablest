@@ -39,6 +39,14 @@ describe("cookie de vinculación de la computadora de caja", () => {
     expect(verifyDevice(value)).toBeNull();
   });
 
+  it("vence al año, según la fecha firmada, y no acepta fechas futuras", () => {
+    const day = 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    expect(verifyDevice(signDevice(LINK, now - 364 * day), now)).toEqual(LINK);
+    expect(verifyDevice(signDevice(LINK, now - 366 * day), now)).toBeNull();
+    expect(verifyDevice(signDevice(LINK, now + day), now)).toBeNull();
+  });
+
   it("rechaza un contenido firmado que no trae identificadores válidos", () => {
     expect(() => signDevice({ orgId: "x", branchId: LINK.branchId })).toThrow();
   });

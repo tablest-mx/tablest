@@ -659,6 +659,27 @@ describe("la cuenta interna no tiene ni puede obtener credenciales propias", () 
     }
   });
 
+  it("una cuenta interna no puede registrar un negocio propio, ni activa ni desactivada", async () => {
+    const pin = freshPin();
+    const id = await employee(a, pin);
+    const session = await employeeSession(a, id, pin);
+    const userId = (await pinState(id)).user_id;
+    const register = () =>
+      session.rpc("register_org", {
+        p_org_name: `Negocio del empleado ${randomUUID()}`,
+        p_branch_name: "Matriz",
+        p_display_name: "Yo",
+      });
+    expect((await register()).error?.code).toBe("42501");
+    await setStaffActive(a.client, admin, { orgId: a.orgId, membershipId: id, active: false });
+    expect((await register()).error?.code).toBe("42501");
+    const { rows } = await db.query<{ org_id: string }>(
+      "select org_id from public.memberships where user_id = $1",
+      [userId],
+    );
+    expect(rows).toEqual([{ org_id: a.orgId }]);
+  });
+
   it("una cuenta con correo real no puede mudarse al dominio interno", async () => {
     const moved = await admin.auth.admin.updateUserById(a.userId, {
       email: `${randomUUID()}@staff.invalid`,

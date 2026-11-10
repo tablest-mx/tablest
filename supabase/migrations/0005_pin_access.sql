@@ -361,3 +361,65 @@ grant execute on function public.pin_attempt(uuid, uuid, text)                to
 grant execute on function public.set_member_pin(uuid, uuid, text, uuid, text) to service_role;
 grant execute on function public.list_pin_staff(uuid)                         to service_role;
 grant execute on function public.log_email_login(text, boolean)               to service_role;
+
+-- ---------------------------------------------------------------------------
+-- 6. register_org: las cuentas internas de empleado no registran negocios
+-- ---------------------------------------------------------------------------
+-- Misma función de 0004 más una comprobación al inicio.
+
+create or replace function public.register_org(
+  p_org_name     text,
+  p_branch_name  text,
+  p_display_name text
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid    uuid := (select auth.uid());
+  v_org    text := btrim(p_org_name);
+  v_branch text := btrim(p_branch_name);
+  v_name   text := btrim(p_display_name);
+  v_org_id uuid;
+  v_owned  integer;
+begin
+  if v_uid is null then
+    raise exception 'register_org: sesión requerida' using errcode = '42501';
+  end if;
+  -- Una cuenta interna de empleado no registra negocios: quedaría como dueña una
+  -- cuenta sin correo ni contraseña, que solo entra con PIN en la caja de otro negocio.
+  if exists (select 1 from auth.users u where u.id = v_uid and public.is_staff_email(u.email)) then
+    raise exception 'register_org: las cuentas de empleado no registran negocios' using errcode = '42501';
+  end if;
+  if v_org is null or length(v_org) = 0 or length(v_org) > 120 then
+    raise exception 'register_org: nombre de negocio inválido' using errcode = '22023';
+  end if;
+  if v_branch is null or length(v_branch) = 0 or length(v_branch) > 120 then
+    raise exception 'register_org: nombre de sucursal inválido' using errcode = '22023';
+  end if;
+  if v_name is null or length(v_name) = 0 or length(v_name) > 120 then
+    raise exception 'register_org: nombre de usuario inválido' using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_uid::text, 0));
+
+  select count(*) into v_owned
+    from public.memberships m
+   where m.user_id = v_uid and m.role = 'owner' and m.active;
+  if v_owned >= 10 then
+    raise exception 'org_limit_reached' using errcode = 'P0001';
+  end if;
+
+  insert into public.orgs (name) values (v_org) returning id into v_org_id;
+  insert into public.branches (org_id, name) values (v_org_id, v_branch);
+  insert into public.memberships (org_id, user_id, role, display_name)
+  values (v_org_id, v_uid, 'owner', v_name);
+
+  return v_org_id;
+end;
+$$;
+
+revoke all on function public.register_org(text, text, text) from public, anon;
+grant execute on function public.register_org(text, text, text) to authenticated;

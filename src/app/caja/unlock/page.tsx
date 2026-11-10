@@ -1,0 +1,53 @@
+import { getTranslations } from "next-intl/server";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import LocaleToggle from "@/components/LocaleToggle";
+import ThemeToggle from "@/components/ThemeToggle";
+import { listPinStaff } from "@/lib/auth/pin-access";
+import { readDevice } from "@/lib/auth/session";
+import { createAdminClient } from "@/lib/supabase/server";
+import PinPad from "./PinPad";
+
+/**
+ * Pantalla de PIN de la computadora de caja. Aquí no hay sesión de nadie, así que
+ * los nombres se leen con la clave de servicio, y por eso se limita a lo mínimo:
+ * solo empleados activos con PIN del negocio de la cookie de vinculación (firmada y
+ * verificada), y solo su id y su nombre.
+ */
+export default async function UnlockPage() {
+  const t = await getTranslations("caja.unlock");
+  const device = await readDevice();
+  if (!device) redirect("/login");
+
+  const admin = createAdminClient();
+  // La vinculación debe seguir apuntando a una sucursal real de ese negocio.
+  const { data: branch } = await admin
+    .from("branches")
+    .select("name")
+    .eq("id", device.branchId)
+    .eq("org_id", device.orgId)
+    .maybeSingle<{ name: string }>();
+  const staff = branch ? await listPinStaff(admin, device.orgId) : [];
+
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
+      <h1 className="text-3xl font-semibold">{t("title")}</h1>
+      {!branch ? (
+        <p role="alert" className="max-w-sm text-center">
+          {t("invalidLink")}
+        </p>
+      ) : staff.length === 0 ? (
+        <p className="max-w-sm text-center">{t("empty")}</p>
+      ) : (
+        <PinPad staff={staff} />
+      )}
+      <Link href="/login" className="text-sm underline">
+        {t("emailLogin")}
+      </Link>
+      <div className="flex items-center gap-3">
+        <ThemeToggle />
+        <LocaleToggle />
+      </div>
+    </main>
+  );
+}

@@ -3,7 +3,14 @@
     "login": "Iniciar sesión",
     "logout": "Cerrar sesión",
     "theme": "Tema",
-    "language": "Idioma"
+    "language": "Idioma",
+    "register": "Registrar mi negocio",
+    "roles": {
+      "owner": "Dueño",
+      "manager": "Gerente",
+      "cashier": "Cajero",
+      "waiter": "Mesero"
+    }
   },
   "home": {
     "title": "Bienvenido a {appName}"
@@ -21,18 +28,129 @@
       "invalidFields": "Revisa el nombre del negocio y tu nombre: no pueden estar vacíos ni pasar de 120 caracteres.",
       "weakPassword": "La contraseña es muy débil. Usa al menos 8 caracteres.",
       "invalidEmail": "Escribe un correo válido.",
-      "signInFailed": "Ese correo ya tiene cuenta y la contraseña no coincide.",
+      "signInFailed": "No pudimos crear la cuenta con esos datos. Si ya tienes una cuenta, inicia sesión.",
       "registerFailed": "Tu cuenta se creó pero no pudimos registrar el negocio. Vuelve a enviar el formulario con los mismos datos.",
-      "generic": "No pudimos crear la cuenta. Inténtalo de nuevo.",
+      "generic": "No pudimos crear la cuenta con esos datos. Si ya tienes una cuenta, inicia sesión.",
       "orgLimit": "Ya tienes el máximo de 10 negocios."
     },
     "confirmEmail": "Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.",
-    "orgOnlyHint": "Tu cuenta no tiene negocio todavía. Crea el negocio para continuar."
+    "orgOnlyHint": "Tu cuenta no tiene negocio todavía. Crea el negocio para continuar.",
+    "haveAccount": "¿Ya tienes cuenta?"
+  },
+  "login": {
+    "title": "Entrar a {appName}",
+    "hint": "Para dueños y gerentes. Los empleados entran con su PIN en la computadora de caja.",
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "submit": "Entrar",
+    "submitting": "Entrando…",
+    "noAccount": "¿Aún no tienes cuenta?",
+    "backToPin": "Volver a la pantalla de PIN",
+    "errors": {
+      "invalidCredentials": "Correo o contraseña incorrectos.",
+      "tooMany": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo."
+    }
   },
   "dashboard": {
     "title": "Inicio de {appName}",
     "business": "Negocio: {name}",
     "noBusiness": "Aún no tienes un negocio registrado.",
-    "registerLink": "Registrar mi negocio"
+    "registerLink": "Registrar mi negocio",
+    "staffLink": "Empleados",
+    "registerScreenLink": "Caja",
+    "linkDeviceLink": "Vincular esta computadora como caja"
+  },
+  "staff": {
+    "title": "Empleados",
+    "business": "Negocio: {name}",
+    "switchBusiness": "Cambiar de negocio",
+    "noAccess": "No tienes permiso para administrar empleados en este negocio.",
+    "noBusiness": "No perteneces a ningún negocio.",
+    "back": "Volver al inicio",
+    "empty": "Todavía no hay empleados.",
+    "add": {
+      "title": "Agregar empleado",
+      "hint": "El empleado entra en la computadora de caja con su PIN. No necesita correo.",
+      "name": "Nombre",
+      "role": "Puesto",
+      "pin": "PIN (4 a 6 dígitos)",
+      "submit": "Agregar",
+      "submitting": "Agregando…",
+      "done": "Empleado agregado."
+    },
+    "list": {
+      "title": "Personal del negocio",
+      "name": "Nombre",
+      "role": "Puesto",
+      "status": "Estado",
+      "actions": "Acciones",
+      "active": "Activo",
+      "inactive": "Desactivado",
+      "activate": "Reactivar",
+      "deactivate": "Desactivar",
+      "newPin": "PIN nuevo",
+      "resetPin": "Restablecer PIN",
+      "pinDone": "PIN restablecido.",
+      "statusDone": "Estado actualizado.",
+      "working": "Guardando…"
+    },
+    "errors": {
+      "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
+      "forbidden": "No tienes permiso para hacer eso.",
+      "invalid": "Revisa los datos: el nombre no puede estar vacío y el PIN debe tener de 4 a 6 dígitos.",
+      "pin_taken": "Ese PIN ya lo usa otro empleado de este negocio. Elige otro.",
+      "not_found": "Ese empleado ya no existe en este negocio.",
+      "last_owner": "El negocio no puede quedarse sin un dueño activo.",
+      "failed": "No pudimos guardar el cambio. Inténtalo de nuevo."
+    }
+  },
+  "caja": {
+    "title": "Caja",
+    "signedInAs": "Atiende: {name}",
+    "branch": "Sucursal: {name}",
+    "switchUser": "Cambiar usuario",
+    "switching": "Cerrando…",
+    "idleNotice": "La caja se bloquea sola tras {minutes, plural, one {# minuto} other {# minutos}} sin actividad.",
+    "notLinked": "Esta computadora no está vinculada como caja.",
+    "placeholder": "Aquí irá la pantalla de ventas.",
+    "unlock": {
+      "title": "¿Quién atiende?",
+      "pickName": "Elige tu nombre",
+      "enterPin": "Teclea tu PIN, {name}",
+      "pin": "PIN",
+      "digits": "{count, plural, =0 {Sin dígitos} one {# dígito} other {# dígitos}}",
+      "delete": "Borrar",
+      "clear": "Limpiar",
+      "submit": "Entrar",
+      "submitting": "Verificando…",
+      "back": "Elegir otro nombre",
+      "empty": "No hay empleados con PIN en este negocio. Un dueño o gerente debe darlos de alta.",
+      "emailLogin": "Entrar con correo (dueño o gerente)",
+      "invalidLink": "La vinculación de esta computadora ya no es válida. Un dueño o gerente debe vincularla de nuevo.",
+      "errors": {
+        "invalid": "PIN incorrecto.",
+        "locked": "Demasiados intentos. Este empleado queda bloqueado 5 minutos.",
+        "inactive": "Este empleado está desactivado. Habla con tu gerente."
+      }
+    },
+    "link": {
+      "title": "Vincular esta computadora como caja",
+      "hint": "Elige la sucursal donde está esta computadora. Al vincularla se cierra tu sesión aquí y la caja queda lista para que los empleados entren con su PIN.",
+      "branch": "Sucursal",
+      "branchOption": "{org} — {branch}",
+      "submit": "Vincular y cerrar mi sesión",
+      "submitting": "Vinculando…",
+      "current": "Esta computadora ya está vinculada a: {org} — {branch}.",
+      "currentOther": "Esta computadora ya está vinculada a un negocio que no administras.",
+      "unlink": "Desvincular esta computadora",
+      "unlinking": "Desvinculando…",
+      "noBranches": "No administras ninguna sucursal. Solo un dueño o gerente con correo puede vincular la caja.",
+      "staffAccount": "Solo un dueño o gerente con sesión de correo puede vincular la caja.",
+      "errors": {
+        "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
+        "forbidden": "No puedes vincular esta computadora a esa sucursal.",
+        "invalid": "Elige una sucursal."
+      }
+    }
   }
 }
