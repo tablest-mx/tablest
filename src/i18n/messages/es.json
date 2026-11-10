@@ -7,5 +7,28 @@
   },
   "home": {
     "title": "Bienvenido a {appName}"
+  },
+  "register": {
+    "title": "Registra tu negocio en {appName}",
+    "orgName": "Nombre del negocio",
+    "displayName": "Tu nombre",
+    "email": "Correo electrónico",
+    "password": "Contraseña (mínimo 8 caracteres)",
+    "submit": "Crear cuenta",
+    "submitting": "Creando…",
+    "defaultBranch": "Matriz",
+    "errors": {
+      "invalidFields": "Revisa el nombre del negocio y tu nombre: no pueden estar vacíos ni pasar de 120 caracteres.",
+      "weakPassword": "La contraseña es muy débil. Usa al menos 8 caracteres.",
+      "invalidEmail": "Escribe un correo válido.",
+      "signInFailed": "Ese correo ya tiene cuenta y la contraseña no coincide.",
+      "registerFailed": "Tu cuenta se creó pero no pudimos registrar el negocio. Vuelve a enviar el formulario con los mismos datos.",
+      "generic": "No pudimos crear la cuenta. Inténtalo de nuevo."
+    }
+  },
+  "dashboard": {
+    "title": "Inicio de {appName}",
+    "business": "Negocio: {name}",
+    "noBusiness": "Aún no tienes un negocio registrado."
   }
 }

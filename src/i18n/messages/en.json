@@ -7,5 +7,28 @@
   },
   "home": {
     "title": "Welcome to {appName}"
+  },
+  "register": {
+    "title": "Register your business on {appName}",
+    "orgName": "Business name",
+    "displayName": "Your name",
+    "email": "Email",
+    "password": "Password (at least 8 characters)",
+    "submit": "Create account",
+    "submitting": "Creating…",
+    "defaultBranch": "Main",
+    "errors": {
+      "invalidFields": "Check the business name and your name: they cannot be empty or longer than 120 characters.",
+      "weakPassword": "That password is too weak. Use at least 8 characters.",
+      "invalidEmail": "Enter a valid email.",
+      "signInFailed": "That email already has an account and the password does not match.",
+      "registerFailed": "Your account was created but we could not register the business. Submit the form again with the same details.",
+      "generic": "We could not create the account. Please try again."
+    }
+  },
+  "dashboard": {
+    "title": "{appName} home",
+    "business": "Business: {name}",
+    "noBusiness": "You have no registered business yet."
   }
 }

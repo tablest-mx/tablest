@@ -15,7 +15,7 @@ const env = loadLocalEnv();
  * `is_org_owner` está porque las políticas de `memberships` la invocan con el rol
  * del usuario de la sesión; sin `execute` esas políticas fallarían.
  */
-const AUTHENTICATED_FUNCTIONS = ["auth_org_ids", "has_permission", "is_org_owner"];
+const AUTHENTICATED_FUNCTIONS = ["auth_org_ids", "has_permission", "is_org_owner", "register_org"];
 
 const CLIENT_ROLES = ["anon", "authenticated"];
 
