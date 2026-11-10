@@ -1,8 +1,10 @@
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { isStaffAccount, staffOrgId } from "@/lib/auth/accounts";
 import { DEVICE_COOKIE, verifyDevice } from "@/lib/auth/device";
 import { decideRoute } from "@/lib/auth/routing";
+import { closeAuthSession } from "@/lib/auth/signout";
 import { authCookieOptions } from "@/lib/supabase/cookie-options";
 import { publicEnv } from "@/lib/supabase/env";
 
@@ -51,12 +53,22 @@ export async function proxy(request: NextRequest) {
   if (!decision) return response;
 
   if (decision.signOut) {
-    try {
-      const { error } = await supabase.auth.signOut({ scope: "global" });
-      if (error) console.error("proxy: signOut falló", { code: error.code });
-    } catch {
-      console.error("proxy: signOut falló");
-    }
+    // Si Auth no la cierra, el servidor revoca las sesiones de esa cuenta interna.
+    const userId = data.user?.id;
+    await closeAuthSession(
+      supabase,
+      "global",
+      userId
+        ? {
+            userId,
+            admin: () => {
+              const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+              if (!key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY");
+              return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+            },
+          }
+        : undefined,
+    );
   }
 
   const redirect = NextResponse.redirect(new URL(decision.redirect, request.url));

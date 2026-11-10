@@ -41,7 +41,8 @@ export async function lockAction(): Promise<void> {
     const { data } = await supabase.auth.getUser();
     if (data.user) {
       if (device) await logLock(device.orgId, data.user.id);
-      await endSession(supabase, isStaffAccount(data.user) ? "global" : "local");
+      const staff = isStaffAccount(data.user);
+      await endSession(supabase, staff ? "global" : "local", staff ? data.user.id : undefined);
     }
   } catch (e) {
     console.error("lockAction: fallo al cerrar la sesión", e instanceof Error ? e.message : "error");

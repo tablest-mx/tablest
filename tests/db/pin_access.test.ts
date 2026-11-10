@@ -14,6 +14,7 @@ import {
 } from "./helpers";
 import { hashPin } from "@/lib/auth/pin";
 import { attemptPin, listPinStaff, unlockStaff } from "@/lib/auth/pin-access";
+import { closeAuthSession } from "@/lib/auth/signout";
 import { createStaff, resetStaffPin, setStaffActive } from "@/lib/auth/staff";
 
 /**
@@ -632,6 +633,110 @@ describe("sesiones de empleado: una sola y revocable", () => {
     ).toEqual({ ok: true });
     expect(await openSessions(id)).toBe(0);
     expect(await refreshWorks(session)).toBe(false);
+  });
+
+  it("cambiar el puesto a gerente o dueño mata la sesión abierta con PIN, también con un UPDATE directo por la API", async () => {
+    for (const role of ["manager", "owner"]) {
+      const pin = freshPin();
+      const id = await employee(a, pin);
+      const session = await employeeSession(a, id, pin);
+      expect(await openSessions(id)).toBe(1);
+      const direct = await a.client.from("memberships").update({ role }).eq("id", id);
+      expect(direct.error, role).toBeNull();
+      expect(await openSessions(id), role).toBe(0);
+      expect(await refreshWorks(session), role).toBe(false);
+    }
+  });
+
+  it("cambiar entre cajero y mesero, o renombrar, no cierra la sesión", async () => {
+    const pin = freshPin();
+    const id = await employee(a, pin);
+    const session = await employeeSession(a, id, pin);
+    const moved = await a.client.from("memberships").update({ role: "waiter" }).eq("id", id);
+    expect(moved.error).toBeNull();
+    const renamed = await a.client.from("memberships").update({ display_name: "Otro nombre" }).eq("id", id);
+    expect(renamed.error).toBeNull();
+    expect(await openSessions(id)).toBe(1);
+    expect(await refreshWorks(session)).toBe(true);
+  });
+
+  it("cambiar el puesto de una cuenta con correo no le cierra sus sesiones", async () => {
+    const user = await createUser("ascenso");
+    extraUserIds.push(user.userId);
+    const { rows } = await db.query<{ id: string }>(
+      "insert into public.memberships (org_id, user_id, role, display_name) values ($1, $2, 'cashier', 'Con correo') returning id",
+      [a.orgId, user.userId],
+    );
+    const before = await openSessions(rows[0].id);
+    expect(before).toBeGreaterThan(0);
+    const direct = await a.client.from("memberships").update({ role: "manager" }).eq("id", rows[0].id);
+    expect(direct.error).toBeNull();
+    expect(await openSessions(rows[0].id)).toBe(before);
+  });
+
+  it("varias entradas correctas A LA VEZ dejan una sola sesión viva", async () => {
+    const pin = freshPin();
+    const id = await employee(a, pin);
+    for (let round = 0; round < 4; round++) {
+      const sessions = [anonClient(), anonClient(), anonClient()];
+      const results = await Promise.all(sessions.map((s) => unlock(a, id, pin, s)));
+      expect(await openSessions(id), `ronda ${round}`).toBe(1);
+      // Al menos una entrada se dio por buena, y quien recibió un rechazo no tiene sesión.
+      expect(results.some((r) => r.ok)).toBe(true);
+      for (const [i, r] of results.entries()) {
+        if (!r.ok) expect((await sessions[i].auth.getSession()).data.session).toBeNull();
+      }
+      let alive = 0;
+      for (const s of sessions) if (await refreshWorks(s)) alive++;
+      expect(alive, `ronda ${round}`).toBe(1);
+      expect(await openSessions(id), `ronda ${round}`).toBe(1);
+    }
+  }, 60_000);
+
+  it("si Auth no cierra la sesión global de un empleado, el servidor la revoca igual", async () => {
+    const broken = (how: "error" | "throw") =>
+      ({
+        auth: {
+          signOut: async () => {
+            if (how === "throw") throw new Error("Auth caído");
+            return { error: { code: "unexpected_failure", status: 500, message: "Auth caído" } };
+          },
+        },
+      }) as unknown as SupabaseClient;
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const how of ["error", "throw"] as const) {
+      const pin = freshPin();
+      const id = await employee(a, pin);
+      const session = await employeeSession(a, id, pin);
+      const userId = (await pinState(id)).user_id;
+      await closeAuthSession(broken(how), "global", { admin, userId });
+      expect(await openSessions(id), how).toBe(0);
+      expect(await refreshWorks(session), how).toBe(false);
+    }
+
+    // Si Auth sí la cerró, no hace falta nada más; y la sesión queda cerrada.
+    const pin = freshPin();
+    const id = await employee(a, pin);
+    const session = await employeeSession(a, id, pin);
+    const userId = (await pinState(id)).user_id;
+    const rpc = vi.spyOn(admin, "rpc");
+    await closeAuthSession(session, "global", { admin, userId });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(await openSessions(id)).toBe(0);
+
+    // Una cuenta con correo (o un cierre local) nunca se revoca por esta vía.
+    const ownerSessions = async () =>
+      (
+        await db.query<{ n: number }>(
+          "select count(*)::int as n from auth.sessions where user_id = $1",
+          [a.userId],
+        )
+      ).rows[0].n;
+    const before = await ownerSessions();
+    await closeAuthSession(broken("error"), "global", { admin, userId: a.userId });
+    await closeAuthSession(broken("error"), "local", { admin, userId: a.userId });
+    await closeAuthSession(broken("error"), "local");
+    expect(await ownerSessions()).toBe(before);
   });
 
   it("no toca las sesiones de una cuenta con correo ni las de otros empleados", async () => {

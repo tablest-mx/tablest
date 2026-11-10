@@ -14,7 +14,7 @@ import {
 } from "./helpers";
 import { signDevice, verifyDevice } from "@/lib/auth/device";
 import { authorizeDeviceLink, authorizeDeviceManager } from "@/lib/auth/link";
-import { unlockStaff } from "@/lib/auth/pin-access";
+import { openStaffSession, unlockStaff } from "@/lib/auth/pin-access";
 import { createStaff } from "@/lib/auth/staff";
 
 /**
@@ -45,7 +45,7 @@ async function member(org: OrgWithOwner, label: string, role: string, active = t
 /** Sesión real de un empleado con cuenta interna (PIN), del puesto indicado. */
 async function pinSession(org: OrgWithOwner, role: "manager" | "cashier", pin: string): Promise<SupabaseClient> {
   // Con PIN solo entran cajeros y meseros; el "gerente con PIN" es una cuenta interna
-  // ascendida después con un UPDATE directo, con su sesión todavía abierta.
+  // ascendida después con un UPDATE directo.
   const created = await createStaff(org.client, admin, {
     orgId: org.orgId,
     role: "cashier",
@@ -56,13 +56,19 @@ async function pinSession(org: OrgWithOwner, role: "manager" | "cashier", pin: s
   const session = anonClient();
   const res = await unlockStaff(admin, session, { orgId: org.orgId }, created.membershipId, pin);
   if (!res.ok) throw new Error(res.reason);
-  if (role !== "cashier") {
-    await db.query("update public.memberships set role = $1 where id = $2", [
-      role,
-      created.membershipId,
-    ]);
-  }
-  return session;
+  if (role === "cashier") return session;
+  // Ascender la cuenta cierra la sesión que tenía abierta (migración 0007) y con PIN ya
+  // no puede volver a entrar. Para seguir probando la defensa en profundidad ("una
+  // sesión de cuenta interna no vincula, aunque sea de gerente") el servidor le abre
+  // una sesión directamente, saltándose la entrada con PIN.
+  await db.query("update public.memberships set role = $1 where id = $2", [role, created.membershipId]);
+  const { rows } = await db.query<{ user_id: string }>(
+    "select user_id from public.memberships where id = $1",
+    [created.membershipId],
+  );
+  const promoted = anonClient();
+  await openStaffSession(admin, promoted, rows[0].user_id);
+  return promoted;
 }
 
 beforeAll(async () => {

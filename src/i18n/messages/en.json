@@ -58,7 +58,9 @@
     "registerLink": "Register my business",
     "staffLink": "Employees",
     "registerScreenLink": "Cash register",
-    "linkDeviceLink": "Link this computer as a register"
+    "linkDeviceLink": "Link this computer as a register",
+    "permissionsLink": "Permissions by role",
+    "authPinLink": "My authorization PIN"
   },
   "staff": {
     "title": "Employees",
@@ -92,7 +94,8 @@
       "resetPin": "Reset PIN",
       "pinDone": "PIN reset.",
       "statusDone": "Status updated.",
-      "working": "Saving…"
+      "working": "Saving…",
+      "ownPinOnly": "Only that person can set their authorization PIN."
     },
     "errors": {
       "unauthenticated": "Your session ended. Log in again.",
@@ -151,6 +154,88 @@
         "forbidden": "You cannot link this computer to that branch.",
         "invalid": "Choose a branch."
       }
+    }
+  },
+  "settings": {
+    "permissions": {
+      "title": "Permissions by role",
+      "business": "Business: {name}",
+      "switchBusiness": "Switch business",
+      "noBusiness": "You do not belong to any business.",
+      "noAccess": "You do not have permission to change this business's permissions.",
+      "hint": "Check what each role can do. Anyone without a permission needs a manager or owner to authorize it with their PIN. Changes apply immediately.",
+      "ownerFixed": "The owner always has every permission; they cannot be removed.",
+      "permission": "Permission",
+      "toggleLabel": "{role}: {permission}",
+      "saving": "Saving…",
+      "saved": "Change saved.",
+      "back": "Back to home",
+      "names": {
+        "sale": {
+          "cancel": "Cancel sales",
+          "refund": "Issue refunds"
+        },
+        "discount": {
+          "apply": "Apply manual discounts"
+        },
+        "promotion": {
+          "remove": "Remove promotions"
+        },
+        "staff": {
+          "manage": "Manage employees"
+        },
+        "settings": {
+          "manage": "Configure the business and permissions"
+        }
+      },
+      "errors": {
+        "unauthenticated": "Your session ended. Log in again.",
+        "forbidden": "You do not have permission to change that.",
+        "owner_locked": "The owner's permissions cannot be changed.",
+        "invalid": "That permission or role does not exist.",
+        "failed": "We could not save the change. Try again."
+      }
+    },
+    "authPin": {
+      "title": "My authorization PIN",
+      "business": "Business: {name}",
+      "switchBusiness": "Switch business",
+      "hint": "With this PIN you authorize, at the register, cancellations, refunds and discounts an employee asks for. It cannot be used to log in. Do not share it: whatever it authorizes is recorded under your name.",
+      "pin": "New PIN (4 to 6 digits)",
+      "submit": "Save PIN",
+      "submitting": "Saving…",
+      "done": "Authorization PIN saved.",
+      "noAccess": "Only managers and owners have an authorization PIN.",
+      "staffAccount": "Only a manager or owner signed in with email can set their authorization PIN.",
+      "back": "Back to home",
+      "errors": {
+        "unauthenticated": "Your session ended. Log in again.",
+        "forbidden": "You cannot set an authorization PIN in this business.",
+        "invalid": "The PIN must have 4 to 6 digits.",
+        "pin_taken": "Someone else in this business already uses that PIN. Choose another.",
+        "failed": "We could not save the PIN. Try again."
+      }
+    }
+  },
+  "managerAuth": {
+    "title": "Manager authorization",
+    "description": "A manager or owner must authorize this: {permission}.",
+    "loading": "Loading…",
+    "pick": "Who is authorizing?",
+    "noAuthorizers": "Nobody can authorize this here. A manager or owner must set their authorization PIN from their account.",
+    "enterPin": "Enter your authorization PIN, {name}",
+    "pin": "PIN",
+    "digits": "{count, plural, =0 {No digits} one {# digit} other {# digits}}",
+    "delete": "Delete",
+    "clear": "Clear",
+    "submit": "Authorize",
+    "submitting": "Verifying…",
+    "back": "Choose someone else",
+    "cancel": "Cancel",
+    "errors": {
+      "invalid": "Incorrect PIN.",
+      "no_permission": "That person is not allowed to authorize this.",
+      "locked": "Too many attempts. That PIN is locked for 5 minutes."
     }
   }
 }

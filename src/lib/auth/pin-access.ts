@@ -70,6 +70,13 @@ export async function attemptPin(
  * (no se envía ningún correo: el dominio `.invalid` no existe) y lo canjea en el
  * acto. El enlace queda consumido: no sobrevive ninguna credencial reutilizable.
  *
+ * Una sola sesión por empleado, también si dos PIN correctos llegan a la vez: después
+ * de abrir la sesión se llama a `settle_staff_session`, que deja viva solo la más
+ * reciente de esa cuenta. Si la de esta llamada no es la que sobrevivió, se descarta
+ * aquí y la entrada se da por fallida (la otra pantalla es la que quedó dentro).
+ * Auth guarda un solo enlace vigente por cuenta, así que dos entradas simultáneas se
+ * pueden pisar el enlace: por eso se reintenta un par de veces.
+ *
  * Defensa en profundidad: se niega a abrir sesión de una cuenta que no sea interna,
  * aunque la base ya lo haya comprobado.
  */
@@ -85,13 +92,47 @@ export async function openStaffSession(
     user.email.toLowerCase().endsWith(`@${STAFF_EMAIL_DOMAIN}`) && user.app_metadata?.staff === true;
   if (!internal) throw new Error("openStaffSession: no es una cuenta interna de empleado");
 
-  const link = await admin.auth.admin.generateLink({ type: "magiclink", email: user.email });
-  const tokenHash = link.data?.properties?.hashed_token;
-  if (link.error || !tokenHash) throw new Error("openStaffSession: no se pudo generar el acceso");
+  let accessToken: string | null = null;
+  for (let attempt = 0; attempt < OPEN_ATTEMPTS && !accessToken; attempt++) {
+    if (attempt > 0) await new Promise((r) => setTimeout(r, 40 + Math.random() * 160));
+    const link = await admin.auth.admin.generateLink({ type: "magiclink", email: user.email });
+    const tokenHash = link.data?.properties?.hashed_token;
+    if (link.error || !tokenHash) continue;
+    const verified = await session.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
+    if (!verified.error && verified.data.session && verified.data.user?.id === userId) {
+      accessToken = verified.data.session.access_token;
+    }
+  }
+  if (!accessToken) throw new Error("openStaffSession: no se pudo abrir la sesión");
 
-  const verified = await session.auth.verifyOtp({ token_hash: tokenHash, type: "email" });
-  if (verified.error || !verified.data.session || verified.data.user?.id !== userId) {
-    throw new Error("openStaffSession: no se pudo abrir la sesión");
+  const sessionId = sessionIdOf(accessToken);
+  const settled = sessionId
+    ? await admin.rpc("settle_staff_session", { p_user: userId, p_session: sessionId })
+    : null;
+  if (!settled || settled.error || settled.data !== true) {
+    // Otra entrada más reciente se quedó con la única sesión (o no se pudo comprobar):
+    // esta no vale. Se borra de este cliente; en el servidor ya no existe o se revoca.
+    try {
+      await session.auth.signOut({ scope: "local" });
+    } catch {
+      // La sesión ya estaba revocada en el servidor.
+    }
+    if (settled?.error) throw new Error(`settle_staff_session: ${settled.error.message}`);
+    throw new Error("openStaffSession: otra entrada más reciente se quedó con la sesión");
+  }
+}
+
+const OPEN_ATTEMPTS = 3;
+
+/** Id de sesión (`session_id`) que Auth pone en el token de acceso. No verifica la firma: el token acaba de llegar de Auth. */
+function sessionIdOf(accessToken: string): string | null {
+  try {
+    const payload = JSON.parse(Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString("utf8")) as {
+      session_id?: unknown;
+    };
+    return typeof payload.session_id === "string" && UUID.test(payload.session_id) ? payload.session_id : null;
+  } catch {
+    return null;
   }
 }
 
@@ -108,7 +149,14 @@ export async function unlockStaff(
 ): Promise<UnlockResult> {
   const attempt = await attemptPin(admin, { orgId: device.orgId, membershipId, pin });
   if (attempt.status !== "ok") return { ok: false, reason: attempt.status };
-  await openStaffSession(admin, session, attempt.userId);
+  try {
+    await openStaffSession(admin, session, attempt.userId);
+  } catch (e) {
+    // PIN correcto pero la sesión no quedó abierta (p. ej. otra entrada simultánea
+    // ganó): no se entra. No se filtran detalles.
+    console.error("unlockStaff: no se abrió la sesión", e instanceof Error ? e.message : "error");
+    return { ok: false, reason: "invalid" };
+  }
   return { ok: true };
 }
 

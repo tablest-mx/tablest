@@ -1,0 +1,32 @@
+"use server";
+
+import {
+  listAuthorizers,
+  requestManagerAuthorization,
+  type AuthorizationGrant,
+  type Authorizer,
+} from "@/lib/auth/authorize";
+
+/**
+ * Acciones del diálogo de autorización. El negocio y quién pide salen de la sesión
+ * actual en el servidor; del navegador solo llegan a quién se eligió, el PIN tecleado
+ * y para qué permiso, y nada de eso se da por bueno.
+ */
+
+/** Gerentes y dueños que pueden autorizar ese permiso en el negocio de la sesión. */
+export async function listAuthorizersAction(permissionKey: string): Promise<Authorizer[]> {
+  return listAuthorizers(permissionKey);
+}
+
+/**
+ * Verifica el PIN. Si es correcto devuelve quién autorizó y un comprobante de un solo
+ * uso: la acción sensible debe canjearlo en el servidor (`redeemManagerAuthorization`)
+ * y tomar de ahí a quién guardar como autorizador, nunca de lo que diga el navegador.
+ */
+export async function authorizeAction(
+  membershipId: string,
+  pin: string,
+  permissionKey: string,
+): Promise<AuthorizationGrant> {
+  return requestManagerAuthorization(membershipId, pin, permissionKey);
+}

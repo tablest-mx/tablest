@@ -159,6 +159,12 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     "insert into public.access_log (org_id, membership_id, event) values ($1, $2, 'login')",
     [org.orgId, org.membershipId],
   );
+  // Comprobante de autorización con PIN (Tarea 6): solo lo escribe el servidor.
+  await db.query(
+    `insert into public.pin_authorizations (org_id, authorized_by, requested_by, permission_key, expires_at)
+     values ($1, $2, $2, 'sale.cancel', now() + interval '2 minutes')`,
+    [org.orgId, org.membershipId],
+  );
 }
 
 beforeAll(async () => {
@@ -423,7 +429,7 @@ const ATTACKERS: Attacker[] = [
  * negocio. Toda tabla que no esté aquí debe ser legible para él: una tabla nueva
  * obliga a decidirlo explícitamente.
  */
-const NOT_READABLE_BY_PLAIN_MEMBER = new Set(["access_log"]);
+const NOT_READABLE_BY_PLAIN_MEMBER = new Set(["access_log", "pin_authorizations"]);
 
 describe("descubrimiento y datos de prueba", () => {
   it("el catálogo descubre las tablas por negocio, incluidas las del núcleo", () => {

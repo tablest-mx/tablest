@@ -52,7 +52,7 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
     return { error: "invalidCredentials", values };
   }
   if (isStaffAccount(data.user)) {
-    await endSession(supabase, "global");
+    await endSession(supabase, "global", data.user.id);
     return { error: "invalidCredentials", values };
   }
 
@@ -65,6 +65,9 @@ export async function loginAction(_prev: LoginState, form: FormData): Promise<Lo
 export async function logoutAction(): Promise<void> {
   const supabase = await createServerClient();
   const { data } = await supabase.auth.getUser();
-  if (data.user) await endSession(supabase, isStaffAccount(data.user) ? "global" : "local");
+  if (data.user) {
+    const staff = isStaffAccount(data.user);
+    await endSession(supabase, staff ? "global" : "local", staff ? data.user.id : undefined);
+  }
   redirect((await readDevice()) ? "/caja/unlock" : "/login");
 }

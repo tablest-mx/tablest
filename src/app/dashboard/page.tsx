@@ -42,9 +42,17 @@ export default async function DashboardPage() {
             {t("registerScreenLink")}
           </Link>
           {!isStaffAccount(auth.user) && (
-            <Link href="/caja/link" className="underline">
-              {t("linkDeviceLink")}
-            </Link>
+            <>
+              <Link href="/caja/link" className="underline">
+                {t("linkDeviceLink")}
+              </Link>
+              <Link href="/settings/permissions" className="underline">
+                {t("permissionsLink")}
+              </Link>
+              <Link href="/settings/authorization-pin" className="underline">
+                {t("authPinLink")}
+              </Link>
+            </>
           )}
         </nav>
       )}

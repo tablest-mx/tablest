@@ -178,9 +178,13 @@ export async function createStaff(
 }
 
 /**
- * Restablece el PIN de una membresía del negocio y levanta su bloqueo. El PIN de un
- * dueño solo lo cambia un dueño. Si es un empleado con cuenta interna, la base cierra
- * además sus sesiones abiertas (`set_member_pin`); al desactivarlo, también (disparador).
+ * Restablece el PIN de entrada de un empleado (cajero o mesero) y levanta su bloqueo.
+ * La base cierra además sus sesiones abiertas (`set_member_pin`); al desactivarlo o
+ * cambiarlo de puesto, también (disparador).
+ *
+ * El PIN de un gerente o dueño es su firma para autorizar acciones sensibles: solo se
+ * lo fija él mismo (aquí, o con `setOwnAuthorizationPin`). Nadie más, tampoco un
+ * dueño: quien conociera el PIN de otro podría autorizar en su nombre.
  */
 export async function resetStaffPin(
   caller: SupabaseClient,
@@ -202,7 +206,12 @@ export async function resetStaffPin(
 
   const member = await target(admin, input.orgId, input.membershipId);
   if (!member) return fail("not_found");
-  if (member.role === "owner" && !auth.caller.isOwner) return fail("forbidden");
+  if (
+    (member.role === "owner" || member.role === "manager") &&
+    member.id !== auth.caller.membershipId
+  ) {
+    return fail("forbidden");
+  }
 
   const pinHash = await hashPin(input.orgId, input.pin);
   const { data, error } = await admin.rpc("set_member_pin", {

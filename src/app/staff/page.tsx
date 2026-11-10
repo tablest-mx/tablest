@@ -18,6 +18,8 @@ interface Member {
  * Todo lo que se muestra sale de la sesión de quien entra (RLS). Los botones solo se
  * pintan a quien tiene `staff.manage`, pero eso es comodidad: quien decide es el
  * servidor en cada acción. El PIN nunca se muestra: solo se puede fijar uno nuevo.
+ * Aquí se restablece el PIN de entrada de cajeros y meseros; el PIN de autorización de
+ * un gerente o dueño solo se lo fija él mismo (`/settings/authorization-pin`).
  */
 export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
   const t = await getTranslations("staff");
@@ -95,6 +97,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
                       {members.map((m) => {
                         // Las filas de dueño solo las toca un dueño (el servidor lo exige).
                         const editable = m.role !== "owner" || isOwner;
+                        const entersWithPin = m.role === "cashier" || m.role === "waiter";
                         return (
                           <tr key={m.id} className="border-t border-foreground/20 align-top">
                             <td className="py-2">{m.display_name}</td>
@@ -103,7 +106,11 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
                             <td className="py-2">
                               {editable && (
                                 <div className="flex flex-col gap-2">
-                                  <ResetPinForm orgId={org.id} membershipId={m.id} />
+                                  {entersWithPin ? (
+                                    <ResetPinForm orgId={org.id} membershipId={m.id} />
+                                  ) : (
+                                    <p className="text-xs opacity-70">{t("list.ownPinOnly")}</p>
+                                  )}
                                   <ToggleActiveForm orgId={org.id} membershipId={m.id} active={m.active} />
                                 </div>
                               )}

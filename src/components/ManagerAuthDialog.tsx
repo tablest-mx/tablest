@@ -1,0 +1,226 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useEffect, useState, useTransition } from "react";
+import type { AuthorizeFailure, Authorizer } from "@/lib/auth/authorize";
+import { authorizeAction, listAuthorizersAction } from "./manager-auth-actions";
+
+const MAX_PIN = 6;
+const MIN_PIN = 4;
+const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+const keyClass =
+  "rounded border border-foreground/30 px-4 py-3 text-xl font-medium disabled:opacity-50";
+
+export interface ManagerAuthorization {
+  /** Membresía del gerente o dueño que autorizó (solo informativo en el navegador). */
+  authorizedBy: string;
+  /**
+   * Comprobante de un solo uso. La acción sensible lo manda al servidor, que lo canjea
+   * con `redeemManagerAuthorization` y de ahí saca a quién guardar como autorizador.
+   */
+  authorizationId: string;
+}
+
+interface Props {
+  /** Permiso que hace falta, p. ej. `sale.cancel`. */
+  permissionKey: string;
+  onAuthorized: (authorization: ManagerAuthorization) => void;
+  onCancel: () => void;
+}
+
+/**
+ * Diálogo "autoriza un gerente": se elige al gerente o dueño y él teclea su PIN.
+ *
+ * Se monta cuando hace falta (`{pidiendo && <ManagerAuthDialog … />}`) y se desmonta
+ * al terminar. No verifica nada aquí: el PIN solo viaja al servidor, que decide con
+ * la sesión actual. No abre la sesión del gerente ni cambia la de quien atiende.
+ */
+export default function ManagerAuthDialog({ permissionKey, onAuthorized, onCancel }: Props) {
+  const t = useTranslations("managerAuth");
+  const tPerm = useTranslations("settings.permissions");
+  const [authorizers, setAuthorizers] = useState<Authorizer[] | null>(null);
+  const [selected, setSelected] = useState<Authorizer | null>(null);
+  const [pin, setPin] = useState("");
+  const [error, setError] = useState<AuthorizeFailure | null>(null);
+  const [pending, startTransition] = useTransition();
+
+  useEffect(() => {
+    let alive = true;
+    listAuthorizersAction(permissionKey)
+      .then((list) => {
+        if (alive) setAuthorizers(list);
+      })
+      .catch(() => {
+        if (alive) setAuthorizers([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [permissionKey]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onCancel]);
+
+  const pick = (member: Authorizer | null) => {
+    setSelected(member);
+    setPin("");
+    setError(null);
+  };
+
+  const submit = () => {
+    if (!selected || pin.length < MIN_PIN || pending) return;
+    const candidate = pin;
+    setPin("");
+    startTransition(async () => {
+      try {
+        const result = await authorizeAction(selected.id, candidate, permissionKey);
+        if (result.ok) {
+          onAuthorized({ authorizedBy: result.authorizedBy, authorizationId: result.authorizationId });
+        } else {
+          setError(result.reason);
+        }
+      } catch {
+        setError("invalid");
+      }
+    });
+  };
+
+  const permissionName = tPerm.has(`names.${permissionKey}`)
+    ? tPerm(`names.${permissionKey}`)
+    : permissionKey;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="manager-auth-title"
+        className="flex w-full max-w-md flex-col items-center gap-4 rounded bg-background p-6 text-foreground shadow-lg"
+      >
+        <h2 id="manager-auth-title" className="text-xl font-semibold">
+          {t("title")}
+        </h2>
+        <p className="text-center text-sm opacity-80">{t("description", { permission: permissionName })}</p>
+
+        {authorizers === null ? (
+          <p role="status">{t("loading")}</p>
+        ) : authorizers.length === 0 ? (
+          <p role="alert" className="text-center text-sm">
+            {t("noAuthorizers")}
+          </p>
+        ) : !selected ? (
+          <div className="flex w-full flex-col gap-3">
+            <p className="text-center text-sm">{t("pick")}</p>
+            <ul className="grid grid-cols-2 gap-3">
+              {authorizers.map((member) => (
+                <li key={member.id}>
+                  <button type="button" onClick={() => pick(member)} className={`${keyClass} w-full`}>
+                    {member.displayName}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          <form
+            className="flex w-full max-w-xs flex-col items-center gap-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit();
+            }}
+          >
+            <p className="text-center">{t("enterPin", { name: selected.displayName })}</p>
+            <label className="flex w-full flex-col gap-1 text-sm">
+              {t("pin")}
+              <input
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                autoFocus
+                value={pin}
+                maxLength={MAX_PIN}
+                disabled={pending}
+                onChange={(e) => {
+                  setPin(e.target.value.replace(/[^0-9]/g, "").slice(0, MAX_PIN));
+                  setError(null);
+                }}
+                aria-describedby="manager-auth-digits"
+                className="w-full rounded border border-foreground/30 bg-background px-3 py-2 text-center text-2xl tracking-widest text-foreground"
+              />
+            </label>
+            <p id="manager-auth-digits" className="text-xs opacity-70">
+              {t("digits", { count: pin.length })}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              {KEYS.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  disabled={pending || pin.length >= MAX_PIN}
+                  onClick={() => {
+                    setPin((p) => (p + key).slice(0, MAX_PIN));
+                    setError(null);
+                  }}
+                  className={keyClass}
+                >
+                  {key}
+                </button>
+              ))}
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setPin("")}
+                className={`${keyClass} text-sm`}
+              >
+                {t("clear")}
+              </button>
+              <button
+                type="button"
+                disabled={pending || pin.length >= MAX_PIN}
+                onClick={() => {
+                  setPin((p) => (p + "0").slice(0, MAX_PIN));
+                  setError(null);
+                }}
+                className={keyClass}
+              >
+                0
+              </button>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => setPin((p) => p.slice(0, -1))}
+                className={`${keyClass} text-sm`}
+              >
+                {t("delete")}
+              </button>
+            </div>
+            {error && (
+              <p role="alert" className="text-center text-sm text-red-600">
+                {t(`errors.${error}`)}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={pending || pin.length < MIN_PIN}
+              className="w-full rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+            >
+              {pending ? t("submitting") : t("submit")}
+            </button>
+            <button type="button" disabled={pending} onClick={() => pick(null)} className="text-sm underline">
+              {t("back")}
+            </button>
+          </form>
+        )}
+
+        <button type="button" disabled={pending} onClick={onCancel} className="text-sm underline">
+          {t("cancel")}
+        </button>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,288 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createAdminClient, createServerClient } from "@/lib/supabase/server";
+import { isStaffAccount } from "./accounts";
+import { resolveSessionContext, type SessionContext } from "./context";
+import { isPermissionKey } from "./permissions";
+import { hashPin, isValidPin } from "./pin";
+import { readDevice } from "./session";
+
+/**
+ * Autorización con PIN de gerente (especificación, secciones 1 y 2): una acción
+ * sensible (cancelar, devolver, descuento manual, quitar promoción) la autoriza un
+ * gerente o dueño tecleando SU PIN en la pantalla de quien la pide.
+ *
+ * Qué es y qué no es ese PIN:
+ *   - Gerentes y dueños entran con correo. Su PIN es SOLO de autorización: se guarda
+ *     en las mismas columnas que el PIN de entrada de los empleados (mismo hash con
+ *     secreto de servidor, único por negocio, mismo contador y mismo bloqueo de
+ *     5 fallos → 5 minutos), pero nunca abre una sesión ni aparece en la pantalla de
+ *     PIN de la caja. Cada quien se lo fija a sí mismo desde su sesión de correo.
+ *
+ * Reparto de trabajo (igual que la entrada con PIN):
+ *   - El negocio y quién pide salen de la sesión actual, en el servidor
+ *     (`resolveSessionContext`). Nada de lo que manda el navegador decide el negocio.
+ *   - El servidor calcula el hash del PIN tecleado. Siempre exactamente uno, también
+ *     sin sesión o con datos mal formados: el tiempo de respuesta no delata nada.
+ *   - La base (`pin_authorize`, solo `service_role`) compara y cuenta intentos bajo
+ *     candado de fila, exige que quien autoriza sea gerente o dueño activo de ESE
+ *     negocio con ese permiso en `role_permissions`, y lo anota en la bitácora.
+ *
+ * Respuestas:
+ *   - `invalid`: PIN incorrecto, gerente de otro negocio, inexistente, desactivado o
+ *     sin PIN de autorización; o quien pide no tiene sesión o negocio actual.
+ *   - `no_permission`: la persona elegida no es gerente ni dueño, o su rol no tiene
+ *     ese permiso. Se responde sin mirar el PIN. Es seguro distinguirlo de `invalid`:
+ *     depende solo del puesto y de los permisos por rol, que cualquier miembro del
+ *     negocio ya puede leer; no revela nada de otro negocio (ahí siempre es `invalid`)
+ *     ni del PIN de nadie, y no gasta intentos.
+ *   - `locked`: demasiados fallos; durante el bloqueo ni el PIN correcto pasa.
+ *
+ * Para las acciones sensibles de bloques futuros (ventas): el navegador NUNCA debe
+ * decir "me autorizó tal gerente". `requestManagerAuthorization` deja en la base un
+ * comprobante de un solo uso (2 minutos, atado a quien lo pidió y al permiso) y la
+ * acción sensible lo canjea en el servidor con `redeemManagerAuthorization`, que
+ * devuelve el id de la membresía que autorizó para guardarlo como `authorized_by`.
+ */
+
+export type AuthorizeFailure = "invalid" | "no_permission" | "locked";
+export type AuthorizeResult = { ok: true; authorizedBy: string } | { ok: false; reason: AuthorizeFailure };
+export type AuthorizationGrant =
+  | { ok: true; authorizedBy: string; authorizationId: string }
+  | { ok: false; reason: AuthorizeFailure };
+export type RedeemResult = { ok: true; authorizedBy: string } | { ok: false };
+
+export type AuthorizationAttempt =
+  | { status: "ok"; authorizedBy: string; authorizationId: string }
+  | { status: AuthorizeFailure };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const DUMMY_ORG = "00000000-0000-4000-8000-000000000000";
+const DUMMY_PIN = "0000";
+
+/**
+ * Un intento de autorización contra una membresía del negocio `orgId`, pedido por la
+ * membresía `requesterId`. Ambos los pone el servidor (ver `requestManagerAuthorization`).
+ *
+ * Siempre calcula exactamente un hash (bcrypt). Un PIN mal formado no puede ser el
+ * correcto, así que no gasta intentos; un permiso mal formado no lo tiene nadie.
+ */
+export async function attemptAuthorization(
+  admin: SupabaseClient,
+  input: {
+    orgId: string | null;
+    requesterId: string | null;
+    membershipId: string;
+    pin: string;
+    permissionKey: string;
+  },
+): Promise<AuthorizationAttempt> {
+  const wellFormed =
+    typeof input.orgId === "string" &&
+    UUID.test(input.orgId) &&
+    typeof input.requesterId === "string" &&
+    UUID.test(input.requesterId) &&
+    typeof input.membershipId === "string" &&
+    UUID.test(input.membershipId) &&
+    isValidPin(input.pin);
+
+  const hash = await hashPin(
+    wellFormed ? (input.orgId as string) : DUMMY_ORG,
+    wellFormed ? input.pin : DUMMY_PIN,
+  );
+  if (!wellFormed) return { status: "invalid" };
+  if (!isPermissionKey(input.permissionKey)) return { status: "no_permission" };
+
+  const { data, error } = await admin.rpc("pin_authorize", {
+    p_org: input.orgId,
+    p_requester: input.requesterId,
+    p_membership: input.membershipId,
+    p_pin_hash: hash,
+    p_permission: input.permissionKey,
+  });
+  if (error) throw new Error(`pin_authorize: ${error.message}`);
+  const row = (Array.isArray(data) ? data[0] : data) as
+    | { status?: string; authorized_by?: string | null; authorization_id?: string | null }
+    | undefined;
+  if (row?.status === "ok" && row.authorized_by && row.authorization_id) {
+    return { status: "ok", authorizedBy: row.authorized_by, authorizationId: row.authorization_id };
+  }
+  if (row?.status === "locked" || row?.status === "no_permission") return { status: row.status };
+  // 'inactive' también es 'invalid' hacia fuera: un gerente desactivado no autoriza.
+  return { status: "invalid" };
+}
+
+/** Sesión actual → negocio y membresía de quien pide. `null` si no hay. Nunca lanza. */
+async function currentContext(): Promise<SessionContext | null> {
+  try {
+    return await resolveSessionContext(await createServerClient(), await readDevice());
+  } catch (e) {
+    console.error("autorización: no se pudo leer la sesión", e instanceof Error ? e.message : "error");
+    return null;
+  }
+}
+
+/**
+ * Autoriza con el PIN de un gerente o dueño del negocio ACTUAL de la sesión y deja un
+ * comprobante de un solo uso. No abre, cierra ni modifica ninguna sesión.
+ * Cualquier fallo interno responde `invalid`: no se filtran detalles.
+ */
+export async function requestManagerAuthorization(
+  membershipId: string,
+  pin: string,
+  permissionKey: string,
+): Promise<AuthorizationGrant> {
+  const ctx = await currentContext();
+  try {
+    const attempt = await attemptAuthorization(createAdminClient(), {
+      orgId: ctx?.orgId ?? null,
+      requesterId: ctx?.membershipId ?? null,
+      membershipId: typeof membershipId === "string" ? membershipId.slice(0, 64) : "",
+      pin: typeof pin === "string" ? pin.slice(0, 16) : "",
+      permissionKey,
+    });
+    if (attempt.status !== "ok") return { ok: false, reason: attempt.status };
+    return { ok: true, authorizedBy: attempt.authorizedBy, authorizationId: attempt.authorizationId };
+  } catch (e) {
+    console.error("autorización con PIN falló", e instanceof Error ? e.message : "error");
+    return { ok: false, reason: "invalid" };
+  }
+}
+
+/**
+ * ¿Ese gerente o dueño, con ese PIN, autoriza `permissionKey` en el negocio actual de
+ * la sesión? Devuelve quién autorizó (su membresía).
+ *
+ * El resultado solo es de fiar DENTRO del servidor, en la misma acción que lo pidió.
+ * Si el PIN se teclea en un diálogo y la acción sensible llega en otra petición, hay
+ * que usar el comprobante (`requestManagerAuthorization` + `redeemManagerAuthorization`).
+ */
+export async function authorizeWithManagerPin(
+  membershipId: string,
+  pin: string,
+  permissionKey: string,
+): Promise<AuthorizeResult> {
+  const granted = await requestManagerAuthorization(membershipId, pin, permissionKey);
+  return granted.ok ? { ok: true, authorizedBy: granted.authorizedBy } : granted;
+}
+
+/**
+ * Canjea un comprobante de autorización desde la acción sensible (p. ej. cancelar una
+ * venta): una sola vez, solo para la sesión que lo pidió, solo para ese permiso y
+ * antes de 2 minutos. Devuelve la membresía que autorizó, para guardarla junto a la
+ * operación (`authorized_by`).
+ */
+export async function redeemManagerAuthorization(
+  authorizationId: string,
+  permissionKey: string,
+): Promise<RedeemResult> {
+  if (typeof authorizationId !== "string" || !UUID.test(authorizationId) || !isPermissionKey(permissionKey)) {
+    return { ok: false };
+  }
+  const ctx = await currentContext();
+  if (!ctx) return { ok: false };
+  try {
+    const { data, error } = await createAdminClient().rpc("consume_pin_authorization", {
+      p_org: ctx.orgId,
+      p_requester: ctx.membershipId,
+      p_authorization: authorizationId,
+      p_permission: permissionKey,
+    });
+    if (error) throw new Error(error.message);
+    return typeof data === "string" && data ? { ok: true, authorizedBy: data } : { ok: false };
+  } catch (e) {
+    console.error("canje de autorización falló", e instanceof Error ? e.message : "error");
+    return { ok: false };
+  }
+}
+
+export interface Authorizer {
+  id: string;
+  displayName: string;
+}
+
+/**
+ * Quién puede autorizar ese permiso en el negocio actual de la sesión: gerentes y
+ * dueños activos con PIN de autorización cuyo rol tiene el permiso. Solo id y nombre
+ * (lo mismo que cualquier miembro del negocio ya puede ver). Sin sesión o sin negocio
+ * actual, lista vacía.
+ */
+export async function listAuthorizers(permissionKey: string): Promise<Authorizer[]> {
+  if (!isPermissionKey(permissionKey)) return [];
+  const ctx = await currentContext();
+  if (!ctx) return [];
+  try {
+    const { data, error } = await createAdminClient().rpc("list_pin_authorizers", {
+      p_org: ctx.orgId,
+      p_permission: permissionKey,
+    });
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as { id: string; display_name: string }[]).map((r) => ({
+      id: r.id,
+      displayName: r.display_name,
+    }));
+  } catch (e) {
+    console.error("lista de autorizadores falló", e instanceof Error ? e.message : "error");
+    return [];
+  }
+}
+
+export type OwnPinError = "unauthenticated" | "forbidden" | "invalid" | "pin_taken" | "failed";
+export type OwnPinResult = { ok: true } | { ok: false; error: OwnPinError };
+
+/**
+ * Un gerente o dueño se fija (o cambia) SU PIN de autorización en `orgId`.
+ *
+ * Solo para sí mismo, con sesión de correo (una cuenta interna de empleado no: su PIN
+ * es de entrada y lo administra quien la dio de alta) y con membresía activa de
+ * gerente o dueño en ese negocio, leída con su propia sesión. `orgId` solo elige
+ * entre SUS negocios. No cierra ninguna sesión. El PIN no puede repetirse dentro del
+ * negocio; un intento con un PIN ocupado queda en la bitácora (`pin_taken_probe`).
+ */
+export async function setOwnAuthorizationPin(
+  caller: SupabaseClient,
+  admin: SupabaseClient,
+  input: { orgId: string; pin: string },
+): Promise<OwnPinResult> {
+  if (typeof input.orgId !== "string" || !UUID.test(input.orgId) || !isValidPin(input.pin)) {
+    return { ok: false, error: "invalid" };
+  }
+  const { data: auth, error: authError } = await caller.auth.getUser();
+  if (authError || !auth.user) return { ok: false, error: "unauthenticated" };
+  if (isStaffAccount(auth.user)) return { ok: false, error: "forbidden" };
+
+  const own = await caller
+    .from("memberships")
+    .select("id, role, active")
+    .eq("org_id", input.orgId)
+    .eq("user_id", auth.user.id)
+    .maybeSingle<{ id: string; role: string; active: boolean }>();
+  const m = own.data;
+  if (!m || !m.active || (m.role !== "manager" && m.role !== "owner")) {
+    return { ok: false, error: "forbidden" };
+  }
+
+  const pinHash = await hashPin(input.orgId, input.pin);
+  const { data, error } = await admin.rpc("set_member_pin", {
+    p_org: input.orgId,
+    p_membership: m.id,
+    p_pin_hash: pinHash,
+    p_actor: m.id,
+    p_event: "pin_set",
+  });
+  if (error) {
+    if (error.code === "23505" && (error.message ?? "").includes("pin_hash")) {
+      const logged = await admin.from("access_log").insert({
+        org_id: input.orgId,
+        membership_id: m.id,
+        actor_membership_id: m.id,
+        event: "pin_taken_probe",
+      });
+      if (logged.error) console.error("access_log falló", { code: logged.error.code });
+      return { ok: false, error: "pin_taken" };
+    }
+    console.error("set_member_pin falló", { code: error.code });
+    return { ok: false, error: "failed" };
+  }
+  return data === true ? { ok: true } : { ok: false, error: "forbidden" };
+}

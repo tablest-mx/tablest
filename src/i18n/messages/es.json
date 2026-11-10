@@ -58,7 +58,9 @@
     "registerLink": "Registrar mi negocio",
     "staffLink": "Empleados",
     "registerScreenLink": "Caja",
-    "linkDeviceLink": "Vincular esta computadora como caja"
+    "linkDeviceLink": "Vincular esta computadora como caja",
+    "permissionsLink": "Permisos por puesto",
+    "authPinLink": "Mi PIN de autorización"
   },
   "staff": {
     "title": "Empleados",
@@ -92,7 +94,8 @@
       "resetPin": "Restablecer PIN",
       "pinDone": "PIN restablecido.",
       "statusDone": "Estado actualizado.",
-      "working": "Guardando…"
+      "working": "Guardando…",
+      "ownPinOnly": "Su PIN de autorización lo fija esa persona."
     },
     "errors": {
       "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
@@ -151,6 +154,88 @@
         "forbidden": "No puedes vincular esta computadora a esa sucursal.",
         "invalid": "Elige una sucursal."
       }
+    }
+  },
+  "settings": {
+    "permissions": {
+      "title": "Permisos por puesto",
+      "business": "Negocio: {name}",
+      "switchBusiness": "Cambiar de negocio",
+      "noBusiness": "No perteneces a ningún negocio.",
+      "noAccess": "No tienes permiso para cambiar los permisos de este negocio.",
+      "hint": "Marca qué puede hacer cada puesto. Quien no tenga un permiso necesita que un gerente o dueño lo autorice con su PIN. Los cambios valen de inmediato.",
+      "ownerFixed": "El dueño siempre tiene todos los permisos; no se pueden quitar.",
+      "permission": "Permiso",
+      "toggleLabel": "{role}: {permission}",
+      "saving": "Guardando…",
+      "saved": "Cambio guardado.",
+      "back": "Volver al inicio",
+      "names": {
+        "sale": {
+          "cancel": "Cancelar ventas",
+          "refund": "Hacer devoluciones"
+        },
+        "discount": {
+          "apply": "Aplicar descuentos manuales"
+        },
+        "promotion": {
+          "remove": "Quitar promociones"
+        },
+        "staff": {
+          "manage": "Administrar empleados"
+        },
+        "settings": {
+          "manage": "Configurar el negocio y los permisos"
+        }
+      },
+      "errors": {
+        "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
+        "forbidden": "No tienes permiso para cambiar eso.",
+        "owner_locked": "Los permisos del dueño no se pueden cambiar.",
+        "invalid": "Ese permiso o ese puesto no existe.",
+        "failed": "No pudimos guardar el cambio. Inténtalo de nuevo."
+      }
+    },
+    "authPin": {
+      "title": "Mi PIN de autorización",
+      "business": "Negocio: {name}",
+      "switchBusiness": "Cambiar de negocio",
+      "hint": "Con este PIN autorizas en la caja cancelaciones, devoluciones y descuentos que pide un empleado. No sirve para entrar al sistema. No lo compartas: lo que se autorice con él queda a tu nombre.",
+      "pin": "PIN nuevo (4 a 6 dígitos)",
+      "submit": "Guardar PIN",
+      "submitting": "Guardando…",
+      "done": "PIN de autorización guardado.",
+      "noAccess": "Solo los gerentes y dueños tienen PIN de autorización.",
+      "staffAccount": "Solo un gerente o dueño con sesión de correo puede fijar su PIN de autorización.",
+      "back": "Volver al inicio",
+      "errors": {
+        "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
+        "forbidden": "No puedes fijar un PIN de autorización en este negocio.",
+        "invalid": "El PIN debe tener de 4 a 6 dígitos.",
+        "pin_taken": "Ese PIN ya lo usa otra persona de este negocio. Elige otro.",
+        "failed": "No pudimos guardar el PIN. Inténtalo de nuevo."
+      }
+    }
+  },
+  "managerAuth": {
+    "title": "Autorización de gerente",
+    "description": "Se necesita la autorización de un gerente o dueño para: {permission}.",
+    "loading": "Cargando…",
+    "pick": "¿Quién autoriza?",
+    "noAuthorizers": "Nadie puede autorizar esto aquí. Un gerente o dueño debe fijar su PIN de autorización desde su cuenta.",
+    "enterPin": "Teclea tu PIN de autorización, {name}",
+    "pin": "PIN",
+    "digits": "{count, plural, =0 {Sin dígitos} one {# dígito} other {# dígitos}}",
+    "delete": "Borrar",
+    "clear": "Limpiar",
+    "submit": "Autorizar",
+    "submitting": "Verificando…",
+    "back": "Elegir a otra persona",
+    "cancel": "Cancelar",
+    "errors": {
+      "invalid": "PIN incorrecto.",
+      "no_permission": "Esa persona no tiene permiso para autorizar esto.",
+      "locked": "Demasiados intentos. Ese PIN queda bloqueado 5 minutos."
     }
   }
 }
