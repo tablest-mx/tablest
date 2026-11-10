@@ -144,6 +144,8 @@ let b: OrgWithOwner;
 let outsider: TestUser;
 /** Usuario cuya única membresía (de dueño, en A) está desactivada. */
 let inactive: TestUser;
+/** Usuario con dos negocios: dueño en A y mesero (sin ningún permiso) en B. */
+let dual: TestUser;
 /** Usuario real sin membresía que nadie usa para iniciar ataques: sirve de `user_id` válido. */
 let spare: TestUser;
 
@@ -168,6 +170,12 @@ beforeAll(async () => {
   outsider = await createUser("outsider");
   inactive = await createUser("inactive");
   spare = await createUser("spare");
+  dual = await createUser("dual");
+  await db.query(
+    `insert into public.memberships (org_id, user_id, role, display_name)
+     values ($1, $3, 'owner', 'Dueña en A'), ($2, $3, 'waiter', 'Mesera en B')`,
+    [a.orgId, b.orgId, dual.userId],
+  );
   await db.query(
     `insert into public.memberships (org_id, user_id, role, display_name, active)
      values ($1, $2, 'owner', 'Dueño desactivado', false)`,
@@ -181,7 +189,7 @@ afterAll(async () => {
   try {
     await cleanup(
       [a, b].filter(Boolean).map((o) => o.orgId),
-      [a, b, outsider, inactive, spare].filter(Boolean).map((u) => u.userId),
+      [a, b, outsider, inactive, spare, dual].filter(Boolean).map((u) => u.userId),
     );
   } finally {
     await db?.end();
@@ -346,12 +354,17 @@ function probeRow(t: OrgTable, orgId: string, sample: Row): Row {
 
 interface Attacker {
   label: string;
-  /** member: tiene un negocio propio; none: sesión válida sin acceso; anon: sin sesión. */
-  kind: "member" | "none" | "anon";
+  /**
+   * member: tiene un negocio propio y ninguna relación con el atacado;
+   * dual: además es miembro SIN permisos del negocio atacado (puede leer lo que
+   *       lee un miembro raso, no puede escribir nada);
+   * none: sesión válida sin acceso; anon: sin sesión.
+   */
+  kind: "member" | "dual" | "none" | "anon";
   client: () => SupabaseClient;
   /** Id del usuario de la sesión (no aplica a `anon`). */
   userId?: () => string;
-  /** Negocio propio del atacante (solo `member`). */
+  /** Negocio propio del atacante (`member` y `dual`). */
   home?: () => string;
   /** Negocio atacado. */
   target: () => string;
@@ -375,6 +388,15 @@ const ATTACKERS: Attacker[] = [
     target: () => a.orgId,
   },
   {
+    // Ser dueño en A no debe dar ningún poder en B, donde solo es mesero.
+    label: "dueño de A y mesero de B contra el negocio B",
+    kind: "dual",
+    client: () => dual.client,
+    userId: () => dual.userId,
+    home: () => a.orgId,
+    target: () => b.orgId,
+  },
+  {
     label: "usuario sin membresía contra el negocio A",
     kind: "none",
     client: () => outsider.client,
@@ -396,6 +418,13 @@ const ATTACKERS: Attacker[] = [
   },
 ];
 
+/**
+ * Tablas que un miembro raso (sin permisos finos) NO puede leer de su propio
+ * negocio. Toda tabla que no esté aquí debe ser legible para él: una tabla nueva
+ * obliga a decidirlo explícitamente.
+ */
+const NOT_READABLE_BY_PLAIN_MEMBER = new Set(["access_log"]);
+
 describe("descubrimiento y datos de prueba", () => {
   it("el catálogo descubre las tablas por negocio, incluidas las del núcleo", () => {
     expect(TABLES.map((t) => t.name)).toEqual(
@@ -414,7 +443,7 @@ describe("descubrimiento y datos de prueba", () => {
   });
 
   it("las sesiones son reales: cada cliente es el usuario que dice ser", async () => {
-    for (const user of [a, b, outsider, inactive]) {
+    for (const user of [a, b, outsider, inactive, dual]) {
       const { data, error } = await user.client.auth.getUser();
       expect(error).toBeNull();
       expect(data.user?.id).toBe(user.userId);
@@ -438,6 +467,23 @@ describe.each(ATTACKERS)("aislamiento: $label", (attacker) => {
       }
       expect(all.error, all.error?.message).toBeNull();
       expect(filtered.error, filtered.error?.message).toBeNull();
+      if (attacker.kind === "dual") {
+        // Miembro raso del negocio atacado: lee lo que lee cualquier miembro (todas
+        // las filas, con las columnas concedidas) y nada de lo reservado.
+        const visible = NOT_READABLE_BY_PLAIN_MEMBER.has(t.name)
+          ? []
+          : (await snapshot(t, attacker.target())).map((row) =>
+              Object.fromEntries(t.selectList.split(",").map((c) => [c, row[c]])),
+            );
+        const key = (r: Row) => JSON.stringify(Object.entries(r).sort());
+        expect(filtered.data!.map(key).sort()).toEqual(visible.map(key).sort());
+        // Y sin filtro no aparece ningún tercer negocio.
+        const orgs = new Set(all.data!.map((r) => r[t.orgCol]));
+        orgs.delete(attacker.home!());
+        orgs.delete(attacker.target());
+        expect([...orgs]).toEqual([]);
+        return;
+      }
       expect(filtered.data).toEqual([]);
       if (attacker.kind === "member") {
         // Ve su negocio (la prueba no pasa por ver nada) y solo su negocio.
@@ -518,7 +564,7 @@ describe.each(ATTACKERS)("aislamiento: $label", (attacker) => {
       }
     });
 
-    it.skipIf(attacker.kind !== "member")(
+    it.skipIf(!attacker.home)(
       "update: no puede mudar sus propias filas al negocio atacado",
       async () => {
         const home = attacker.home!();
@@ -619,6 +665,36 @@ describe("membresías entre negocios", () => {
     expect(rows).toEqual([]);
   });
 
+  it("dueño en A y mesero en B: no puede ascenderse ni tocar a nadie en B", async () => {
+    const t = membershipsTable();
+    const before = await snapshot(t, b.orgId);
+    const own = await db.query<{ id: string }>(
+      "select id from public.memberships where org_id = $1 and user_id = $2",
+      [b.orgId, dual.userId],
+    );
+    for (const id of [own.rows[0].id, b.membershipId]) {
+      for (const change of [{ role: "owner" }, { role: "manager" }, { active: false }, { display_name: "x" }]) {
+        const res = await api(dual.client.from("memberships").update(change, COUNT).eq("id", id));
+        expectDenied(res, `update ${JSON.stringify(change)}`);
+      }
+      const del = await api(dual.client.from("memberships").delete(COUNT).eq("id", id));
+      expectDenied(del, "delete");
+    }
+    // Tampoco puede darle a su rol de B los permisos que le faltan.
+    const grant = await api(
+      dual.client
+        .from("role_permissions")
+        .insert({ org_id: b.orgId, role: "waiter", permission_key: "staff.manage" }),
+    );
+    expect(grant.error?.code).toBe("42501");
+    expect(await snapshot(t, b.orgId)).toEqual(before);
+    const { rows } = await db.query(
+      "select 1 from public.role_permissions where org_id = $1 and role = 'waiter'",
+      [b.orgId],
+    );
+    expect(rows).toEqual([]);
+  });
+
   it("un miembro desactivado no puede reactivarse", async () => {
     const res = await api(
       inactive.client
@@ -652,6 +728,21 @@ describe("funciones auxiliares por la API", () => {
     expect((await rpc(a.client, "is_org_owner", { p_org: b.orgId })).data).toBe(false);
   });
 
+  it("dueño en A y mesero en B: los permisos no se contagian de un negocio a otro", async () => {
+    const orgs = await rpc(dual.client, "auth_org_ids");
+    expect((orgs.data as string[]).sort()).toEqual([a.orgId, b.orgId].sort());
+    const { rows } = await db.query<{ key: string }>("select key from public.permissions");
+    expect(rows.length).toBeGreaterThan(0);
+    for (const { key } of rows) {
+      const inA = await rpc(dual.client, "has_permission", { p_org: a.orgId, p_key: key });
+      const inB = await rpc(dual.client, "has_permission", { p_org: b.orgId, p_key: key });
+      expect(inA.data, `${key} en A`).toBe(true);
+      expect(inB.data, `${key} en B`).toBe(false);
+    }
+    expect((await rpc(dual.client, "is_org_owner", { p_org: a.orgId })).data).toBe(true);
+    expect((await rpc(dual.client, "is_org_owner", { p_org: b.orgId })).data).toBe(false);
+  });
+
   it("un usuario sin membresía o desactivado no pertenece a ningún negocio", async () => {
     for (const user of [outsider, inactive]) {
       const orgs = await rpc(user.client, "auth_org_ids");
@@ -674,21 +765,14 @@ describe("funciones auxiliares por la API", () => {
       ["auth_org_ids", undefined],
       ["has_permission", { p_org: a.orgId, p_key: "settings.manage" }],
       ["is_org_owner", { p_org: a.orgId }],
-      ["seed_role_permissions", undefined],
     ];
+    // seed_role_permissions es una función de disparador que la API no expone;
+    // que nadie pueda ejecutarla lo cubre la lista cerrada de privileges.test.ts.
     for (const [fn, args] of calls) {
       const res = await rpc(anon, fn, args);
-      expect(res.error, fn).not.toBeNull();
       expect(res.data, fn).toBeNull();
+      expect(res.error?.code, `${fn}: "${res.error?.message}"`).toBe("42501");
     }
-  });
-
-  it("nadie con sesión puede ejecutar seed_role_permissions", async () => {
-    const before = await snapshot(TABLES.find((t) => t.name === "role_permissions")!, a.orgId);
-    const res = await rpc(a.client, "seed_role_permissions");
-    expect(res.error).not.toBeNull();
-    expect(res.data).toBeNull();
-    expect(await snapshot(TABLES.find((t) => t.name === "role_permissions")!, a.orgId)).toEqual(before);
   });
 });
 
@@ -772,7 +856,7 @@ describe("clave anónima: nada de nada", () => {
     for (const { tablename } of rows) {
       const res = await api(anon.from(tablename).select("*").limit(1));
       expect(res.data, tablename).toBeNull();
-      expect(res.error, tablename).not.toBeNull();
+      expect(res.error?.code, `${tablename}: "${res.error?.message}"`).toBe("42501");
     }
   });
 });

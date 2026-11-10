@@ -19,6 +19,26 @@ const AUTHENTICATED_FUNCTIONS = ["auth_org_ids", "has_permission", "is_org_owner
 
 const CLIENT_ROLES = ["anon", "authenticated"];
 
+/**
+ * Tablas de `public` que NO son de un negocio y por eso no llevan `org_id`.
+ * Toda otra tabla debe tener columna `org_id`: así la batería de aislamiento
+ * (tests/db/isolation.test.ts) la descubre y la ataca. Una tabla ligada a un
+ * negocio solo de forma indirecta (por `branch_id`, `order_id`...) quedaría fuera
+ * de la batería; esta lista obliga a que lleve `org_id` o a declararla global aquí.
+ *   - orgs: es el negocio mismo; su columna de negocio es `id` (la batería la cubre).
+ *   - permissions: catálogo global de solo lectura.
+ */
+const GLOBAL_TABLES = ["orgs", "permissions"];
+
+/**
+ * Vistas de `public` a las que un rol de cliente puede tener algún privilegio.
+ * Vacía a propósito. Una vista corre por omisión con los permisos de su dueño y
+ * se salta el RLS de las tablas que lee; para exponer una hay que crearla con
+ * `security_invoker = true`, agregarla aquí y cubrirla en la batería de aislamiento.
+ * Una vista materializada no puede exponerse nunca (no admite security_invoker ni RLS).
+ */
+const CLIENT_VIEWS: string[] = [];
+
 let db: Client;
 
 beforeAll(async () => {
@@ -83,6 +103,74 @@ describe("privilegios por defecto: todo objeto nuevo de public nace cerrado", ()
     }
     const { rows } = await db.query("select to_regclass('public.zz_probe_default_privs') as t");
     expect(rows[0].t).toBeNull();
+  });
+});
+
+describe("catálogo: toda tabla es de un negocio o es global declarada", () => {
+  it("toda tabla de public tiene columna org_id o está en la lista de tablas globales", async () => {
+    const { rows } = await db.query<{ relname: string }>(
+      `select c.relname
+         from pg_class c
+        where c.relnamespace = 'public'::regnamespace
+          and c.relkind in ('r', 'p', 'f')
+          and not exists (select 1 from pg_attribute a
+                           where a.attrelid = c.oid and a.attname = 'org_id'
+                             and a.attnum > 0 and not a.attisdropped)
+        order by 1`,
+    );
+    expect(rows.map((r) => r.relname)).toEqual([...GLOBAL_TABLES].sort());
+  });
+
+  it("org_id es siempre uuid, obligatorio y con llave foránea a orgs", async () => {
+    // Un org_id opcional o sin FK no ata la fila a un negocio real.
+    const { rows } = await db.query<{ relname: string; type: string; notnull: boolean; fk: boolean }>(
+      `select c.relname,
+              format_type(a.atttypid, a.atttypmod) as type,
+              a.attnotnull as notnull,
+              exists (select 1 from pg_constraint k
+                       where k.conrelid = c.oid and k.contype = 'f'
+                         and k.confrelid = 'public.orgs'::regclass
+                         and k.conkey = array[a.attnum]) as fk
+         from pg_class c
+         join pg_attribute a on a.attrelid = c.oid and a.attname = 'org_id' and not a.attisdropped
+        where c.relnamespace = 'public'::regnamespace
+          and c.relkind in ('r', 'p')
+        order by 1`,
+    );
+    expect(rows.length).toBeGreaterThan(0);
+    expect(rows.filter((r) => r.type !== "uuid" || !r.notnull || !r.fk)).toEqual([]);
+  });
+});
+
+describe("catálogo: vistas", () => {
+  it("anon y authenticated no tienen privilegios sobre ninguna vista fuera de la lista, y las de la lista son security_invoker", async () => {
+    const { rows } = await db.query<{
+      relname: string;
+      relkind: string;
+      invoker: boolean;
+      anon: boolean;
+      authenticated: boolean;
+    }>(
+      `select c.relname,
+              c.relkind::text as relkind,
+              coalesce(c.reloptions::text[] && array['security_invoker=true', 'security_invoker=on', 'security_invoker=1'], false) as invoker,
+              (has_table_privilege('anon', c.oid, 'select, insert, update, delete, truncate, references, trigger')
+                or has_any_column_privilege('anon', c.oid, 'select, insert, update, references')) as anon,
+              (has_table_privilege('authenticated', c.oid, 'select, insert, update, delete, truncate, references, trigger')
+                or has_any_column_privilege('authenticated', c.oid, 'select, insert, update, references')) as authenticated
+         from pg_class c
+        where c.relnamespace = 'public'::regnamespace
+          and c.relkind in ('v', 'm')
+        order by 1`,
+    );
+    const exposed = rows.filter((r) => r.anon || r.authenticated);
+    // anon no entra ni con lista.
+    expect(exposed.filter((r) => r.anon).map((r) => r.relname)).toEqual([]);
+    expect(exposed.filter((r) => !CLIENT_VIEWS.includes(r.relname)).map((r) => r.relname)).toEqual([]);
+    expect(
+      exposed.filter((r) => r.relkind !== "v" || !r.invoker).map((r) => r.relname),
+      "vista expuesta sin security_invoker = true (o materializada)",
+    ).toEqual([]);
   });
 });
 
