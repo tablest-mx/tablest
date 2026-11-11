@@ -154,8 +154,8 @@ describe("crear promociones", () => {
       priority: 5,
       combinable: true,
     });
-    expect(p.time_from?.slice(0, 5)).toBe("09:00");
-    expect(p.time_to?.slice(0, 5)).toBe("17:30");
+    expect(p.time_from).toBe("09:00");
+    expect(p.time_to).toBe("17:30");
     expect(p.targets[0]).toMatchObject({ product_id: m.quesadilla.id, section_id: m.verde.id });
   });
 
@@ -246,6 +246,41 @@ describe("crear promociones", () => {
 });
 
 describe("editar promociones", () => {
+  it("las horas hacen ida y vuelta: lo que devuelve la lista vuelve a entrar a updatePromotion", async () => {
+    const m = await menu(a);
+    const p = data(
+      await createPromotion(
+        m.ctx,
+        { ...threeForTwo, timeFrom: "09:00", timeTo: "17:30" },
+        [{ productId: m.pambazo.id, sectionId: null }],
+      ),
+    );
+    const listed = data(await listPromotions(m.ctx)).find((x) => x.id === p.id)!;
+    expect([listed.time_from, listed.time_to]).toEqual(["09:00", "17:30"]);
+    const back = data(
+      await updatePromotion(m.ctx, p.id, {
+        name: listed.name,
+        timeFrom: listed.time_from,
+        timeTo: listed.time_to,
+        daysOfWeek: listed.days_of_week,
+      }),
+    );
+    expect([back.time_from, back.time_to]).toEqual(["09:00", "17:30"]);
+    const off = data(await setPromotionActive(m.ctx, p.id, false));
+    expect([off.time_from, off.time_to]).toEqual(["09:00", "17:30"]);
+  });
+
+  it("setPromotionTargets con un producto de otro negocio es invalid y no cambia los objetivos", async () => {
+    const m = await menu(a);
+    const other = await menu(b);
+    const p = data(await createPromotion(m.ctx, threeForTwo, [{ productId: m.pambazo.id, sectionId: null }]));
+    expect(await setPromotionTargets(m.ctx, p.id, [{ productId: other.pambazo.id, sectionId: null }])).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    expect(data(await listPromotions(m.ctx)).find((x) => x.id === p.id)?.targets).toHaveLength(1);
+  });
+
   it("cambiar el tipo anula los campos del otro tipo en la misma sentencia", async () => {
     const m = await menu(a);
     const p = data(await createPromotion(m.ctx, threeForTwo, [{ productId: m.pambazo.id, sectionId: null }]));

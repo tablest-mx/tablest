@@ -237,6 +237,26 @@ async function attachedGroupIds(ctx: CatalogCtx, productId: string): Promise<Cat
   return ok(rows.sort((a, b) => a.sort_order - b.sort_order).map((r) => r.group_id));
 }
 
+/** Secciones de los grupos del producto que no tienen precio (vacío = completo). */
+async function missingFor(ctx: CatalogCtx, id: string): Promise<CatalogResult<string[]>> {
+  const groups = await attachedGroupIds(ctx, id);
+  if (!groups.ok) return groups;
+  if (groups.data.length === 0) return ok([]);
+  const [s, p] = await Promise.all([
+    ctx.db
+      .from("modifier_sections")
+      .select("id, group_id, sort_order")
+      .eq("org_id", ctx.orgId)
+      .in("group_id", groups.data),
+    ctx.db.from("section_prices").select("section_id").eq("org_id", ctx.orgId).eq("product_id", id),
+  ]);
+  if (s.error) return dbFail(s.error, "products.missing.sections");
+  if (p.error) return dbFail(p.error, "products.missing.prices");
+  const required = ((s.data ?? []) as { id: string; sort_order: number }[]).sort(bySort).map((x) => x.id);
+  const priced = ((p.data ?? []) as { section_id: string }[]).map((x) => x.section_id);
+  return ok(missingSectionPrices(required, priced));
+}
+
 export async function setProductActive(
   ctx: CatalogCtx,
   id: string,
@@ -247,30 +267,9 @@ export async function setProductActive(
   if (!exists.ok) return exists;
 
   if (active) {
-    const groups = await attachedGroupIds(ctx, id);
-    if (!groups.ok) return groups;
-    if (groups.data.length > 0) {
-      const [s, p] = await Promise.all([
-        ctx.db
-          .from("modifier_sections")
-          .select("id, group_id, sort_order")
-          .eq("org_id", ctx.orgId)
-          .in("group_id", groups.data),
-        ctx.db
-          .from("section_prices")
-          .select("section_id")
-          .eq("org_id", ctx.orgId)
-          .eq("product_id", id),
-      ]);
-      if (s.error) return dbFail(s.error, "products.active.sections");
-      if (p.error) return dbFail(p.error, "products.active.prices");
-      const required = ((s.data ?? []) as { id: string; sort_order: number }[])
-        .sort(bySort)
-        .map((x) => x.id);
-      const priced = ((p.data ?? []) as { section_id: string }[]).map((x) => x.section_id);
-      const missing = missingSectionPrices(required, priced);
-      if (missing.length > 0) return { ok: false, error: "invalid", missing };
-    }
+    const missing = await missingFor(ctx, id);
+    if (!missing.ok) return missing;
+    if (missing.data.length > 0) return { ok: false, error: "invalid", missing: missing.data };
   }
 
   const { data, error } = await ctx.db
@@ -280,7 +279,8 @@ export async function setProductActive(
     .eq("id", id)
     .select(PRODUCT_COLS);
   if (error) return dbFail(error, "products.active");
-  if (!data || data.length === 0) return fail("not_found");
+  // El producto existe (se leyó arriba): cero filas escritas = el RLS no dejó escribir.
+  if (!data || data.length === 0) return fail("forbidden");
   return ok(data[0] as Product);
 }
 
@@ -294,7 +294,7 @@ export async function setProductGroups(
   ctx: CatalogCtx,
   productId: string,
   groupIds: string[],
-): Promise<CatalogResult<string[]>> {
+): Promise<CatalogResult<{ groupIds: string[]; deactivated: boolean }>> {
   if (
     !isUuid(productId) ||
     !Array.isArray(groupIds) ||
@@ -328,8 +328,11 @@ export async function setProductGroups(
       .delete()
       .eq("org_id", ctx.orgId)
       .eq("product_id", productId)
-      .in("group_id", removed);
+      .in("group_id", removed)
+      .select("group_id");
     if (del.error) return dbFail(del.error, "products.groups.delete");
+    // Cero filas borradas sin error: el RLS no dejó escribir (o ya no existían).
+    if ((del.data ?? []).length !== removed.length) return fail("forbidden");
   }
 
   for (let pos = 0; pos < groupIds.length; pos++) {
@@ -342,8 +345,28 @@ export async function setProductGroups(
       .eq("group_id", groupIds[pos])
       .select("group_id");
     if (up.error) return dbFail(up.error, "products.groups.order");
+    if (!up.data || up.data.length === 0) return fail("forbidden");
   }
-  return ok(groupIds);
+
+  // Un producto vendible nunca queda con un precio indefinido: si se ligó un grupo con
+  // secciones sin precio y el producto estaba activo, se desactiva y se avisa.
+  let deactivated = false;
+  if (added.length > 0) {
+    const missing = await missingFor(ctx, productId);
+    if (!missing.ok) return missing;
+    if (missing.data.length > 0) {
+      const off = await ctx.db
+        .from("products")
+        .update({ active: false })
+        .eq("org_id", ctx.orgId)
+        .eq("id", productId)
+        .eq("active", true)
+        .select("id");
+      if (off.error) return dbFail(off.error, "products.groups.deactivate");
+      deactivated = (off.data ?? []).length > 0;
+    }
+  }
+  return ok({ groupIds, deactivated });
 }
 
 /** Inserta o actualiza precios ya validados (el UPSERT necesitaría UPDATE sobre las llaves). */
@@ -383,6 +406,8 @@ async function writePrices(
       .eq("section_id", r.sectionId)
       .select("section_id");
     if (up.error) return dbFail(up.error, "prices.update");
+    // Sin filas: el grupo se desligó entre la lectura y la escritura (o el RLS no dejó).
+    if (!up.data || up.data.length === 0) return fail("not_found");
   }
   return ok(null);
 }

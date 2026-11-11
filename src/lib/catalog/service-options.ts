@@ -140,7 +140,7 @@ export async function updateGroup(
 export async function createSection(
   ctx: CatalogCtx,
   input: { groupId: string; name: string },
-): Promise<CatalogResult<Section>> {
+): Promise<CatalogResult<Section & { deactivatedProducts: number }>> {
   const name = cleanName(input?.name);
   if (name === null || !isUuid(input?.groupId)) return fail("invalid");
   const next = await nextOrder(ctx, "modifier_sections", { group_id: input.groupId });
@@ -151,7 +151,29 @@ export async function createSection(
     .select(SECTION_COLS)
     .single();
   if (error) return dbFail(error, "sections.create");
-  return ok(data as Section);
+
+  // La sección nueva no tiene precio en ningún producto: los productos ACTIVOS que usan
+  // el grupo quedarían incompletos, así que se desactivan y se avisa cuántos fueron.
+  const links = await ctx.db
+    .from("product_modifier_groups")
+    .select("product_id")
+    .eq("org_id", ctx.orgId)
+    .eq("group_id", input.groupId);
+  if (links.error) return dbFail(links.error, "sections.create.links");
+  const productIds = ((links.data ?? []) as { product_id: string }[]).map((r) => r.product_id);
+  let deactivatedProducts = 0;
+  if (productIds.length > 0) {
+    const off = await ctx.db
+      .from("products")
+      .update({ active: false })
+      .eq("org_id", ctx.orgId)
+      .eq("active", true)
+      .in("id", productIds)
+      .select("id");
+    if (off.error) return dbFail(off.error, "sections.create.deactivate");
+    deactivatedProducts = (off.data ?? []).length;
+  }
+  return ok({ ...(data as Section), deactivatedProducts });
 }
 
 export async function renameSection(

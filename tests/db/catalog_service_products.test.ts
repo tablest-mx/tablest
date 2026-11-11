@@ -305,7 +305,133 @@ describe("productos", () => {
   });
 });
 
+describe("un producto activo nunca queda con precio indefinido", () => {
+  it("ligar un grupo con secciones sin precio desactiva el producto activo y lo dice", async () => {
+    const m = await menu(a);
+    const p = await m.mk("Activo");
+    expect(data(await setProductGroups(m.ctx, p.id, [m.group.id]))).toEqual({
+      groupIds: [m.group.id],
+      deactivated: true,
+    });
+    expect(await activeOf(p.id)).toBe(false);
+  });
+
+  it("ligar un grupo con todos sus precios (o sin secciones) lo deja activo", async () => {
+    const m = await menu(a);
+    const plain = data(await createGroup(m.ctx, { name: "Sin secciones", minSelect: 0, maxSelect: 1 }));
+    const p = await m.mk("Activo2");
+    expect(data(await setProductGroups(m.ctx, p.id, [plain.id])).deactivated).toBe(false);
+    expect(await activeOf(p.id)).toBe(true);
+    // Con el grupo de secciones ya priceado en otro producto no cuenta: el precio es por producto.
+    data(await setProductGroups(m.ctx, p.id, [m.group.id]));
+    data(
+      await setSectionPrices(m.ctx, p.id, [
+        { groupId: m.group.id, sectionId: m.verde.id, priceCents: 1 },
+        { groupId: m.group.id, sectionId: m.roja.id, priceCents: 1 },
+        { groupId: m.group.id, sectionId: m.negra.id, priceCents: 1 },
+      ]),
+    );
+    data(await setProductActive(m.ctx, p.id, true));
+    // Quitar un grupo no desactiva; reordenar tampoco.
+    expect(data(await setProductGroups(m.ctx, p.id, [m.group.id, plain.id])).deactivated).toBe(false);
+    expect(data(await setProductGroups(m.ctx, p.id, [m.group.id])).deactivated).toBe(false);
+    expect(await activeOf(p.id)).toBe(true);
+  });
+
+  it("un producto inactivo no se toca al ligar un grupo incompleto", async () => {
+    const m = await menu(a);
+    const p = await m.mk("Inactivo");
+    data(await setProductActive(m.ctx, p.id, false));
+    expect(data(await setProductGroups(m.ctx, p.id, [m.group.id])).deactivated).toBe(false);
+    expect(await activeOf(p.id)).toBe(false);
+  });
+
+  it("createSection en un grupo usado por productos activos los desactiva (y solo a esos)", async () => {
+    const m = await menu(a);
+    const other = data(await createGroup(m.ctx, { name: "Otro grupo", minSelect: 0, maxSelect: 1 }));
+    const used = await m.mk("Usa el grupo");
+    const inactive = await m.mk("Inactivo con grupo");
+    const unrelated = await m.mk("Sin relación");
+    const viaOther = await m.mk("Otro grupo prod");
+    data(await setProductGroups(m.ctx, used.id, [m.group.id]));
+    data(await setProductGroups(m.ctx, inactive.id, [m.group.id]));
+    data(await setProductGroups(m.ctx, viaOther.id, [other.id]));
+    // Los productos quedaron desactivados al ligar; se reactivan con precios completos.
+    for (const prod of [used, inactive]) {
+      data(
+        await setSectionPrices(m.ctx, prod.id, [
+          { groupId: m.group.id, sectionId: m.verde.id, priceCents: 1 },
+          { groupId: m.group.id, sectionId: m.roja.id, priceCents: 1 },
+          { groupId: m.group.id, sectionId: m.negra.id, priceCents: 1 },
+        ]),
+      );
+    }
+    data(await setProductActive(m.ctx, used.id, true));
+    data(await setProductActive(m.ctx, viaOther.id, true));
+    expect(await activeOf(used.id)).toBe(true);
+    expect(await activeOf(inactive.id)).toBe(false);
+
+    const s = data(await createSection(m.ctx, { groupId: m.group.id, name: "Nueva" }));
+    expect(s).toMatchObject({ name: "Nueva", deactivatedProducts: 1 });
+    expect(await activeOf(used.id)).toBe(false);
+    expect(await activeOf(inactive.id)).toBe(false);
+    expect(await activeOf(unrelated.id)).toBe(true);
+    expect(await activeOf(viaOther.id)).toBe(true);
+    // Sin productos activos que lo usen, no desactiva nada.
+    expect(data(await createSection(m.ctx, { groupId: m.group.id, name: "Otra" })).deactivatedProducts).toBe(0);
+  });
+});
+
 describe("permisos, aislamiento y entradas hostiles", () => {
+  it("datos de otro negocio: grupo, sección y producto ajenos son invalid y no escriben", async () => {
+    const m = await menu(a);
+    const other = await menu(b);
+    const p = await m.mk("Con ajenos");
+    expect(await setProductGroups(m.ctx, p.id, [other.group.id])).toEqual({ ok: false, error: "invalid" });
+    const { data: links } = await adminClient()
+      .from("product_modifier_groups")
+      .select("group_id")
+      .eq("product_id", p.id);
+    expect(links).toEqual([]);
+    data(await setProductGroups(m.ctx, p.id, [m.group.id]));
+    expect(
+      await setSectionPrices(m.ctx, p.id, [
+        { groupId: m.group.id, sectionId: other.verde.id, priceCents: 1 },
+      ]),
+    ).toEqual({ ok: false, error: "invalid" });
+    expect(await prices(p.id)).toEqual([]);
+  });
+
+  it("un cajero no puede cambiar grupos, precios ni activo (nunca devuelve ok sin escribir)", async () => {
+    const m = await menu(a);
+    const p = await m.mk("Del dueño");
+    data(await setProductGroups(m.ctx, p.id, [m.group.id]));
+    data(
+      await setSectionPrices(m.ctx, p.id, [
+        { groupId: m.group.id, sectionId: m.verde.id, priceCents: 100 },
+      ]),
+    );
+    const direct = { db: cashier.client, orgId: a.orgId };
+    const g2 = data(await createGroup(m.ctx, { name: "Extra", minSelect: 0, maxSelect: 1 }));
+    for (const r of [
+      await setProductGroups(direct, p.id, [m.group.id, g2.id]), // alta
+      await setProductGroups(direct, p.id, []), // baja
+      await setProductGroups(direct, p.id, [m.group.id]), // reordenar sin cambios
+      await setSectionPrices(direct, p.id, [{ groupId: m.group.id, sectionId: m.verde.id, priceCents: 1 }]),
+      await setProductActive(direct, p.id, false),
+    ]) {
+      expect(r.ok).toBe(false);
+      expect(["forbidden", "not_found"]).toContain((r as { error: string }).error);
+    }
+    expect((await prices(p.id)).map((x) => x.price_cents)).toEqual([100]);
+    expect(await activeOf(p.id)).toBe(false); // lo dejó así el alta de grupo sin precios completos
+    const { data: links } = await adminClient()
+      .from("product_modifier_groups")
+      .select("group_id")
+      .eq("product_id", p.id);
+    expect(links).toEqual([{ group_id: m.group.id }]);
+  });
+
   it("un cajero no puede crear ni editar productos (acción y servicio)", async () => {
     const m = await menu(a);
     const p = await m.mk("Protegido");
@@ -318,8 +444,11 @@ describe("permisos, aislamiento y entradas hostiles", () => {
     });
     const direct = { db: cashier.client, orgId: a.orgId };
     expect(await createProduct(direct, input)).toEqual({ ok: false, error: "forbidden" });
-    const upd = await updateProduct(direct, p.id, { name: "Hackeado" });
-    expect(upd.ok).toBe(false);
+    // El RLS de update no deja ver la fila a escribir: cero filas -> not_found.
+    expect(await updateProduct(direct, p.id, { name: "Hackeado" })).toEqual({
+      ok: false,
+      error: "not_found",
+    });
     const { data: rows } = await adminClient().from("products").select("name").eq("id", p.id);
     expect(rows).toEqual([{ name: "Protegido" }]);
     const { data: intruder } = await adminClient()

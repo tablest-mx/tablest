@@ -162,6 +162,13 @@ async function readTargets(ctx: CatalogCtx, promotionId: string): Promise<Catalo
 
 // ------------------------------------------------------------------ lectura
 
+/** Postgres devuelve la hora como HH:MM:SS; el resto del sistema usa HH:MM. */
+const normalize = <T extends Promotion>(p: T): T => ({
+  ...p,
+  time_from: hhmm(p.time_from),
+  time_to: hhmm(p.time_to),
+});
+
 export async function listPromotions(ctx: CatalogCtx): Promise<CatalogResult<PromotionWithTargets[]>> {
   const [p, t] = await Promise.all([
     ctx.db.from("promotions").select(PROMOTION_COLS).eq("org_id", ctx.orgId),
@@ -175,7 +182,7 @@ export async function listPromotions(ctx: CatalogCtx): Promise<CatalogResult<Pro
   );
   return ok(
     rows.map((r) => ({
-      ...r,
+      ...normalize(r),
       targets: targets.filter((x) => x.promotion_id === r.id).map(toTarget),
     })),
   );
@@ -204,7 +211,7 @@ export async function createPromotion(
     .select(PROMOTION_COLS)
     .single();
   if (error) return dbFail(error, "promotions.create");
-  const promo = data as Promotion;
+  const promo = normalize(data as Promotion);
 
   const ins = await insertTargets(ctx, promo.id, targets);
   if (!ins.ok) {
@@ -261,7 +268,8 @@ export async function updatePromotion(
     .select(PROMOTION_COLS);
   if (error) return dbFail(error, "promotions.update");
   if (!data || data.length === 0) return fail("not_found");
-  return ok(data[0] as Promotion);
+  // Devuelve la regla sin objetivos (los objetivos se leen con listPromotions).
+  return ok(normalize(data[0] as Promotion));
 }
 
 export async function setPromotionActive(
@@ -278,7 +286,7 @@ export async function setPromotionActive(
     .select(PROMOTION_COLS);
   if (error) return dbFail(error, "promotions.active");
   if (!data || data.length === 0) return fail("not_found");
-  return ok(data[0] as Promotion);
+  return ok(normalize(data[0] as Promotion)); // sin objetivos, igual que updatePromotion
 }
 
 /**
