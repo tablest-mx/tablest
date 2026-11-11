@@ -42,3 +42,19 @@ describe("precio de línea", () => {
     expect((caught as MissingSectionPriceError).sectionId).toBe("roja");
   });
 });
+
+describe("precio de línea: casos límite", () => {
+  it("un sectionId como 'constructor' o '__proto__' sin precio lanza MissingSectionPriceError", () => {
+    for (const sectionId of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      expect(() =>
+        priceLine({ baseCents: 0, sectionPrices: {} }, [{ sectionId, priceCents: 0 }]),
+      ).toThrow(MissingSectionPriceError);
+    }
+  });
+
+  it("base distinta de cero más opciones: 3500 + 800 = 4300", () => {
+    expect(
+      priceLine({ baseCents: 3500, sectionPrices: {} }, [{ sectionId: null, priceCents: 800 }]),
+    ).toBe(4300);
+  });
+});

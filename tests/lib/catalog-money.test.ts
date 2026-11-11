@@ -34,3 +34,40 @@ describe("formatCents", () => {
     expect(() => formatCents(NaN, "en")).toThrow(RangeError);
   });
 });
+
+describe("parsePesosToCents: casos límite", () => {
+  it("no tiene errores de punto flotante", () => {
+    expect(parsePesosToCents("0.29")).toBe(29);
+    expect(parsePesosToCents("4.35")).toBe(435);
+    expect(parsePesosToCents("1.15")).toBe(115);
+    expect(parsePesosToCents("19.99")).toBe(1999);
+  });
+
+  it("la coma es separador decimal", () => {
+    expect(parsePesosToCents("55,5")).toBe(5550);
+  });
+
+  it("rechaza dígitos que no son ASCII (árabe-índicos)", () => {
+    expect(parsePesosToCents("٣٥")).toBeNull();
+  });
+
+  it("rechaza una cadena de 400 dígitos", () => {
+    expect(parsePesosToCents("9".repeat(400))).toBeNull();
+  });
+
+  it("acepta ceros a la izquierda (comportamiento documentado): '007' = 700", () => {
+    expect(parsePesosToCents("007")).toBe(700);
+  });
+});
+
+describe("formatCents: casos límite", () => {
+  it("formatea 0 y el máximo", () => {
+    expect(formatCents(0, "en")).toBe("MX$0.00");
+    expect(formatCents(999_999_999, "en")).toBe("MX$9,999,999.99");
+  });
+
+  it("un valor negativo se formatea con signo (comportamiento documentado, no lanza)", () => {
+    expect(formatCents(-500, "en")).toContain("5.00");
+    expect(formatCents(-500, "en")).toMatch(/^-/);
+  });
+});

@@ -104,3 +104,27 @@ describe("validatePromotion", () => {
     expect(errs).toEqual(expect.arrayContaining(["name", "days", "kind_fields"]));
   });
 });
+
+describe("casos límite de validación", () => {
+  const base = { name: "Promo", kind: "x_for_y" as const, buyQty: 3, payQty: 2, daysOfWeek: [1] };
+
+  it("años bisiestos: 2028-02-29 es válida y 2026-02-29 no", () => {
+    expect(validatePromotion({ ...base, validFrom: "2028-02-29" })).toEqual([]);
+    expect(validatePromotion({ ...base, validFrom: "2026-02-29" })).toEqual(["validity"]);
+  });
+
+  it("validateName con solo espacio duro (nbsp) devuelve null", () => {
+    expect(validateName("  ")).toBeNull();
+  });
+
+  it("validateName con solo caracteres de ancho cero (comportamiento documentado)", () => {
+    // trim() no quita U+200B: hoy se acepta tal cual. Queda documentado, no endurecido aquí.
+    expect(validateName("​")).toBe("​");
+  });
+
+  it("la lista exacta de errores de una promoción vacía", () => {
+    expect(
+      validatePromotion({ name: " ", kind: "x_for_y", daysOfWeek: [], timeFrom: "10:00" }),
+    ).toEqual(["name", "kind_fields", "days", "time_window"]);
+  });
+});
