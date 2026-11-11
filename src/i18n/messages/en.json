@@ -404,6 +404,87 @@
       "showOptionLabel": "Show option {name}",
       "moveOptionUp": "Move option {name} up",
       "moveOptionDown": "Move option {name} down"
+    },
+    "products": {
+      "title": "Products",
+      "hint": "Your menu: products by category, with price, tax, photo and options.",
+      "back": "← Back to products",
+      "new": "New product",
+      "search": "Search products",
+      "empty": "No products yet. Create the first one.",
+      "noResults": "No product matches the search.",
+      "inactive": "inactive",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "activateLabel": "Activate {name}",
+      "deactivateLabel": "Deactivate {name}",
+      "missingPrices": "{name} cannot be activated: prices are missing for {names}.",
+      "priceRange": "{min} to {max}",
+      "noPrice": "—",
+      "form": {
+        "newTitle": "New product",
+        "details": "Product details",
+        "name": "Name",
+        "description": "Description (optional)",
+        "category": "Category",
+        "tax": "Tax",
+        "price": "Base price (pesos)",
+        "priceHint": "Price with VAT included. If the price depends on the option section, leave it at 0.",
+        "invalidPrice": "Enter a valid price in pesos, for example 55, 55.50 or 55,50.",
+        "satProduct": "SAT product key (optional)",
+        "satUnit": "SAT unit key (optional)",
+        "satHint": "SAT keys are used for invoicing; you can leave them empty.",
+        "create": "Create product",
+        "creating": "Creating…",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "saved": "Saved.",
+        "needSetup": "You need at least one active category and one tax first."
+      },
+      "photo": {
+        "title": "Photo",
+        "alt": "Photo of {name}",
+        "none": "No photo",
+        "choose": "Upload product photo",
+        "remove": "Remove photo",
+        "hint": "Optional: JPEG, PNG or WebP, up to 5 MB.",
+        "uploading": "Uploading…",
+        "tooLarge": "The photo is larger than 5 MB.",
+        "rejected": "The file was not accepted. Use a JPEG, PNG or WebP image up to 5 MB."
+      },
+      "groups": {
+        "title": "Option groups",
+        "hint": "Check the groups this product offers and order them with the arrows.",
+        "none": "There are no option groups yet. Create them in Options.",
+        "hidden": "hidden",
+        "up": "Move {name} up",
+        "down": "Move {name} down",
+        "save": "Save groups",
+        "saving": "Saving…",
+        "saved": "Groups saved.",
+        "deactivated": "The product was deactivated because the group you added has sections without a price. Set their prices below and activate it again."
+      },
+      "grid": {
+        "heading": "Prices by section",
+        "title": "Prices for {group}",
+        "cell": "Price of {section} ({group})",
+        "placeholder": "0.00",
+        "hint": "Price in pesos with VAT included. An empty box means no price; a product cannot be activated with unpriced sections.",
+        "save": "Save prices",
+        "saving": "Saving…",
+        "saved": "Prices saved.",
+        "invalid": "Check these prices: {names}. Enter a valid amount in pesos.",
+        "nothing": "Enter at least one price."
+      },
+      "copy": {
+        "title": "Copy prices from another product",
+        "none": "There are no other products to copy from.",
+        "from": "Source product",
+        "choose": "Choose a product",
+        "button": "Copy prices",
+        "copying": "Copying…",
+        "done": "{count, plural, one {# price copied} other {# prices copied}}; prices the other product does not have are kept."
+      }
     }
   }
 }

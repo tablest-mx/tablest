@@ -55,6 +55,6 @@ describe("catalogTabs", () => {
   it("cinco pestañas en orden; solo las existentes están listas", () => {
     const t = catalogTabs();
     expect(t.map((x) => x.key)).toEqual(["products", "categories", "options", "taxes", "promotions"]);
-    expect(t.filter((x) => x.ready).map((x) => x.key)).toEqual(["categories", "options", "taxes"]);
+    expect(t.filter((x) => x.ready).map((x) => x.key)).toEqual(["products", "categories", "options", "taxes"]);
   });
 });

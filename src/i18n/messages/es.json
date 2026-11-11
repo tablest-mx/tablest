@@ -404,6 +404,87 @@
       "showOptionLabel": "Mostrar opción {name}",
       "moveOptionUp": "Subir opción {name}",
       "moveOptionDown": "Bajar opción {name}"
+    },
+    "products": {
+      "title": "Productos",
+      "hint": "Tu menú: productos por categoría, con precio, impuesto, foto y opciones.",
+      "back": "← Volver a productos",
+      "new": "Nuevo producto",
+      "search": "Buscar producto",
+      "empty": "Aún no hay productos. Crea el primero.",
+      "noResults": "Ningún producto coincide con la búsqueda.",
+      "inactive": "inactivo",
+      "activate": "Activar",
+      "deactivate": "Desactivar",
+      "activateLabel": "Activar {name}",
+      "deactivateLabel": "Desactivar {name}",
+      "missingPrices": "No se puede activar {name}: faltan precios en {names}.",
+      "priceRange": "{min} a {max}",
+      "noPrice": "—",
+      "form": {
+        "newTitle": "Nuevo producto",
+        "details": "Datos del producto",
+        "name": "Nombre",
+        "description": "Descripción (opcional)",
+        "category": "Categoría",
+        "tax": "Impuesto",
+        "price": "Precio base (pesos)",
+        "priceHint": "Precio con IVA incluido. Si el precio depende de la sección de opciones, déjalo en 0.",
+        "invalidPrice": "Escribe un precio válido en pesos, por ejemplo 55, 55.50 o 55,50.",
+        "satProduct": "Clave de producto SAT (opcional)",
+        "satUnit": "Clave de unidad SAT (opcional)",
+        "satHint": "Las claves SAT se usan al facturar; puedes dejarlas vacías.",
+        "create": "Crear producto",
+        "creating": "Creando…",
+        "save": "Guardar cambios",
+        "saving": "Guardando…",
+        "saved": "Guardado.",
+        "needSetup": "Antes necesitas al menos una categoría activa y un impuesto."
+      },
+      "photo": {
+        "title": "Foto",
+        "alt": "Foto de {name}",
+        "none": "Sin foto",
+        "choose": "Subir foto del producto",
+        "remove": "Quitar foto",
+        "hint": "Opcional: JPEG, PNG o WebP, hasta 5 MB.",
+        "uploading": "Subiendo…",
+        "tooLarge": "La foto pesa más de 5 MB.",
+        "rejected": "No se aceptó el archivo. Usa una imagen JPEG, PNG o WebP de hasta 5 MB."
+      },
+      "groups": {
+        "title": "Grupos de opciones",
+        "hint": "Marca los grupos que ofrece este producto y ordénalos con las flechas.",
+        "none": "Aún no hay grupos de opciones. Créalos en Opciones.",
+        "hidden": "oculto",
+        "up": "Subir {name}",
+        "down": "Bajar {name}",
+        "save": "Guardar grupos",
+        "saving": "Guardando…",
+        "saved": "Grupos guardados.",
+        "deactivated": "El producto se desactivó porque el grupo que agregaste tiene secciones sin precio. Ponles precio abajo y vuelve a activarlo."
+      },
+      "grid": {
+        "heading": "Precios por sección",
+        "title": "Precios de {group}",
+        "cell": "Precio de {section} ({group})",
+        "placeholder": "0.00",
+        "hint": "Precio en pesos con IVA incluido. Una casilla vacía significa sin precio; un producto no se puede activar con secciones sin precio.",
+        "save": "Guardar precios",
+        "saving": "Guardando…",
+        "saved": "Precios guardados.",
+        "invalid": "Revisa estos precios: {names}. Escribe un monto válido en pesos.",
+        "nothing": "Escribe al menos un precio."
+      },
+      "copy": {
+        "title": "Copiar precios de otro producto",
+        "none": "No hay otros productos de los que copiar.",
+        "from": "Producto de origen",
+        "choose": "Elige un producto",
+        "button": "Copiar precios",
+        "copying": "Copiando…",
+        "done": "{count, plural, one {# precio copiado} other {# precios copiados}}; los precios que el otro producto no tiene se conservan."
+      }
     }
   }
 }
