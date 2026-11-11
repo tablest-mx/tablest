@@ -3,6 +3,7 @@
     "login": "Iniciar sesión",
     "logout": "Cerrar sesión",
     "theme": "Tema",
+    "themeToggle": "Cambiar entre tema claro y oscuro",
     "language": "Idioma",
     "register": "Registrar mi negocio",
     "roles": {
