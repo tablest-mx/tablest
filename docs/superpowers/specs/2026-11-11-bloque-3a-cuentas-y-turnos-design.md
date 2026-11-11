@@ -68,6 +68,18 @@ Todas son `security definer` con `search_path = ''`, `revoke ... from public, an
 - **Recorrido manual** en el navegador integrado y revisión final de la rama, como en el Bloque 2.
 - **Fuera del 3A:** cobro, propinas, descuentos, promociones automáticas, folio, cancelación y reembolso de ventas cobradas, corte con cobros (3B); impresión de comanda y ticket; reloj checador; dividir, unir y cambiar de mesa (el modelo ya lo admite); Realtime; pantalla de cocina; clientes y recompensas.
 
+## 4b. Preparación para varios dispositivos e impresoras
+
+El Sr Wayne quiere poder integrar tabletas, teléfonos y otras impresoras. Eso se construye en bloques posteriores (registro de dispositivos y impresión), pero este bloque **no debe cerrarles el camino**:
+
+- **Varios dispositivos a la vez:** el turno es por sucursal y las cuentas tienen versión, así que dos o más dispositivos pueden operar la misma sucursal; una edición simultánea recibe `stale` en vez de pisar la otra.
+- **Pantallas de `/caja` responsivas desde el inicio:** deben funcionar en computadora, tableta y teléfono (diseño táctil, sin desplazamiento horizontal a 375 px, botones de al menos 44 px). Se verifica en el recorrido manual con la vista de teléfono y de tableta.
+- **Refresco:** la consulta periódica se aísla en un solo módulo para cambiarla por Realtime de Supabase más adelante sin tocar las pantallas.
+- **Envío a cocina como fuente de trabajos de impresión:** `send_to_kitchen` ya deja las líneas enviadas con ronda y hora y las devuelve. El bloque de impresión añadirá una **cola de trabajos de impresión** alimentada en la misma transacción, de modo que una tableta o un teléfono pueda mandar a cocina y la impresora la atienda otra máquina o la propia impresora.
+- **Dispositivo que opera:** nada del 3A depende de qué dispositivo sea; la identidad de la persona (`auth.uid()` y su membresía) y la sucursal de la caja vinculada son lo único que usan las funciones.
+
+Bloques siguientes propuestos: **3B** cobro; **Dispositivos** (registro de dispositivos con baja individual, perfiles por tipo —por ejemplo teléfono o tableta solo para tomar cuentas, sin cobrar ni abrir turno—, y Realtime); **Impresión** (impresoras por sucursal, enrutado comanda/ticket por estación, cola de trabajos, y un agente de impresión en la computadora o impresoras que consultan la cola por red).
+
 ## 5. Pendientes que este bloque hereda y debe respetar
 
 De `docs/PRE_PRODUCCION.md`: las escrituras de varios pasos deben ser atómicas (aquí lo son); el comprobante atado al objetivo (aquí se hace); el crecimiento de `access_log` y de fallos de autorización sigue pendiente; ningún negocio puede ver otro (compuerta de aislamiento). Los días de las promociones son ISO 1 a 7 y no tienen zona horaria: su aplicación es del bloque 3B.
