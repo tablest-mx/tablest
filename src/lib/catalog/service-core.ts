@@ -85,7 +85,8 @@ export async function nextOrder(
  * Intercambia el lugar de una fila con su vecina en su lista (`scope` fija la lista).
  * Renumera la lista a 0..n-1 en el mismo orden (sort_order, id) antes de intercambiar,
  * así no quedan repetidos ni huecos aunque vinieran de antes. En los extremos no hace nada
- * (salvo normalizar). Las escrituras no son atómicas entre filas; ver el informe.
+ * (salvo normalizar). Las escrituras no son atómicas entre filas: es una pantalla de
+ * administración y el orden se autorrepara en el siguiente movimiento (renumera de nuevo).
  */
 export async function moveInList(
   ctx: CatalogCtx,
@@ -117,7 +118,8 @@ export async function moveInList(
       .eq("id", order[pos])
       .select("id");
     if (res.error) return dbFail(res.error, `${table}.move`);
-    if (!res.data || res.data.length === 0) return fail("forbidden");
+    // La fila desapareció a mitad del recorrido (otro admin la borró): no es un permiso.
+    if (!res.data || res.data.length === 0) return fail("not_found");
   }
   return ok(null);
 }

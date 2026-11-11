@@ -11,7 +11,7 @@ describe("validateName", () => {
   it("recorta y devuelve", () => expect(validateName("  Quesadilla \n")).toBe("Quesadilla"));
   it("vacío o solo espacios -> null", () => {
     expect(validateName("")).toBeNull();
-    expect(validateName(" \t ")).toBeNull();
+    expect(validateName(" 	 ")).toBeNull();
   });
   it("120 sí, 121 no", () => {
     expect(validateName("a".repeat(120))).toBe("a".repeat(120));
@@ -114,12 +114,13 @@ describe("casos límite de validación", () => {
   });
 
   it("validateName con solo espacio duro (nbsp) devuelve null", () => {
-    expect(validateName("  ")).toBeNull();
+    expect(validateName("\u00a0 \u00a0")).toBeNull();
   });
 
-  it("validateName con solo caracteres de ancho cero (comportamiento documentado)", () => {
-    // trim() no quita U+200B: hoy se acepta tal cual. Queda documentado, no endurecido aquí.
-    expect(validateName("​")).toBe("​");
+  it("validateName con solo caracteres de formato (ancho cero) devuelve null", () => {
+    expect(validateName("\u200b")).toBeNull();
+    expect(validateName(" \u200b\u200d ")).toBeNull();
+    expect(validateName("a\u200b")).toBe("a\u200b");
   });
 
   it("la lista exacta de errores de una promoción vacía", () => {

@@ -143,6 +143,21 @@ describe("requireCatalogCtx y acciones", () => {
   });
 });
 
+describe("negocio de la sesión", () => {
+  it("requireCatalogCtx con el id de otro negocio se niega", async () => {
+    const r = await requireCatalogCtx(b.orgId);
+    expect(r.ok).toBe(false);
+  });
+
+  it("createCategoryAction ignora un org_id enviado: la fila queda solo en el negocio de la sesión", async () => {
+    const name = "Con org_id ajeno " + crypto.randomUUID().slice(0, 8);
+    const r = await createCategoryAction({ name, org_id: b.orgId, orgId: b.orgId });
+    expect(r.ok).toBe(true);
+    const { data: rows } = await adminClient().from("categories").select("org_id").eq("name", name);
+    expect(rows).toEqual([{ org_id: a.orgId }]);
+  });
+});
+
 describe("categorías", () => {
   it("crear, renombrar, ordenar y ocultar una categoría", async () => {
     const ctx = ctxOf(a);
@@ -257,6 +272,15 @@ describe("grupos de opciones", () => {
     });
     const g = data(await createGroup(ctx, { name: "Bueno", minSelect: 1, maxSelect: 2 }));
     expect(await updateGroup(ctx, g.id, { minSelect: 5 })).toEqual({ ok: false, error: "invalid" });
+    // null no es "sin cambio": es inválido.
+    expect(await updateGroup(ctx, g.id, { minSelect: null as unknown as number })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    expect(await updateGroup(ctx, g.id, { maxSelect: null as unknown as number })).toEqual({
+      ok: false,
+      error: "invalid",
+    });
     expect(data(await updateGroup(ctx, g.id, { maxSelect: 4, active: false }))).toMatchObject({
       min_select: 1,
       max_select: 4,

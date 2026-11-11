@@ -2,6 +2,8 @@
 
 export function validateName(name: string): string | null {
   const t = name.trim();
+  // Un nombre hecho solo de caracteres de formato (p. ej. U+200B) se ve vacío: se rechaza.
+  if (t.replace(/\p{Cf}/gu, "").trim() === "") return null;
   return t.length >= 1 && t.length <= 120 ? t : null;
 }
 

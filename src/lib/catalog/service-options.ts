@@ -101,6 +101,10 @@ export async function updateGroup(
     if (typeof patch.active !== "boolean") return fail("invalid");
     set.active = patch.active;
   }
+  // null no significa "sin cambio": solo undefined lo es.
+  if ((patch.minSelect as unknown) === null || (patch.maxSelect as unknown) === null) {
+    return fail("invalid");
+  }
   if (patch.minSelect !== undefined || patch.maxSelect !== undefined) {
     // El par se valida junto: si solo llega uno, el otro es el que ya tiene el grupo.
     const cur = await ctx.db
