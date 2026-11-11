@@ -33,12 +33,13 @@ Computadora + impresora térmica USB (modelo pendiente de compartir). Tabletas a
 ## Estado
 - Presentación al cliente publicada y **aprobada por Mary Kekas**: https://claude.ai/artifact/F2nJ1iC86qt6prjtLxS8CP (privada; compartir desde el menú Compartir).
 - Diseño técnico y especificación aprobados: `docs/superpowers/specs/2026-11-09-table-st-design.md`.
-- **Bloque 1 (base de la plataforma) construido y probado en la rama `bloque-1`** (sin fusionar a main ni publicar). Pruebas: 515 pasan, 21 omitidas; `npm run build` y `npm run lint` sin errores.
+- **Bloque 1 (base de la plataforma) construido, probado y fusionado a `main`** (sin publicar). Al cierre: 515 pruebas pasan, 21 omitidas.
+- **Bloque 2 (catálogo) EN CURSO en la rama `bloque-2`** (especificación `docs/superpowers/specs/2026-11-10-bloque-2-catalogo-design.md`, plan `docs/superpowers/plans/2026-11-10-bloque-2-catalogo.md`, ejecución con subagentes). Hechas y revisadas: tareas 1 a 8 (esquema, lógica pura, servicios, imágenes). Tarea 9 (pantallas de catálogo, categorías, impuestos) implementada pero SIN revisar (commit 8573362; 1151 pruebas pasan). Faltan: revisión de la 9, tareas 10 a 14 (opciones, productos, promociones, script de datos de prueba de Mary Kekas, recorrido manual y cierre) y revisión final de la rama. La bitácora detallada del trabajo (decisiones, menores pendientes) está en `.superpowers/sdd/2026-11-10-bloque-2-catalogo/progress.md` (local, no versionada).
 - Incluye: esquema multi-negocio con RLS y pruebas de aislamiento; registro del negocio; acceso con correo (dueño/gerente) y PIN (cajero/mesero) atado a la caja; permisos editables y autorización con PIN de gerente.
 - Pendientes antes de producción y para el bloque de ventas: `docs/PRE_PRODUCCION.md`.
 
 ## Siguiente paso
-Revisión final de la rama `bloque-1` por Luis, decidir la fusión a main, y brainstorming/plan del Bloque 2 (catálogo).
+Retomar el Bloque 2 en la rama `bloque-2`: revisar la Tarea 9 y seguir con las tareas 10 a 14 del plan. Después, fusionar a main y brainstorming del bloque de caja. Modelos: Fable agotado el semanal al 2026-11-11; usar Sonnet.
 
 ## Preferencias de Luis
 Español, hora Cancún, Windows sin Python. Llamarlo Sr Wayne. Pasos pequeños: resumir y esperar revisión antes de avanzar.
