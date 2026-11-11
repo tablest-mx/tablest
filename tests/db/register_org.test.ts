@@ -76,7 +76,7 @@ describe("register_org", () => {
     const ms = await db.from("memberships").select("user_id, role, display_name, active").eq("org_id", orgId);
     expect(ms.data).toEqual([{ user_id: u.userId, role: "owner", display_name: "Ana", active: true }]);
 
-    for (const key of ["sale.cancel", "sale.refund", "discount.apply", "promotion.remove", "staff.manage", "settings.manage"]) {
+    for (const key of ["sale.cancel", "sale.refund", "discount.apply", "promotion.remove", "staff.manage", "settings.manage", "catalog.manage"]) {
       const r = await u.client.rpc("has_permission", { p_org: orgId, p_key: key });
       expect(r.data, key).toBe(true);
     }
@@ -90,9 +90,9 @@ describe("register_org", () => {
     const orgId = (await register(u)).data as string;
     const { data } = await adminClient().from("role_permissions").select("role, permission_key").eq("org_id", orgId);
     const by = (role: string) => (data ?? []).filter((r) => r.role === role).map((r) => r.permission_key).sort();
-    expect(by("owner")).toHaveLength(6);
+    expect(by("owner")).toHaveLength(7);
     expect(by("manager")).toEqual(
-      ["discount.apply", "promotion.remove", "sale.cancel", "sale.refund", "staff.manage"],
+      ["catalog.manage", "discount.apply", "promotion.remove", "sale.cancel", "sale.refund", "staff.manage"],
     );
     expect(by("cashier")).toEqual([]);
     expect(by("waiter")).toEqual([]);

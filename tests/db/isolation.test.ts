@@ -170,6 +170,18 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     "insert into public.pin_authorize_failures (org_id, membership_id, requester_id) values ($1, $2, $2)",
     [org.orgId, org.membershipId],
   );
+  // Catálogo (Bloque 2): los impuestos por defecto los siembra el disparador de orgs.
+  await db.query("insert into public.categories (org_id, name, sort_order) values ($1, 'Antojitos', 1)", [
+    org.orgId,
+  ]);
+  await db.query(
+    `insert into public.products (org_id, category_id, tax_id, name, base_price_cents)
+     select $1, c.id, t.id, 'Quesadilla', 4000
+       from public.categories c
+       join public.taxes t on t.org_id = c.org_id and t.name = 'IVA 16 %'
+      where c.org_id = $1 and c.name = 'Antojitos'`,
+    [org.orgId],
+  );
 }
 
 beforeAll(async () => {
@@ -346,6 +358,27 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
 };
+
+/**
+ * Las sentencias SIN WHERE alcanzan también las filas del propio negocio del
+ * atacante, que él sí puede escribir. En el catálogo esas filas tienen
+ * restricciones de integridad (productos que apuntan a categorías e impuestos,
+ * "exento" con tasa 0, rutas de imagen del negocio) y el valor genérico del
+ * ataque las violaría con un error 23xxx antes de llegar a evaluar el negocio
+ * atacado: el ataque no probaría nada. Dentro de la transacción de la prueba (que
+ * se revierte) el administrador retira esas filas propias para que la única
+ * defensa en juego sea el RLS/privilegio sobre el negocio ajeno; el código de
+ * error esperado sigue siendo exactamente 42501.
+ */
+const CATALOG_DELETE_ORDER = ["products", "categories", "taxes"];
+
+async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
+  if (!attacker.home || !CATALOG_DELETE_ORDER.includes(t.name)) return;
+  for (const name of CATALOG_DELETE_ORDER) {
+    await db.query(`delete from public.${ident(name)} where org_id = $1`, [attacker.home()]);
+    if (name === t.name) break;
+  }
+}
 
 function probeRow(t: OrgTable, orgId: string, sample: Row): Row {
   const custom = PROBE_ROWS[t.name];
@@ -540,6 +573,7 @@ describe.each(ATTACKERS)("aislamiento: $label", (attacker) => {
       const before = await snapshot(t, target);
       await db.query("begin");
       try {
+        await clearOwnConstrainedRows(t, attacker);
         for (const col of updateTargets(t)) {
           const res = await sqlAs(
             attacker,
@@ -567,6 +601,7 @@ describe.each(ATTACKERS)("aislamiento: $label", (attacker) => {
       const before = await snapshot(t, target);
       await db.query("begin");
       try {
+        await clearOwnConstrainedRows(t, attacker);
         const res = await sqlAs(attacker, `delete from public.${ident(t.name)}`);
         if (res.code) expect(res.code, `delete ${t.name}`).toBe("42501");
         expect(await snapshot(t, target)).toEqual(before);

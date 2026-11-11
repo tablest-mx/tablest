@@ -360,6 +360,7 @@ describe("edición de permisos por rol", () => {
     const matrix = await loadPermissionMatrix(a.client, a.orgId);
     if (!matrix) throw new Error("sin matriz");
     expect(matrix.permissions).toEqual([
+      "catalog.manage",
       "discount.apply",
       "promotion.remove",
       "sale.cancel",
