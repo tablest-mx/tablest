@@ -30,6 +30,15 @@ import {
   updateModifier,
 } from "@/lib/catalog/service-options";
 import {
+  createPromotion,
+  listPromotions,
+  setPromotionActive,
+  setPromotionTargets,
+  updatePromotion,
+  type TargetInput,
+} from "@/lib/catalog/service-promotions";
+import type { PromotionInput } from "@/lib/catalog/validate";
+import {
   copySectionPrices,
   createProduct,
   getProduct,
@@ -287,4 +296,92 @@ export async function setSectionPricesAction(productId: unknown, prices: unknown
 export async function copySectionPricesAction(fromProductId: unknown, toProductId: unknown) {
   if (!isUuid(fromProductId) || !isUuid(toProductId)) return fail("invalid");
   return run("copySectionPricesAction", (c) => copySectionPrices(c, fromProductId, toProductId));
+}
+
+// ----------------------------------------------------------------- promociones
+
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+/** Texto opcional del navegador: ausente o vacío es null; algo que no es texto es inválido (undefined). */
+function textOrNull(v: unknown): string | null | undefined {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "string" || v.length > 1000) return undefined;
+  return v.trim() === "" ? null : v.trim();
+}
+
+/** Campos de la regla, uno por uno y con su tipo. null = algo viene mal formado. */
+function promotionPatchOf(i: Record<string, unknown>): Partial<PromotionInput> | null {
+  const p: Partial<PromotionInput> = {};
+  if ("name" in i) {
+    if (typeof i.name !== "string" || i.name.length > 1000) return null;
+    p.name = i.name;
+  }
+  if ("kind" in i) {
+    if (i.kind !== "x_for_y" && i.kind !== "n_for_price") return null;
+    p.kind = i.kind;
+  }
+  for (const k of ["buyQty", "payQty", "qty", "priceCents", "priority"] as const) {
+    if (k in i && i[k] !== undefined && i[k] !== null) {
+      if (!isNum(i[k])) return null;
+      p[k] = i[k] as number;
+    }
+  }
+  if ("daysOfWeek" in i) {
+    if (!Array.isArray(i.daysOfWeek) || i.daysOfWeek.length > 7 || !i.daysOfWeek.every(isNum)) return null;
+    p.daysOfWeek = [...i.daysOfWeek] as number[];
+  }
+  for (const k of ["timeFrom", "timeTo", "validFrom", "validTo"] as const) {
+    if (k in i) {
+      const v = textOrNull(i[k]);
+      if (v === undefined) return null;
+      p[k] = v;
+    }
+  }
+  if ("combinable" in i) {
+    if (typeof i.combinable !== "boolean") return null;
+    p.combinable = i.combinable;
+  }
+  return p;
+}
+
+function targetsOf(v: unknown): TargetInput[] | null {
+  if (!Array.isArray(v) || v.length > 200) return null;
+  const out: TargetInput[] = [];
+  for (const raw of v) {
+    const t = obj(raw);
+    if (!isUuid(t.productId)) return null;
+    if (t.sectionId != null && !isUuid(t.sectionId)) return null;
+    out.push({ productId: t.productId, sectionId: (t.sectionId ?? null) as string | null });
+  }
+  return out;
+}
+
+export async function listPromotionsAction() {
+  return run("listPromotionsAction", (c) => listPromotions(c), false);
+}
+
+export async function createPromotionAction(input: unknown, targets: unknown) {
+  const p = promotionPatchOf(obj(input));
+  const t = targetsOf(targets);
+  if (!p || !t) return fail("invalid");
+  // daysOfWeek se exige explícito (la base no admite nulo); el servicio valida el resto.
+  const full = { ...p, daysOfWeek: p.daysOfWeek ?? [] } as PromotionInput;
+  return run("createPromotionAction", (c) => createPromotion(c, full, t));
+}
+
+export async function updatePromotionAction(id: unknown, patch: unknown) {
+  if (!isUuid(id)) return fail("invalid");
+  const p = promotionPatchOf(obj(patch));
+  if (!p) return fail("invalid");
+  return run("updatePromotionAction", (c) => updatePromotion(c, id, p));
+}
+
+export async function setPromotionActiveAction(id: unknown, active: unknown) {
+  if (!isUuid(id) || typeof active !== "boolean") return fail("invalid");
+  return run("setPromotionActiveAction", (c) => setPromotionActive(c, id, active));
+}
+
+export async function setPromotionTargetsAction(id: unknown, targets: unknown) {
+  const t = targetsOf(targets);
+  if (!isUuid(id) || !t) return fail("invalid");
+  return run("setPromotionTargetsAction", (c) => setPromotionTargets(c, id, t));
 }
