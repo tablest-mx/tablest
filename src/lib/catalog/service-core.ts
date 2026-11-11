@@ -1,0 +1,270 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { validateName } from "./validate";
+
+// Sin imports de servidor: el seed (con un cliente de servicio) también usa estas funciones.
+
+export type CatalogCtx = { db: SupabaseClient; orgId: string };
+export type CatalogError =
+  | "unauthenticated"
+  | "forbidden"
+  | "invalid"
+  | "not_found"
+  | "conflict"
+  | "failed";
+export type CatalogResult<T> = { ok: true; data: T } | { ok: false; error: CatalogError };
+
+export const ok = <T>(data: T): CatalogResult<T> => ({ ok: true, data });
+export const fail = (error: CatalogError): { ok: false; error: CatalogError } => ({
+  ok: false,
+  error,
+});
+
+const MAX_CENTS = 999_999_999;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const isUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
+export const cleanName = (v: unknown): string | null =>
+  typeof v === "string" ? validateName(v) : null;
+export const isCents = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= MAX_CENTS;
+
+/** Texto opcional: vacío o solo espacios pasa a null; lo que no es texto es inválido (undefined). */
+export function optText(v: unknown): string | null | undefined {
+  if (v === null) return null;
+  if (typeof v !== "string") return undefined;
+  const t = v.trim();
+  return t === "" ? null : t;
+}
+
+/**
+ * Error de Postgres/PostgREST a resultado. Nunca se filtra el mensaje de la base:
+ * solo se registra el código. `refAs`: qué significa 23503 en esa operación (una
+ * referencia mala al escribir es `invalid`; algo en uso al borrar sería `conflict`).
+ */
+export function dbFail(
+  error: { code?: string } | null,
+  where: string,
+  refAs: "invalid" | "conflict" = "invalid",
+): { ok: false; error: CatalogError } {
+  const code = error?.code ?? "";
+  switch (code) {
+    case "42501":
+      return fail("forbidden");
+    case "23503":
+      return fail(refAs);
+    case "23505":
+      return fail("conflict");
+    case "23514":
+    case "23502":
+    case "22P02":
+    case "22003":
+      return fail("invalid");
+    case "PGRST116":
+      return fail("not_found");
+    default:
+      console.error("catalogo: error de base", where, code || "sin codigo");
+      return fail("failed");
+  }
+}
+
+/** Siguiente sort_order de una lista (máximo + 1; 0 si está vacía). */
+export async function nextOrder(
+  ctx: CatalogCtx,
+  table: string,
+  scope: Record<string, string>,
+): Promise<CatalogResult<number>> {
+  let q = ctx.db.from(table).select("sort_order").eq("org_id", ctx.orgId);
+  for (const [k, v] of Object.entries(scope)) q = q.eq(k, v);
+  const { data, error } = await q.order("sort_order", { ascending: false }).limit(1);
+  if (error) return dbFail(error, `${table}.nextOrder`);
+  const top = (data as { sort_order: number }[] | null)?.[0]?.sort_order;
+  return ok(typeof top === "number" ? top + 1 : 0);
+}
+
+/**
+ * Intercambia el lugar de una fila con su vecina en su lista (`scope` fija la lista).
+ * Renumera la lista a 0..n-1 en el mismo orden (sort_order, id) antes de intercambiar,
+ * así no quedan repetidos ni huecos aunque vinieran de antes. En los extremos no hace nada
+ * (salvo normalizar). Las escrituras no son atómicas entre filas; ver el informe.
+ */
+export async function moveInList(
+  ctx: CatalogCtx,
+  table: string,
+  scope: Record<string, string>,
+  id: string,
+  dir: "up" | "down",
+): Promise<CatalogResult<null>> {
+  if (!isUuid(id) || (dir !== "up" && dir !== "down")) return fail("invalid");
+  let q = ctx.db.from(table).select("id, sort_order").eq("org_id", ctx.orgId);
+  for (const [k, v] of Object.entries(scope)) q = q.eq(k, v);
+  const { data, error } = await q
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) return dbFail(error, `${table}.move`);
+  const rows = (data ?? []) as { id: string; sort_order: number }[];
+  const i = rows.findIndex((r) => r.id === id);
+  if (i < 0) return fail("not_found");
+  const j = dir === "up" ? i - 1 : i + 1;
+  const order = rows.map((r) => r.id);
+  if (j >= 0 && j < rows.length) [order[i], order[j]] = [order[j], order[i]];
+  for (let pos = 0; pos < order.length; pos++) {
+    const current = rows.find((r) => r.id === order[pos])!;
+    if (current.sort_order === pos) continue;
+    const res = await ctx.db
+      .from(table)
+      .update({ sort_order: pos })
+      .eq("org_id", ctx.orgId)
+      .eq("id", order[pos])
+      .select("id");
+    if (res.error) return dbFail(res.error, `${table}.move`);
+    if (!res.data || res.data.length === 0) return fail("forbidden");
+  }
+  return ok(null);
+}
+
+// ---------------------------------------------------------------- categorías
+
+export type Category = {
+  id: string;
+  name: string;
+  sort_order: number;
+  active: boolean;
+  image_path: string | null;
+};
+const CATEGORY_COLS = "id, name, sort_order, active, image_path";
+
+export async function listCategories(ctx: CatalogCtx): Promise<CatalogResult<Category[]>> {
+  const { data, error } = await ctx.db
+    .from("categories")
+    .select(CATEGORY_COLS)
+    .eq("org_id", ctx.orgId)
+    .order("sort_order", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) return dbFail(error, "categories.list");
+  return ok((data ?? []) as Category[]);
+}
+
+export async function createCategory(
+  ctx: CatalogCtx,
+  input: { name: string; imagePath?: string | null },
+): Promise<CatalogResult<Category>> {
+  const name = cleanName(input?.name);
+  const image = optText(input?.imagePath ?? null);
+  if (name === null || image === undefined) return fail("invalid");
+  const next = await nextOrder(ctx, "categories", {});
+  if (!next.ok) return next;
+  const { data, error } = await ctx.db
+    .from("categories")
+    .insert({ org_id: ctx.orgId, name, sort_order: next.data, image_path: image })
+    .select(CATEGORY_COLS)
+    .single();
+  if (error) return dbFail(error, "categories.create");
+  return ok(data as Category);
+}
+
+export async function updateCategory(
+  ctx: CatalogCtx,
+  id: string,
+  patch: { name?: string; imagePath?: string | null },
+): Promise<CatalogResult<Category>> {
+  if (!isUuid(id) || !patch || typeof patch !== "object") return fail("invalid");
+  const set: Record<string, unknown> = {};
+  if (patch.name !== undefined) {
+    const name = cleanName(patch.name);
+    if (name === null) return fail("invalid");
+    set.name = name;
+  }
+  if (patch.imagePath !== undefined) {
+    const image = optText(patch.imagePath);
+    if (image === undefined) return fail("invalid");
+    set.image_path = image;
+  }
+  if (Object.keys(set).length === 0) return fail("invalid");
+  const { data, error } = await ctx.db
+    .from("categories")
+    .update(set)
+    .eq("org_id", ctx.orgId)
+    .eq("id", id)
+    .select(CATEGORY_COLS);
+  if (error) return dbFail(error, "categories.update");
+  if (!data || data.length === 0) return fail("not_found");
+  return ok(data[0] as Category);
+}
+
+export function moveCategory(ctx: CatalogCtx, id: string, dir: "up" | "down") {
+  return moveInList(ctx, "categories", {}, id, dir);
+}
+
+export async function setCategoryActive(
+  ctx: CatalogCtx,
+  id: string,
+  active: boolean,
+): Promise<CatalogResult<Category>> {
+  if (!isUuid(id) || typeof active !== "boolean") return fail("invalid");
+  const { data, error } = await ctx.db
+    .from("categories")
+    .update({ active })
+    .eq("org_id", ctx.orgId)
+    .eq("id", id)
+    .select(CATEGORY_COLS);
+  if (error) return dbFail(error, "categories.active");
+  if (!data || data.length === 0) return fail("not_found");
+  return ok(data[0] as Category);
+}
+
+// ------------------------------------------------------------------ impuestos
+
+export type Tax = { id: string; name: string; rate_bps: number; kind: "rate" | "exempt" };
+export type TaxInput = { name: string; rateBps: number; kind: "rate" | "exempt" };
+const TAX_COLS = "id, name, rate_bps, kind";
+
+function taxFields(input: TaxInput): { name: string; rate_bps: number; kind: string } | null {
+  const name = cleanName(input?.name);
+  const { rateBps, kind } = input ?? ({} as TaxInput);
+  if (name === null || (kind !== "rate" && kind !== "exempt")) return null;
+  if (typeof rateBps !== "number" || !Number.isInteger(rateBps)) return null;
+  if (rateBps < 0 || rateBps > 10000) return null;
+  if (kind === "exempt" && rateBps !== 0) return null;
+  return { name, rate_bps: rateBps, kind };
+}
+
+export async function listTaxes(ctx: CatalogCtx): Promise<CatalogResult<Tax[]>> {
+  const { data, error } = await ctx.db
+    .from("taxes")
+    .select(TAX_COLS)
+    .eq("org_id", ctx.orgId)
+    .order("name", { ascending: true })
+    .order("id", { ascending: true });
+  if (error) return dbFail(error, "taxes.list");
+  return ok((data ?? []) as Tax[]);
+}
+
+export async function createTax(ctx: CatalogCtx, input: TaxInput): Promise<CatalogResult<Tax>> {
+  const f = taxFields(input);
+  if (!f) return fail("invalid");
+  const { data, error } = await ctx.db
+    .from("taxes")
+    .insert({ org_id: ctx.orgId, ...f })
+    .select(TAX_COLS)
+    .single();
+  if (error) return dbFail(error, "taxes.create");
+  return ok(data as Tax);
+}
+
+export async function updateTax(
+  ctx: CatalogCtx,
+  id: string,
+  input: TaxInput,
+): Promise<CatalogResult<Tax>> {
+  const f = taxFields(input);
+  if (!isUuid(id) || !f) return fail("invalid");
+  const { data, error } = await ctx.db
+    .from("taxes")
+    .update(f)
+    .eq("org_id", ctx.orgId)
+    .eq("id", id)
+    .select(TAX_COLS);
+  if (error) return dbFail(error, "taxes.update");
+  if (!data || data.length === 0) return fail("not_found");
+  return ok(data[0] as Tax);
+}
