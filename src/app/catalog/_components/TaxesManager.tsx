@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { bpsToPercent, percentToBps } from "@/lib/catalog/tax-rate";
 import { createTaxAction, updateTaxAction } from "../actions";
 
@@ -111,7 +112,7 @@ export default function TaxesManager({ orgId, taxes }: { orgId: string; taxes: T
       setError(null);
       return true;
     }
-    setError(tErr((res.error ?? "failed") as "failed"));
+    setError(tErr(catalogErrorKey(res.error)));
     return false;
   };
 

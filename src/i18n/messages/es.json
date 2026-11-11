@@ -261,16 +261,16 @@
       "soon": "próximamente"
     },
     "errors": {
-      "unauthenticated": "Su sesión terminó. Vuelva a iniciar sesión.",
-      "forbidden": "No tiene permiso para hacer esto.",
-      "invalid": "Revise los datos: algo falta o no es válido.",
-      "not_found": "Ese elemento ya no existe. Recargue la página.",
-      "conflict": "Ya existe algo con ese nombre o el elemento cambió. Revise e intente de nuevo.",
-      "failed": "No se pudo guardar. Intente de nuevo."
+      "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
+      "forbidden": "No tienes permiso para hacer esto.",
+      "invalid": "Revisa los datos: algo falta o no es válido.",
+      "not_found": "Ese elemento ya no existe. Recarga la página.",
+      "conflict": "Ya existe algo con ese nombre o el elemento cambió. Revisa e intenta de nuevo.",
+      "failed": "No se pudo guardar. Intenta de nuevo."
     },
     "home": {
       "title": "Catálogo",
-      "intro": "Siga estos pasos para dejar listo lo que se vende.",
+      "intro": "Sigue estos pasos para dejar listo lo que se vende.",
       "stepsTitle": "Primeros pasos",
       "done": "Hecho",
       "pending": "Pendiente",
@@ -278,30 +278,30 @@
       "open": "Abrir",
       "steps": {
         "categories": {
-          "title": "1. Cree categorías",
-          "hint": "Agrupan sus productos, por ejemplo Bebidas o Postres."
+          "title": "1. Crea categorías",
+          "hint": "Agrupan tus productos, por ejemplo Bebidas o Postres."
         },
         "options": {
-          "title": "2. Cree opciones",
+          "title": "2. Crea opciones",
           "hint": "Tamaños, extras o sabores que el cliente puede elegir."
         },
         "products": {
-          "title": "3. Cree productos",
-          "hint": "Con su categoría, impuesto y precio."
+          "title": "3. Crea productos",
+          "hint": "Con categoría, impuesto y precio."
         },
         "promotions": {
-          "title": "4. Cree promociones",
+          "title": "4. Crea promociones",
           "hint": "Reglas como 2x1 o 3 por un precio fijo."
         }
       },
       "taxesTitle": "Impuestos",
-      "taxesHint": "Su negocio ya trae IVA 16 %, IVA 0 % y Exento. Puede revisarlos o crear otros.",
-      "readyTitle": "Su catálogo está listo para vender.",
-      "readyBody": "Use las secciones de arriba para seguir editándolo."
+      "taxesHint": "Tu negocio ya trae IVA 16 %, IVA 0 % y Exento. Puedes revisarlos o crear otros.",
+      "readyTitle": "Tu catálogo está listo para vender.",
+      "readyBody": "Usa las secciones de arriba para seguir editándolo."
     },
     "categories": {
       "title": "Categorías",
-      "hint": "Ordene las categorías con las flechas. Una categoría oculta no aparece al vender, pero conserva sus productos.",
+      "hint": "Ordena las categorías con las flechas. Una categoría oculta no aparece al vender, pero conserva sus productos.",
       "name": "Nombre de la categoría",
       "add": "Agregar categoría",
       "adding": "Agregando…",
@@ -328,7 +328,7 @@
         "none": "Sin imagen",
         "uploading": "Subiendo…",
         "tooLarge": "La imagen pesa más de 5 MB.",
-        "rejected": "No se aceptó el archivo. Use una imagen JPEG, PNG o WebP de hasta 5 MB."
+        "rejected": "No se aceptó el archivo. Usa una imagen JPEG, PNG o WebP de hasta 5 MB."
       }
     },
     "taxes": {
@@ -351,7 +351,7 @@
       "saving": "Guardando…",
       "cancel": "Cancelar",
       "empty": "Aún no hay impuestos.",
-      "invalidRate": "Escriba un porcentaje de 0 a 100 con hasta 2 decimales.",
+      "invalidRate": "Escribe un porcentaje de 0 a 100 con hasta 2 decimales.",
       "rateValue": "{rate} %",
       "exemptValue": "Exento"
     }

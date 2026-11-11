@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { useRef, useState, useTransition } from "react";
 import {
   createCategoryAction,
@@ -37,31 +38,38 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
       setError(null);
       return true;
     }
-    setError(invalidKey && res.error === "invalid" ? t(invalidKey) : tErr((res.error ?? "failed") as "failed"));
+    setError(invalidKey && res.error === "invalid" ? t(invalidKey) : tErr(catalogErrorKey(res.error)));
     return false;
   };
 
   const create = (e: React.FormEvent) => {
     e.preventDefault();
+    setError(null);
     startTransition(async () => {
       if (show(await createCategoryAction({ name: newName }, orgId))) setNewName("");
     });
   };
 
-  const rename = (id: string) =>
+  const rename = (id: string) => {
+    setError(null);
     startTransition(async () => {
       if (show(await updateCategoryAction(id, { name: draft }, orgId))) setEditing(null);
     });
+  };
 
-  const move = (id: string, dir: "up" | "down") =>
+  const move = (id: string, dir: "up" | "down") => {
+    setError(null);
     startTransition(async () => {
       show(await moveCategoryAction(id, dir, orgId));
     });
+  };
 
-  const toggle = (c: CategoryRow) =>
+  const toggle = (c: CategoryRow) => {
+    setError(null);
     startTransition(async () => {
       show(await setCategoryActiveAction(c.id, !c.active, orgId));
     });
+  };
 
   const upload = (c: CategoryRow, file: File | undefined) => {
     if (!file) return;
@@ -69,6 +77,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
       setError(t("image.tooLarge"));
       return;
     }
+    setError(null);
     const fd = new FormData();
     fd.set("file", file);
     startTransition(async () => {
@@ -78,10 +87,12 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
     });
   };
 
-  const removeImage = (c: CategoryRow) =>
+  const removeImage = (c: CategoryRow) => {
+    setError(null);
     startTransition(async () => {
       show(await removeCategoryImage(c.id, orgId));
     });
+  };
 
   return (
     <section className="flex flex-col gap-4">
@@ -152,6 +163,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
                       className={btn}
                       aria-label={t("editLabel", { name: c.name })}
                       onClick={() => {
+                        setError(null);
                         setEditing(c.id);
                         setDraft(c.name);
                       }}
@@ -210,7 +222,9 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
                     className="max-w-full text-sm"
                     onChange={(e) => upload(c, e.target.files?.[0])}
                   />
-                  <span className="text-xs opacity-70">{t("image.hint")}</span>
+                  <span className="text-xs opacity-70" role={pending ? "status" : undefined}>
+                    {pending ? t("image.uploading") : t("image.hint")}
+                  </span>
                 </div>
                 {c.imageUrl && (
                   <button type="button" className={btn} disabled={pending} onClick={() => removeImage(c)}>

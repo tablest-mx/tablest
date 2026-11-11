@@ -1,7 +1,6 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { requireCatalogCtx } from "@/lib/catalog/context";
-import { canSeeCatalog, CATALOG_PERMISSION } from "@/lib/catalog/access";
 import type { CatalogCtx } from "@/lib/catalog/service-core";
 import { createServerClient } from "@/lib/supabase/server";
 
@@ -25,7 +24,7 @@ export async function loadCatalogPage(searchParams: Promise<{ org?: string | str
   let ctx: CatalogCtx | null = null;
   if (org) {
     const r = await requireCatalogCtx(org.id);
-    if (r.ok && canSeeCatalog([CATALOG_PERMISSION])) ctx = r.data;
+    if (r.ok) ctx = r.data;
   }
   return { orgs, org, ctx };
 }
