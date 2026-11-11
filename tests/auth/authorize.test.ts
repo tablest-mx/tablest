@@ -706,6 +706,72 @@ describe("comprobante de autorización para acciones futuras (ventas)", () => {
     expect(await redeemManagerAuthorization("no-es-uuid", PERMISSION)).toEqual({ ok: false });
   });
 
+  describe("atado a un objetivo (sujeto)", () => {
+    const grant = async (subject?: string | null) => {
+      at(cashier.session, a);
+      const g = await requestManagerAuthorization(manager.membershipId, manager.pin, PERMISSION, subject);
+      if (!g.ok) throw new Error(g.reason);
+      return g;
+    };
+    const stored = async (id: string) =>
+      (
+        await db.query<{ subject_id: string | null; used_at: Date | null }>(
+          "select subject_id, used_at from public.pin_authorizations where id = $1",
+          [id],
+        )
+      ).rows[0];
+
+    it("un comprobante con sujeto no sirve para otro sujeto ni sin sujeto, y sigue sirviendo para el suyo", async () => {
+      const subject = randomUUID();
+      const g = await grant(subject);
+      expect((await stored(g.authorizationId)).subject_id).toBe(subject);
+
+      expect(await redeemManagerAuthorization(g.authorizationId, PERMISSION, randomUUID())).toEqual({ ok: false });
+      expect(await redeemManagerAuthorization(g.authorizationId, PERMISSION)).toEqual({ ok: false });
+      expect(await redeemManagerAuthorization(g.authorizationId, PERMISSION, "no-es-uuid")).toEqual({ ok: false });
+      // Los intentos ajenos no lo gastaron.
+      expect((await stored(g.authorizationId)).used_at).toBeNull();
+
+      expect(await redeemManagerAuthorization(g.authorizationId, PERMISSION, subject)).toEqual({
+        ok: true,
+        authorizedBy: manager.membershipId,
+      });
+      expect(await redeemManagerAuthorization(g.authorizationId, PERMISSION, subject)).toEqual({ ok: false });
+    });
+
+    it("un comprobante sin sujeto sigue sirviendo como antes (con o sin sujeto al canjear)", async () => {
+      const g1 = await grant();
+      expect((await stored(g1.authorizationId)).subject_id).toBeNull();
+      expect(await redeemManagerAuthorization(g1.authorizationId, PERMISSION)).toEqual({
+        ok: true,
+        authorizedBy: manager.membershipId,
+      });
+      const g2 = await grant(null);
+      expect(await redeemManagerAuthorization(g2.authorizationId, PERMISSION, randomUUID())).toEqual({
+        ok: true,
+        authorizedBy: manager.membershipId,
+      });
+    });
+
+    it("authorizeWithManagerPin acepta el sujeto; uno mal formado responde invalid sin gastar intentos", async () => {
+      at(cashier.session, a);
+      const before = (await pinState(manager.membershipId)).pin_failed_attempts;
+      const ok = await authorizeWithManagerPin(manager.membershipId, manager.pin, PERMISSION, randomUUID());
+      expect(ok).toEqual({ ok: true, authorizedBy: manager.membershipId });
+      const bad = await authorizeWithManagerPin(manager.membershipId, manager.pin, PERMISSION, "no-es-uuid");
+      expect(bad).toEqual({ ok: false, reason: "invalid" });
+      expect((await pinState(manager.membershipId)).pin_failed_attempts).toBe(before);
+    });
+
+    it("el sujeto no cambia las reglas del PIN: PIN equivocado sigue sumando intento e invalid", async () => {
+      at(cashier.session, a);
+      const m = await managerWithPin(a);
+      const res = await authorizeWithManagerPin(m.membershipId, "999999", PERMISSION, randomUUID());
+      expect(res).toEqual({ ok: false, reason: "invalid" });
+      expect((await pinState(m.membershipId)).pin_failed_attempts).toBe(1);
+    });
+  });
+
   it("caduca a los 2 minutos", async () => {
     at(cashier.session, a);
     const t0 = Date.now();

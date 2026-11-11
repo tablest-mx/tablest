@@ -72,6 +72,10 @@ const DUMMY_PIN = "0000";
  *
  * Siempre calcula exactamente un hash (bcrypt). Un PIN mal formado no puede ser el
  * correcto, así que no gasta intentos; un permiso mal formado no lo tiene nadie.
+ *
+ * Con `subjectId` el comprobante queda atado a ese objetivo (una línea, una cuenta):
+ * solo se puede canjear para él. Sin sujeto, sirve como siempre. Un sujeto que no es
+ * un uuid no gasta intentos y responde `invalid`.
  */
 export async function attemptAuthorization(
   admin: SupabaseClient,
@@ -81,8 +85,11 @@ export async function attemptAuthorization(
     membershipId: string;
     pin: string;
     permissionKey: string;
+    /** Objetivo del comprobante (p. ej. la línea o la cuenta que se anula); opcional. */
+    subjectId?: string | null;
   },
 ): Promise<AuthorizationAttempt> {
+  const subject = input.subjectId ?? null;
   const wellFormed =
     typeof input.orgId === "string" &&
     UUID.test(input.orgId) &&
@@ -90,7 +97,8 @@ export async function attemptAuthorization(
     UUID.test(input.requesterId) &&
     typeof input.membershipId === "string" &&
     UUID.test(input.membershipId) &&
-    isValidPin(input.pin);
+    isValidPin(input.pin) &&
+    (subject === null || (typeof subject === "string" && UUID.test(subject)));
 
   const hash = await hashPin(
     wellFormed ? (input.orgId as string) : DUMMY_ORG,
@@ -105,6 +113,7 @@ export async function attemptAuthorization(
     p_membership: input.membershipId,
     p_pin_hash: hash,
     p_permission: input.permissionKey,
+    p_subject: subject,
   });
   if (error) throw new Error(`pin_authorize: ${error.message}`);
   const row = (Array.isArray(data) ? data[0] : data) as
@@ -132,11 +141,13 @@ async function currentContext(): Promise<SessionContext | null> {
  * Autoriza con el PIN de un gerente o dueño del negocio ACTUAL de la sesión y deja un
  * comprobante de un solo uso. No abre, cierra ni modifica ninguna sesión.
  * Cualquier fallo interno responde `invalid`: no se filtran detalles.
+ * `subjectId` (opcional) ata el comprobante a un objetivo; ver `attemptAuthorization`.
  */
 export async function requestManagerAuthorization(
   membershipId: string,
   pin: string,
   permissionKey: string,
+  subjectId?: string | null,
 ): Promise<AuthorizationGrant> {
   const ctx = await currentContext();
   try {
@@ -146,6 +157,7 @@ export async function requestManagerAuthorization(
       membershipId: typeof membershipId === "string" ? membershipId.slice(0, 64) : "",
       pin: typeof pin === "string" ? pin.slice(0, 16) : "",
       permissionKey,
+      subjectId: typeof subjectId === "string" ? subjectId.slice(0, 64) : null,
     });
     if (attempt.status !== "ok") return { ok: false, reason: attempt.status };
     return { ok: true, authorizedBy: attempt.authorizedBy, authorizationId: attempt.authorizationId };
@@ -167,8 +179,9 @@ export async function authorizeWithManagerPin(
   membershipId: string,
   pin: string,
   permissionKey: string,
+  subjectId?: string | null,
 ): Promise<AuthorizeResult> {
-  const granted = await requestManagerAuthorization(membershipId, pin, permissionKey);
+  const granted = await requestManagerAuthorization(membershipId, pin, permissionKey, subjectId);
   return granted.ok ? { ok: true, authorizedBy: granted.authorizedBy } : granted;
 }
 
@@ -176,13 +189,24 @@ export async function authorizeWithManagerPin(
  * Canjea un comprobante de autorización desde la acción sensible (p. ej. cancelar una
  * venta): una sola vez, solo para la sesión que lo pidió, solo para ese permiso y
  * antes de 2 minutos. Devuelve la membresía que autorizó, para guardarla junto a la
- * operación (`authorized_by`).
+ * operación (`authorized_by`). Un comprobante con sujeto solo se canjea para ese
+ * sujeto (`subjectId`); uno sin sujeto, como siempre.
+ *
+ * Las operaciones de cuentas (anular una línea, cancelar una cuenta) NO pasan por
+ * aquí: canjean el comprobante dentro de su propia transacción en la base.
  */
 export async function redeemManagerAuthorization(
   authorizationId: string,
   permissionKey: string,
+  subjectId?: string | null,
 ): Promise<RedeemResult> {
-  if (typeof authorizationId !== "string" || !UUID.test(authorizationId) || !isPermissionKey(permissionKey)) {
+  const subject = subjectId ?? null;
+  if (
+    typeof authorizationId !== "string" ||
+    !UUID.test(authorizationId) ||
+    !isPermissionKey(permissionKey) ||
+    (subject !== null && (typeof subject !== "string" || !UUID.test(subject)))
+  ) {
     return { ok: false };
   }
   const ctx = await currentContext();
@@ -193,6 +217,7 @@ export async function redeemManagerAuthorization(
       p_requester: ctx.membershipId,
       p_authorization: authorizationId,
       p_permission: permissionKey,
+      p_subject: subject,
     });
     if (error) throw new Error(error.message);
     return typeof data === "string" && data ? { ok: true, authorizedBy: data } : { ok: false };

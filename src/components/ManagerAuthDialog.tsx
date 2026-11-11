@@ -25,6 +25,8 @@ export interface ManagerAuthorization {
 interface Props {
   /** Permiso que hace falta, p. ej. `sale.cancel`. */
   permissionKey: string;
+  /** Objetivo al que se ata el comprobante (id de la línea o de la cuenta); opcional. */
+  subjectId?: string;
   onAuthorized: (authorization: ManagerAuthorization) => void;
   onCancel: () => void;
 }
@@ -36,7 +38,7 @@ interface Props {
  * al terminar. No verifica nada aquí: el PIN solo viaja al servidor, que decide con
  * la sesión actual. No abre la sesión del gerente ni cambia la de quien atiende.
  */
-export default function ManagerAuthDialog({ permissionKey, onAuthorized, onCancel }: Props) {
+export default function ManagerAuthDialog({ permissionKey, subjectId, onAuthorized, onCancel }: Props) {
   const t = useTranslations("managerAuth");
   const tPerm = useTranslations("settings.permissions");
   const [authorizers, setAuthorizers] = useState<Authorizer[] | null>(null);
@@ -79,7 +81,7 @@ export default function ManagerAuthDialog({ permissionKey, onAuthorized, onCance
     setPin("");
     startTransition(async () => {
       try {
-        const result = await authorizeAction(selected.id, candidate, permissionKey);
+        const result = await authorizeAction(selected.id, candidate, permissionKey, subjectId);
         if (result.ok) {
           onAuthorized({ authorizedBy: result.authorizedBy, authorizationId: result.authorizationId });
         } else {

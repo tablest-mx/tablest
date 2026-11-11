@@ -460,7 +460,7 @@ describe("cancel_order", () => {
     expect((await orderOf(o.order_id)).status).toBe("open");
   });
 
-  it("una cuenta ya cancelada o con una línea enviada falla con conflict", async () => {
+  it("una cuenta ya cancelada falla con conflict; con una línea enviada y sin autorización, forbidden (Tarea 6)", async () => {
     const { branch } = await fresh();
     const o = await openTakeout(cashier.client, a.orgId, branch);
     expect((await cancel(cashier.client, a.orgId, o.order_id, 1)).error).toBeNull();
@@ -472,7 +472,8 @@ describe("cancel_order", () => {
     const item = await seedItem(sent.order_id);
     await markSent(item);
     const res = await cancel(cashier.client, a.orgId, sent.order_id, 1);
-    expect(res.error?.message).toBe("conflict");
+    expect(res.error?.message).toBe("forbidden");
+    expect(res.error?.code).toBe("42501");
     expect(await orderOf(sent.order_id)).toMatchObject({ status: "open", version: 1 });
   });
 

@@ -29,6 +29,7 @@ const AUTHENTICATED_FUNCTIONS = [
   "remove_item",
   "send_to_kitchen",
   "update_item",
+  "void_item",
 ];
 
 const CLIENT_ROLES = ["anon", "authenticated"];
