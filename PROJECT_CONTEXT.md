@@ -33,7 +33,7 @@ Computadora + impresora térmica USB (modelo pendiente de compartir). Tabletas a
 ## Estado
 - Presentación al cliente publicada y **aprobada por Mary Kekas**: https://claude.ai/artifact/F2nJ1iC86qt6prjtLxS8CP (privada; compartir desde el menú Compartir).
 - Diseño técnico y especificación aprobados: `docs/superpowers/specs/2026-11-09-table-st-design.md`.
-- **Bloque 1 (base de la plataforma) construido y probado en la rama `bloque-1`** (sin fusionar a main ni publicar). Pruebas: 511 pasan, 21 omitidas; `npm run build` y `npm run lint` sin errores.
+- **Bloque 1 (base de la plataforma) construido y probado en la rama `bloque-1`** (sin fusionar a main ni publicar). Pruebas: 515 pasan, 21 omitidas; `npm run build` y `npm run lint` sin errores.
 - Incluye: esquema multi-negocio con RLS y pruebas de aislamiento; registro del negocio; acceso con correo (dueño/gerente) y PIN (cajero/mesero) atado a la caja; permisos editables y autorización con PIN de gerente.
 - Pendientes antes de producción y para el bloque de ventas: `docs/PRE_PRODUCCION.md`.
 
