@@ -469,7 +469,7 @@
         "title": "Prices for {group}",
         "cell": "Price of {section} ({group})",
         "placeholder": "0.00",
-        "hint": "Price in pesos with VAT included. An empty box means no price; a product cannot be activated with unpriced sections.",
+        "hint": "Price in pesos with VAT included. An empty box keeps the saved price (it never clears it); a product cannot be activated with unpriced sections.",
         "save": "Save prices",
         "saving": "Saving…",
         "saved": "Prices saved.",
@@ -484,7 +484,8 @@
         "button": "Copy prices",
         "copying": "Copying…",
         "done": "{count, plural, one {# price copied} other {# prices copied}}; prices the other product does not have are kept."
-      }
+      },
+      "unknownSection": "unnamed section"
     },
     "promotions": {
       "title": "Promotions",

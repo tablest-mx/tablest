@@ -81,3 +81,27 @@ export function missingOf(res: object): string[] {
   const m = (res as { missing?: unknown }).missing;
   return Array.isArray(m) ? m.filter((x): x is string => typeof x === "string") : [];
 }
+
+/** Qué aviso mostrar tras guardar los grupos: "deactivated" si el producto activo se desactivó solo. */
+export function groupsNotice(r: { groupIds: string[]; deactivated: boolean }): "saved" | "deactivated" {
+  return r.deactivated ? "deactivated" : "saved";
+}
+
+/** Nombres de sección para mostrar; lo desconocido usa `fallback` (nunca un id crudo). */
+export function sectionLabels(ids: string[], names: Record<string, string>, fallback: string): string[] {
+  return ids.map((id) => names[id] ?? fallback);
+}
+
+/** Lee todas las filas por páginas de `size` (PostgREST limita a 1000 por consulta). */
+export async function fetchAllPages<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+  size = 1000,
+): Promise<{ ok: true; data: T[] } | { ok: false }> {
+  const all: T[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error || !data) return { ok: false };
+    all.push(...data);
+    if (data.length < size) return { ok: true, data: all };
+  }
+}

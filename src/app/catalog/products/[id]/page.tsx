@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { catalogImageUrl } from "@/lib/catalog/image-url";
 import { listCategories, listTaxes } from "@/lib/catalog/service-core";
 import { listGroups } from "@/lib/catalog/service-options";
@@ -36,13 +37,13 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
     listGroups(ctx),
     listProducts(ctx),
   ]);
-  if (!product.ok && product.error === "not_found") notFound();
+  if (!product.ok && (product.error === "not_found" || product.error === "invalid")) notFound();
   if (!product.ok || !cats.ok || !taxes.ok || !groups.ok || !products.ok) {
     const error = !product.ok ? product.error : !cats.ok ? cats.error : !taxes.ok ? taxes.error : !groups.ok ? groups.error : !products.ok ? products.error : "failed";
     return (
       <>
         {header}
-        <p role="alert">{t(`errors.${error}`)}</p>
+        <p role="alert">{t(`errors.${catalogErrorKey(error)}`)}</p>
       </>
     );
   }
@@ -90,7 +91,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         <h3 id="sec-groups" className="font-semibold">{t("products.groups.title")}</h3>
         <p className="text-sm opacity-80">{t("products.groups.hint")}</p>
         <ProductGroups
-          key={`${org.id}-${p.id}-${attachedIds.join()}`}
+          key={`${org.id}-${p.id}`}
           orgId={org.id}
           productId={p.id}
           groups={groups.data
@@ -107,7 +108,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             .filter((g) => g.sections.length > 0)
             .map((g) => (
               <PriceGrid
-                key={`${g.id}-${p.section_prices.filter((x) => x.group_id === g.id).map((x) => `${x.section_id}:${x.price_cents}`).join()}`}
+                key={g.id}
                 orgId={org.id}
                 productId={p.id}
                 groupId={g.id}

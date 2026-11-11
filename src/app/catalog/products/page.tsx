@@ -1,6 +1,8 @@
 import { getTranslations } from "next-intl/server";
+import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { catalogImageUrl } from "@/lib/catalog/image-url";
 import { listCategories } from "@/lib/catalog/service-core";
+import { fetchAllPages } from "@/lib/catalog/product-ui";
 import { listProducts } from "@/lib/catalog/service-products";
 import OrgHeader from "../_components/OrgHeader";
 import { loadCatalogPage } from "../_lib/page-context";
@@ -26,21 +28,31 @@ export default async function ProductsPage({ searchParams }: PageProps<"/catalog
     return (
       <>
         {header}
-        <p role="alert">{t(`errors.${error}`)}</p>
+        <p role="alert">{t(`errors.${catalogErrorKey(error)}`)}</p>
       </>
     );
   }
   // Precios y nombres de sección de todo el negocio (RLS): para el rango de precio y los faltantes.
   const [prices, sections] = await Promise.all([
-    ctx.db.from("section_prices").select("product_id, price_cents").eq("org_id", ctx.orgId).limit(10000),
-    ctx.db.from("modifier_sections").select("id, name").eq("org_id", ctx.orgId).limit(10000),
+    fetchAllPages<{ product_id: string; price_cents: number }>((from, to) =>
+      ctx.db.from("section_prices").select("product_id, price_cents").eq("org_id", ctx.orgId).order("product_id").order("section_id").range(from, to),
+    ),
+    fetchAllPages<{ id: string; name: string }>((from, to) =>
+      ctx.db.from("modifier_sections").select("id, name").eq("org_id", ctx.orgId).order("id").range(from, to),
+    ),
   ]);
-  const byProduct: Record<string, number[]> = {};
-  for (const p of (prices.data ?? []) as { product_id: string; price_cents: number }[]) {
-    (byProduct[p.product_id] ??= []).push(p.price_cents);
+  if (!prices.ok || !sections.ok) {
+    return (
+      <>
+        {header}
+        <p role="alert">{t("errors.failed")}</p>
+      </>
+    );
   }
+  const byProduct: Record<string, number[]> = {};
+  for (const p of prices.data) (byProduct[p.product_id] ??= []).push(p.price_cents);
   const sectionNames: Record<string, string> = {};
-  for (const s of (sections.data ?? []) as { id: string; name: string }[]) sectionNames[s.id] = s.name;
+  for (const s of sections.data) sectionNames[s.id] = s.name;
 
   return (
     <>

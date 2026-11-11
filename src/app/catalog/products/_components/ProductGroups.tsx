@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { catalogErrorKey } from "@/lib/catalog/error-key";
+import { groupsNotice } from "@/lib/catalog/product-ui";
 import { setProductGroupsAction } from "../../actions";
 import { btn, errorText, warnText } from "./ui";
 
@@ -23,6 +24,14 @@ export default function ProductGroups({
   const t = useTranslations("catalog.products.groups");
   const tErr = useTranslations("catalog.errors");
   const [attached, setAttached] = useState(attachedIds);
+  // Tras guardar, la página se vuelve a pedir al servidor: se sincroniza con lo guardado SIN
+  // remontar el componente (así el aviso de "desactivado" no se pierde).
+  const sig = attachedIds.join();
+  const [seen, setSeen] = useState(sig);
+  if (seen !== sig) {
+    setSeen(sig);
+    setAttached(attachedIds);
+  }
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<"saved" | "deactivated" | null>(null);
   const [pending, startTransition] = useTransition();
@@ -53,7 +62,7 @@ export default function ProductGroups({
         setError(tErr(catalogErrorKey(res.error)));
         return;
       }
-      setNotice(res.data.deactivated ? "deactivated" : "saved");
+      setNotice(groupsNotice(res.data));
     });
   };
 

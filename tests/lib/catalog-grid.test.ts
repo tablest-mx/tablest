@@ -64,3 +64,33 @@ describe("lista de productos", () => {
     expect(priceLabel(0, [])).toEqual({ kind: "none" });
   });
 });
+
+import { fetchAllPages, groupsNotice, missingOf, sectionLabels } from "@/lib/catalog/product-ui";
+
+describe("helpers de la corrección 1", () => {
+  it("groupsNotice avisa cuando se desactivó", () => {
+    expect(groupsNotice({ groupIds: ["a"], deactivated: true })).toBe("deactivated");
+    expect(groupsNotice({ groupIds: [], deactivated: false })).toBe("saved");
+  });
+  it("missingOf extrae solo ids de texto", () => {
+    expect(missingOf({ ok: false, missing: ["a", 3, "b"] })).toEqual(["a", "b"]);
+    expect(missingOf({ ok: false })).toEqual([]);
+    expect(missingOf({ missing: "x" })).toEqual([]);
+  });
+  it("sectionLabels nunca deja un id crudo", () => {
+    expect(sectionLabels(["s1", "zz"], { s1: "Verde" }, "?")).toEqual(["Verde", "?"]);
+  });
+  it("fetchAllPages recorre páginas hasta una incompleta y propaga el error", async () => {
+    const rows = Array.from({ length: 2500 }, (_, i) => i);
+    const calls: number[] = [];
+    const page = async (from: number, to: number) => {
+      calls.push(from);
+      return { data: rows.slice(from, to + 1), error: null };
+    };
+    const r = await fetchAllPages(page, 1000);
+    expect(r.ok && r.data.length).toBe(2500);
+    expect(calls).toEqual([0, 1000, 2000]);
+    const bad = await fetchAllPages(async () => ({ data: null, error: { message: "x" } }), 1000);
+    expect(bad.ok).toBe(false);
+  });
+});

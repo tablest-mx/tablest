@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useState, useTransition } from "react";
 import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { formatCents } from "@/lib/catalog/money";
-import { filterProducts, groupByCategory, missingOf, priceLabel } from "@/lib/catalog/product-ui";
+import { filterProducts, groupByCategory, missingOf, priceLabel, sectionLabels } from "@/lib/catalog/product-ui";
 import { setProductActiveAction } from "../../actions";
 import { badge, btn, errorText, field } from "./ui";
 
@@ -46,7 +46,7 @@ export default function ProductsList({
     startTransition(async () => {
       const res = await setProductActiveAction(p.id, !p.active, orgId);
       if (res.ok) return;
-      const names = missingOf(res).map((id) => sectionNames[id] ?? id);
+      const names = sectionLabels(missingOf(res), sectionNames, t("unknownSection"));
       setError(
         names.length > 0
           ? t("missingPrices", { name: p.name, names: names.join(", ") })

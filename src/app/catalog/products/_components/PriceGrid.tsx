@@ -26,6 +26,13 @@ export default function PriceGrid({
   const t = useTranslations("catalog.products.grid");
   const tErr = useTranslations("catalog.errors");
   const [rows, setRows] = useState(() => buildPriceGrid(sections, prices));
+  // Al llegar precios guardados nuevos se reconstruye la cuadrícula sin remontar (conserva el aviso y el foco).
+  const sig = [...sections.map((s) => `${s.id}:${s.name}:${s.sort_order}`), ...prices.map((p) => `${p.section_id}=${p.price_cents}`)].join("|");
+  const [seen, setSeen] = useState(sig);
+  if (seen !== sig) {
+    setSeen(sig);
+    setRows(buildPriceGrid(sections, prices));
+  }
   const [invalid, setInvalid] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);

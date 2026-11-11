@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
+import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { listCategories, listTaxes } from "@/lib/catalog/service-core";
 import OrgHeader from "../../_components/OrgHeader";
 import { loadCatalogPage } from "../../_lib/page-context";
@@ -25,7 +26,7 @@ export default async function NewProductPage({ searchParams }: PageProps<"/catal
     return (
       <>
         {header}
-        <p role="alert">{t(`errors.${error}`)}</p>
+        <p role="alert">{t(`errors.${catalogErrorKey(error)}`)}</p>
       </>
     );
   }

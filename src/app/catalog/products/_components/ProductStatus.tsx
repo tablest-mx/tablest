@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { catalogErrorKey } from "@/lib/catalog/error-key";
-import { missingOf } from "@/lib/catalog/product-ui";
+import { missingOf, sectionLabels } from "@/lib/catalog/product-ui";
 import { setProductActiveAction } from "../../actions";
 import { badge, btn, errorText } from "./ui";
 
@@ -40,7 +40,7 @@ export default function ProductStatus({
             startTransition(async () => {
               const res = await setProductActiveAction(productId, !active, orgId);
               if (res.ok) return;
-              const names = missingOf(res).map((id) => sectionNames[id] ?? id);
+              const names = sectionLabels(missingOf(res), sectionNames, t("unknownSection"));
               setError(
                 names.length > 0
                   ? t("missingPrices", { name, names: names.join(", ") })

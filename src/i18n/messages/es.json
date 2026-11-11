@@ -469,7 +469,7 @@
         "title": "Precios de {group}",
         "cell": "Precio de {section} ({group})",
         "placeholder": "0.00",
-        "hint": "Precio en pesos con IVA incluido. Una casilla vacía significa sin precio; un producto no se puede activar con secciones sin precio.",
+        "hint": "Precio en pesos con IVA incluido. Una casilla vacía conserva el precio guardado (no lo borra); un producto no se puede activar con secciones sin precio.",
         "save": "Guardar precios",
         "saving": "Guardando…",
         "saved": "Precios guardados.",
@@ -484,7 +484,8 @@
         "button": "Copiar precios",
         "copying": "Copiando…",
         "done": "{count, plural, one {# precio copiado} other {# precios copiados}}; los precios que el otro producto no tiene se conservan."
-      }
+      },
+      "unknownSection": "sección sin nombre"
     },
     "promotions": {
       "title": "Promociones",
