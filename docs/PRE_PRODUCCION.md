@@ -1,4 +1,4 @@
-# Requisitos previos a producción (Bloque 1)
+# Requisitos previos a producción (Bloques 1 y 2)
 
 Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre paréntesis (informe de la tarea). Los informes originales viven en `.superpowers/` (no versionado).
 
@@ -45,4 +45,16 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] Menores de T4: enumeración de cuentas por mensaje `signInFailed`; límite de tasa por IP compartido desde el servidor Next; `btrim` no cubre NBSP/ancho cero en nombres (importa en tickets); constantes 120/8 duplicadas; sin pista de reenvío en estado `confirmEmail` (T4).
 - [ ] Menores de T3/T2: huérfanos si falla el setup parcial (`helpers.ts`); guardia de entorno local solo por hostname; claves de permiso nuevas necesitan relleno para dueños (T3, T2).
 - [ ] Menores de T1: sin `prefers-color-scheme` por defecto; regla turbopack en `next.config.ts` rompe con `--webpack`; páginas dinámicas (cookie de idioma) (T1).
-- [ ] Pruebas manuales: la interfaz NUNCA se ejercitó completa a mano en navegador. Cubierto solo por pruebas automáticas (511 pasan, 21 omitidas) y compilación; sin verificar en navegador: flujo de registro/confirmación, entrada con PIN, limpieza de cookies del proxy, bloqueo por inactividad y pantalla de autorización (T4, T5).
+- [ ] Pruebas manuales: la interfaz del Bloque 1 NUNCA se ejercitó completa a mano en navegador (el catálogo del Bloque 2 sí: ver docs/RECORRIDO_BLOQUE_2.md). Cubierto solo por pruebas automáticas (511 pasan, 21 omitidas) y compilación; sin verificar en navegador: flujo de registro/confirmación, entrada con PIN, limpieza de cookies del proxy, bloqueo por inactividad y pantalla de autorización (T4, T5).
+
+## BLOQUE 2 (CATÁLOGO): REQUISITOS DE DESPLIEGUE Y MENORES
+
+- [ ] Bucket `catalog` y su política en el proyecto alojado: la migración lo crea con `on conflict do nothing`, así que NO corrige un bucket que ya exista hecho a mano (revisar que sea público de lectura, tope y tipos permitidos). No debe haber políticas de escritura para clientes: todo se sube/borra desde el servidor con la llave de servicio (Bloque 2).
+- [ ] `max_rows` del API de datos en el alojado debe ser >= 1000: el código pagina de 1000 en 1000 (local usa `max_rows = 1000`); un valor menor truncaría catálogos grandes en silencio (Bloque 2).
+- [ ] `sharp`: confirmar que los binarios precompilados existen para el runtime alojado (Vercel/Cloudflare); en Cloudflare Workers `sharp` no corre y habría que cambiar el procesado de imágenes (Bloque 2).
+- [ ] Claves SAT (producto y unidad) son opcionales en el catálogo pero OBLIGATORIAS para el bloque de CFDI: exigirlas o completarlas antes de timbrar (Bloque 2).
+- [ ] El límite de cuerpo de las acciones de servidor (`experimental.serverActions.bodySizeLimit = "6mb"`, pensado para fotos de hasta 5 MB) aplica a TODAS las acciones de la app, no solo a las de imágenes (Bloque 2).
+- [ ] El UUID del negocio aparece en las URL públicas de las fotos (`.../catalog/<org_id>/<archivo>.webp`): no es secreto, pero no debe tratarse como tal (Bloque 2).
+- [ ] El script de datos de prueba (`scripts/seed/`) y `tsx` no se despliegan ni se corren contra el alojado (el script rechaza URLs no locales). Volver a correrlo revierte ediciones manuales a los productos sembrados y no actualiza elementos que ya existen por nombre (Bloque 2).
+- [ ] Claves de permiso nuevas (`catalog.manage`) no se otorgan solas a dueños existentes: toda clave nueva necesita relleno explícito en una migración para los negocios ya registrados (Bloque 2; ya anotado en T3/T2).
+- [ ] Recorrido manual del Bloque 2: ver `docs/RECORRIDO_BLOQUE_2.md` (lo no probado y los hallazgos están ahí).

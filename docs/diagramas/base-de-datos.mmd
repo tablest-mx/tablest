@@ -19,9 +19,9 @@ erDiagram
     modifier_groups ||--o{ product_modifier_groups : "ligado a"
     product_modifier_groups ||--o{ section_prices : "precio por seccion"
     modifier_sections ||--o{ section_prices : "seccion"
-    orgs ||--o{ promotions : "PLANEADO"
-    promotions ||--o{ promotion_targets : "PLANEADO"
-    products ||--o{ promotion_targets : "PLANEADO"
+    orgs ||--o{ promotions : "tiene"
+    promotions ||--o{ promotion_targets : "aplica a"
+    products ||--o{ promotion_targets : "objetivo"
 
     orgs {
         uuid id PK
@@ -98,6 +98,7 @@ erDiagram
         text name "Guisado, Guisado extra..."
         int min_select
         int max_select
+        bool active
     }
     modifier_sections {
         uuid id PK

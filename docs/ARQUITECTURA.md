@@ -1,10 +1,10 @@
 # Table St. — Arquitectura
 
-Estado al 2026-11-11: Bloque 1 en `main`; Bloque 2 (catálogo) en curso en la rama `bloque-2`.
+Estado al 2026-11-11: Bloque 1 en `main`; Bloque 2 (catálogo) construido en la rama `bloque-2`, pendiente de revisión final.
 
 ## Diagramas
 
-- Base de datos: `docs/diagramas/base-de-datos.mmd` (Mermaid). Las tablas `promotions` y `promotion_targets` están planeadas (Tarea 3 del Bloque 2) y aún no existen. Las de ventas, turnos e inventario llegan en bloques posteriores.
+- Base de datos: `docs/diagramas/base-de-datos.mmd` (Mermaid). Incluye el catálogo completo (Bloque 2), con `promotions` y `promotion_targets`. Las de ventas, turnos e inventario llegan en bloques posteriores.
 - Funcionamiento: `docs/diagramas/funcionamiento.mmd` (Mermaid).
 
 Idea central: una sola base de datos para todos los negocios. Cada fila lleva `org_id` y Postgres (RLS) impide que un negocio vea o toque datos de otro. El servidor valida permisos antes de escribir y RLS es la segunda barrera.

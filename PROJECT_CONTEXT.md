@@ -34,12 +34,12 @@ Computadora + impresora térmica USB (modelo pendiente de compartir). Tabletas a
 - Presentación al cliente publicada y **aprobada por Mary Kekas**: https://claude.ai/artifact/F2nJ1iC86qt6prjtLxS8CP (privada; compartir desde el menú Compartir).
 - Diseño técnico y especificación aprobados: `docs/superpowers/specs/2026-11-09-table-st-design.md`.
 - **Bloque 1 (base de la plataforma) construido, probado y fusionado a `main`** (sin publicar). Al cierre: 515 pruebas pasan, 21 omitidas.
-- **Bloque 2 (catálogo) EN CURSO en la rama `bloque-2`** (especificación `docs/superpowers/specs/2026-11-10-bloque-2-catalogo-design.md`, plan `docs/superpowers/plans/2026-11-10-bloque-2-catalogo.md`, ejecución con subagentes). Hechas y revisadas: tareas 1 a 9 (esquema, lógica pura, servicios, imágenes, pantallas de catálogo, categorías e impuestos). Tarea 10 (pantalla de opciones) implementada pero SIN revisar (commits 8665941 y f3b649b; 1156 pruebas pasan). Faltan: revisión de la 10, tareas 11 a 14 (opciones, productos, promociones, script de datos de prueba de Mary Kekas, recorrido manual y cierre) y revisión final de la rama. La bitácora detallada del trabajo (decisiones, menores pendientes) está en `.superpowers/sdd/2026-11-10-bloque-2-catalogo/progress.md` (local, no versionada).
+- **Bloque 2 (catálogo): construido; pendiente de revisión final y de los hallazgos del recorrido** (rama `bloque-2`; especificación `docs/superpowers/specs/2026-11-10-bloque-2-catalogo-design.md`, plan `docs/superpowers/plans/2026-11-10-bloque-2-catalogo.md`). Hecho: esquema, servicios, pantallas (categorías, impuestos, opciones, productos, promociones), imágenes, script de datos de Mary Kekas y recorrido manual en navegador (`docs/RECORRIDO_BLOQUE_2.md`). Al cierre: 1194 pruebas pasan, 51 omitidas; build y lint limpios. La bitácora detallada (decisiones, menores) está en `.superpowers/sdd/2026-11-10-bloque-2-catalogo/progress.md` (local, no versionada).
 - Incluye: esquema multi-negocio con RLS y pruebas de aislamiento; registro del negocio; acceso con correo (dueño/gerente) y PIN (cajero/mesero) atado a la caja; permisos editables y autorización con PIN de gerente.
 - Pendientes antes de producción y para el bloque de ventas: `docs/PRE_PRODUCCION.md`.
 
 ## Siguiente paso
-Retomar el Bloque 2 en la rama `bloque-2`: revisar la Tarea 10 y seguir con las tareas 11 a 14 del plan. Después, fusionar a main y brainstorming del bloque de caja. Modelos: Fable agotado el semanal al 2026-11-11; usar Sonnet.
+Corregir los hallazgos de `docs/RECORRIDO_BLOQUE_2.md` y hacer la revisión final de la rama `bloque-2`; luego fusionar a main y brainstorming del bloque de caja. Modelos: Fable agotado el semanal al 2026-11-11; usar Sonnet.
 
 ## Preferencias de Luis
 Español, hora Cancún, Windows sin Python. Llamarlo Sr Wayne. Pasos pequeños: resumir y esperar revisión antes de avanzar.
