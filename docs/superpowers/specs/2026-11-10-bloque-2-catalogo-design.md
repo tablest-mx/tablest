@@ -87,4 +87,4 @@ Precios en pesos, IVA incluido. Guisado por sección y precio de la sección:
 - Bebidas, 35 cada una: jugos Boing!, refrescos Coca, aguas de sabor.
 - Promociones: 3x2 en pambazos tradicionales (miércoles y jueves); 3x$100 en quesadillas de sección verde (martes y miércoles).
 - Imágenes: una por base y por categoría en https://marykekas.com/img/ (no hay una por guisado).
-- Supuesto a confirmar: "guisado extra" permite 1 por producto (`max_select = 1`); el máximo es configurable.
+- Confirmado por el Sr Wayne: el "guisado extra" admite varios por producto. En los datos de prueba el grupo se siembra con `min_select = 0` y `max_select = 10` (tope práctico, configurable por el dueño). Cada opción se elige como máximo una vez por línea; repetir la misma porción (dos extras de chorizo) no se soporta en este bloque.
