@@ -1,0 +1,40 @@
+flowchart TD
+    subgraph Personas
+        D["Dueno o gerente<br/>(correo y contrasena)"]
+        E["Cajero o mesero<br/>(PIN en la caja vinculada)"]
+    end
+
+    subgraph Navegador["Navegador (computadora de caja o del dueno)"]
+        UI["Pantallas de la app<br/>registro, login, caja, personal,<br/>permisos, catalogo"]
+    end
+
+    subgraph Servidor["Servidor Next.js (local hoy; Vercel o Cloudflare al publicar)"]
+        PX["Proxy: revisa sesion,<br/>cookie de la caja y redirige"]
+        SA["Acciones de servidor:<br/>validan permiso y datos"]
+        SV["Servicios: catalogo, personal,<br/>PIN, autorizacion de gerente"]
+        IMG["Imagenes: valida, reduce<br/>a 800 px y convierte a WebP"]
+    end
+
+    subgraph Supabase["Supabase (un proyecto por entorno)"]
+        AUTH["Auth: cuentas y sesiones"]
+        DB[("Postgres con RLS:<br/>cada fila lleva org_id")]
+        ST["Storage: fotos del catalogo<br/>carpeta por negocio"]
+    end
+
+    D --> UI
+    E --> UI
+    UI --> PX --> SA --> SV
+    SV -->|"con la sesion del usuario:<br/>RLS filtra por negocio"| DB
+    SV -->|"llave de servicio, solo en servidor:<br/>PIN, sesiones, bitacora"| DB
+    SA --> AUTH
+    SV --> IMG --> ST
+    DB -.->|"regla: un negocio nunca<br/>ve datos de otro"| DB
+
+    subgraph Futuro["Bloques siguientes"]
+        CAJA["Caja: cuentas, cobro,<br/>promociones automaticas, folio"]
+        TURN["Turnos y reloj checador"]
+        IMP["Impresion: comanda y ticket 80 mm"]
+    end
+    SV -.-> CAJA
+    CAJA -.-> TURN
+    CAJA -.-> IMP

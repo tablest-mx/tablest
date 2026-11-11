@@ -1,0 +1,139 @@
+erDiagram
+    orgs ||--o{ branches : "tiene"
+    orgs ||--o{ memberships : "tiene"
+    orgs ||--o{ role_permissions : "configura"
+    permissions ||--o{ role_permissions : "se asigna"
+    orgs ||--o{ access_log : "registra"
+    memberships ||--o{ access_log : "actor"
+    memberships ||--o{ pin_authorizations : "autoriza / solicita"
+    memberships ||--o{ pin_authorize_failures : "fallos"
+    orgs ||--o{ taxes : "tiene"
+    orgs ||--o{ categories : "tiene"
+    categories ||--o{ products : "agrupa"
+    taxes ||--o{ products : "grava"
+    orgs ||--o{ modifier_groups : "tiene"
+    modifier_groups ||--o{ modifier_sections : "secciones"
+    modifier_groups ||--o{ modifiers : "opciones"
+    modifier_sections ||--o{ modifiers : "clasifica"
+    products ||--o{ product_modifier_groups : "usa"
+    modifier_groups ||--o{ product_modifier_groups : "ligado a"
+    product_modifier_groups ||--o{ section_prices : "precio por seccion"
+    modifier_sections ||--o{ section_prices : "seccion"
+    orgs ||--o{ promotions : "PLANEADO"
+    promotions ||--o{ promotion_targets : "PLANEADO"
+    products ||--o{ promotion_targets : "PLANEADO"
+
+    orgs {
+        uuid id PK
+        text name
+    }
+    branches {
+        uuid id PK
+        uuid org_id FK
+        text name
+    }
+    memberships {
+        uuid id PK
+        uuid org_id FK
+        uuid user_id "cuenta de Supabase Auth"
+        enum role "owner, manager, cashier, waiter"
+        text display_name
+        bool active
+        text pin_hash "solo servidor"
+    }
+    permissions {
+        text key PK "catalog.manage, sale.cancel..."
+    }
+    role_permissions {
+        uuid org_id FK
+        enum role
+        text permission_key FK
+    }
+    access_log {
+        uuid id PK
+        uuid org_id FK
+        uuid membership_id FK
+        text event
+    }
+    pin_authorizations {
+        uuid id PK
+        uuid org_id FK
+        text permission_key
+        timestamptz used_at "un solo uso, 2 min"
+    }
+    pin_authorize_failures {
+        uuid id PK
+        uuid org_id FK
+    }
+    taxes {
+        uuid id PK
+        uuid org_id FK
+        text name
+        int rate_bps "1600 = 16 %"
+        text kind "rate o exempt"
+    }
+    categories {
+        uuid id PK
+        uuid org_id FK
+        text name
+        int sort_order
+        bool active
+        text image_path
+    }
+    products {
+        uuid id PK
+        uuid org_id FK
+        uuid category_id FK
+        uuid tax_id FK
+        text name
+        int base_price_cents "IVA incluido"
+        text sat_product_key
+        text sat_unit_key
+        text image_path
+        bool active
+    }
+    modifier_groups {
+        uuid id PK
+        uuid org_id FK
+        text name "Guisado, Guisado extra..."
+        int min_select
+        int max_select
+    }
+    modifier_sections {
+        uuid id PK
+        uuid org_id FK
+        uuid group_id FK
+        text name "negra, roja, naranja, verde"
+    }
+    modifiers {
+        uuid id PK
+        uuid org_id FK
+        uuid group_id FK
+        uuid section_id FK "opcional"
+        text name
+        int price_cents
+        bool active
+    }
+    product_modifier_groups {
+        uuid org_id FK
+        uuid product_id FK
+        uuid group_id FK
+    }
+    section_prices {
+        uuid org_id FK
+        uuid product_id FK
+        uuid group_id FK
+        uuid section_id FK
+        int price_cents
+    }
+    promotions {
+        uuid id PK
+        uuid org_id FK
+        text kind "x_for_y o n_for_price"
+        int_array days_of_week
+    }
+    promotion_targets {
+        uuid promotion_id FK
+        uuid product_id FK
+        uuid section_id FK "opcional"
+    }
