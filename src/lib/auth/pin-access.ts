@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { STAFF_EMAIL_DOMAIN } from "@/config/app";
 import { hashPin, isValidPin } from "./pin";
+import { endSession } from "./session";
 
 /**
  * Entrada con PIN en la computadora de caja.
@@ -138,7 +139,8 @@ function sessionIdOf(accessToken: string): string | null {
 
 /**
  * Entrada completa: verifica el PIN contra el negocio de la computadora vinculada
- * y, solo si es correcto, abre la sesión del empleado en `session`.
+ * y, solo si es correcto, cierra la sesión previa de este navegador (si la hay) y abre
+ * la sesión del empleado en `session`. Es la única implementación: la usa la acción real.
  */
 export async function unlockStaff(
   admin: SupabaseClient,
@@ -150,6 +152,9 @@ export async function unlockStaff(
   const attempt = await attemptPin(admin, { orgId: device.orgId, membershipId, pin });
   if (attempt.status !== "ok") return { ok: false, reason: attempt.status };
   try {
+    // Si quedaba otra sesión en este navegador, se cierra antes de abrir la nueva.
+    const { data: current } = await session.auth.getUser();
+    if (current.user) await endSession(session, "local");
     await openStaffSession(admin, session, attempt.userId);
   } catch (e) {
     // PIN correcto pero la sesión no quedó abierta (p. ej. otra entrada simultánea

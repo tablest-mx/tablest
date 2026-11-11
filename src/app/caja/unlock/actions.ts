@@ -1,7 +1,7 @@
 "use server";
 
-import { attemptPin, openStaffSession, type UnlockResult } from "@/lib/auth/pin-access";
-import { endSession, readDevice } from "@/lib/auth/session";
+import { unlockStaff, type UnlockResult } from "@/lib/auth/pin-access";
+import { readDevice } from "@/lib/auth/session";
 import { createAdminClient, createServerClient } from "@/lib/supabase/server";
 
 /**
@@ -19,20 +19,13 @@ export async function unlockWithPin(membershipId: string, pin: string): Promise<
   if (!device) return { ok: false, reason: "invalid" };
 
   try {
-    const admin = createAdminClient();
-    const attempt = await attemptPin(admin, {
-      orgId: device.orgId,
-      membershipId: typeof membershipId === "string" ? membershipId.slice(0, 64) : "",
-      pin: typeof pin === "string" ? pin.slice(0, 16) : "",
-    });
-    if (attempt.status !== "ok") return { ok: false, reason: attempt.status };
-
-    const supabase = await createServerClient();
-    // Si quedaba otra sesión en este navegador, se cierra antes de abrir la nueva.
-    const { data: current } = await supabase.auth.getUser();
-    if (current.user) await endSession(supabase, "local");
-    await openStaffSession(admin, supabase, attempt.userId);
-    return { ok: true };
+    return await unlockStaff(
+      createAdminClient(),
+      await createServerClient(),
+      { orgId: device.orgId },
+      typeof membershipId === "string" ? membershipId.slice(0, 64) : "",
+      typeof pin === "string" ? pin.slice(0, 16) : "",
+    );
   } catch (e) {
     console.error("unlockWithPin falló", e instanceof Error ? e.message : "error");
     return { ok: false, reason: "invalid" };
