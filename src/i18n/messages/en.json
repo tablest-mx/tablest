@@ -191,6 +191,12 @@
         },
         "catalog": {
           "manage": "Manage the catalog"
+        },
+        "order": {
+          "manage": "Take and edit orders"
+        },
+        "shift": {
+          "manage": "Open and close cash shifts"
         }
       },
       "errors": {

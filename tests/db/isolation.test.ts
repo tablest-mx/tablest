@@ -236,6 +236,11 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     "insert into public.promotion_targets (org_id, promotion_id, product_id) values ($1, $2, $3)",
     [org.orgId, promotionId, productId],
   );
+  // Mesas (Bloque 3A, Tarea 1): una mesa en la sucursal del negocio.
+  await db.query(
+    "insert into public.dining_tables (org_id, branch_id, name, sort_order) values ($1, $2, 'Mesa 1', 1)",
+    [org.orgId, org.branchId],
+  );
   seeded.set(org.orgId, { productId, guisadoId, complementosId, rojaId, promotionId });
 }
 
@@ -905,11 +910,12 @@ describe("membresías entre negocios", () => {
     );
     expect(grant.error?.code).toBe("42501");
     expect(await snapshot(t, b.orgId)).toEqual(before);
-    const { rows } = await db.query(
-      "select 1 from public.role_permissions where org_id = $1 and role = 'waiter'",
+    // El mesero de B solo conserva lo que le dio el negocio por defecto (0014).
+    const { rows } = await db.query<{ permission_key: string }>(
+      "select permission_key from public.role_permissions where org_id = $1 and role = 'waiter'",
       [b.orgId],
     );
-    expect(rows).toEqual([]);
+    expect(rows).toEqual([{ permission_key: "order.manage" }]);
   });
 
   it("un miembro desactivado no puede reactivarse", async () => {
@@ -954,7 +960,8 @@ describe("funciones auxiliares por la API", () => {
       const inA = await rpc(dual.client, "has_permission", { p_org: a.orgId, p_key: key });
       const inB = await rpc(dual.client, "has_permission", { p_org: b.orgId, p_key: key });
       expect(inA.data, `${key} en A`).toBe(true);
-      expect(inB.data, `${key} en B`).toBe(false);
+      // En B es mesero: solo tiene lo que el negocio le da a ese puesto por defecto.
+      expect(inB.data, `${key} en B`).toBe(key === "order.manage");
     }
     expect((await rpc(dual.client, "is_org_owner", { p_org: a.orgId })).data).toBe(true);
     expect((await rpc(dual.client, "is_org_owner", { p_org: b.orgId })).data).toBe(false);

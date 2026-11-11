@@ -114,8 +114,8 @@ describe("impuestos por defecto y permiso catalog.manage", () => {
   it("dueño y gerente tienen catalog.manage, cajero y mesero no", async () => {
     expect(await permsOf(a.orgId, "owner")).toContain("catalog.manage");
     expect(await permsOf(a.orgId, "manager")).toContain("catalog.manage");
-    expect(await permsOf(a.orgId, "cashier")).toEqual([]);
-    expect(await permsOf(a.orgId, "waiter")).toEqual([]);
+    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "shift.manage"]);
+    expect(await permsOf(a.orgId, "waiter")).toEqual(["order.manage"]);
     const has = async (u: TestUser) =>
       (await u.client.rpc("has_permission", { p_org: a.orgId, p_key: "catalog.manage" })).data;
     expect(await has(a)).toBe(true);
@@ -139,7 +139,8 @@ describe("impuestos por defecto y permiso catalog.manage", () => {
     await db.query("select public.seed_catalog_for_org($1)", [old]);
     expect(await permsOf(old, "owner")).toContain("catalog.manage");
     expect(await permsOf(old, "manager")).toContain("catalog.manage");
-    expect(await permsOf(old, "cashier")).toEqual([]);
+    // El relleno del catálogo no toca cajero ni mesero: conservan lo que ya tenían.
+    expect(await permsOf(old, "cashier")).toEqual(["order.manage", "shift.manage"]);
     expect(await taxesOf(old)).toHaveLength(3);
 
     // Idempotente: volver a correrlo no duplica nada.

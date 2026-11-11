@@ -191,6 +191,12 @@
         },
         "catalog": {
           "manage": "Administrar el catálogo"
+        },
+        "order": {
+          "manage": "Tomar y modificar cuentas"
+        },
+        "shift": {
+          "manage": "Abrir y cerrar turnos de caja"
         }
       },
       "errors": {
