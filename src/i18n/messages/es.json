@@ -61,7 +61,8 @@
     "registerScreenLink": "Caja",
     "linkDeviceLink": "Vincular esta computadora como caja",
     "permissionsLink": "Permisos por puesto",
-    "authPinLink": "Mi PIN de autorización"
+    "authPinLink": "Mi PIN de autorización",
+    "catalogLink": "Catálogo"
   },
   "staff": {
     "title": "Empleados",
@@ -187,6 +188,9 @@
         },
         "settings": {
           "manage": "Configurar el negocio y los permisos"
+        },
+        "catalog": {
+          "manage": "Administrar el catálogo"
         }
       },
       "errors": {
@@ -238,6 +242,118 @@
       "invalid": "PIN incorrecto.",
       "no_permission": "Esa persona no tiene permiso para autorizar esto.",
       "locked": "Demasiados intentos. Vuelve a intentarlo más tarde."
+    }
+  },
+  "catalog": {
+    "title": "Catálogo",
+    "back": "Volver al inicio",
+    "noBusiness": "No perteneces a ningún negocio.",
+    "noAccess": "No tienes permiso para administrar el catálogo de este negocio.",
+    "business": "Negocio: {name}",
+    "switchBusiness": "Cambiar de negocio",
+    "nav": {
+      "label": "Secciones del catálogo",
+      "products": "Productos",
+      "categories": "Categorías",
+      "options": "Opciones",
+      "taxes": "Impuestos",
+      "promotions": "Promociones",
+      "soon": "próximamente"
+    },
+    "errors": {
+      "unauthenticated": "Su sesión terminó. Vuelva a iniciar sesión.",
+      "forbidden": "No tiene permiso para hacer esto.",
+      "invalid": "Revise los datos: algo falta o no es válido.",
+      "not_found": "Ese elemento ya no existe. Recargue la página.",
+      "conflict": "Ya existe algo con ese nombre o el elemento cambió. Revise e intente de nuevo.",
+      "failed": "No se pudo guardar. Intente de nuevo."
+    },
+    "home": {
+      "title": "Catálogo",
+      "intro": "Siga estos pasos para dejar listo lo que se vende.",
+      "stepsTitle": "Primeros pasos",
+      "done": "Hecho",
+      "pending": "Pendiente",
+      "optional": "opcional",
+      "open": "Abrir",
+      "steps": {
+        "categories": {
+          "title": "1. Cree categorías",
+          "hint": "Agrupan sus productos, por ejemplo Bebidas o Postres."
+        },
+        "options": {
+          "title": "2. Cree opciones",
+          "hint": "Tamaños, extras o sabores que el cliente puede elegir."
+        },
+        "products": {
+          "title": "3. Cree productos",
+          "hint": "Con su categoría, impuesto y precio."
+        },
+        "promotions": {
+          "title": "4. Cree promociones",
+          "hint": "Reglas como 2x1 o 3 por un precio fijo."
+        }
+      },
+      "taxesTitle": "Impuestos",
+      "taxesHint": "Su negocio ya trae IVA 16 %, IVA 0 % y Exento. Puede revisarlos o crear otros.",
+      "readyTitle": "Su catálogo está listo para vender.",
+      "readyBody": "Use las secciones de arriba para seguir editándolo."
+    },
+    "categories": {
+      "title": "Categorías",
+      "hint": "Ordene las categorías con las flechas. Una categoría oculta no aparece al vender, pero conserva sus productos.",
+      "name": "Nombre de la categoría",
+      "add": "Agregar categoría",
+      "adding": "Agregando…",
+      "empty": "Aún no hay categorías.",
+      "hidden": "oculta",
+      "moveUp": "Subir {name}",
+      "moveDown": "Bajar {name}",
+      "hide": "Ocultar",
+      "show": "Mostrar",
+      "hideLabel": "Ocultar {name}",
+      "showLabel": "Mostrar {name}",
+      "edit": "Renombrar",
+      "editLabel": "Renombrar {name}",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "newName": "Nuevo nombre de {name}",
+      "list": "Lista de categorías",
+      "image": {
+        "hint": "Imagen opcional: JPEG, PNG o WebP, hasta 5 MB.",
+        "choose": "Subir imagen de {name}",
+        "remove": "Quitar imagen de {name}",
+        "alt": "Imagen de {name}",
+        "none": "Sin imagen",
+        "uploading": "Subiendo…",
+        "tooLarge": "La imagen pesa más de 5 MB.",
+        "rejected": "No se aceptó el archivo. Use una imagen JPEG, PNG o WebP de hasta 5 MB."
+      }
+    },
+    "taxes": {
+      "title": "Impuestos",
+      "hint": "La tasa se escribe en porcentaje. Un impuesto exento no cobra nada.",
+      "list": "Lista de impuestos",
+      "name": "Nombre",
+      "rate": "Tasa (%)",
+      "kind": "Tipo",
+      "kinds": {
+        "rate": "Con tasa",
+        "exempt": "Exento"
+      },
+      "add": "Agregar impuesto",
+      "adding": "Agregando…",
+      "addTitle": "Nuevo impuesto",
+      "edit": "Editar",
+      "editLabel": "Editar {name}",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "empty": "Aún no hay impuestos.",
+      "invalidRate": "Escriba un porcentaje de 0 a 100 con hasta 2 decimales.",
+      "rateValue": "{rate} %",
+      "exemptValue": "Exento"
     }
   }
 }

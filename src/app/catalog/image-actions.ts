@@ -12,13 +12,15 @@ import { fail, type CatalogCtx, type CatalogResult } from "@/lib/catalog/service
 
 async function run<T>(
   label: string,
+  orgId: unknown,
   fn: (ctx: CatalogCtx) => Promise<CatalogResult<T>>,
 ): Promise<CatalogResult<T>> {
   try {
-    const ctx = await requireCatalogCtx();
+    if (orgId != null && typeof orgId !== "string") return fail("invalid");
+    const ctx = await requireCatalogCtx(orgId ?? null);
     if (!ctx.ok) return ctx;
     const result = await fn(ctx.data);
-    if (result.ok) revalidatePath("/catalog");
+    if (result.ok) revalidatePath("/catalog", "layout");
     return result;
   } catch (e) {
     console.error(`${label} falló`, e instanceof Error ? e.message : "error");
@@ -30,20 +32,20 @@ async function run<T>(
 const fileOf = (formData: unknown): unknown =>
   formData instanceof FormData ? formData.get("file") : null;
 
-export async function setProductImage(productId: unknown, formData: unknown) {
-  return run("setProductImage", (ctx) => replaceImage(ctx, "product", productId, fileOf(formData)));
+export async function setProductImage(productId: unknown, formData: unknown, orgId?: unknown) {
+  return run("setProductImage", orgId, (ctx) => replaceImage(ctx, "product", productId, fileOf(formData)));
 }
 
-export async function setCategoryImage(categoryId: unknown, formData: unknown) {
-  return run("setCategoryImage", (ctx) =>
+export async function setCategoryImage(categoryId: unknown, formData: unknown, orgId?: unknown) {
+  return run("setCategoryImage", orgId, (ctx) =>
     replaceImage(ctx, "category", categoryId, fileOf(formData)),
   );
 }
 
-export async function removeProductImage(productId: unknown) {
-  return run("removeProductImage", (ctx) => removeImage(ctx, "product", productId));
+export async function removeProductImage(productId: unknown, orgId?: unknown) {
+  return run("removeProductImage", orgId, (ctx) => removeImage(ctx, "product", productId));
 }
 
-export async function removeCategoryImage(categoryId: unknown) {
-  return run("removeCategoryImage", (ctx) => removeImage(ctx, "category", categoryId));
+export async function removeCategoryImage(categoryId: unknown, orgId?: unknown) {
+  return run("removeCategoryImage", orgId, (ctx) => removeImage(ctx, "category", categoryId));
 }

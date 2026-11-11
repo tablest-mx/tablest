@@ -61,7 +61,8 @@
     "registerScreenLink": "Cash register",
     "linkDeviceLink": "Link this computer as a register",
     "permissionsLink": "Permissions by role",
-    "authPinLink": "My authorization PIN"
+    "authPinLink": "My authorization PIN",
+    "catalogLink": "Catalog"
   },
   "staff": {
     "title": "Employees",
@@ -187,6 +188,9 @@
         },
         "settings": {
           "manage": "Configure the business and permissions"
+        },
+        "catalog": {
+          "manage": "Manage the catalog"
         }
       },
       "errors": {
@@ -238,6 +242,118 @@
       "invalid": "Incorrect PIN.",
       "no_permission": "That person is not allowed to authorize this.",
       "locked": "Too many attempts. Try again later."
+    }
+  },
+  "catalog": {
+    "title": "Catalog",
+    "back": "Back to home",
+    "noBusiness": "You do not belong to any business.",
+    "noAccess": "You do not have permission to manage this business's catalog.",
+    "business": "Business: {name}",
+    "switchBusiness": "Switch business",
+    "nav": {
+      "label": "Catalog sections",
+      "products": "Products",
+      "categories": "Categories",
+      "options": "Options",
+      "taxes": "Taxes",
+      "promotions": "Promotions",
+      "soon": "coming soon"
+    },
+    "errors": {
+      "unauthenticated": "Your session ended. Please sign in again.",
+      "forbidden": "You do not have permission to do this.",
+      "invalid": "Check the data: something is missing or not valid.",
+      "not_found": "That item no longer exists. Reload the page.",
+      "conflict": "Something with that name already exists or the item changed. Check and try again.",
+      "failed": "Could not save. Try again."
+    },
+    "home": {
+      "title": "Catalog",
+      "intro": "Follow these steps to get what you sell ready.",
+      "stepsTitle": "First steps",
+      "done": "Done",
+      "pending": "Pending",
+      "optional": "optional",
+      "open": "Open",
+      "steps": {
+        "categories": {
+          "title": "1. Create categories",
+          "hint": "They group your products, such as Drinks or Desserts."
+        },
+        "options": {
+          "title": "2. Create options",
+          "hint": "Sizes, extras or flavors the customer can choose."
+        },
+        "products": {
+          "title": "3. Create products",
+          "hint": "With their category, tax and price."
+        },
+        "promotions": {
+          "title": "4. Create promotions",
+          "hint": "Rules like 2-for-1 or 3 for a fixed price."
+        }
+      },
+      "taxesTitle": "Taxes",
+      "taxesHint": "Your business already has VAT 16 %, VAT 0 % and Exempt. You can review them or create others.",
+      "readyTitle": "Your catalog is ready to sell.",
+      "readyBody": "Use the sections above to keep editing it."
+    },
+    "categories": {
+      "title": "Categories",
+      "hint": "Sort categories with the arrows. A hidden category does not show when selling, but keeps its products.",
+      "name": "Category name",
+      "add": "Add category",
+      "adding": "Adding…",
+      "empty": "There are no categories yet.",
+      "hidden": "hidden",
+      "moveUp": "Move {name} up",
+      "moveDown": "Move {name} down",
+      "hide": "Hide",
+      "show": "Show",
+      "hideLabel": "Hide {name}",
+      "showLabel": "Show {name}",
+      "edit": "Rename",
+      "editLabel": "Rename {name}",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "newName": "New name for {name}",
+      "list": "Category list",
+      "image": {
+        "hint": "Optional image: JPEG, PNG or WebP, up to 5 MB.",
+        "choose": "Upload image for {name}",
+        "remove": "Remove image of {name}",
+        "alt": "Image of {name}",
+        "none": "No image",
+        "uploading": "Uploading…",
+        "tooLarge": "The image is larger than 5 MB.",
+        "rejected": "The file was not accepted. Use a JPEG, PNG or WebP image up to 5 MB."
+      }
+    },
+    "taxes": {
+      "title": "Taxes",
+      "hint": "Type the rate as a percentage. An exempt tax charges nothing.",
+      "list": "Tax list",
+      "name": "Name",
+      "rate": "Rate (%)",
+      "kind": "Type",
+      "kinds": {
+        "rate": "With rate",
+        "exempt": "Exempt"
+      },
+      "add": "Add tax",
+      "adding": "Adding…",
+      "addTitle": "New tax",
+      "edit": "Edit",
+      "editLabel": "Edit {name}",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "empty": "There are no taxes yet.",
+      "invalidRate": "Enter a percentage from 0 to 100 with up to 2 decimals.",
+      "rateValue": "{rate} %",
+      "exemptValue": "Exempt"
     }
   }
 }

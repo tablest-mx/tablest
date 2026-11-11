@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { APP_NAME } from "@/config/app";
 import { isStaffAccount } from "@/lib/auth/accounts";
+import { canSeeCatalog, CATALOG_PERMISSION } from "@/lib/catalog/access";
 import { createServerClient } from "@/lib/supabase/server";
 import { logoutAction } from "../login/actions";
 
@@ -17,6 +18,13 @@ export default async function DashboardPage() {
 
   const { data: orgs } = await supabase.from("orgs").select("id, name").order("created_at");
   const hasOrg = Boolean(orgs && orgs.length > 0);
+  // Enlace a Catálogo solo con `catalog.manage` en algún negocio propio (comodidad: las acciones lo exigen).
+  const perms = await Promise.all(
+    (orgs ?? []).map((o) => supabase.rpc("has_permission", { p_org: o.id, p_key: CATALOG_PERMISSION })),
+  );
+  const catalogOrg = (orgs ?? []).find((_, i) =>
+    canSeeCatalog(perms[i]?.data === true ? [CATALOG_PERMISSION] : []),
+  );
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
@@ -41,6 +49,11 @@ export default async function DashboardPage() {
           <Link href="/caja" className="underline">
             {t("registerScreenLink")}
           </Link>
+          {catalogOrg && (
+            <Link href={`/catalog?org=${catalogOrg.id}`} className="underline">
+              {t("catalogLink")}
+            </Link>
+          )}
           {!isStaffAccount(auth.user) && (
             <>
               <Link href="/caja/link" className="underline">
