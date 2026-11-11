@@ -545,7 +545,9 @@
           "anySection": "Cualquier sección",
           "remove": "Quitar",
           "removeLabel": "Quitar {name}",
-          "duplicate": "Hay un producto repetido con la misma sección. Quita uno."
+          "duplicate": "Hay un producto repetido con la misma sección. Quita uno.",
+          "orphan": "Esta sección ya no pertenece a ningún grupo de este producto. Elige otra o quítala.",
+          "orphanOption": "Sección que ya no está disponible"
         },
         "errors": {
           "name": "Escribe un nombre para la promoción.",
@@ -560,8 +562,11 @@
         "creating": "Creando…",
         "save": "Guardar cambios",
         "saving": "Guardando…",
-        "saved": "Cambios guardados."
-      }
+        "saved": "Cambios guardados.",
+        "targetsNotSaved": "La regla SÍ se guardó, pero los productos NO se guardaron: {reason} Puedes volver a pulsar «Guardar cambios»; es seguro repetirlo.",
+        "unknownProduct": "producto sin nombre"
+      },
+      "unknownProduct": "producto sin nombre"
     }
   }
 }

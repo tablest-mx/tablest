@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { isUuid } from "@/lib/catalog/service-core";
 import { promotionToForm } from "@/lib/catalog/promo-form";
-import { listPromotions } from "@/lib/catalog/service-promotions";
+import { getPromotion } from "@/lib/catalog/service-promotions";
 import OrgHeader from "../../_components/OrgHeader";
 import { loadCatalogPage } from "../../_lib/page-context";
 import PromotionForm from "../_components/PromotionForm";
@@ -25,9 +25,10 @@ export default async function PromotionPage({ params, searchParams }: PageProps<
       </>
     );
   }
-  const [promos, choices] = await Promise.all([listPromotions(ctx), loadProductChoices(ctx)]);
-  if (!promos.ok || !choices.ok) {
-    const error = !promos.ok ? promos.error : !choices.ok ? choices.error : "failed";
+  const [promoRes, choices] = await Promise.all([getPromotion(ctx, id), loadProductChoices(ctx)]);
+  if (!promoRes.ok && promoRes.error === "not_found") notFound();
+  if (!promoRes.ok || !choices.ok) {
+    const error = !promoRes.ok ? promoRes.error : !choices.ok ? choices.error : "failed";
     return (
       <>
         {header}
@@ -35,8 +36,7 @@ export default async function PromotionPage({ params, searchParams }: PageProps<
       </>
     );
   }
-  const promo = promos.data.find((p) => p.id === id);
-  if (!promo) notFound();
+  const promo = promoRes.data;
 
   return (
     <>
@@ -47,7 +47,7 @@ export default async function PromotionPage({ params, searchParams }: PageProps<
       <h2 className="break-words text-xl font-semibold">{promo.name}</h2>
       <p className="rounded-md border border-foreground/30 p-3 text-sm">{t("promotions.registerNote")}</p>
       <PromotionForm
-        key={`${org.id}-${promo.id}-${JSON.stringify(promo)}`}
+        key={`${org.id}-${promo.id}`}
         orgId={org.id}
         promotionId={promo.id}
         initial={promotionToForm(promo)}

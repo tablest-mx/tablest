@@ -545,7 +545,9 @@
           "anySection": "Any section",
           "remove": "Remove",
           "removeLabel": "Remove {name}",
-          "duplicate": "A product is repeated with the same section. Remove one."
+          "duplicate": "A product is repeated with the same section. Remove one.",
+          "orphan": "This section no longer belongs to any group of this product. Choose another or remove it.",
+          "orphanOption": "Section no longer available"
         },
         "errors": {
           "name": "Enter a name for the promotion.",
@@ -560,8 +562,11 @@
         "creating": "Creating…",
         "save": "Save changes",
         "saving": "Saving…",
-        "saved": "Changes saved."
-      }
+        "saved": "Changes saved.",
+        "targetsNotSaved": "The rule WAS saved, but the products were NOT saved: {reason} You can press “Save changes” again; retrying is safe.",
+        "unknownProduct": "unnamed product"
+      },
+      "unknownProduct": "unnamed product"
     }
   }
 }

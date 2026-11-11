@@ -118,6 +118,20 @@ describe("promotionFormToInput", () => {
     expect(promotionFormToInput(form({ ...base, validFrom: "2026-05-01", validTo: "2026-05-01" })).errors).toEqual([]);
   });
 
+  it("cantidades por encima de int4 o con dígitos no ASCII se rechazan", () => {
+    const d = days(1);
+    for (const big of ["2147483648", "99999999999", "1000000000"]) {
+      expect(promotionFormToInput(form({ buyQty: big, payQty: "2", days: d })).errors, big).toContain("kind_fields");
+      expect(promotionFormToInput(form({ kind: "n_for_price", qty: big, price: "10", days: d })).errors, big).toContain("kind_fields");
+    }
+    for (const bad of ["１２", "١٢", "1 2", "+3"]) {
+      expect(promotionFormToInput(form({ buyQty: bad, payQty: "1", days: d })).errors, bad).toContain("kind_fields");
+      expect(promotionFormToInput(form({ kind: "n_for_price", qty: bad, price: "10", days: d })).errors, bad).toContain("kind_fields");
+      expect(promotionFormToInput(form({ buyQty: "3", payQty: "2", days: d, priority: bad })).errors, bad).toContain("priority");
+    }
+    expect(promotionFormToInput(form({ buyQty: "999999999", payQty: "2", days: d })).errors).toEqual([]);
+  });
+
   it("prioridad", () => {
     const base = { buyQty: "3", payQty: "2", days: days(1) };
     expect(promotionFormToInput(form({ ...base, priority: "1.5" })).errors).toContain("priority");

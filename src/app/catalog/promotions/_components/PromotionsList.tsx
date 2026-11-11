@@ -26,6 +26,7 @@ export default function PromotionsList({
 }) {
   const t = useTranslations("catalog.promotions");
   const tErr = useTranslations("catalog.errors");
+  const tSec = useTranslations("catalog.products");
   const locale = useLocale() === "en" ? "en" : "es";
   const org = useSearchParams().get("org");
   const suffix = org ? `?org=${encodeURIComponent(org)}` : "";
@@ -43,8 +44,8 @@ export default function PromotionsList({
   const targetsOf = (p: PromotionWithTargets) => {
     if (p.targets.length === 0) return t("noTargets");
     const names = p.targets.map((x) => {
-      const name = productNames[x.product_id] ?? "?";
-      return x.section_id ? `${name} (${sectionNames[x.section_id] ?? "?"})` : name;
+      const name = productNames[x.product_id] ?? t("unknownProduct");
+      return x.section_id ? `${name} (${sectionNames[x.section_id] ?? tSec("unknownSection")})` : name;
     });
     const rest = names.length - SHOWN_TARGETS;
     return rest > 0
