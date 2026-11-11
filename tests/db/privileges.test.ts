@@ -27,6 +27,7 @@ const AUTHENTICATED_FUNCTIONS = [
   "open_shift",
   "register_org",
   "remove_item",
+  "send_to_kitchen",
   "update_item",
 ];
 
