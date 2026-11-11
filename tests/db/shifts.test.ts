@@ -164,6 +164,27 @@ describe("open_shift", () => {
     expect((await open(cashier.client, a.orgId, closedBranch)).error).toBeNull();
   });
 
+  it("dos aperturas simultáneas en la misma sucursal: solo una gana y la otra recibe shift_already_open", async () => {
+    const branch = await newBranch(a.orgId);
+    const other = await createOrgMember(a.orgId, "cashier");
+    userIds.push(other.userId);
+    const results = await Promise.all([
+      open(cashier.client, a.orgId, branch),
+      open(other.client, a.orgId, branch),
+    ]);
+    const failed = results.filter((r) => r.error);
+    expect(results.filter((r) => !r.error)).toHaveLength(1);
+    expect(failed).toHaveLength(1);
+    expect(failed[0].error?.message).toBe("shift_already_open");
+    expect(failed[0].error?.code).toBe("P0001");
+    const { count } = await db()
+      .from("shifts")
+      .select("id", { count: "exact", head: true })
+      .eq("branch_id", branch)
+      .eq("status", "open");
+    expect(count).toBe(1);
+  });
+
   it("el índice único parcial impide dos turnos abiertos aun por inserción directa", async () => {
     const branch = await newBranch(a.orgId);
     expect((await open(cashier.client, a.orgId, branch)).error).toBeNull();
@@ -296,6 +317,24 @@ describe("add_cash_movement", () => {
     const res = await move(cashier.client, a.orgId, shiftId, "out", 100, "Tarde");
     expect(res.error?.message).toBe("no_open_shift");
     expect(res.error?.code).toBe("P0001");
+  });
+
+  it("un cajero desactivado no puede registrar movimientos (forbidden)", async () => {
+    const branch = await newBranch(a.orgId);
+    const gone = await createOrgMember(a.orgId, "cashier");
+    userIds.push(gone.userId);
+    const shiftId = await openOk(gone.client, a.orgId, branch);
+    expect((await move(gone.client, a.orgId, shiftId, "in", 500, "Antes")).error).toBeNull();
+    const off = await db().from("memberships").update({ active: false }).eq("id", gone.membershipId);
+    expect(off.error).toBeNull();
+    const res = await move(gone.client, a.orgId, shiftId, "in", 500, "Después");
+    expect(res.error?.message).toBe("forbidden");
+    expect(res.error?.code).toBe("42501");
+    const { count } = await db()
+      .from("cash_movements")
+      .select("id", { count: "exact", head: true })
+      .eq("shift_id", shiftId);
+    expect(count).toBe(1);
   });
 
   it("un mesero no puede registrar movimientos (forbidden)", async () => {

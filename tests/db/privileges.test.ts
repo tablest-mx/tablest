@@ -17,6 +17,7 @@ const env = loadLocalEnv();
  */
 const AUTHENTICATED_FUNCTIONS = [
   "add_cash_movement",
+  "add_item",
   "auth_org_ids",
   "cancel_order",
   "close_shift",
@@ -25,6 +26,8 @@ const AUTHENTICATED_FUNCTIONS = [
   "open_order",
   "open_shift",
   "register_org",
+  "remove_item",
+  "update_item",
 ];
 
 const CLIENT_ROLES = ["anon", "authenticated"];
