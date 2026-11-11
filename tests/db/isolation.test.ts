@@ -225,13 +225,24 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      values ($1, $2, $3, $4, 4000)`,
     [org.orgId, productId, guisadoId, verdeId],
   );
-  seeded.set(org.orgId, { productId, guisadoId, complementosId, rojaId });
+  // Promociones (Bloque 2, Tarea 3): una promoción con un objetivo (el producto sin
+  // sección). La sección "Roja" libre sirve a la fila de ataque de promotion_targets.
+  const promotionId = await idOf(
+    `insert into public.promotions (org_id, name, kind, buy_qty, pay_qty, days_of_week, priority)
+     values ($1, '3x2 en quesadillas', 'x_for_y', 3, 2, '{3,4}', 1) returning id`,
+    [org.orgId],
+  );
+  await db.query(
+    "insert into public.promotion_targets (org_id, promotion_id, product_id) values ($1, $2, $3)",
+    [org.orgId, promotionId, productId],
+  );
+  seeded.set(org.orgId, { productId, guisadoId, complementosId, rojaId, promotionId });
 }
 
 /** Ids sembrados por negocio, para armar filas de ataque válidas (ver PROBE_ROWS). */
 const seeded = new Map<
   string,
-  { productId: string; guisadoId: string; complementosId: string; rojaId: string }
+  { productId: string; guisadoId: string; complementosId: string; rojaId: string; promotionId: string }
 >();
 const seededOf = (orgId: string) => {
   const s = seeded.get(orgId);
@@ -382,6 +393,10 @@ function differentValue(col: Column, current: unknown): unknown {
     case "bigint":
     case "numeric":
       return Number(current ?? 0) + 1;
+    case "time without time zone":
+      return "10:00:00";
+    case "smallint[]":
+      return [1];
     case "timestamp with time zone":
     case "timestamp without time zone":
     case "date":
@@ -428,6 +443,14 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     section_id: seededOf(orgId).rojaId,
     price_cents: 5000,
   }),
+  // La llave única (promoción, producto, sección) hace que clonar el objetivo sembrado
+  // choque: este apunta el mismo producto a la sección libre "Roja".
+  promotion_targets: (orgId) => ({
+    org_id: orgId,
+    promotion_id: seededOf(orgId).promotionId,
+    product_id: seededOf(orgId).productId,
+    section_id: seededOf(orgId).rojaId,
+  }),
 };
 
 /**
@@ -457,6 +480,7 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de min/max_select (mínimo > máximo); delete de un grupo con secciones,
   // opciones o ligado a un producto.
   modifier_groups: [
+    "promotion_targets",
     "section_prices",
     "product_modifier_groups",
     "modifiers",
@@ -464,7 +488,10 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
     "modifier_groups",
   ],
   // delete de una sección con opciones o con precios.
-  modifier_sections: ["section_prices", "modifiers", "modifier_sections"],
+  modifier_sections: ["promotion_targets", "section_prices", "modifiers", "modifier_sections"],
+  // update de kind/days_of_week/horario/vigencia con un valor que rompe sus checks (o
+  // buy_qty sin pay_qty); delete de una promoción con objetivos.
+  promotions: ["promotion_targets", "promotions"],
   // update de section_id con un uuid al azar (la sección debe existir y ser del grupo).
   modifiers: ["modifiers"],
 };

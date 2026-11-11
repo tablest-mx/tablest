@@ -752,8 +752,8 @@ describe("privilegios de columna y de tabla de authenticated", () => {
    */
   const EXPECTED: Record<string, { insert: string[]; update: string[]; del: boolean }> = {
     modifier_groups: {
-      insert: ["max_select", "min_select", "name", "org_id", "sort_order"],
-      update: ["max_select", "min_select", "name", "sort_order"],
+      insert: ["active", "max_select", "min_select", "name", "org_id", "sort_order"],
+      update: ["active", "max_select", "min_select", "name", "sort_order"],
       del: true,
     },
     modifier_sections: {
