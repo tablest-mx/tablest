@@ -272,3 +272,34 @@ export async function updateTax(
   if (!data || data.length === 0) return fail("not_found");
   return ok(data[0] as Tax);
 }
+
+/**
+ * Fija (o quita, con null) la ruta de imagen de una categoría y devuelve la ruta ANTERIOR
+ * para que quien llama borre ese archivo después. Va con la sesión de quien llama (RLS).
+ */
+export async function setCategoryImagePath(
+  ctx: CatalogCtx,
+  id: string,
+  path: string | null,
+): Promise<CatalogResult<{ previous: string | null }>> {
+  if (!isUuid(id)) return fail("invalid");
+  const image = optText(path);
+  if (image === undefined) return fail("invalid");
+  const cur = await ctx.db
+    .from("categories")
+    .select("image_path")
+    .eq("org_id", ctx.orgId)
+    .eq("id", id);
+  if (cur.error) return dbFail(cur.error, "categories.imageGet");
+  const row = ((cur.data ?? []) as { image_path: string | null }[])[0];
+  if (!row) return fail("not_found");
+  const { data, error } = await ctx.db
+    .from("categories")
+    .update({ image_path: image })
+    .eq("org_id", ctx.orgId)
+    .eq("id", id)
+    .select("id");
+  if (error) return dbFail(error, "categories.imageSet");
+  if (!data || data.length === 0) return fail("not_found");
+  return ok({ previous: row.image_path });
+}

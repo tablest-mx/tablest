@@ -492,3 +492,31 @@ export async function copySectionPrices(
   if (!written.ok) return written;
   return ok(rows.length);
 }
+
+/** Igual que `setCategoryImagePath`, para productos: devuelve la ruta anterior. */
+export async function setProductImagePath(
+  ctx: CatalogCtx,
+  id: string,
+  path: string | null,
+): Promise<CatalogResult<{ previous: string | null }>> {
+  if (!isUuid(id)) return fail("invalid");
+  const image = optText(path);
+  if (image === undefined) return fail("invalid");
+  const cur = await ctx.db
+    .from("products")
+    .select("image_path")
+    .eq("org_id", ctx.orgId)
+    .eq("id", id);
+  if (cur.error) return dbFail(cur.error, "products.imageGet");
+  const row = ((cur.data ?? []) as { image_path: string | null }[])[0];
+  if (!row) return fail("not_found");
+  const { data, error } = await ctx.db
+    .from("products")
+    .update({ image_path: image })
+    .eq("org_id", ctx.orgId)
+    .eq("id", id)
+    .select("id");
+  if (error) return dbFail(error, "products.imageSet");
+  if (!data || data.length === 0) return fail("not_found");
+  return ok({ previous: row.image_path });
+}
