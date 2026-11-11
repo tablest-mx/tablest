@@ -108,7 +108,8 @@ const FETCH_TIMEOUT_MS = 10_000;
 /** Descarga con tiempo límite y tope de tamaño; null si falla por cualquier motivo. */
 export async function defaultFetchImage(url: string): Promise<Buffer | null> {
   try {
-    const res = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+    // redirect: "error" para que una redirección a otro host se rechace en vez de seguirse.
+    const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
     if (!res.ok || !res.body) return null;
     const declared = Number(res.headers.get("content-length") ?? 0);
     if (declared > MAX_IMAGE_BYTES) return null;

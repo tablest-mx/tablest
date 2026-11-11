@@ -167,6 +167,11 @@ describe("seed de Mary Kekas", () => {
     for (const url of bad) expect(() => assertLocalSupabaseUrl(url), url).toThrow();
     expect(() => assertLocalSupabaseUrl("http://127.0.0.1:54321")).not.toThrow();
     expect(() => assertLocalSupabaseUrl("http://localhost:54321")).not.toThrow();
+    expect(() => assertLocalSupabaseUrl("http://[::1]:54321")).not.toThrow();
+    // El hostname se normaliza a minúsculas.
+    expect(() => assertLocalSupabaseUrl("HTTP://LOCALHOST:54321")).not.toThrow();
+    // Con punto final ("localhost.") no es el hostname exacto: se rechaza (más seguro).
+    expect(() => assertLocalSupabaseUrl("http://localhost.:54321")).toThrow();
   });
 
   it("seedMaryKekas se niega a correr con una URL no local", async () => {
