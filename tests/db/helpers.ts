@@ -100,6 +100,35 @@ export async function createOrgWithOwner(name: string): Promise<OrgWithOwner> {
   return { ...user, orgId: org.id, branchId: branch.id, membershipId: membership.id };
 }
 
+export interface OrgMember {
+  userId: string;
+  membershipId: string;
+  /** Cliente con sesión real iniciada como este miembro. */
+  client: SupabaseClient;
+}
+
+/**
+ * Agrega a un negocio existente un empleado con sesión real: usuario de
+ * autenticación creado con el administrador, membresía insertada con el cliente
+ * de servicio e inicio de sesión con la clave anónima (como `createOrgWithOwner`).
+ * El llamador debe borrar al usuario (`cleanup`) con el `userId` devuelto.
+ */
+export async function createOrgMember(
+  orgId: string,
+  role: "manager" | "cashier" | "waiter",
+): Promise<OrgMember> {
+  const user = await createUser(role);
+  const membership = must(
+    await adminClient()
+      .from("memberships")
+      .insert({ org_id: orgId, user_id: user.userId, role, display_name: `${role} de prueba` })
+      .select("id")
+      .single<{ id: string }>(),
+    `crear membresía de ${role}`,
+  );
+  return { userId: user.userId, membershipId: membership.id, client: user.client };
+}
+
 /** Borra negocios (en cascada) y usuarios creados por una prueba. */
 export async function cleanup(orgIds: string[], userIds: string[]): Promise<void> {
   const db = adminClient();

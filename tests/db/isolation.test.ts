@@ -241,6 +241,18 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     "insert into public.dining_tables (org_id, branch_id, name, sort_order) values ($1, $2, 'Mesa 1', 1)",
     [org.orgId, org.branchId],
   );
+  // Turnos y movimientos de efectivo (Bloque 3A, Tarea 2): solo los escribe el
+  // servidor (aquí, el administrador). Un turno abierto con un movimiento.
+  const shiftId = await idOf(
+    `insert into public.shifts (org_id, branch_id, opened_by, opening_cash_cents)
+     values ($1, $2, $3, 50000) returning id`,
+    [org.orgId, org.branchId, org.membershipId],
+  );
+  await db.query(
+    `insert into public.cash_movements (org_id, branch_id, shift_id, kind, amount_cents, reason, created_by)
+     values ($1, $2, $3, 'out', 1000, 'Compra de hielo', $4)`,
+    [org.orgId, org.branchId, shiftId, org.membershipId],
+  );
   seeded.set(org.orgId, { productId, guisadoId, complementosId, rojaId, promotionId });
 }
 
@@ -499,7 +511,19 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   promotions: ["promotion_targets", "promotions"],
   // update de section_id con un uuid al azar (la sección debe existir y ser del grupo).
   modifiers: ["modifiers"],
+  // delete de una sucursal o de una membresía que aparece en turnos y movimientos de
+  // efectivo del propio negocio (claves sin cascada: el historial de caja no se pierde).
+  branches: ["cash_movements", "shifts"],
+  memberships: ["cash_movements", "shifts"],
 };
+
+/**
+ * Tablas de registro inmutable (disparador que prohíbe borrar incluso al servidor):
+ * para vaciarlas aquí el administrador desactiva los disparadores solo durante ese
+ * borrado, dentro de la transacción de la prueba. Se vuelve a `origin` antes de que
+ * el atacante ejecute nada, así que la defensa que se prueba sigue intacta.
+ */
+const IMMUTABLE_TABLES = ["cash_movements", "shifts"];
 
 async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
   const tables = OWN_ROW_CLEANUP[t.name];
@@ -511,7 +535,10 @@ async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise
   for (const name of tables) {
     const table = TABLES.find((x) => x.name === name);
     expect(table, `OWN_ROW_CLEANUP.${t.name} nombra una tabla desconocida: ${name}`).toBeDefined();
+    const immutable = IMMUTABLE_TABLES.includes(name);
+    if (immutable) await db.query("set local session_replication_role = replica");
     await db.query(`delete from public.${ident(name)} where org_id = $1`, [home]);
+    if (immutable) await db.query("set local session_replication_role = origin");
     expect(await snapshot(table!, home), `${name} del negocio propio sigue con filas tras limpiarlo`).toEqual([]);
   }
 }
