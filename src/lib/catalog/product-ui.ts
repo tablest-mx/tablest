@@ -67,13 +67,43 @@ export type PriceLabel =
   | { kind: "range"; min: number; max: number }
   | { kind: "none" };
 
-/** Precio para la lista: el base si es mayor a 0; si no, el rango de sus precios por sección; si no hay, nada. */
-export function priceLabel(baseCents: number, sectionCents: number[]): PriceLabel {
-  if (baseCents > 0) return { kind: "fixed", cents: baseCents };
-  if (sectionCents.length === 0) return { kind: "none" };
-  const min = Math.min(...sectionCents);
-  const max = Math.max(...sectionCents);
+/**
+ * Precio para la lista: base + suma, por cada grupo OBLIGATORIO con secciones, de su precio mínimo
+ * (y máximo). `requiredGroups` trae los precios por sección de cada uno de esos grupos; los grupos
+ * opcionales (añadidos, complementos) no entran. Un grupo obligatorio sin precios no deja calcular:
+ * "none" (la lista muestra "—"), salvo que no haya grupos obligatorios (queda el base si es > 0).
+ */
+export function priceLabel(baseCents: number, requiredGroups: number[][]): PriceLabel {
+  if (requiredGroups.length === 0) return baseCents > 0 ? { kind: "fixed", cents: baseCents } : { kind: "none" };
+  if (requiredGroups.some((g) => g.length === 0)) return { kind: "none" };
+  const min = baseCents + requiredGroups.reduce((n, g) => n + Math.min(...g), 0);
+  const max = baseCents + requiredGroups.reduce((n, g) => n + Math.max(...g), 0);
   return min === max ? { kind: "fixed", cents: min } : { kind: "range", min, max };
+}
+
+/**
+ * Precios por sección de los grupos obligatorios (min_select >= 1) con secciones que tiene el producto.
+ * `prices` son los precios del producto por grupo.
+ */
+export function requiredGroupPrices(
+  attachedGroupIds: string[],
+  minSelect: Record<string, number>,
+  sectionedGroups: ReadonlySet<string>,
+  prices: { group_id: string; price_cents: number }[],
+): number[][] {
+  return attachedGroupIds
+    .filter((g) => (minSelect[g] ?? 0) >= 1 && sectionedGroups.has(g))
+    .map((g) => prices.filter((p) => p.group_id === g).map((p) => p.price_cents));
+}
+
+/** Productos desde los que tiene sentido copiar precios: otros que tienen grupos con secciones. */
+export function copySourceProducts<T extends { id: string; hasSections: boolean }>(products: T[], currentId: string): T[] {
+  return products.filter((p) => p.id !== currentId && p.hasSections);
+}
+
+/** El aviso de "desactivado" deja de valer en cuanto el producto vuelve a estar activo. */
+export function noticeForActive<N>(notice: N | null, active: boolean): N | null {
+  return active ? null : notice;
 }
 
 /** Ids de sección sin precio que trae el fallo de activar un producto (vacío si no hay). */

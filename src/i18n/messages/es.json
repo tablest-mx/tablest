@@ -478,7 +478,7 @@
       },
       "copy": {
         "title": "Copiar precios de otro producto",
-        "none": "No hay otros productos de los que copiar.",
+        "none": "No hay otros productos con precios por sección de los que copiar.",
         "from": "Producto de origen",
         "choose": "Elige un producto",
         "button": "Copiar precios",

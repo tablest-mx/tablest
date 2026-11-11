@@ -16,7 +16,7 @@ export type ProductItem = {
   categoryId: string;
   active: boolean;
   baseCents: number;
-  sectionCents: number[];
+  requiredGroups: number[][];
   imageUrl: string | null;
 };
 
@@ -57,7 +57,7 @@ export default function ProductsList({
 
   const money = (c: number) => formatCents(c, locale);
   const label = (p: ProductItem) => {
-    const l = priceLabel(p.baseCents, p.sectionCents);
+    const l = priceLabel(p.baseCents, p.requiredGroups);
     if (l.kind === "fixed") return money(l.cents);
     if (l.kind === "range") return t("priceRange", { min: money(l.min), max: money(l.max) });
     return t("noPrice");

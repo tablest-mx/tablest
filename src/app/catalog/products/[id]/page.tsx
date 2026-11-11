@@ -5,6 +5,7 @@ import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { catalogImageUrl } from "@/lib/catalog/image-url";
 import { listCategories, listTaxes } from "@/lib/catalog/service-core";
 import { listGroups } from "@/lib/catalog/service-options";
+import { copySourceProducts, fetchAllPages } from "@/lib/catalog/product-ui";
 import { getProduct, listProducts } from "@/lib/catalog/service-products";
 import OrgHeader from "../../_components/OrgHeader";
 import { loadCatalogPage } from "../../_lib/page-context";
@@ -30,15 +31,21 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
       </>
     );
   }
-  const [product, cats, taxes, groups, products] = await Promise.all([
+  const [product, cats, taxes, groups, products, links, sectionRows] = await Promise.all([
     getProduct(ctx, id),
     listCategories(ctx),
     listTaxes(ctx),
     listGroups(ctx),
     listProducts(ctx),
+    fetchAllPages<{ product_id: string; group_id: string }>((from, to) =>
+      ctx.db.from("product_modifier_groups").select("product_id, group_id").eq("org_id", ctx.orgId).order("product_id").order("group_id").range(from, to),
+    ),
+    fetchAllPages<{ group_id: string }>((from, to) =>
+      ctx.db.from("modifier_sections").select("group_id").eq("org_id", ctx.orgId).order("id").range(from, to),
+    ),
   ]);
   if (!product.ok && (product.error === "not_found" || product.error === "invalid")) notFound();
-  if (!product.ok || !cats.ok || !taxes.ok || !groups.ok || !products.ok) {
+  if (!product.ok || !cats.ok || !taxes.ok || !groups.ok || !products.ok || !links.ok || !sectionRows.ok) {
     const error = !product.ok ? product.error : !cats.ok ? cats.error : !taxes.ok ? taxes.error : !groups.ok ? groups.error : !products.ok ? products.error : "failed";
     return (
       <>
@@ -49,6 +56,8 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   }
 
   const p = product.data;
+  const sectioned = new Set(sectionRows.data.map((s) => s.group_id));
+  const hasSections = new Set(links.data.filter((l) => sectioned.has(l.group_id)).map((l) => l.product_id));
   const sectionNames: Record<string, string> = {};
   for (const g of p.groups) for (const s of g.sections) sectionNames[s.id] = s.name;
   const attachedIds = p.groups.map((g) => g.id);
@@ -98,6 +107,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             .filter((g) => g.active || attachedIds.includes(g.id))
             .map((g) => ({ id: g.id, name: g.name, active: g.active }))}
           attachedIds={attachedIds}
+          active={p.active}
         />
       </section>
 
@@ -125,7 +135,10 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         <CopyPrices
           orgId={org.id}
           productId={p.id}
-          others={products.data.filter((x) => x.id !== p.id).map((x) => ({ id: x.id, name: x.name }))}
+          others={copySourceProducts(
+            products.data.map((x) => ({ id: x.id, name: x.name, hasSections: hasSections.has(x.id) })),
+            p.id,
+          ).map((x) => ({ id: x.id, name: x.name }))}
         />
       </section>
     </>

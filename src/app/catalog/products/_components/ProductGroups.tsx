@@ -1,9 +1,9 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { catalogErrorKey } from "@/lib/catalog/error-key";
-import { groupsNotice } from "@/lib/catalog/product-ui";
+import { groupsNotice, noticeForActive } from "@/lib/catalog/product-ui";
 import { setProductGroupsAction } from "../../actions";
 import { btn, errorText, warnText } from "./ui";
 
@@ -15,11 +15,13 @@ export default function ProductGroups({
   productId,
   groups,
   attachedIds,
+  active,
 }: {
   orgId: string;
   productId: string;
   groups: GroupChoice[];
   attachedIds: string[];
+  active: boolean;
 }) {
   const t = useTranslations("catalog.products.groups");
   const tErr = useTranslations("catalog.errors");
@@ -33,7 +35,22 @@ export default function ProductGroups({
     setAttached(attachedIds);
   }
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<"saved" | "deactivated" | null>(null);
+  const [rawNotice, setNotice] = useState<"saved" | "deactivated" | null>(null);
+  // El aviso de "desactivado" deja de valer al reactivar el producto.
+  const notice = noticeForActive(rawNotice, active);
+  const root = useRef<HTMLDivElement>(null);
+  // Cualquier otra acción de la ficha (clic o envío fuera de este bloque) quita el aviso.
+  useEffect(() => {
+    const away = (e: Event) => {
+      if (root.current && e.target instanceof Node && !root.current.contains(e.target)) setNotice(null);
+    };
+    document.addEventListener("click", away);
+    document.addEventListener("submit", away);
+    return () => {
+      document.removeEventListener("click", away);
+      document.removeEventListener("submit", away);
+    };
+  }, []);
   const [pending, startTransition] = useTransition();
 
   const byId = new Map(groups.map((g) => [g.id, g]));
@@ -99,7 +116,7 @@ export default function ProductGroups({
   };
 
   return (
-    <div className="flex flex-col gap-3">
+    <div ref={root} className="flex flex-col gap-3">
       {groups.length === 0 ? (
         <p className="text-sm opacity-80">{t("none")}</p>
       ) : (

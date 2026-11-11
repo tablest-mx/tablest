@@ -478,7 +478,7 @@
       },
       "copy": {
         "title": "Copy prices from another product",
-        "none": "There are no other products to copy from.",
+        "none": "There are no other products with section prices to copy from.",
         "from": "Source product",
         "choose": "Choose a product",
         "button": "Copy prices",
