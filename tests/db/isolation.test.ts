@@ -253,6 +253,28 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      values ($1, $2, $3, 'out', 1000, 'Compra de hielo', $4)`,
     [org.orgId, org.branchId, shiftId, org.membershipId],
   );
+  // Cuentas (Bloque 3A, Tarea 3): solo las escribe el servidor (aquí, el administrador).
+  // Una cuenta abierta en la mesa sembrada, con una línea (la quesadilla) y una opción
+  // elegida (el chorizo). Los disparadores permiten estas inserciones: cuenta abierta,
+  // línea sin enviar.
+  const orderId = await idOf(
+    `insert into public.orders (org_id, branch_id, shift_id, kind, table_id, opened_by)
+     select $1, $2, $3, 'dine_in', t.id, $4
+       from public.dining_tables t where t.org_id = $1 and t.name = 'Mesa 1'
+     returning id`,
+    [org.orgId, org.branchId, shiftId, org.membershipId],
+  );
+  const itemId = await idOf(
+    `insert into public.order_items (org_id, order_id, product_id, name_snapshot, base_price_cents,
+                                    tax_rate_bps, tax_kind, qty, added_by, line_total_cents, tax_cents)
+     values ($1, $2, $3, 'Quesadilla', 4000, 1600, 'rate', 1, $4, 4000, 552) returning id`,
+    [org.orgId, orderId, productId, org.membershipId],
+  );
+  await db.query(
+    `insert into public.order_item_modifiers (org_id, item_id, modifier_id, name_snapshot, section_name_snapshot, price_cents)
+     select $1, $2, m.id, 'Chorizo', 'Verde', 0 from public.modifiers m where m.org_id = $1 and m.name = 'Chorizo'`,
+    [org.orgId, itemId],
+  );
   seeded.set(org.orgId, { productId, guisadoId, complementosId, rojaId, promotionId });
 }
 
@@ -442,6 +464,15 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     display_name: "Intruso",
     active: true,
   }),
+  // Mesa nueva en la sucursal del negocio (su nombre no choca con la sembrada "Mesa 1"):
+  // si faltara la política de inserción, esta fila entraría.
+  dining_tables: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    name: "Mesa ataque",
+    sort_order: 9,
+    active: true,
+  }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
@@ -487,16 +518,19 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
  * otras). Una tabla que no aparece aquí no necesita limpieza: si una tabla nueva
  * la necesita, la prueba fallará con un 23xxx y habrá que agregarla.
  */
+const ORDER_LINES = ["order_item_modifiers", "order_items"];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
-  // update de category_id/tax_id con un uuid al azar y delete de un producto con precio.
-  products: ["products"],
+  // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
+  // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
+  products: [...ORDER_LINES, "products"],
   // update de image_path con un valor fuera de formato; delete de una categoría en uso.
-  categories: ["products", "categories"],
+  categories: [...ORDER_LINES, "products", "categories"],
   // update de rate_bps de un "exento"; delete de un impuesto en uso.
-  taxes: ["products", "taxes"],
+  taxes: [...ORDER_LINES, "products", "taxes"],
   // update de min/max_select (mínimo > máximo); delete de un grupo con secciones,
   // opciones o ligado a un producto.
   modifier_groups: [
+    ...ORDER_LINES,
     "promotion_targets",
     "section_prices",
     "product_modifier_groups",
@@ -505,16 +539,16 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
     "modifier_groups",
   ],
   // delete de una sección con opciones o con precios.
-  modifier_sections: ["promotion_targets", "section_prices", "modifiers", "modifier_sections"],
+  modifier_sections: [...ORDER_LINES, "promotion_targets", "section_prices", "modifiers", "modifier_sections"],
   // update de kind/days_of_week/horario/vigencia con un valor que rompe sus checks (o
   // buy_qty sin pay_qty); delete de una promoción con objetivos.
   promotions: ["promotion_targets", "promotions"],
   // update de section_id con un uuid al azar (la sección debe existir y ser del grupo).
-  modifiers: ["modifiers"],
-  // delete de una sucursal o de una membresía que aparece en turnos y movimientos de
-  // efectivo del propio negocio (claves sin cascada: el historial de caja no se pierde).
-  branches: ["cash_movements", "shifts"],
-  memberships: ["cash_movements", "shifts"],
+  modifiers: [...ORDER_LINES, "modifiers"],
+  // delete de una sucursal o de una membresía que aparece en turnos, movimientos de
+  // efectivo y cuentas del propio negocio (claves sin cascada: el historial no se pierde).
+  branches: [...ORDER_LINES, "orders", "cash_movements", "shifts"],
+  memberships: [...ORDER_LINES, "orders", "cash_movements", "shifts"],
 };
 
 /**
@@ -523,7 +557,7 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
  * borrado, dentro de la transacción de la prueba. Se vuelve a `origin` antes de que
  * el atacante ejecute nada, así que la defensa que se prueba sigue intacta.
  */
-const IMMUTABLE_TABLES = ["cash_movements", "shifts"];
+const IMMUTABLE_TABLES = ["order_item_modifiers", "order_items", "orders", "cash_movements", "shifts"];
 
 async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
   const tables = OWN_ROW_CLEANUP[t.name];

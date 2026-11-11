@@ -18,8 +18,11 @@ const env = loadLocalEnv();
 const AUTHENTICATED_FUNCTIONS = [
   "add_cash_movement",
   "auth_org_ids",
+  "cancel_order",
+  "close_shift",
   "has_permission",
   "is_org_owner",
+  "open_order",
   "open_shift",
   "register_org",
 ];
