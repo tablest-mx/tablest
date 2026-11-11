@@ -34,10 +34,15 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] El tope 12 h / 8 h también aplica a dueños y gerentes: reingresan con correo cada turno (T5).
 - [ ] PIN de 4 dígitos agotable en ~7 días con 5 intentos/5 min; considerar bloqueo progresivo o alerta al dueño (T5).
 - [ ] Un cajero puede bloquear la autorización de un gerente hasta 24 h; el dueño no puede limpiar el bloqueo ni recibe alerta (T6).
-- [ ] La migración 0008 borra los PIN de autorización existentes de gerentes/dueños: avisar en notas de versión (T6).
+- [ ] La migración 0008 borra los PIN de autorización existentes de gerentes/dueños y exige que midan exactamente 6 dígitos: avisar en notas de versión (T6).
 - [ ] La re-verificación de contraseña al fijar PIN no tiene límite de intentos a nivel de app (T6).
 - [ ] `no_permission` vs `invalid` revela el rol del objetivo (T6).
-- [ ] Cambio de puesto cajero->gerente no revoca sesión PIN abierta (extender disparador a `after update of active, role`); desbloqueos concurrentes pueden dejar dos sesiones; `endSession` sin respaldo service-role para empleados (T5/T6).
+- [ ] Borrar una membresía de empleado desde el cliente no revoca sus sesiones (el disparador solo cubre UPDATE): queda con sesión viva hasta 12 h sin acceso a datos. Añadir disparador de DELETE o quitar DELETE a `authenticated` (revisión final).
+- [ ] No hay límite por IP ni a nivel de app en `unlockWithPin`; 5 PIN erróneos bloquean 5 min a un empleado para quien tenga la cookie de la caja (revisión final).
+- [ ] `enable_signup` sigue en true en el alojado: el disparador de la migración 0005 es lo que protege el dominio interno reservado, así que 0005 debe estar aplicada antes de abrir registros (revisión final).
+- [ ] `src/proxy.ts` construye su propio cliente admin: `SUPABASE_SERVICE_ROLE_KEY` debe estar en el entorno de ejecución del despliegue; considerar extraer una fábrica común (revisión final).
+- [ ] `unlockStaff` (`src/lib/auth/pin-access.ts`) solo la llaman las pruebas; la ruta real (`src/app/caja/unlock/actions.ts`) repite la secuencia: hacer que `unlockWithPin` llame a `unlockStaff` (revisión final).
+- [ ] La migración 0007 deja `register_pin_failure_as` sin uso (retirarla en una migración posterior); el comentario de 0001 sobre `unique(org_id, pin_hash)` quedó desactualizado desde 0008 (revisión final).
 - [ ] Otros menores de T5: usuario auth huérfano al borrar membresía por cliente; inundación de escritura en `log_email_login`; cookie de caja no revocable individualmente y sobrevive a la baja de quien vinculó; contador de bloqueo nunca decae; `unlockWithPin` no revalida sucursal; bloqueo por inactividad lo dispara el navegador (T5).
 - [ ] Menores de T4: enumeración de cuentas por mensaje `signInFailed`; límite de tasa por IP compartido desde el servidor Next; `btrim` no cubre NBSP/ancho cero en nombres (importa en tickets); constantes 120/8 duplicadas; sin pista de reenvío en estado `confirmEmail` (T4).
 - [ ] Menores de T3/T2: huérfanos si falla el setup parcial (`helpers.ts`); guardia de entorno local solo por hostname; claves de permiso nuevas necesitan relleno para dueños (T3, T2).
