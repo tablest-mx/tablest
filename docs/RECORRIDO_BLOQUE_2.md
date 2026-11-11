@@ -41,4 +41,12 @@ No se encontraron fallos. Observaciones menores, para decidir:
 ## Verificación automática al cierre
 
 - `npm run build`: sin errores. `npm run lint`: sin errores.
-- `npm test` (dos corridas): 38 archivos pasan; 1194 pruebas pasan, 51 omitidas (1245).
+- `npm test` (dos corridas): 38 archivos pasan; 1199 pruebas pasan, 51 omitidas (1250). (Incluye 2 pruebas nuevas de que `image_path` solo lo escribe el flujo de imagen.)
+
+## AVISO: correcciones A, C y E sin re-verificar en navegador
+
+Las correcciones A, C y E se verificaron SOLO con pruebas automáticas y compilación; NO se volvieron a revisar en el navegador. Revisar a mano la próxima vez:
+
+- [ ] A: la Quesadilla muestra el rango $40.00–$55.00 en `/catalog/products` para el negocio sembrado.
+- [ ] C: el aviso "se desactivó" desaparece al reactivar.
+- [ ] E: la lista de origen de "copiar precios" excluye las bebidas.

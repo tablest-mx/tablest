@@ -27,6 +27,11 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] Usuarios con correo en varios negocios no tienen selección de negocio actual para autorizar (T6).
 - [ ] Crecimiento de `access_log` en las rutas de fallo; falta índice `(org_id, created_at)` en `pin_authorize_failures` (T6).
 - [ ] Función de folio e inmutabilidad de ventas se implementan con la tabla `orders` (plan del Bloque 1).
+- [ ] Las promociones solo se guardan, no se aplican: el bloque de ventas debe implementarlas (Bloque 2).
+- [ ] `days_of_week` es ISO 1=lunes..7=domingo (`getDay` de JS usa 0=domingo); horas y fechas no llevan zona horaria: evaluar en hora local del negocio, `valid_to` inclusivo (Bloque 2).
+- [ ] `priority` y `combinable` de las promociones aún no tienen semántica definida (Bloque 2).
+- [ ] La regla "activar exige precio en cada sección de cada grupo asociado" vive solo en la capa de servicio (un llamador confiable con `catalog.manage` vía PostgREST podría saltarla): el bloque de ventas debe manejar `MissingSectionPriceError` a la defensiva (Bloque 2).
+- [ ] El negocio, dueño y fotos de prueba sembrados persisten en la base local (Bloque 2).
 
 ## PENDIENTES MENORES / DECISIONES DE PRODUCTO
 
@@ -45,6 +50,7 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] Menores de T4: enumeración de cuentas por mensaje `signInFailed`; límite de tasa por IP compartido desde el servidor Next; `btrim` no cubre NBSP/ancho cero en nombres (importa en tickets); constantes 120/8 duplicadas; sin pista de reenvío en estado `confirmEmail` (T4).
 - [ ] Menores de T3/T2: huérfanos si falla el setup parcial (`helpers.ts`); guardia de entorno local solo por hostname; claves de permiso nuevas necesitan relleno para dueños (T3, T2).
 - [ ] Menores de T1: sin `prefers-color-scheme` por defecto; regla turbopack en `next.config.ts` rompe con `--webpack`; páginas dinámicas (cookie de idioma) (T1).
+- [ ] Hallazgo cosmético D del Bloque 1: el panel muestra los enlaces Empleados y Permisos a un cajero, y las pestañas del catálogo se pintan en la pantalla de sin acceso.
 - [ ] Pruebas manuales: la interfaz del Bloque 1 NUNCA se ejercitó completa a mano en navegador (el catálogo del Bloque 2 sí: ver docs/RECORRIDO_BLOQUE_2.md). Cubierto solo por pruebas automáticas (511 pasan, 21 omitidas) y compilación; sin verificar en navegador: flujo de registro/confirmación, entrada con PIN, limpieza de cookies del proxy, bloqueo por inactividad y pantalla de autorización (T4, T5).
 
 ## BLOQUE 2 (CATÁLOGO): REQUISITOS DE DESPLIEGUE Y MENORES
@@ -57,4 +63,9 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] El UUID del negocio aparece en las URL públicas de las fotos (`.../catalog/<org_id>/<archivo>.webp`): no es secreto, pero no debe tratarse como tal (Bloque 2).
 - [ ] El script de datos de prueba (`scripts/seed/`) y `tsx` no se despliegan ni se corren contra el alojado (el script rechaza URLs no locales). Volver a correrlo revierte ediciones manuales a los productos sembrados y no actualiza elementos que ya existen por nombre (Bloque 2).
 - [ ] Claves de permiso nuevas (`catalog.manage`) no se otorgan solas a dueños existentes: toda clave nueva necesita relleno explícito en una migración para los negocios ya registrados (Bloque 2; ya anotado en T3/T2).
+- [ ] Escrituras de varios pasos no atómicas (`setProductGroups`, `createSection` + desactivación, edición de promoción = update + borrar/insertar en `setPromotionTargets`, `moveInList`): pasarlas a funciones SQL transaccionales antes de producción (Bloque 2).
+- [ ] Storage puede acumular archivos huérfanos (carreras al reemplazar/quitar, compensación fallida): añadir un barrido periódico (Bloque 2).
+- [ ] Sin tope de decodificaciones `sharp` concurrentes: fijar `sharp.concurrency` o un semáforo (Bloque 2).
+- [ ] Añadir una prueba de que `anon` y `authenticated` no pueden llamar `createSignedUploadUrl`/TUS/S3 sobre el bucket `catalog` (Bloque 2).
+- [ ] Revisar en navegador el remontaje/avisos tras las rondas de correcciones: aviso de desactivado, "precios guardados", promociones "regla guardada, productos no" (Bloque 2).
 - [ ] Recorrido manual del Bloque 2: ver `docs/RECORRIDO_BLOQUE_2.md` (lo no probado y los hallazgos están ahí).
