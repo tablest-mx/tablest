@@ -182,7 +182,62 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
       where c.org_id = $1 and c.name = 'Antojitos'`,
     [org.orgId],
   );
+  // Modificadores (Bloque 2, Tarea 2): un grupo "Guisado" con dos secciones y sus
+  // opciones, un grupo "Complementos" sin secciones, la ligadura del guisado al
+  // producto y el precio de UNA de sus secciones. "Complementos" sin ligar y la
+  // sección "Roja" sin precio quedan libres a propósito: son las filas válidas que
+  // usan los ataques de inserción (ver PROBE_ROWS).
+  const idOf = async (sql: string, params: unknown[]) =>
+    (await db.query<{ id: string }>(sql, params)).rows[0].id;
+  const productId = await idOf(
+    "select id from public.products where org_id = $1 and name = 'Quesadilla'",
+    [org.orgId],
+  );
+  const group = (name: string, min: number, max: number, sort: number) =>
+    idOf(
+      `insert into public.modifier_groups (org_id, name, min_select, max_select, sort_order)
+       values ($1, $2, $3, $4, $5) returning id`,
+      [org.orgId, name, min, max, sort],
+    );
+  const section = (groupId: string, name: string, sort: number) =>
+    idOf(
+      `insert into public.modifier_sections (org_id, group_id, name, sort_order)
+       values ($1, $2, $3, $4) returning id`,
+      [org.orgId, groupId, name, sort],
+    );
+  const guisadoId = await group("Guisado", 1, 1, 1);
+  const complementosId = await group("Complementos", 0, 5, 2);
+  const verdeId = await section(guisadoId, "Verde", 1);
+  const rojaId = await section(guisadoId, "Roja", 2);
+  await db.query(
+    `insert into public.modifiers (org_id, group_id, section_id, name, price_cents, sort_order) values
+       ($1, $2, $3, 'Chorizo', 0, 1),
+       ($1, $2, $4, 'Tinga de res', 0, 2),
+       ($1, $5, null, 'Crema', 800, 1)`,
+    [org.orgId, guisadoId, verdeId, rojaId, complementosId],
+  );
+  await db.query(
+    "insert into public.product_modifier_groups (org_id, product_id, group_id, sort_order) values ($1, $2, $3, 1)",
+    [org.orgId, productId, guisadoId],
+  );
+  await db.query(
+    `insert into public.section_prices (org_id, product_id, group_id, section_id, price_cents)
+     values ($1, $2, $3, $4, 4000)`,
+    [org.orgId, productId, guisadoId, verdeId],
+  );
+  seeded.set(org.orgId, { productId, guisadoId, complementosId, rojaId });
 }
+
+/** Ids sembrados por negocio, para armar filas de ataque válidas (ver PROBE_ROWS). */
+const seeded = new Map<
+  string,
+  { productId: string; guisadoId: string; complementosId: string; rojaId: string }
+>();
+const seededOf = (orgId: string) => {
+  const s = seeded.get(orgId);
+  if (!s) throw new Error(`el negocio ${orgId} no se sembró (seedOrgData)`);
+  return s;
+};
 
 beforeAll(async () => {
   db = new Client({ connectionString: env.dbUrl });
@@ -357,26 +412,75 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
   }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
+  // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
+  // clonar una fila chocaría con ella. Estas filas usan lo que la siembra deja libre
+  // (el grupo "Complementos" sin ligar y la sección "Roja" sin precio).
+  product_modifier_groups: (orgId) => ({
+    org_id: orgId,
+    product_id: seededOf(orgId).productId,
+    group_id: seededOf(orgId).complementosId,
+    sort_order: 2,
+  }),
+  section_prices: (orgId) => ({
+    org_id: orgId,
+    product_id: seededOf(orgId).productId,
+    group_id: seededOf(orgId).guisadoId,
+    section_id: seededOf(orgId).rojaId,
+    price_cents: 5000,
+  }),
 };
 
 /**
  * Las sentencias SIN WHERE alcanzan también las filas del propio negocio del
  * atacante, que él sí puede escribir. En el catálogo esas filas tienen
  * restricciones de integridad (productos que apuntan a categorías e impuestos,
- * "exento" con tasa 0, rutas de imagen del negocio) y el valor genérico del
- * ataque las violaría con un error 23xxx antes de llegar a evaluar el negocio
- * atacado: el ataque no probaría nada. Dentro de la transacción de la prueba (que
- * se revierte) el administrador retira esas filas propias para que la única
- * defensa en juego sea el RLS/privilegio sobre el negocio ajeno; el código de
- * error esperado sigue siendo exactamente 42501.
+ * "exento" con tasa 0, rutas de imagen del negocio, opciones cuya sección debe
+ * ser de su grupo, grupos con `min_select <= max_select`, grupos y secciones en
+ * uso) y el valor genérico del ataque las violaría con un error 23xxx antes de
+ * llegar a evaluar el negocio atacado: el ataque no probaría nada. Dentro de la
+ * transacción de la prueba (que se revierte) el administrador retira esas filas
+ * propias para que la única defensa en juego sea el RLS/privilegio sobre el
+ * negocio ajeno; el código de error esperado sigue siendo exactamente 42501.
+ *
+ * Por cada tabla atacada, las tablas del propio negocio del atacante que hay que
+ * vaciar, en orden seguro para las claves foráneas (primero las que dependen de
+ * otras). Una tabla que no aparece aquí no necesita limpieza: si una tabla nueva
+ * la necesita, la prueba fallará con un 23xxx y habrá que agregarla.
  */
-const CATALOG_DELETE_ORDER = ["products", "categories", "taxes"];
+const OWN_ROW_CLEANUP: Record<string, string[]> = {
+  // update de category_id/tax_id con un uuid al azar y delete de un producto con precio.
+  products: ["products"],
+  // update de image_path con un valor fuera de formato; delete de una categoría en uso.
+  categories: ["products", "categories"],
+  // update de rate_bps de un "exento"; delete de un impuesto en uso.
+  taxes: ["products", "taxes"],
+  // update de min/max_select (mínimo > máximo); delete de un grupo con secciones,
+  // opciones o ligado a un producto.
+  modifier_groups: [
+    "section_prices",
+    "product_modifier_groups",
+    "modifiers",
+    "modifier_sections",
+    "modifier_groups",
+  ],
+  // delete de una sección con opciones o con precios.
+  modifier_sections: ["section_prices", "modifiers", "modifier_sections"],
+  // update de section_id con un uuid al azar (la sección debe existir y ser del grupo).
+  modifiers: ["modifiers"],
+};
 
 async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
-  if (!attacker.home || !CATALOG_DELETE_ORDER.includes(t.name)) return;
-  for (const name of CATALOG_DELETE_ORDER) {
-    await db.query(`delete from public.${ident(name)} where org_id = $1`, [attacker.home()]);
-    if (name === t.name) break;
+  const tables = OWN_ROW_CLEANUP[t.name];
+  if (!attacker.home || !tables) return;
+  const home = attacker.home();
+  // Vaciar el negocio propio solo es inocuo si NO es el atacado: si lo fuera, el
+  // ataque probaría contra un negocio ya vacío y la limpieza taparía el resultado.
+  expect(home, "el negocio propio del atacante no puede ser el atacado").not.toBe(attacker.target());
+  for (const name of tables) {
+    const table = TABLES.find((x) => x.name === name);
+    expect(table, `OWN_ROW_CLEANUP.${t.name} nombra una tabla desconocida: ${name}`).toBeDefined();
+    await db.query(`delete from public.${ident(name)} where org_id = $1`, [home]);
+    expect(await snapshot(table!, home), `${name} del negocio propio sigue con filas tras limpiarlo`).toEqual([]);
   }
 }
 
@@ -465,7 +569,9 @@ const ATTACKERS: Attacker[] = [
 /**
  * Tablas que un miembro raso (sin permisos finos) NO puede leer de su propio
  * negocio. Toda tabla que no esté aquí debe ser legible para él: una tabla nueva
- * obliga a decidirlo explícitamente.
+ * obliga a decidirlo explícitamente. El catálogo (impuestos, categorías, productos,
+ * grupos de opciones, secciones, opciones, ligaduras y precios por sección) es
+ * legible por cualquier miembro activo: la caja lo necesita para vender.
  */
 const NOT_READABLE_BY_PLAIN_MEMBER = new Set(["access_log", "pin_authorizations", "pin_authorize_failures"]);
 
@@ -485,6 +591,28 @@ describe("descubrimiento y datos de prueba", () => {
     expect((await snapshot(t, a.orgId)).length, `sin filas de A en ${t.name}`).toBeGreaterThan(0);
     expect((await snapshot(t, b.orgId)).length, `sin filas de B en ${t.name}`).toBeGreaterThan(0);
   });
+
+  it.each(Object.keys(PROBE_ROWS))(
+    "%s: la fila de ataque a medida es válida (entraría si faltara la política)",
+    async (name) => {
+      // Si la fila chocara con otra restricción, el ataque de inserción fallaría por
+      // eso y no probaría la política. Se inserta como administrador, en una transacción
+      // que se revierte, en el negocio B (el mismo que atacan los dueños de A).
+      const t = TABLES.find((x) => x.name === name)!;
+      const probe = probeRow(t, b.orgId, (await snapshot(t, b.orgId))[0]);
+      const cols = Object.keys(probe);
+      await db.query("begin");
+      try {
+        await db.query(
+          `insert into public.${ident(name)} (${cols.map(ident).join(", ")})
+           values (${cols.map((_, i) => `$${i + 1}`).join(", ")})`,
+          cols.map((c) => probe[c]),
+        );
+      } finally {
+        await db.query("rollback");
+      }
+    },
+  );
 
   it("las sesiones son reales: cada cliente es el usuario que dice ser", async () => {
     for (const user of [a, b, outsider, inactive, dual]) {

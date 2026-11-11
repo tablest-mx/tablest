@@ -184,9 +184,14 @@ describe("lectura y escritura por RLS", () => {
       const cats = await user.client.from("categories").select("org_id, name").eq("id", catId);
       expect(cats.error).toBeNull();
       expect(cats.data).toEqual([{ org_id: a.orgId, name: "Bebidas" }]);
-      const taxes = await user.client.from("taxes").select("org_id");
+      const taxes = await user.client.from("taxes").select("org_id, name");
       expect(new Set((taxes.data ?? []).map((r) => r.org_id))).toEqual(new Set([a.orgId]));
-      expect(taxes.data).toHaveLength(3);
+      // Ve todos los impuestos de su negocio, sin depender de cuántos hayan creado
+      // otras pruebas del archivo: los tres por defecto y exactamente los que ve el
+      // administrador en ese negocio.
+      const visible = (taxes.data ?? []).map((r) => r.name as string).sort();
+      expect(visible).toEqual(expect.arrayContaining(["Exento", "IVA 0 %", "IVA 16 %"]));
+      expect(visible).toEqual((await taxesOf(a.orgId)).map((t) => t.name).sort());
     }
     // El dueño de A no ve nada de B, ni filtrando por su id.
     const other = await a.client.from("categories").select("id").eq("org_id", b.orgId);
@@ -256,15 +261,58 @@ describe("lectura y escritura por RLS", () => {
     expect(ownerUpd.error).toBeNull();
     expect(ownerUpd.count).toBe(1);
 
-    // Sin privilegio de DELETE sobre products (se desactiva, no se borra).
-    const ownerDel = await a.client.from("products").delete({ count: "exact" }).eq("id", id);
-    expect(ownerDel.error?.code).toBe("42501");
+    // Sin privilegio de DELETE sobre products (se desactiva, no se borra): ni el dueño ni el gerente.
+    for (const user of [a, manager]) {
+      const del = await user.client.from("products").delete({ count: "exact" }).eq("id", id);
+      expect(del.error?.code).toBe("42501");
+    }
     const still = await adminClient().from("products").select("id").eq("id", id);
     expect(still.data).toHaveLength(1);
 
     // org_id no es actualizable desde el cliente.
     const move = await a.client.from("categories").update({ org_id: b.orgId }).eq("id", cat);
     expect(move.error?.code).toBe("42501");
+  });
+
+  it("un cajero o mesero del mismo negocio no modifica categorías ni modifica o borra impuestos", async () => {
+    const cat = await category(a.orgId, "Intocable");
+    const created = await adminClient()
+      .from("taxes")
+      .insert({ org_id: a.orgId, name: "Intocable 5 %", rate_bps: 500, kind: "rate" })
+      .select("id")
+      .single<{ id: string }>();
+    expect(created.error).toBeNull();
+    const tax = created.data!.id;
+
+    for (const user of [cashier, waiter]) {
+      // El RLS les oculta la fila a la escritura: 0 filas afectadas y sin error.
+      const updCat = await user.client.from("categories").update({ name: "Hackeada", active: false }, { count: "exact" }).eq("id", cat);
+      expect(updCat.error).toBeNull();
+      expect(updCat.count).toBe(0);
+      const updTax = await user.client.from("taxes").update({ rate_bps: 1, name: "Hackeado" }, { count: "exact" }).eq("id", tax);
+      expect(updTax.error).toBeNull();
+      expect(updTax.count).toBe(0);
+      const delTax = await user.client.from("taxes").delete({ count: "exact" }).eq("id", tax);
+      expect(delTax.error).toBeNull();
+      expect(delTax.count).toBe(0);
+      const delCat = await user.client.from("categories").delete({ count: "exact" }).eq("id", cat);
+      expect(delCat.error).toBeNull();
+      expect(delCat.count).toBe(0);
+    }
+
+    // Nada cambió, ni existiendo todavía las dos filas.
+    const catRow = await adminClient().from("categories").select("name, active").eq("id", cat).single();
+    expect(catRow.data).toEqual({ name: "Intocable", active: true });
+    const taxRow = await adminClient().from("taxes").select("name, rate_bps").eq("id", tax).single();
+    expect(taxRow.data).toEqual({ name: "Intocable 5 %", rate_bps: 500 });
+
+    // Control: el gerente sí puede modificar y borrar un impuesto sin uso.
+    const mgrUpd = await manager.client.from("taxes").update({ rate_bps: 600 }, { count: "exact" }).eq("id", tax);
+    expect(mgrUpd.error).toBeNull();
+    expect(mgrUpd.count).toBe(1);
+    const mgrDel = await manager.client.from("taxes").delete({ count: "exact" }).eq("id", tax);
+    expect(mgrDel.error).toBeNull();
+    expect(mgrDel.count).toBe(1);
   });
 });
 
@@ -282,12 +330,129 @@ describe("integridad entre negocios y validaciones", () => {
     expect(crossCat.error?.code).toBe("23503");
     const crossTax = await admin.from("products").insert({ ...base, category_id: catA, tax_id: taxB });
     expect(crossTax.error?.code).toBe("23503");
-    // Y también con la sesión del dueño.
-    const viaOwner = await a.client.from("products").insert({ ...base, category_id: catB, tax_id: taxA });
-    expect(viaOwner.error).not.toBeNull();
-    // Control: la misma fila con referencias propias sí entra.
+    // Y también con la sesión del dueño, que sí puede escribir en su negocio: el RLS
+    // deja pasar la fila y quien la rechaza es la clave foránea compuesta (23503), no
+    // un error de otra cosa (columna obligatoria, permiso...).
+    const viaOwnerCat = await a.client.from("products").insert({ ...base, category_id: catB, tax_id: taxA });
+    expect(viaOwnerCat.error?.code).toBe("23503");
+    const viaOwnerTax = await a.client.from("products").insert({ ...base, category_id: catA, tax_id: taxB });
+    expect(viaOwnerTax.error?.code).toBe("23503");
+    // Control: la misma fila con referencias propias sí entra, también por la sesión del dueño.
     const ok = await admin.from("products").insert({ ...base, category_id: catA, tax_id: taxA });
     expect(ok.error).toBeNull();
+    const okOwner = await a.client.from("products").insert({ ...base, name: "Propio", category_id: catA, tax_id: taxA });
+    expect(okOwner.error).toBeNull();
+  });
+
+  it("al editar un producto tampoco puede pasarse a la categoría o impuesto de otro negocio", async () => {
+    const catA = await category(a.orgId, "Editable cruzada");
+    const taxA = await firstTax(a.orgId);
+    const catB = await category(b.orgId, "Ajena");
+    const taxB = await firstTax(b.orgId);
+    const created = await a.client
+      .from("products")
+      .insert({ org_id: a.orgId, category_id: catA, tax_id: taxA, name: "No se muda", base_price_cents: 500 })
+      .select("id")
+      .single<{ id: string }>();
+    expect(created.error).toBeNull();
+    const id = created.data!.id;
+
+    const toCatB = await a.client.from("products").update({ category_id: catB }).eq("id", id);
+    expect(toCatB.error?.code).toBe("23503");
+    const toTaxB = await a.client.from("products").update({ tax_id: taxB }).eq("id", id);
+    expect(toTaxB.error?.code).toBe("23503");
+    const both = await a.client.from("products").update({ category_id: catB, tax_id: taxB }).eq("id", id);
+    expect(both.error?.code).toBe("23503");
+    const row = await adminClient().from("products").select("category_id, tax_id").eq("id", id).single();
+    expect(row.data).toEqual({ category_id: catA, tax_id: taxA });
+
+    // Control: a una categoría propia sí.
+    const catA2 = await category(a.orgId, "Editable cruzada 2");
+    const ok = await a.client.from("products").update({ category_id: catA2 }, { count: "exact" }).eq("id", id);
+    expect(ok.error).toBeNull();
+    expect(ok.count).toBe(1);
+  });
+
+  it("image_path solo admite <org_id>/<uuid en minúsculas>.webp, en categorías y en productos", async () => {
+    const admin = adminClient();
+    const cat = await category(a.orgId);
+    const tax = await firstTax(a.orgId);
+    const uuid = randomUUID();
+    const bad: Record<string, string> = {
+      "carpeta de otro negocio": `${b.orgId}/${uuid}.webp`,
+      "salida con .. en medio": `${a.orgId}/../${b.orgId}/${uuid}.webp`,
+      ".. al inicio": `../${a.orgId}/${uuid}.webp`,
+      "extensión png": `${a.orgId}/${uuid}.png`,
+      "extensión jpg": `${a.orgId}/${uuid}.jpg`,
+      "sin extensión": `${a.orgId}/${uuid}`,
+      "extensión doble": `${a.orgId}/${uuid}.webp.exe`,
+      "subcarpeta": `${a.orgId}/sub/${uuid}.webp`,
+      "uuid en mayúsculas": `${a.orgId}/ABCDEFAB-ABCD-4BCD-8BCD-ABCDEFABCDEF.webp`,
+      "carpeta en mayúsculas": `${a.orgId.toUpperCase()}/${uuid}.webp`,
+      "sin carpeta": `${uuid}.webp`,
+      "con salto de línea al final": `${a.orgId}/${uuid}.webp\n`,
+      "vacía": "",
+    };
+    for (const [what, image_path] of Object.entries(bad)) {
+      const c = await admin.from("categories").insert({ org_id: a.orgId, name: "Con imagen", image_path });
+      expect(c.error?.code, `categoría: ${what}`).toBe("23514");
+      const p = await admin
+        .from("products")
+        .insert({ org_id: a.orgId, category_id: cat, tax_id: tax, name: "Con imagen", image_path });
+      expect(p.error?.code, `producto: ${what}`).toBe("23514");
+    }
+
+    // Lo válido entra, y sin imagen (null) también.
+    const good = `${a.orgId}/${randomUUID()}.webp`;
+    const okCat = await admin.from("categories").insert({ org_id: a.orgId, name: "Con imagen", image_path: good });
+    expect(okCat.error).toBeNull();
+    const okProd = await admin
+      .from("products")
+      .insert({ org_id: a.orgId, category_id: cat, tax_id: tax, name: "Con imagen", image_path: good });
+    expect(okProd.error).toBeNull();
+    const none = await admin
+      .from("products")
+      .insert({ org_id: a.orgId, category_id: cat, tax_id: tax, name: "Sin imagen", image_path: null });
+    expect(none.error).toBeNull();
+
+    // Al editar también se valida (sesión del dueño), y se puede quitar la imagen.
+    const toOther = await a.client.from("categories").update({ image_path: `${b.orgId}/${uuid}.webp` }).eq("name", "Con imagen").eq("org_id", a.orgId);
+    expect(toOther.error?.code).toBe("23514");
+    const remove = await a.client.from("categories").update({ image_path: null }, { count: "exact" }).eq("image_path", good);
+    expect(remove.error).toBeNull();
+    expect(remove.count).toBeGreaterThan(0);
+  });
+
+  it("descripción de más de 2000 caracteres y claves SAT vacías o de más de 20 se rechazan", async () => {
+    const admin = adminClient();
+    const cat = await category(a.orgId);
+    const tax = await firstTax(a.orgId);
+    const base = { org_id: a.orgId, category_id: cat, tax_id: tax, base_price_cents: 0 };
+
+    const longDesc = await admin.from("products").insert({ ...base, name: "Descripción larga", description: "x".repeat(2001) });
+    expect(longDesc.error?.code).toBe("23514");
+    const maxDesc = await admin.from("products").insert({ ...base, name: "Descripción justa", description: "x".repeat(2000) });
+    expect(maxDesc.error).toBeNull();
+
+    for (const column of ["sat_product_key", "sat_unit_key"]) {
+      for (const [what, value] of [["vacía", ""], ["de 21 caracteres", "x".repeat(21)]] as const) {
+        const bad = await admin.from("products").insert({ ...base, name: `SAT ${what}`, [column]: value });
+        expect(bad.error?.code, `${column} ${what}`).toBe("23514");
+      }
+      const ok = await admin.from("products").insert({ ...base, name: `SAT ${column}`, [column]: "x".repeat(20) });
+      expect(ok.error, `${column} de 20 caracteres`).toBeNull();
+    }
+    // Al editar también.
+    const created = await a.client
+      .from("products")
+      .insert({ ...base, name: "Editable SAT" })
+      .select("id")
+      .single<{ id: string }>();
+    expect(created.error).toBeNull();
+    for (const change of [{ description: "x".repeat(2001) }, { sat_product_key: "" }, { sat_unit_key: "x".repeat(21) }]) {
+      const res = await a.client.from("products").update(change).eq("id", created.data!.id);
+      expect(res.error?.code, JSON.stringify(Object.keys(change))).toBe("23514");
+    }
   });
 
   it("una categoría o impuesto en uso por un producto no se puede borrar", async () => {
