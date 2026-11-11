@@ -6,6 +6,7 @@ import {
   createCategory,
   createTax,
   fail,
+  isCents,
   isUuid,
   listCategories,
   listTaxes,
@@ -28,6 +29,18 @@ import {
   updateGroup,
   updateModifier,
 } from "@/lib/catalog/service-options";
+import {
+  copySectionPrices,
+  createProduct,
+  getProduct,
+  listProducts,
+  setProductActive,
+  setProductGroups,
+  setSectionPrices,
+  updateProduct,
+  type ProductPatch,
+  type SectionPriceInput,
+} from "@/lib/catalog/service-products";
 
 /**
  * Acciones de servidor del catálogo. Son puntos de entrada PÚBLICOS: todo argumento es
@@ -196,4 +209,82 @@ export async function moveModifierAction(id: unknown, dir: unknown) {
   const d = dirOf(dir);
   if (!isUuid(id) || !d) return fail("invalid");
   return run("moveModifierAction", (c) => moveModifier(c, id, d));
+}
+
+// ------------------------------------------------------------------ productos
+
+const MAX_ITEMS = 1000;
+
+/** Campos permitidos de un producto, tomados uno por uno (nunca el objeto entero). */
+function productOf(i: Record<string, unknown>): ProductPatch {
+  const p: ProductPatch = {};
+  if ("categoryId" in i) p.categoryId = i.categoryId as string;
+  if ("taxId" in i) p.taxId = i.taxId as string;
+  if ("name" in i) p.name = i.name as string;
+  if ("description" in i) p.description = i.description as string | null;
+  if ("satProductKey" in i) p.satProductKey = i.satProductKey as string | null;
+  if ("satUnitKey" in i) p.satUnitKey = i.satUnitKey as string | null;
+  if ("basePriceCents" in i) p.basePriceCents = i.basePriceCents as number;
+  if ("imagePath" in i) p.imagePath = i.imagePath as string | null;
+  return p;
+}
+
+export async function listProductsAction() {
+  return run("listProductsAction", (c) => listProducts(c), false);
+}
+
+export async function getProductAction(id: unknown) {
+  if (!isUuid(id)) return fail("invalid");
+  return run("getProductAction", (c) => getProduct(c, id), false);
+}
+
+export async function createProductAction(input: unknown) {
+  const i = obj(input);
+  if (!isUuid(i.categoryId) || !isUuid(i.taxId)) return fail("invalid");
+  const p = productOf(i);
+  return run("createProductAction", (c) =>
+    createProduct(c, { ...p, categoryId: i.categoryId as string, taxId: i.taxId as string, name: p.name as string }),
+  );
+}
+
+export async function updateProductAction(id: unknown, patch: unknown) {
+  if (!isUuid(id)) return fail("invalid");
+  const p = productOf(obj(patch));
+  return run("updateProductAction", (c) => updateProduct(c, id, p));
+}
+
+export async function setProductActiveAction(id: unknown, active: unknown) {
+  if (!isUuid(id) || typeof active !== "boolean") return fail("invalid");
+  return run("setProductActiveAction", (c) => setProductActive(c, id, active));
+}
+
+export async function setProductGroupsAction(productId: unknown, groupIds: unknown) {
+  if (
+    !isUuid(productId) ||
+    !Array.isArray(groupIds) ||
+    groupIds.length > 100 ||
+    !groupIds.every(isUuid)
+  ) {
+    return fail("invalid");
+  }
+  const ids = [...groupIds] as string[];
+  return run("setProductGroupsAction", (c) => setProductGroups(c, productId, ids));
+}
+
+export async function setSectionPricesAction(productId: unknown, prices: unknown) {
+  if (!isUuid(productId) || !Array.isArray(prices) || prices.length > MAX_ITEMS) {
+    return fail("invalid");
+  }
+  const clean: SectionPriceInput[] = [];
+  for (const raw of prices) {
+    const r = obj(raw);
+    if (!isUuid(r.groupId) || !isUuid(r.sectionId) || !isCents(r.priceCents)) return fail("invalid");
+    clean.push({ groupId: r.groupId, sectionId: r.sectionId, priceCents: r.priceCents });
+  }
+  return run("setSectionPricesAction", (c) => setSectionPrices(c, productId, clean));
+}
+
+export async function copySectionPricesAction(fromProductId: unknown, toProductId: unknown) {
+  if (!isUuid(fromProductId) || !isUuid(toProductId)) return fail("invalid");
+  return run("copySectionPricesAction", (c) => copySectionPrices(c, fromProductId, toProductId));
 }

@@ -11,7 +11,9 @@ export type CatalogError =
   | "not_found"
   | "conflict"
   | "failed";
-export type CatalogResult<T> = { ok: true; data: T } | { ok: false; error: CatalogError };
+/** `missing`: ids de secciones sin precio (solo lo llena activar un producto incompleto). */
+export type CatalogFailure = { ok: false; error: CatalogError; missing?: string[] };
+export type CatalogResult<T> = { ok: true; data: T } | CatalogFailure;
 
 export const ok = <T>(data: T): CatalogResult<T> => ({ ok: true, data });
 export const fail = (error: CatalogError): { ok: false; error: CatalogError } => ({
