@@ -7,6 +7,7 @@ import {
   nextOrder,
   ok,
   optText,
+  readAll,
   type CatalogCtx,
   type CatalogResult,
 } from "./service-core";
@@ -122,9 +123,10 @@ async function productExists(ctx: CatalogCtx, id: string): Promise<CatalogResult
 // ------------------------------------------------------------------ lectura
 
 export async function listProducts(ctx: CatalogCtx): Promise<CatalogResult<Product[]>> {
-  const { data, error } = await ctx.db.from("products").select(PRODUCT_COLS).eq("org_id", ctx.orgId);
-  if (error) return dbFail(error, "products.list");
-  return ok(((data ?? []) as Product[]).sort(bySort));
+  const r = await readAll<Product>("products.list", (from, to) =>
+    ctx.db.from("products").select(PRODUCT_COLS).eq("org_id", ctx.orgId).order("id").range(from, to),
+  );
+  return r.ok ? ok(r.data.sort(bySort)) : r;
 }
 
 export async function getProduct(ctx: CatalogCtx, id: string): Promise<CatalogResult<ProductDetail>> {
@@ -135,48 +137,68 @@ export async function getProduct(ctx: CatalogCtx, id: string): Promise<CatalogRe
   if (!product) return fail("not_found");
 
   const [links, prices] = await Promise.all([
-    ctx.db
-      .from("product_modifier_groups")
-      .select("group_id, sort_order")
-      .eq("org_id", ctx.orgId)
-      .eq("product_id", id),
-    ctx.db
-      .from("section_prices")
-      .select("group_id, section_id, price_cents")
-      .eq("org_id", ctx.orgId)
-      .eq("product_id", id),
+    readAll<{ group_id: string; sort_order: number }>("products.get.links", (from, to) =>
+      ctx.db
+        .from("product_modifier_groups")
+        .select("group_id, sort_order")
+        .eq("org_id", ctx.orgId)
+        .eq("product_id", id)
+        .order("group_id")
+        .range(from, to),
+    ),
+    readAll<SectionPrice>("products.get.prices", (from, to) =>
+      ctx.db
+        .from("section_prices")
+        .select("group_id, section_id, price_cents")
+        .eq("org_id", ctx.orgId)
+        .eq("product_id", id)
+        .order("section_id")
+        .range(from, to),
+    ),
   ]);
-  if (links.error) return dbFail(links.error, "products.get.links");
-  if (prices.error) return dbFail(prices.error, "products.get.prices");
-  const linkRows = (links.data ?? []) as { group_id: string; sort_order: number }[];
+  if (!links.ok) return links;
+  if (!prices.ok) return prices;
+  const linkRows = links.data;
   const groupIds = linkRows.map((l) => l.group_id);
 
   let groups: ProductGroup[] = [];
   if (groupIds.length > 0) {
     const [g, s, m] = await Promise.all([
-      ctx.db
-        .from("modifier_groups")
-        .select("id, name, min_select, max_select, sort_order, active")
-        .eq("org_id", ctx.orgId)
-        .in("id", groupIds),
-      ctx.db
-        .from("modifier_sections")
-        .select("id, group_id, name, sort_order")
-        .eq("org_id", ctx.orgId)
-        .in("group_id", groupIds),
-      ctx.db
-        .from("modifiers")
-        .select("id, group_id, section_id, name, price_cents, sort_order, active")
-        .eq("org_id", ctx.orgId)
-        .in("group_id", groupIds),
+      readAll<Group>("products.get.groups", (from, to) =>
+        ctx.db
+          .from("modifier_groups")
+          .select("id, name, min_select, max_select, sort_order, active")
+          .eq("org_id", ctx.orgId)
+          .in("id", groupIds)
+          .order("id")
+          .range(from, to),
+      ),
+      readAll<Section>("products.get.sections", (from, to) =>
+        ctx.db
+          .from("modifier_sections")
+          .select("id, group_id, name, sort_order")
+          .eq("org_id", ctx.orgId)
+          .in("group_id", groupIds)
+          .order("id")
+          .range(from, to),
+      ),
+      readAll<Modifier>("products.get.modifiers", (from, to) =>
+        ctx.db
+          .from("modifiers")
+          .select("id, group_id, section_id, name, price_cents, sort_order, active")
+          .eq("org_id", ctx.orgId)
+          .in("group_id", groupIds)
+          .order("id")
+          .range(from, to),
+      ),
     ]);
-    if (g.error) return dbFail(g.error, "products.get.groups");
-    if (s.error) return dbFail(s.error, "products.get.sections");
-    if (m.error) return dbFail(m.error, "products.get.modifiers");
-    const sections = ((s.data ?? []) as Section[]).sort(bySort);
-    const modifiers = ((m.data ?? []) as Modifier[]).sort(bySort);
+    if (!g.ok) return g;
+    if (!s.ok) return s;
+    if (!m.ok) return m;
+    const sections = s.data.sort(bySort);
+    const modifiers = m.data.sort(bySort);
     const position = new Map(linkRows.map((l) => [l.group_id, l.sort_order]));
-    groups = ((g.data ?? []) as Group[])
+    groups = g.data
       .sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0) || bySort(a, b))
       .map((grp) => ({
         ...grp,
@@ -184,7 +206,7 @@ export async function getProduct(ctx: CatalogCtx, id: string): Promise<CatalogRe
         modifiers: modifiers.filter((x) => x.group_id === grp.id),
       }));
   }
-  return ok({ ...product, groups, section_prices: (prices.data ?? []) as SectionPrice[] });
+  return ok({ ...product, groups, section_prices: prices.data });
 }
 
 // ----------------------------------------------------------------- escritura
@@ -227,13 +249,17 @@ export async function updateProduct(
 
 /** Ids de los grupos que ofrece el producto, por orden. */
 async function attachedGroupIds(ctx: CatalogCtx, productId: string): Promise<CatalogResult<string[]>> {
-  const { data, error } = await ctx.db
-    .from("product_modifier_groups")
-    .select("group_id, sort_order")
-    .eq("org_id", ctx.orgId)
-    .eq("product_id", productId);
-  if (error) return dbFail(error, "products.groups");
-  const rows = (data ?? []) as { group_id: string; sort_order: number }[];
+  const r = await readAll<{ group_id: string; sort_order: number }>("products.groups", (from, to) =>
+    ctx.db
+      .from("product_modifier_groups")
+      .select("group_id, sort_order")
+      .eq("org_id", ctx.orgId)
+      .eq("product_id", productId)
+      .order("group_id")
+      .range(from, to),
+  );
+  if (!r.ok) return r;
+  const rows = r.data;
   return ok(rows.sort((a, b) => a.sort_order - b.sort_order).map((r) => r.group_id));
 }
 
@@ -243,17 +269,29 @@ async function missingFor(ctx: CatalogCtx, id: string): Promise<CatalogResult<st
   if (!groups.ok) return groups;
   if (groups.data.length === 0) return ok([]);
   const [s, p] = await Promise.all([
-    ctx.db
-      .from("modifier_sections")
-      .select("id, group_id, sort_order")
-      .eq("org_id", ctx.orgId)
-      .in("group_id", groups.data),
-    ctx.db.from("section_prices").select("section_id").eq("org_id", ctx.orgId).eq("product_id", id),
+    readAll<{ id: string; sort_order: number }>("products.missing.sections", (from, to) =>
+      ctx.db
+        .from("modifier_sections")
+        .select("id, group_id, sort_order")
+        .eq("org_id", ctx.orgId)
+        .in("group_id", groups.data)
+        .order("id")
+        .range(from, to),
+    ),
+    readAll<{ section_id: string }>("products.missing.prices", (from, to) =>
+      ctx.db
+        .from("section_prices")
+        .select("section_id")
+        .eq("org_id", ctx.orgId)
+        .eq("product_id", id)
+        .order("section_id")
+        .range(from, to),
+    ),
   ]);
-  if (s.error) return dbFail(s.error, "products.missing.sections");
-  if (p.error) return dbFail(p.error, "products.missing.prices");
-  const required = ((s.data ?? []) as { id: string; sort_order: number }[]).sort(bySort).map((x) => x.id);
-  const priced = ((p.data ?? []) as { section_id: string }[]).map((x) => x.section_id);
+  if (!s.ok) return s;
+  if (!p.ok) return p;
+  const required = s.data.sort(bySort).map((x) => x.id);
+  const priced = p.data.map((x) => x.section_id);
   return ok(missingSectionPrices(required, priced));
 }
 
@@ -476,14 +514,18 @@ export async function copySectionPrices(
   const shared = from.data.filter((g) => target.has(g));
   if (shared.length === 0) return ok(0);
 
-  const { data, error } = await ctx.db
-    .from("section_prices")
-    .select("group_id, section_id, price_cents")
-    .eq("org_id", ctx.orgId)
-    .eq("product_id", fromProductId)
-    .in("group_id", shared);
-  if (error) return dbFail(error, "prices.copy.read");
-  const rows = ((data ?? []) as SectionPrice[]).map((r) => ({
+  const read = await readAll<SectionPrice>("prices.copy.read", (from, to) =>
+    ctx.db
+      .from("section_prices")
+      .select("group_id, section_id, price_cents")
+      .eq("org_id", ctx.orgId)
+      .eq("product_id", fromProductId)
+      .in("group_id", shared)
+      .order("section_id")
+      .range(from, to),
+  );
+  if (!read.ok) return read;
+  const rows = read.data.map((r) => ({
     groupId: r.group_id,
     sectionId: r.section_id,
     priceCents: r.price_cents,

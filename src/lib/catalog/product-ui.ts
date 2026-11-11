@@ -92,16 +92,4 @@ export function sectionLabels(ids: string[], names: Record<string, string>, fall
   return ids.map((id) => names[id] ?? fallback);
 }
 
-/** Lee todas las filas por páginas de `size` (PostgREST limita a 1000 por consulta). */
-export async function fetchAllPages<T>(
-  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
-  size = 1000,
-): Promise<{ ok: true; data: T[] } | { ok: false }> {
-  const all: T[] = [];
-  for (let from = 0; ; from += size) {
-    const { data, error } = await page(from, from + size - 1);
-    if (error || !data) return { ok: false };
-    all.push(...data);
-    if (data.length < size) return { ok: true, data: all };
-  }
-}
+export { fetchAllPages } from "./paging";

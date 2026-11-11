@@ -1,4 +1,4 @@
-import { dbFail, fail, isUuid, ok, type CatalogCtx, type CatalogResult } from "./service-core";
+import { dbFail, fail, isUuid, ok, readAll, type CatalogCtx, type CatalogResult } from "./service-core";
 import { validatePromotion, type PromotionInput } from "./validate";
 
 // Sin imports de servidor (ver service-core.ts).
@@ -113,19 +113,30 @@ async function checkTargets(ctx: CatalogCtx, targets: TargetInput[]): Promise<Ca
   if (withSection.length === 0) return ok(null);
   const sectionIds = [...new Set(withSection.map((t) => t.sectionId as string))];
   const [s, l] = await Promise.all([
-    ctx.db.from("modifier_sections").select("id, group_id").eq("org_id", ctx.orgId).in("id", sectionIds),
-    ctx.db
-      .from("product_modifier_groups")
-      .select("product_id, group_id")
-      .eq("org_id", ctx.orgId)
-      .in("product_id", productIds),
+    readAll<{ id: string; group_id: string }>("promotions.targets.sections", (from, to) =>
+      ctx.db
+        .from("modifier_sections")
+        .select("id, group_id")
+        .eq("org_id", ctx.orgId)
+        .in("id", sectionIds)
+        .order("id")
+        .range(from, to),
+    ),
+    readAll<{ product_id: string; group_id: string }>("promotions.targets.links", (from, to) =>
+      ctx.db
+        .from("product_modifier_groups")
+        .select("product_id, group_id")
+        .eq("org_id", ctx.orgId)
+        .in("product_id", productIds)
+        .order("product_id")
+        .order("group_id")
+        .range(from, to),
+    ),
   ]);
-  if (s.error) return dbFail(s.error, "promotions.targets.sections");
-  if (l.error) return dbFail(l.error, "promotions.targets.links");
-  const groupOf = new Map(((s.data ?? []) as { id: string; group_id: string }[]).map((r) => [r.id, r.group_id]));
-  const offered = new Set(
-    ((l.data ?? []) as { product_id: string; group_id: string }[]).map((r) => `${r.product_id}|${r.group_id}`),
-  );
+  if (!s.ok) return s;
+  if (!l.ok) return l;
+  const groupOf = new Map(s.data.map((r) => [r.id, r.group_id]));
+  const offered = new Set(l.data.map((r) => `${r.product_id}|${r.group_id}`));
   for (const t of withSection) {
     const group = groupOf.get(t.sectionId as string);
     if (!group || !offered.has(`${t.productId}|${group}`)) return fail("invalid");
@@ -151,13 +162,16 @@ async function insertTargets(
 }
 
 async function readTargets(ctx: CatalogCtx, promotionId: string): Promise<CatalogResult<PromotionTarget[]>> {
-  const { data, error } = await ctx.db
-    .from("promotion_targets")
-    .select(TARGET_COLS)
-    .eq("org_id", ctx.orgId)
-    .eq("promotion_id", promotionId);
-  if (error) return dbFail(error, "promotions.targets.read");
-  return ok(((data ?? []) as TargetRow[]).map(toTarget));
+  const r = await readAll<TargetRow>("promotions.targets.read", (from, to) =>
+    ctx.db
+      .from("promotion_targets")
+      .select(TARGET_COLS)
+      .eq("org_id", ctx.orgId)
+      .eq("promotion_id", promotionId)
+      .order("id")
+      .range(from, to),
+  );
+  return r.ok ? ok(r.data.map(toTarget)) : r;
 }
 
 // ------------------------------------------------------------------ lectura
@@ -169,15 +183,31 @@ const normalize = <T extends Promotion>(p: T): T => ({
   time_to: hhmm(p.time_to),
 });
 
+/** Una promoción con SUS objetivos (la pantalla de edición no necesita los de las demás). */
+export async function getPromotion(ctx: CatalogCtx, id: string): Promise<CatalogResult<PromotionWithTargets>> {
+  if (!isUuid(id)) return fail("invalid");
+  const p = await ctx.db.from("promotions").select(PROMOTION_COLS).eq("org_id", ctx.orgId).eq("id", id);
+  if (p.error) return dbFail(p.error, "promotions.get");
+  const row = ((p.data ?? []) as Promotion[])[0];
+  if (!row) return fail("not_found");
+  const t = await readTargets(ctx, id);
+  if (!t.ok) return t;
+  return ok({ ...normalize(row), targets: t.data });
+}
+
 export async function listPromotions(ctx: CatalogCtx): Promise<CatalogResult<PromotionWithTargets[]>> {
   const [p, t] = await Promise.all([
-    ctx.db.from("promotions").select(PROMOTION_COLS).eq("org_id", ctx.orgId),
-    ctx.db.from("promotion_targets").select(TARGET_COLS).eq("org_id", ctx.orgId),
+    readAll<Promotion>("promotions.list", (from, to) =>
+      ctx.db.from("promotions").select(PROMOTION_COLS).eq("org_id", ctx.orgId).order("id").range(from, to),
+    ),
+    readAll<TargetRow>("promotions.list.targets", (from, to) =>
+      ctx.db.from("promotion_targets").select(TARGET_COLS).eq("org_id", ctx.orgId).order("id").range(from, to),
+    ),
   ]);
-  if (p.error) return dbFail(p.error, "promotions.list");
-  if (t.error) return dbFail(t.error, "promotions.list.targets");
-  const targets = (t.data ?? []) as TargetRow[];
-  const rows = ((p.data ?? []) as Promotion[]).sort(
+  if (!p.ok) return p;
+  if (!t.ok) return t;
+  const targets = t.data;
+  const rows = p.data.sort(
     (a, b) => b.priority - a.priority || a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1),
   );
   return ok(

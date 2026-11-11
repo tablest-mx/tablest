@@ -7,6 +7,7 @@ import {
   moveInList,
   nextOrder,
   ok,
+  readAll,
   type CatalogCtx,
   type CatalogResult,
 } from "./service-core";
@@ -43,16 +44,22 @@ const bySort = <T extends { sort_order: number; id: string }>(a: T, b: T) =>
 
 export async function listGroups(ctx: CatalogCtx): Promise<CatalogResult<GroupWithOptions[]>> {
   const [g, s, m] = await Promise.all([
-    ctx.db.from("modifier_groups").select(GROUP_COLS).eq("org_id", ctx.orgId),
-    ctx.db.from("modifier_sections").select(SECTION_COLS).eq("org_id", ctx.orgId),
-    ctx.db.from("modifiers").select(MODIFIER_COLS).eq("org_id", ctx.orgId),
+    readAll<Group>("groups.list", (from, to) =>
+      ctx.db.from("modifier_groups").select(GROUP_COLS).eq("org_id", ctx.orgId).order("id").range(from, to),
+    ),
+    readAll<Section>("sections.list", (from, to) =>
+      ctx.db.from("modifier_sections").select(SECTION_COLS).eq("org_id", ctx.orgId).order("id").range(from, to),
+    ),
+    readAll<Modifier>("modifiers.list", (from, to) =>
+      ctx.db.from("modifiers").select(MODIFIER_COLS).eq("org_id", ctx.orgId).order("id").range(from, to),
+    ),
   ]);
-  if (g.error) return dbFail(g.error, "groups.list");
-  if (s.error) return dbFail(s.error, "sections.list");
-  if (m.error) return dbFail(m.error, "modifiers.list");
-  const sections = ((s.data ?? []) as Section[]).sort(bySort);
-  const modifiers = ((m.data ?? []) as Modifier[]).sort(bySort);
-  const groups = ((g.data ?? []) as Group[]).sort(bySort).map((grp) => ({
+  if (!g.ok) return g;
+  if (!s.ok) return s;
+  if (!m.ok) return m;
+  const sections = s.data.sort(bySort);
+  const modifiers = m.data.sort(bySort);
+  const groups = g.data.sort(bySort).map((grp) => ({
     ...grp,
     sections: sections.filter((x) => x.group_id === grp.id),
     modifiers: modifiers.filter((x) => x.group_id === grp.id),
@@ -154,13 +161,17 @@ export async function createSection(
 
   // La sección nueva no tiene precio en ningún producto: los productos ACTIVOS que usan
   // el grupo quedarían incompletos, así que se desactivan y se avisa cuántos fueron.
-  const links = await ctx.db
-    .from("product_modifier_groups")
-    .select("product_id")
-    .eq("org_id", ctx.orgId)
-    .eq("group_id", input.groupId);
-  if (links.error) return dbFail(links.error, "sections.create.links");
-  const productIds = ((links.data ?? []) as { product_id: string }[]).map((r) => r.product_id);
+  const links = await readAll<{ product_id: string }>("sections.create.links", (from, to) =>
+    ctx.db
+      .from("product_modifier_groups")
+      .select("product_id")
+      .eq("org_id", ctx.orgId)
+      .eq("group_id", input.groupId)
+      .order("product_id")
+      .range(from, to),
+  );
+  if (!links.ok) return links;
+  const productIds = links.data.map((r) => r.product_id);
   let deactivatedProducts = 0;
   if (productIds.length > 0) {
     const off = await ctx.db

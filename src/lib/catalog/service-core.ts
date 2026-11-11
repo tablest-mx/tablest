@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { fetchAllPages } from "./paging";
 import { validateName } from "./validate";
 
 // Sin imports de servidor: el seed (con un cliente de servicio) también usa estas funciones.
@@ -43,6 +44,18 @@ export function optText(v: unknown): string | null | undefined {
  * solo se registra el código. `refAs`: qué significa 23503 en esa operación (una
  * referencia mala al escribir es `invalid`; algo en uso al borrar sería `conflict`).
  */
+/**
+ * Todas las filas de una consulta, por páginas. `page` debe traer un orden ESTABLE (único) para
+ * que las páginas no salten ni repitan filas.
+ */
+export async function readAll<T>(
+  where: string,
+  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+): Promise<CatalogResult<T[]>> {
+  const r = await fetchAllPages<T>(page as never);
+  return r.ok ? ok(r.data) : dbFail((r.error ?? null) as { code?: string } | null, where);
+}
+
 export function dbFail(
   error: { code?: string } | null,
   where: string,
@@ -100,11 +113,11 @@ export async function moveInList(
   if (!isUuid(id) || (dir !== "up" && dir !== "down")) return fail("invalid");
   let q = ctx.db.from(table).select("id, sort_order").eq("org_id", ctx.orgId);
   for (const [k, v] of Object.entries(scope)) q = q.eq(k, v);
-  const { data, error } = await q
-    .order("sort_order", { ascending: true })
-    .order("id", { ascending: true });
-  if (error) return dbFail(error, `${table}.move`);
-  const rows = (data ?? []) as { id: string; sort_order: number }[];
+  const all = await readAll<{ id: string; sort_order: number }>(`${table}.move`, (from, to) =>
+    q.order("sort_order", { ascending: true }).order("id", { ascending: true }).range(from, to),
+  );
+  if (!all.ok) return all;
+  const rows = all.data;
   const i = rows.findIndex((r) => r.id === id);
   if (i < 0) return fail("not_found");
   const j = dir === "up" ? i - 1 : i + 1;
@@ -138,14 +151,15 @@ export type Category = {
 const CATEGORY_COLS = "id, name, sort_order, active, image_path";
 
 export async function listCategories(ctx: CatalogCtx): Promise<CatalogResult<Category[]>> {
-  const { data, error } = await ctx.db
-    .from("categories")
-    .select(CATEGORY_COLS)
-    .eq("org_id", ctx.orgId)
-    .order("sort_order", { ascending: true })
-    .order("id", { ascending: true });
-  if (error) return dbFail(error, "categories.list");
-  return ok((data ?? []) as Category[]);
+  return readAll<Category>("categories.list", (from, to) =>
+    ctx.db
+      .from("categories")
+      .select(CATEGORY_COLS)
+      .eq("org_id", ctx.orgId)
+      .order("sort_order", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 }
 
 export async function createCategory(
@@ -233,14 +247,15 @@ function taxFields(input: TaxInput): { name: string; rate_bps: number; kind: str
 }
 
 export async function listTaxes(ctx: CatalogCtx): Promise<CatalogResult<Tax[]>> {
-  const { data, error } = await ctx.db
-    .from("taxes")
-    .select(TAX_COLS)
-    .eq("org_id", ctx.orgId)
-    .order("name", { ascending: true })
-    .order("id", { ascending: true });
-  if (error) return dbFail(error, "taxes.list");
-  return ok((data ?? []) as Tax[]);
+  return readAll<Tax>("taxes.list", (from, to) =>
+    ctx.db
+      .from("taxes")
+      .select(TAX_COLS)
+      .eq("org_id", ctx.orgId)
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 }
 
 export async function createTax(ctx: CatalogCtx, input: TaxInput): Promise<CatalogResult<Tax>> {
