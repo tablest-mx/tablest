@@ -485,6 +485,82 @@
         "copying": "Copiando…",
         "done": "{count, plural, one {# precio copiado} other {# precios copiados}}; los precios que el otro producto no tiene se conservan."
       }
+    },
+    "promotions": {
+      "title": "Promociones",
+      "hint": "Reglas como 2x1 o 3 por un precio fijo, por día, horario y producto.",
+      "registerNote": "Las promociones se aplican con la caja; aquí solo se guardan las reglas.",
+      "back": "← Volver a promociones",
+      "new": "Nueva promoción",
+      "empty": "Aún no hay promociones. Crea la primera.",
+      "inactive": "inactiva",
+      "activate": "Activar",
+      "deactivate": "Desactivar",
+      "activateLabel": "Activar {name}",
+      "deactivateLabel": "Desactivar {name}",
+      "noTargets": "Sin productos asignados",
+      "targets": "Aplica a: {names}",
+      "targetsMore": "Aplica a: {names} y {count, plural, one {# más} other {# más}}",
+      "form": {
+        "newTitle": "Nueva promoción",
+        "name": "Nombre",
+        "kind": "Tipo de promoción",
+        "kinds": {
+          "x_for_y": "Lleva X, paga Y (ej. 3x2)",
+          "n_for_price": "N por un precio fijo (ej. 3 por $100)"
+        },
+        "kindChangeHint": "Si cambias el tipo, los datos del tipo anterior se descartan al guardar.",
+        "buyQty": "Lleva (piezas)",
+        "payQty": "Paga (piezas)",
+        "qty": "Piezas",
+        "price": "Precio total (pesos)",
+        "xHint": "Ejemplo: lleva 3, paga 2. Lo que lleva debe ser más que lo que paga.",
+        "nHint": "Ejemplo: 3 piezas por 100.00. Mínimo 2 piezas; el precio en pesos, con hasta 2 decimales.",
+        "days": "Días de la semana",
+        "allDays": "Todos los días",
+        "noDays": "Quitar todos",
+        "daysHint": "Elige al menos un día. Nada se marca por ti.",
+        "time": "Horario (opcional)",
+        "timeFrom": "Desde",
+        "timeTo": "Hasta",
+        "timeHint": "Pon las dos horas o ninguna; la primera debe ser anterior a la segunda (máximo 23:59).",
+        "dates": "Vigencia (opcional)",
+        "validFrom": "Desde el día",
+        "validTo": "Hasta el día",
+        "datesHint": "Si pones las dos fechas, la primera no puede ser posterior a la segunda.",
+        "priority": "Prioridad",
+        "priorityHint": "Un número entero; si varias promociones coinciden, la caja puede usarlo para ordenarlas.",
+        "combinable": "Se puede combinar con otras",
+        "targets": {
+          "title": "Productos",
+          "hint": "Elige los productos a los que aplica. Opcionalmente limita cada uno a una sección de sus grupos de opciones.",
+          "search": "Buscar producto",
+          "results": "Productos encontrados",
+          "addLabel": "Agregar {name}",
+          "noProducts": "Aún no hay productos.",
+          "noResults": "Ningún producto coincide con la búsqueda.",
+          "none": "Todavía no has elegido productos.",
+          "section": "Sección de {name}",
+          "anySection": "Cualquier sección",
+          "remove": "Quitar",
+          "removeLabel": "Quitar {name}",
+          "duplicate": "Hay un producto repetido con la misma sección. Quita uno."
+        },
+        "errors": {
+          "name": "Escribe un nombre para la promoción.",
+          "kind": "Elige un tipo de promoción.",
+          "kind_fields": "Revisa las cantidades y el precio: lleva debe ser mayor que paga (y paga al menos 1); en N por precio, mínimo 2 piezas y un precio válido en pesos.",
+          "days": "Elige al menos un día de la semana.",
+          "time_window": "Pon las dos horas, o ninguna, y la primera debe ser anterior a la segunda.",
+          "validity": "Revisa las fechas: deben ser válidas y la primera no puede ser posterior a la segunda.",
+          "priority": "La prioridad debe ser un número entero."
+        },
+        "create": "Crear promoción",
+        "creating": "Creando…",
+        "save": "Guardar cambios",
+        "saving": "Guardando…",
+        "saved": "Cambios guardados."
+      }
     }
   }
 }

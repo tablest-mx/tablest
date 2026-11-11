@@ -52,9 +52,9 @@ describe("catalogSetupSteps", () => {
 });
 
 describe("catalogTabs", () => {
-  it("cinco pestañas en orden; solo las existentes están listas", () => {
+  it("cinco pestañas en orden; todas tienen pantalla", () => {
     const t = catalogTabs();
     expect(t.map((x) => x.key)).toEqual(["products", "categories", "options", "taxes", "promotions"]);
-    expect(t.filter((x) => x.ready).map((x) => x.key)).toEqual(["products", "categories", "options", "taxes"]);
+    expect(t.filter((x) => x.ready).map((x) => x.key)).toEqual(["products", "categories", "options", "taxes", "promotions"]);
   });
 });

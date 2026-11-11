@@ -485,6 +485,82 @@
         "copying": "Copying…",
         "done": "{count, plural, one {# price copied} other {# prices copied}}; prices the other product does not have are kept."
       }
+    },
+    "promotions": {
+      "title": "Promotions",
+      "hint": "Rules like 2-for-1 or 3 for a fixed price, by day, time and product.",
+      "registerNote": "Promotions are applied at the register; here you only save the rules.",
+      "back": "← Back to promotions",
+      "new": "New promotion",
+      "empty": "No promotions yet. Create the first one.",
+      "inactive": "inactive",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "activateLabel": "Activate {name}",
+      "deactivateLabel": "Deactivate {name}",
+      "noTargets": "No products assigned",
+      "targets": "Applies to: {names}",
+      "targetsMore": "Applies to: {names} and {count, plural, one {# more} other {# more}}",
+      "form": {
+        "newTitle": "New promotion",
+        "name": "Name",
+        "kind": "Promotion type",
+        "kinds": {
+          "x_for_y": "Buy X, pay for Y (e.g. 3x2)",
+          "n_for_price": "N for a fixed price (e.g. 3 for $100)"
+        },
+        "kindChangeHint": "If you change the type, the previous type's data is discarded when you save.",
+        "buyQty": "Buy (items)",
+        "payQty": "Pay for (items)",
+        "qty": "Items",
+        "price": "Total price (pesos)",
+        "xHint": "Example: buy 3, pay for 2. What they take must be more than what they pay for.",
+        "nHint": "Example: 3 items for 100.00. At least 2 items; price in pesos, up to 2 decimals.",
+        "days": "Days of the week",
+        "allDays": "Every day",
+        "noDays": "Clear all",
+        "daysHint": "Choose at least one day. Nothing is checked for you.",
+        "time": "Time window (optional)",
+        "timeFrom": "From",
+        "timeTo": "To",
+        "timeHint": "Set both times or neither; the first must be earlier than the second (up to 23:59).",
+        "dates": "Validity (optional)",
+        "validFrom": "From date",
+        "validTo": "To date",
+        "datesHint": "If you set both dates, the first cannot be later than the second.",
+        "priority": "Priority",
+        "priorityHint": "A whole number; when several promotions match, the register can use it to order them.",
+        "combinable": "Can be combined with others",
+        "targets": {
+          "title": "Products",
+          "hint": "Choose the products it applies to. Optionally limit each one to a section of its option groups.",
+          "search": "Search product",
+          "results": "Matching products",
+          "addLabel": "Add {name}",
+          "noProducts": "There are no products yet.",
+          "noResults": "No product matches your search.",
+          "none": "You haven't chosen any products yet.",
+          "section": "Section for {name}",
+          "anySection": "Any section",
+          "remove": "Remove",
+          "removeLabel": "Remove {name}",
+          "duplicate": "A product is repeated with the same section. Remove one."
+        },
+        "errors": {
+          "name": "Enter a name for the promotion.",
+          "kind": "Choose a promotion type.",
+          "kind_fields": "Check the quantities and price: buy must be greater than pay (and pay at least 1); for N-for-price, at least 2 items and a valid price in pesos.",
+          "days": "Choose at least one day of the week.",
+          "time_window": "Set both times, or neither, and the first must be earlier than the second.",
+          "validity": "Check the dates: they must be valid and the first cannot be later than the second.",
+          "priority": "Priority must be a whole number."
+        },
+        "create": "Create promotion",
+        "creating": "Creating…",
+        "save": "Save changes",
+        "saving": "Saving…",
+        "saved": "Changes saved."
+      }
     }
   }
 }
