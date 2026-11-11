@@ -23,11 +23,11 @@ Método: se leyó el texto y el árbol de accesibilidad de cada pantalla; los cl
 
 No se encontraron fallos. Observaciones menores, para decidir:
 
-- A. El rango de precio de una lista mezcla grupos: Quesadilla muestra "$10.00 a $55.00" porque incluye los precios de "Guisado extra" (un añadido) además de los de "Guisado". Es coherente con `priceLabel` (`src/lib/catalog/product-ui.ts`) pero puede confundir; el mínimo real para pedir una quesadilla es $40.00.
+- A. (CORREGIDO en 1965137) El rango de precio de una lista mezcla grupos: Quesadilla muestra "$10.00 a $55.00" porque incluye los precios de "Guisado extra" (un añadido) además de los de "Guisado". Es coherente con `priceLabel` (`src/lib/catalog/product-ui.ts`) pero puede confundir; el mínimo real para pedir una quesadilla es $40.00.
 - B. El cambio Verde 41.00 no se puede ver en la lista porque no cambia el mínimo ni el máximo; se verificó en la base y al recargar la ficha.
-- C. En la ficha de producto, la alerta "El producto se desactivó…" no se quita al volver a activar el producto o al guardar otra cosa (queda junto a "Precios guardados."); es engañosa. Origen probable: el estado de aviso del componente de grupos de la ficha (`src/app/catalog/products/_components`).
+- C. (CORREGIDO en 1965137) En la ficha de producto, la alerta "El producto se desactivó…" no se quita al volver a activar el producto o al guardar otra cosa (queda junto a "Precios guardados."); es engañosa. Origen probable: el estado de aviso del componente de grupos de la ficha (`src/app/catalog/products/_components`).
 - D. Un cajero ve en el inicio los enlaces "Empleados" y "Permisos por puesto" (del Bloque 1; sus pantallas deben negarle el acceso). Las pestañas de Catálogo también se dibujan en la pantalla de "sin permiso".
-- E. La lista de "Copiar precios de otro producto" incluye productos sin secciones (las bebidas).
+- E. (CORREGIDO en 1965137) La lista de "Copiar precios de otro producto" incluye productos sin secciones (las bebidas).
 - F. La primera pulsación tras abrir una página falla a veces en el navegador integrado ("el tab no se ha dibujado"); es del entorno de prueba, no de la app.
 
 ## No probado
