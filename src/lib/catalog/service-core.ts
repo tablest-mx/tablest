@@ -164,16 +164,15 @@ export async function listCategories(ctx: CatalogCtx): Promise<CatalogResult<Cat
 
 export async function createCategory(
   ctx: CatalogCtx,
-  input: { name: string; imagePath?: string | null },
+  input: { name: string },
 ): Promise<CatalogResult<Category>> {
   const name = cleanName(input?.name);
-  const image = optText(input?.imagePath ?? null);
-  if (name === null || image === undefined) return fail("invalid");
+  if (name === null) return fail("invalid");
   const next = await nextOrder(ctx, "categories", {});
   if (!next.ok) return next;
   const { data, error } = await ctx.db
     .from("categories")
-    .insert({ org_id: ctx.orgId, name, sort_order: next.data, image_path: image })
+    .insert({ org_id: ctx.orgId, name, sort_order: next.data })
     .select(CATEGORY_COLS)
     .single();
   if (error) return dbFail(error, "categories.create");
@@ -183,7 +182,7 @@ export async function createCategory(
 export async function updateCategory(
   ctx: CatalogCtx,
   id: string,
-  patch: { name?: string; imagePath?: string | null },
+  patch: { name?: string },
 ): Promise<CatalogResult<Category>> {
   if (!isUuid(id) || !patch || typeof patch !== "object") return fail("invalid");
   const set: Record<string, unknown> = {};
@@ -191,11 +190,6 @@ export async function updateCategory(
     const name = cleanName(patch.name);
     if (name === null) return fail("invalid");
     set.name = name;
-  }
-  if (patch.imagePath !== undefined) {
-    const image = optText(patch.imagePath);
-    if (image === undefined) return fail("invalid");
-    set.image_path = image;
   }
   if (Object.keys(set).length === 0) return fail("invalid");
   const { data, error } = await ctx.db

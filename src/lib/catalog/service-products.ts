@@ -41,7 +41,6 @@ export type ProductInput = {
   satProductKey?: string | null;
   satUnitKey?: string | null;
   basePriceCents?: number;
-  imagePath?: string | null;
 };
 export type ProductPatch = Partial<ProductInput>;
 export type SectionPriceInput = { groupId: string; sectionId: string; priceCents: number };
@@ -101,11 +100,6 @@ function productFields(input: ProductPatch, partial: boolean): Record<string, un
   if (has("basePriceCents")) {
     if (!isCents(input.basePriceCents)) return null;
     set.base_price_cents = input.basePriceCents;
-  }
-  if (has("imagePath")) {
-    const v = optText(input.imagePath);
-    if (v === undefined) return null;
-    set.image_path = v;
   }
   return set;
 }

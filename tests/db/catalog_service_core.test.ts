@@ -30,6 +30,7 @@ import {
   listTaxes,
   moveCategory,
   setCategoryActive,
+  setCategoryImagePath,
   updateCategory,
   updateTax,
   type CatalogCtx,
@@ -50,6 +51,7 @@ import {
   createCategoryAction,
   createGroupAction,
   moveCategoryAction,
+  updateCategoryAction,
 } from "@/app/catalog/actions";
 
 let a: OrgWithOwner;
@@ -138,7 +140,7 @@ describe("requireCatalogCtx y acciones", () => {
       error: "invalid",
     });
     expect(await createCategoryAction("no es un objeto")).toEqual({ ok: false, error: "invalid" });
-    const made = await createCategoryAction({ name: "  Vía acción  ", imagePath: "" });
+    const made = await createCategoryAction({ name: "  Vía acción  " });
     expect(data(made)).toMatchObject({ name: "Vía acción", image_path: null });
   });
 });
@@ -161,7 +163,7 @@ describe("negocio de la sesión", () => {
 describe("categorías", () => {
   it("crear, renombrar, ordenar y ocultar una categoría", async () => {
     const ctx = ctxOf(a);
-    const c = data(await createCategory(ctx, { name: "  Bebidas  ", imagePath: "   " }));
+    const c = data(await createCategory(ctx, { name: "  Bebidas  " }));
     expect(c).toMatchObject({ name: "Bebidas", active: true, image_path: null });
 
     expect(data(await updateCategory(ctx, c.id, { name: "Bebidas frías" })).name).toBe(
@@ -177,11 +179,31 @@ describe("categorías", () => {
       ok: false,
       error: "not_found",
     });
-    // Una imagen que no es del negocio la rechaza el CHECK de la base.
-    expect(await updateCategory(ctx, c.id, { imagePath: "otro/negocio.webp" })).toEqual({
-      ok: false,
-      error: "invalid",
-    });
+    // image_path no entra por el servicio: un patch solo con imagePath no cambia nada.
+    const sneaky = { imagePath: `${a.orgId}/${crypto.randomUUID()}.webp` };
+    expect(await updateCategory(ctx, c.id, sneaky as never)).toEqual({ ok: false, error: "invalid" });
+  });
+
+  it("image_path solo lo escribe el flujo de imagen: las acciones ignoran imagePath", async () => {
+    const forged = `${a.orgId}/${crypto.randomUUID()}.webp`;
+    const made = data(await createCategoryAction({ name: "Foto falsa", imagePath: forged }));
+    expect(made.image_path).toBeNull();
+    const upd = data(await updateCategoryAction(made.id, { name: "Foto falsa 2", imagePath: forged }));
+    expect(upd).toMatchObject({ name: "Foto falsa 2", image_path: null });
+    const { data: row } = await adminClient()
+      .from("categories")
+      .select("image_path")
+      .eq("id", made.id)
+      .single();
+    expect(row).toEqual({ image_path: null });
+    // El único escritor sigue funcionando.
+    data(await setCategoryImagePath(ctxOf(a), made.id, forged));
+    const { data: after } = await adminClient()
+      .from("categories")
+      .select("image_path")
+      .eq("id", made.id)
+      .single();
+    expect(after).toEqual({ image_path: forged });
   });
 
   it("moveCategory intercambia el orden con la vecina y no sale del rango", async () => {

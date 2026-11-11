@@ -91,16 +91,15 @@ export async function listCategoriesAction(orgId?: unknown) {
 export async function createCategoryAction(input: unknown, orgId?: unknown) {
   const i = obj(input);
   return run("createCategoryAction", orgId, (c) =>
-    createCategory(c, { name: i.name as string, imagePath: i.imagePath as string | null }),
+    createCategory(c, { name: i.name as string }),
   );
 }
 
 export async function updateCategoryAction(id: unknown, patch: unknown, orgId?: unknown) {
   if (!isUuid(id)) return fail("invalid");
   const p = obj(patch);
-  const clean: { name?: string; imagePath?: string | null } = {};
+  const clean: { name?: string } = {};
   if ("name" in p) clean.name = p.name as string;
-  if ("imagePath" in p) clean.imagePath = p.imagePath as string | null;
   return run("updateCategoryAction", orgId, (c) => updateCategory(c, id, clean));
 }
 
@@ -237,7 +236,6 @@ function productOf(i: Record<string, unknown>): ProductPatch {
   if ("satProductKey" in i) p.satProductKey = i.satProductKey as string | null;
   if ("satUnitKey" in i) p.satUnitKey = i.satUnitKey as string | null;
   if ("basePriceCents" in i) p.basePriceCents = i.basePriceCents as number;
-  if ("imagePath" in i) p.imagePath = i.imagePath as string | null;
   return p;
 }
 

@@ -28,6 +28,7 @@ import {
   listProducts,
   setProductActive,
   setProductGroups,
+  setProductImagePath,
   setSectionPrices,
   updateProduct,
 } from "@/lib/catalog/service-products";
@@ -100,6 +101,35 @@ async function activeOf(id: string) {
 }
 
 describe("productos", () => {
+  it("image_path solo lo escribe el flujo de imagen: las acciones ignoran imagePath", async () => {
+    const m = await menu(a);
+    const forged = `${a.orgId}/${crypto.randomUUID()}.webp`;
+    const made = data(
+      await createProductAction({
+        categoryId: m.category.id,
+        taxId: m.tax.id,
+        name: "Foto falsa",
+        imagePath: forged,
+      }),
+    ) as { id: string; image_path: string | null };
+    expect(made.image_path).toBeNull();
+    const upd = data(
+      await updateProductAction(made.id, { name: "Foto falsa 2", imagePath: forged }),
+    ) as { name: string; image_path: string | null };
+    expect(upd).toMatchObject({ name: "Foto falsa 2", image_path: null });
+    // El servicio tampoco lo acepta.
+    expect(await updateProduct(m.ctx, made.id, { imagePath: forged } as never)).toEqual({
+      ok: false,
+      error: "invalid",
+    });
+    const imageOf = async () =>
+      (await adminClient().from("products").select("image_path").eq("id", made.id).single()).data;
+    expect(await imageOf()).toEqual({ image_path: null });
+    // El único escritor sigue funcionando.
+    data(await setProductImagePath(m.ctx, made.id, forged));
+    expect(await imageOf()).toEqual({ image_path: forged });
+  });
+
   it("crea, edita (lista blanca, '' a null, centavos enteros) y lista", async () => {
     const m = await menu(a);
     const p = await m.mk("  Quesadilla  ", {
@@ -107,7 +137,6 @@ describe("productos", () => {
       satProductKey: "",
       satUnitKey: "H87",
       basePriceCents: 0,
-      imagePath: "",
     });
     expect(p).toMatchObject({
       name: "Quesadilla",
