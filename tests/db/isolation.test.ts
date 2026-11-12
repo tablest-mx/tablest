@@ -275,6 +275,15 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      select $1, $2, m.id, 'Chorizo', 'Verde', 0 from public.modifiers m where m.org_id = $1 and m.name = 'Chorizo'`,
     [org.orgId, itemId],
   );
+  // Propinas (Bloque 3B, Tarea 1): modo "staff" con dos áreas; solo las escribe el
+  // servidor (aquí, el administrador). La configuración de propinas la usa también
+  // la membresía del dueño (su área). La zona horaria nace con la sucursal.
+  await db.query("insert into public.tip_settings (org_id, mode) values ($1, 'staff')", [org.orgId]);
+  await db.query(
+    `insert into public.tip_areas (org_id, name, share_bps, sort_order) values
+       ($1, 'Servicio', 7000, 1), ($1, 'Cocina', 3000, 2)`,
+    [org.orgId],
+  );
   seeded.set(org.orgId, { productId, guisadoId, complementosId, rojaId, promotionId });
 }
 
@@ -473,6 +482,9 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     sort_order: 9,
     active: true,
   }),
+  // Área de propinas nueva (el nombre no choca con "Servicio" ni "Cocina" sembradas):
+  // si faltara la política/privilegio de inserción, esta fila entraría.
+  tip_areas: (orgId) => ({ org_id: orgId, name: "Área ataque", share_bps: 0, sort_order: 9, active: true }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:

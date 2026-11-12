@@ -363,6 +363,7 @@ describe("edición de permisos por rol", () => {
       "catalog.manage",
       "discount.apply",
       "order.manage",
+      "payment.take",
       "promotion.remove",
       "sale.cancel",
       "sale.refund",
@@ -373,7 +374,7 @@ describe("edición de permisos por rol", () => {
     expect(matrix.granted.owner.sort()).toEqual(matrix.permissions);
     expect(matrix.granted.manager).not.toContain("settings.manage");
     expect(matrix.granted.manager).toContain("staff.manage");
-    expect(matrix.granted.cashier).toEqual(["order.manage", "shift.manage"]);
+    expect(matrix.granted.cashier).toEqual(["order.manage", "payment.take", "shift.manage"]);
     expect(matrix.granted.waiter).toEqual(["order.manage"]);
     expect(await loadPermissionMatrix(cashierA.client, a.orgId)).toBeNull();
     expect(await loadPermissionMatrix(a.client, b.orgId)).toBeNull();

@@ -28,6 +28,8 @@ const AUTHENTICATED_FUNCTIONS = [
   "register_org",
   "remove_item",
   "send_to_kitchen",
+  "set_member_tip_area",
+  "set_tip_config",
   "update_item",
   "void_item",
 ];

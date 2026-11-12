@@ -19,6 +19,7 @@ const SEEDED_PERMISSIONS = [
   "catalog.manage",
   "discount.apply",
   "order.manage",
+  "payment.take",
   "promotion.remove",
   "sale.cancel",
   "sale.refund",
@@ -297,9 +298,9 @@ describe("políticas (humo, transacción revertida)", () => {
       [ids.orgA],
     );
     expect(rows).toEqual([
-      { role: "cashier", n: 2 },
-      { role: "manager", n: 8 },
-      { role: "owner", n: 9 },
+      { role: "cashier", n: 3 },
+      { role: "manager", n: 9 },
+      { role: "owner", n: 10 },
       { role: "waiter", n: 1 },
     ]);
   });
