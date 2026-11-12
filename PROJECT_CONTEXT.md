@@ -42,5 +42,11 @@ Computadora + impresora térmica USB (modelo pendiente de compartir). Tabletas a
 ## Siguiente paso
 Fusionar `bloque-3a` a `main` cuando Luis lo apruebe (revisión final hecha: 0 críticos; el importante, comprobante de cancelación atado a la versión de la cuenta, quedó arreglado en la migración 0022; 1730 pruebas pasan, 69 omitidas). Después, bloque 3B (cobro). Bloques propuestos: Personalización del negocio, Dispositivos, Impresión. Pendientes anotados en `docs/PRE_PRODUCCION.md` y hallazgos del recorrido en `docs/RECORRIDO_BLOQUE_3A.md`.
 
+## Decisiones ya tomadas para el bloque 3B (cobro)
+- Propinas: el dueño decide por negocio si se reparten por empleado o van todas al negocio, y cuánto corresponde a cada área; debe ser una configuración del negocio, no fija en el código.
+- Pago dividido: por monto o por partes iguales (no por productos en 3B).
+- Lista de tareas propuesta (2026-11-12): cobro y pagos, propinas, descuentos manuales con autorización, promociones automáticas, folio, cancelaciones y reembolsos (atar el motivo de la anulación en la base), corte con cobros, pantallas de cobro, cliente opcional, datos de prueba y recorrido. Pasa por diseño y aprobación antes de construir.
+- Pendiente antes del 3B: arreglar hallazgos A, B, C, D, F de `docs/RECORRIDO_BLOQUE_3A.md` (E es el comportamiento esperado).
+
 ## Preferencias de Luis
 Español, hora Cancún, Windows sin Python. Llamarlo Sr Wayne. Pasos pequeños: resumir y esperar revisión antes de avanzar.
