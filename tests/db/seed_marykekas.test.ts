@@ -144,6 +144,7 @@ describe("seed de Mary Kekas", () => {
       "product_section_prices",
       "promotions",
       "promotion_targets",
+      "dining_tables",
     ];
     const before = await Promise.all(tables.map(count));
     const second = await seedMaryKekas({ env, fetchImage: async () => png, ...quiet });
@@ -152,7 +153,18 @@ describe("seed de Mary Kekas", () => {
     expect(second.imagesUploaded).toBe(0);
     expect(await Promise.all(tables.map(count))).toEqual(before);
     expect(before.slice(0, 5)).toEqual([4, 9, 3, 8, 35]);
+    expect(before[9]).toBe(7);
   }, 120_000);
+
+  it("crea las mesas Mesa 1 a Mesa 6 y Barra, en orden y activas", async () => {
+    const { data } = await adminClient()
+      .from("dining_tables")
+      .select("name, active, sort_order")
+      .eq("org_id", orgId)
+      .order("sort_order");
+    expect(data!.map((t) => t.name)).toEqual(["Mesa 1", "Mesa 2", "Mesa 3", "Mesa 4", "Mesa 5", "Mesa 6", "Barra"]);
+    expect(data!.every((t) => t.active)).toBe(true);
+  });
 
   it("la guardia rechaza URLs de Supabase que no son locales", () => {
     const bad = [

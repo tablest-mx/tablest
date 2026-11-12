@@ -17,7 +17,10 @@ import path from "node:path";
 import { MAX_IMAGE_BYTES, processImage } from "../../src/lib/catalog/images";
 import {
   createCategory,
+  createTable,
+  listBranches,
   listCategories,
+  listTables,
   listTaxes,
   setCategoryImagePath,
   type CatalogCtx,
@@ -140,6 +143,7 @@ export interface SeedSummary {
   products: number;
   groups: number;
   promotions: number;
+  tables: number;
   imagesUploaded: number;
   imagesSkipped: number;
 }
@@ -345,6 +349,15 @@ export async function seedMaryKekas(
     }
   }
 
+  // 8. Mesas de la sucursal (por nombre; si ya existe no se toca).
+  const branch = must(await listBranches(ctx), "sucursales").find((b) => b.name === D.BRANCH_NAME);
+  if (!branch) throw new Error(`el negocio no tiene la sucursal ${D.BRANCH_NAME}`);
+  const tablesNow = must(await listTables(ctx, branch.id), "mesas");
+  for (const name of D.TABLE_NAMES) {
+    if (tablesNow.some((t) => t.name === name)) continue;
+    must(await createTable(ctx, branch.id, { name }), `mesa ${name}`);
+  }
+
   // Comprobación final de lectura (también confirma que el catálogo es legible).
   const sample = prodByName.get("Quesadilla");
   if (sample) must(await getProduct(ctx, sample.id), "leer Quesadilla");
@@ -356,6 +369,7 @@ export async function seedMaryKekas(
     products: D.FOOD_PRODUCTS.length + D.DRINKS.length,
     groups: Object.keys(D.GROUPS).length,
     promotions: D.PROMOTIONS.length,
+    tables: D.TABLE_NAMES.length,
     imagesUploaded,
     imagesSkipped,
   };
@@ -372,7 +386,7 @@ if (/marykekas\.ts$/.test(process.argv[1] ?? "")) {
           `Seed de Mary Kekas (datos al ${D.DATA_DATE}, fuente ${D.SOURCE_URL})`,
           `  negocio: ${r.orgId} (${r.created ? "creado" : "ya existía"})`,
           `  dueño: ${env.ownerEmail}`,
-          `  categorías: ${r.categories}, productos: ${r.products}, grupos: ${r.groups}, promociones: ${r.promotions}`,
+          `  categorías: ${r.categories}, productos: ${r.products}, grupos: ${r.groups}, promociones: ${r.promotions}, mesas: ${r.tables}`,
           `  fotos subidas en esta corrida: ${r.imagesUploaded}, omitidas: ${r.imagesSkipped}`,
         ].join("\n"),
       );

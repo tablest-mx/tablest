@@ -10,6 +10,9 @@ export const OWNER_DISPLAY_NAME = "Mary Kekas (dueña de prueba)";
 export const SOURCE_URL = "https://marykekas.com";
 export const DATA_DATE = "2026-11-10";
 
+/** Mesas de ejemplo de la sucursal (se crean por nombre; nunca se borran). */
+export const TABLE_NAMES = ["Mesa 1", "Mesa 2", "Mesa 3", "Mesa 4", "Mesa 5", "Mesa 6", "Barra"] as const;
+
 export type Section = "Negra" | "Roja" | "Naranja" | "Verde";
 export const SECTIONS: readonly Section[] = ["Negra", "Roja", "Naranja", "Verde"];
 
