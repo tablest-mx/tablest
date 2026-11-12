@@ -15,7 +15,8 @@ import {
 import { addOk as addOkRaw, freshOrder as freshOrderRaw, one, seedKitchenCatalog, type KitchenCatalog } from "./helpers/orders";
 
 /**
- * Bloque 3A, Tarea 6 (migración 0019): comprobante atado al objetivo, `void_item` y
+ * Bloque 3A, Tarea 6 (migraciones 0019 y 0022): comprobante atado al objetivo (y, para
+ * cancelar una cuenta, a la versión de la cuenta que vio el gerente), `void_item` y
  * `cancel_order` con líneas enviadas. Los comprobantes se crean como en la aplicación:
  * del lado del servidor, con el rol de servicio, por `attemptAuthorization` (PIN real
  * de un gerente con PIN de autorización de 6 dígitos).
@@ -64,13 +65,17 @@ async function managerWithPin(org: OrgWithOwner): Promise<Mgr> {
   return { ...m, pin };
 }
 
-/** Comprobante hecho por `mgr` para `requester`, como lo hace el servidor. */
+/**
+ * Comprobante hecho por `mgr` para `requester`, como lo hace el servidor. `version` es la
+ * versión de la cuenta que el gerente vio (obligatoria para cancelar una cuenta, 0022).
+ */
 async function receipt(
   org: OrgWithOwner,
   requester: OrgMember,
   mgr: Mgr,
   subject: string | null,
   permission = "sale.cancel",
+  version: number | null = null,
 ): Promise<string> {
   const res = await attemptAuthorization(db(), {
     orgId: org.orgId,
@@ -79,10 +84,15 @@ async function receipt(
     pin: mgr.pin,
     permissionKey: permission,
     subjectId: subject,
+    subjectVersion: version,
   });
   if (res.status !== "ok") throw new Error(`comprobante: ${res.status}`);
   return res.authorizationId;
 }
+
+/** Comprobante para cancelar la cuenta `o` tal como está ahora (su versión actual). */
+const orderReceipt = (o: Ord, requester: OrgMember = cashier, mgr: Mgr = manager, permission = "sale.cancel") =>
+  receipt(a, requester, mgr, o.orderId, permission, o.version);
 
 const usedAt = async (id: string) =>
   (await one(db().from("pin_authorizations").select("used_at").eq("id", id).single<{ used_at: string | null }>(), "comprobante")).used_at;
@@ -295,7 +305,7 @@ describe("void_item: autorización", () => {
     }
     // Lo mismo al cancelar la cuenta.
     const { o } = await sentOrder();
-    const r = await receipt(a, cashier, manager, o.orderId);
+    const r = await orderReceipt(o);
     const both = await Promise.all([cancel(cashier.client, o, r, "Uno"), cancel(cashier.client, o, r, "Dos")]);
     expect(both.filter((x) => x.error === null)).toHaveLength(1);
     expect((await orderRow(o.orderId)).status).toBe("cancelled");
@@ -335,7 +345,7 @@ describe("void_item: autorización", () => {
   it("si el gerente pierde sale.cancel después de emitir el comprobante, este se rechaza y queda sin gastar", async () => {
     const { o, l1 } = await sentOrder();
     const r = await receipt(a, cashier, manager, l1);
-    const rc = await receipt(a, cashier, manager, o.orderId);
+    const rc = await orderReceipt(o);
     const del = await db().from("role_permissions").delete().eq("org_id", a.orgId).eq("role", "manager").eq("permission_key", "sale.cancel");
     expect(del.error).toBeNull();
     try {
@@ -485,19 +495,20 @@ describe("cancel_order con líneas enviadas", () => {
     const noAuth = await cancel(cashier.client, o);
     expect(noAuth.error?.message).toBe("forbidden");
     expect(noAuth.error?.code).toBe("42501");
+    // Con la versión vigente en los que llevan sujeto: lo único que falla es el sujeto.
     for (const [what, subject] of [
       ["una línea", l1],
       ["otra cuenta", (await sentOrder()).o.orderId],
       ["sin sujeto", null],
     ] as const) {
-      const r = await receipt(a, cashier, manager, subject);
+      const r = await receipt(a, cashier, manager, subject, "sale.cancel", subject === null ? null : o.version);
       expect((await cancel(cashier.client, o, r)).error?.message, what).toBe("forbidden");
       expect(await usedAt(r), what).toBeNull();
     }
     expect(await orderRow(o.orderId)).toMatchObject({ status: "open", version: o.version });
     expect((await itemRow(l1)).status).toBe("active");
 
-    const r = await receipt(a, cashier, manager, o.orderId);
+    const r = await orderReceipt(o);
     const res = await cancel(cashier.client, o, r, "  Se fueron  ");
     expect(res.error).toBeNull();
     expect(res.data).toMatchObject({ order_id: o.orderId, version: o.version + 1, status: "cancelled", voided_items: 3 });
@@ -536,12 +547,12 @@ describe("cancel_order con líneas enviadas", () => {
 
   it("comprobantes vencido, pedido por otra persona o de otro permiso se rechazan al cancelar y no se gastan", async () => {
     const { o, l1 } = await sentOrder();
-    const expired = await receipt(a, cashier, manager, o.orderId);
+    const expired = await orderReceipt(o);
     await db().from("pin_authorizations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", expired);
     const attempts = [
       ["vencido", expired],
-      ["de otra persona", await receipt(a, cashier2, manager, o.orderId)],
-      ["de otro permiso", await receipt(a, cashier, manager, o.orderId, "discount.apply")],
+      ["de otra persona", await orderReceipt(o, cashier2)],
+      ["de otro permiso", await orderReceipt(o, cashier, manager, "discount.apply")],
     ] as const;
     for (const [what, r] of attempts) {
       const res = await cancel(cashier.client, o, r);
@@ -563,13 +574,131 @@ describe("cancel_order con líneas enviadas", () => {
     }
   });
 
-  it("un comprobante usado en una cancelación fallida (versión vieja, motivo vacío) no se gasta", async () => {
+  // Contrato desde la 0022: el comprobante de cancelación lleva la versión de la cuenta que vio
+  // el gerente. Un intento fallido que NO cambia la cuenta (versión esperada vieja, motivo
+  // vacío) sigue sin gastarlo y, como la cuenta sigue en la versión autorizada, sirve después.
+  it("un comprobante usado en una cancelación fallida (versión vieja, motivo vacío) no se gasta y sirve mientras la cuenta no cambie", async () => {
     const { o } = await sentOrder();
-    const r = await receipt(a, cashier, manager, o.orderId);
+    const r = await orderReceipt(o);
     expect((await cancel(cashier.client, o, r, "Se fueron", o.version - 1)).error?.message).toBe("stale");
     expect((await cancel(cashier.client, o, r, "  ")).error?.message).toBe("invalid");
     expect(await usedAt(r)).toBeNull();
     expect((await cancel(cashier.client, o, r)).error).toBeNull();
+    expect(await usedAt(r)).not.toBeNull();
+  });
+
+  it("el comprobante guarda la versión de la cuenta que vio el gerente", async () => {
+    const { o } = await sentOrder();
+    const r = await orderReceipt(o);
+    const row = await one(
+      db().from("pin_authorizations").select("subject_id, subject_version").eq("id", r).single<{ subject_id: string; subject_version: number | null }>(),
+      "comprobante",
+    );
+    expect(row).toEqual({ subject_id: o.orderId, subject_version: o.version });
+  });
+
+  it("comprobante para la versión N; se agregan y envían líneas; cancelar con la versión nueva y ese comprobante: forbidden", async () => {
+    const { o, l1, l2 } = await sentOrder();
+    const seen = o.version;
+    // El gerente autoriza viendo la cuenta en la versión N (12500).
+    const r = await orderReceipt(o);
+    // El cajero no cancela: agrega algo caro y lo envía (llamadas directas, sin la pantalla).
+    const extra = await addOkRaw(a.orgId, cashier.client, o, cat.quesadilla, 50, [cat.quesillo, cat.aguacate]);
+    const sent = await cashier.client.rpc("send_to_kitchen", { p_org: a.orgId, p_order: o.orderId, p_expected_version: o.version });
+    expect(sent.error).toBeNull();
+    o.version = (sent.data as { version: number }).version;
+    expect(o.version).toBe(seen + 2);
+    const before = await orderRow(o.orderId);
+    expect(before.total_cents).toBe(12500 + 50 * (4500 + 500 + 1200));
+
+    // Con la versión vigente: el comprobante es de otra versión.
+    const res = await cancel(cashier.client, o, r);
+    expect(res.error?.message).toBe("forbidden");
+    expect(res.error?.code).toBe("42501");
+    // Con la versión que vio el gerente: la cuenta ya no está ahí.
+    expect((await cancel(cashier.client, o, r, "Se fueron", seen)).error?.message).toBe("stale");
+    // Tampoco con una versión intermedia.
+    expect((await cancel(cashier.client, o, r, "Se fueron", seen + 1)).error?.message).toBe("stale");
+
+    // Nada cambió y el rechazo no gastó el comprobante (la transacción entera se deshizo).
+    expect(await usedAt(r)).toBeNull();
+    expect(await orderRow(o.orderId)).toMatchObject({ status: "open", version: o.version, total_cents: before.total_cents, authorized_by: null });
+    for (const id of [l1, l2, extra.item_id]) {
+      expect(await itemRow(id)).toMatchObject({ status: "active", authorized_by: null });
+    }
+
+    // El gerente vuelve a autorizar viendo la cuenta vigente: ahora sí.
+    const again = await orderReceipt(o);
+    const done = await cancel(cashier.client, o, again);
+    expect(done.error).toBeNull();
+    expect(done.data).toMatchObject({ status: "cancelled", voided_items: 3 });
+    expect(await orderRow(o.orderId)).toMatchObject({ status: "cancelled", authorized_by: manager.membershipId, total_cents: 0 });
+    // El viejo quedó sin usar y ya no sirve para nada.
+    expect(await usedAt(r)).toBeNull();
+  });
+
+  it("un comprobante de la cuenta sin versión, o con una versión que no es la vigente, no sirve para cancelar", async () => {
+    const { o, l1 } = await sentOrder();
+    const attempts = [
+      ["sin versión", await receipt(a, cashier, manager, o.orderId)],
+      ["versión anterior", await receipt(a, cashier, manager, o.orderId, "sale.cancel", o.version - 1)],
+      ["versión futura", await receipt(a, cashier, manager, o.orderId, "sale.cancel", o.version + 1)],
+    ] as const;
+    for (const [what, r] of attempts) {
+      const res = await cancel(cashier.client, o, r);
+      expect(res.error?.message, what).toBe("forbidden");
+      expect(res.error?.code, what).toBe("42501");
+      expect(await usedAt(r), what).toBeNull();
+    }
+    expect(await orderRow(o.orderId)).toMatchObject({ status: "open", version: o.version });
+    expect((await itemRow(l1)).status).toBe("active");
+  });
+
+  it("anular una línea: un comprobante que trae versión solo sirve en esa versión; sin versión, como siempre", async () => {
+    const { o, l1, l2 } = await sentOrder();
+    const versioned = await receipt(a, cashier, manager, l1, "sale.cancel", o.version);
+    const plain = await receipt(a, cashier, manager, l2);
+    await addOkRaw(a.orgId, cashier.client, o, cat.bebida, 1, []);
+    const res = await voidItem(cashier.client, o, l1, "Se cayó", versioned);
+    expect(res.error?.message).toBe("forbidden");
+    expect(res.error?.code).toBe("42501");
+    expect(await usedAt(versioned)).toBeNull();
+    expect((await itemRow(l1)).status).toBe("active");
+    // Con la versión vigente sí; el que no trae versión (una línea enviada es inmutable) también.
+    const fresh1 = await receipt(a, cashier, manager, l1, "sale.cancel", o.version);
+    const first = await voidItem(cashier.client, o, l1, "Se cayó", fresh1);
+    expect(first.error).toBeNull();
+    o.version = (first.data as { version: number }).version;
+    expect((await voidItem(cashier.client, o, l2, "Se cayó", plain)).error).toBeNull();
+  });
+
+  it("una versión mal formada, o versión sin sujeto, no emite comprobante ni gasta intentos", async () => {
+    const { o } = await sentOrder();
+    const state = async () =>
+      one(
+        db().from("memberships").select("pin_failed_attempts").eq("id", manager.membershipId).single<{ pin_failed_attempts: number }>(),
+        "gerente",
+      );
+    const count = async () =>
+      (await db().from("pin_authorizations").select("id", { count: "exact", head: true }).eq("authorized_by", manager.membershipId)).count;
+    const before = await state();
+    const issued = await count();
+    const attempt = (subjectId: string | null, subjectVersion: unknown) =>
+      attemptAuthorization(db(), {
+        orgId: a.orgId,
+        requesterId: cashier.membershipId,
+        membershipId: manager.membershipId,
+        pin: manager.pin,
+        permissionKey: "sale.cancel",
+        subjectId,
+        subjectVersion: subjectVersion as number,
+      });
+    for (const bad of [1.5, -1, 0, 2 ** 31, "3", {}, [1], true, Number.NaN]) {
+      expect(await attempt(o.orderId, bad), String(bad)).toEqual({ status: "invalid" });
+    }
+    expect(await attempt(null, o.version)).toEqual({ status: "invalid" });
+    expect(await count()).toBe(issued);
+    expect(await state()).toEqual(before);
   });
 
   it("una cuenta sin ninguna línea enviada se sigue cancelando gratis y anula sus líneas; cancelar dos veces: conflict; después no se agrega nada", async () => {
@@ -646,6 +775,7 @@ describe("funciones nuevas: privilegios", () => {
     for (const [fn, args] of [
       ["consume_pin_authorization", { p_org: a.orgId, p_requester: a.membershipId, p_authorization: randomUUID(), p_permission: "sale.cancel", p_subject: null }],
       ["pin_authorize", { p_org: a.orgId, p_requester: a.membershipId, p_membership: manager.membershipId, p_pin_hash: "x", p_permission: "sale.cancel", p_subject: null }],
+      ["pin_authorize", { p_org: a.orgId, p_requester: a.membershipId, p_membership: manager.membershipId, p_pin_hash: "x", p_permission: "sale.cancel", p_subject: randomUUID(), p_subject_version: 1 }],
     ] as const) {
       const res = await a.client.rpc(fn, args);
       expect(res.error?.code, fn).toBe("42501");

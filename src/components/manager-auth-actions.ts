@@ -22,13 +22,16 @@ export async function listAuthorizersAction(permissionKey: string): Promise<Auth
  * Verifica el PIN. Si es correcto devuelve quién autorizó y un comprobante de un solo
  * uso: la acción sensible debe canjearlo en el servidor (`redeemManagerAuthorization`)
  * y tomar de ahí a quién guardar como autorizador, nunca de lo que diga el navegador.
- * Con `subjectId` el comprobante solo sirve para ese objetivo (una línea, una cuenta).
+ * Con `subjectId` el comprobante solo sirve para ese objetivo (una línea, una cuenta) y con
+ * `subjectVersion`, solo mientras la cuenta siga en la versión que vio quien autoriza (la base
+ * lo exige para cancelar una cuenta).
  */
 export async function authorizeAction(
   membershipId: string,
   pin: string,
   permissionKey: string,
   subjectId?: string | null,
+  subjectVersion?: number | null,
 ): Promise<AuthorizationGrant> {
-  return requestManagerAuthorization(membershipId, pin, permissionKey, subjectId);
+  return requestManagerAuthorization(membershipId, pin, permissionKey, subjectId, subjectVersion);
 }

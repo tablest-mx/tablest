@@ -281,7 +281,8 @@ export default function AccountScreen({
     )?.ok === true;
 
   // Con comprobante, la versión que se manda es la que el gerente vio: si la cuenta cambió, la
-  // base responde `stale` y el comprobante no sirve (ver `settleReceipt`).
+  // base responde `stale` y el comprobante no sirve (ver `settleReceipt`). Además el comprobante
+  // lleva esa versión guardada en la base, que la compara al canjearlo (migración 0022).
   const doVoid = async (lineId: string, reason: string, receipt: Receipt | null): Promise<boolean> => {
     const res = await run("void", () =>
       voidItemAction({
@@ -589,6 +590,8 @@ export default function AccountScreen({
           key={`${snapshot.scope.subject}:${snapshot.scope.version}`}
           permissionKey={PERMISSION}
           subjectId={snapshot.scope.subject}
+          // La base ata el comprobante a esta versión (la que el gerente está viendo).
+          subjectVersion={snapshot.scope.version}
           details={authDetails(snapshot, auth)}
           onAuthorized={(a) => onAuthorized(snapshot, a.authorizationId)}
           onCancel={() => setAuth(null)}

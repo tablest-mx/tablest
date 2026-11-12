@@ -69,6 +69,8 @@ erDiagram
         uuid id PK
         uuid org_id FK
         text permission_key
+        uuid subject_id "linea o cuenta autorizada"
+        int subject_version "version de la cuenta vista"
         timestamptz used_at "un solo uso, 2 min"
     }
     pin_authorize_failures {

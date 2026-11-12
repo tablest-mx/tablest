@@ -77,6 +77,11 @@ export const thrownResult = (): OrderResult<never> => fail("failed");
 /**
  * Lo que el gerente VIO al autorizar. El comprobante solo vale para esto: el mismo sujeto
  * (línea o cuenta), la misma versión de la cuenta, el mismo motivo y el mismo contenido.
+ *
+ * `subject` y `version` viajan al servidor al pedir el comprobante y quedan guardados en la
+ * base (`pin_authorizations.subject_id` / `subject_version`), que los comprueba al canjearlo:
+ * esa atadura no depende del navegador. Motivo y contenido solo se comparan aquí; el contenido
+ * queda cubierto por la versión (cualquier cambio de la cuenta la sube).
  */
 export type ReceiptScope = { subject: string; version: number; reason: string; seen: string };
 export type Receipt = ReceiptScope & { id: string };

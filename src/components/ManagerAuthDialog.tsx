@@ -30,6 +30,11 @@ interface Props {
   /** Objetivo al que se ata el comprobante (id de la línea o de la cuenta); opcional. */
   subjectId?: string;
   /**
+   * Versión de la cuenta que se está mostrando en `details` (solo con `subjectId`). El
+   * comprobante queda atado a ella en la base: si la cuenta cambia después, ya no sirve.
+   */
+  subjectVersion?: number;
+  /**
    * Qué se va a autorizar (producto, importe, mesa…). Se muestra al gerente ANTES de que
    * teclee su PIN: el comprobante se ata al objetivo desde el cliente y quien lo firma debe
    * ver a qué lo está atando.
@@ -46,7 +51,14 @@ interface Props {
  * al terminar. No verifica nada aquí: el PIN solo viaja al servidor, que decide con
  * la sesión actual. No abre la sesión del gerente ni cambia la de quien atiende.
  */
-export default function ManagerAuthDialog({ permissionKey, subjectId, details, onAuthorized, onCancel }: Props) {
+export default function ManagerAuthDialog({
+  permissionKey,
+  subjectId,
+  subjectVersion,
+  details,
+  onAuthorized,
+  onCancel,
+}: Props) {
   const t = useTranslations("managerAuth");
   const tPerm = useTranslations("settings.permissions");
   const [authorizers, setAuthorizers] = useState<Authorizer[] | null>(null);
@@ -90,7 +102,7 @@ export default function ManagerAuthDialog({ permissionKey, subjectId, details, o
     setPin("");
     startTransition(async () => {
       try {
-        const result = await authorizeAction(selected.id, candidate, permissionKey, subjectId);
+        const result = await authorizeAction(selected.id, candidate, permissionKey, subjectId, subjectVersion);
         if (result.ok) {
           onAuthorized({ authorizedBy: result.authorizedBy, authorizationId: result.authorizationId });
         } else {

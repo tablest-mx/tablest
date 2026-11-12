@@ -176,6 +176,38 @@ describe("update_item conserva lo que la línea ya tenía", () => {
     expect((await lineRow(item)).qty).toBe(4);
   });
 
+  // Migración 0022 (M1 de la revisión final): desactivar una categoría saca sus productos de la
+  // venta también en la base, no solo en el menú.
+  it("categoría desactivada: add_item responde invalid; la línea que ya estaba admite cantidad y nota, no opciones nuevas", async () => {
+    const c = await seedProduct();
+    const own = await ins("categories", { org_id: a.orgId, name: `Desayunos ${randomUUID().slice(0, 6)}`, sort_order: 9 }, "categoría");
+    const moved = await db().from("products").update({ category_id: own }).eq("id", c.product);
+    expect(moved.error).toBeNull();
+    const o = await fresh();
+    const item = await addOk(o, c.product, 1, [c.r1, c.opA]);
+
+    const off = await db().from("categories").update({ active: false }).eq("id", own);
+    expect(off.error).toBeNull();
+    const before = await db().from("orders").select("version, total_cents").eq("id", o.orderId).single();
+    const res = await add(a.client, o, c.product, 1, [c.r1]);
+    expect(res.error?.message).toBe("invalid");
+    expect(res.error?.code).toBe("P0001");
+    expect((await db().from("orders").select("version, total_cents").eq("id", o.orderId).single()).data).toEqual(before.data);
+    expect((await db().from("order_items").select("id").eq("order_id", o.orderId)).data).toHaveLength(1);
+
+    // La línea existente: como con un producto desactivado (0020).
+    expect((await updateOk(o, item, 2, [c.r1, c.opA])).total_cents).toBe(4500 * 2);
+    for (const mods of [[c.r1], [c.r1, c.opA, c.opB]]) {
+      expect((await update(a.client, o, item, 2, mods)).error?.message).toBe("invalid");
+    }
+    expect(prices(await optionRows(item))).toEqual({ [c.r1]: 0, [c.opA]: 500 });
+
+    // Reactivada la categoría, todo vuelve a funcionar.
+    await db().from("categories").update({ active: true }).eq("id", own);
+    await addOk(o, c.product, 1, [c.r1]);
+    await updateOk(o, item, 2, [c.r1, c.opA, c.opB]);
+  });
+
   it("una opción desactivada o quitada del producto no impide editar sin cambiar opciones; añadir otra tampoco la rompe", async () => {
     const c = await seedProduct();
     const o = await fresh();

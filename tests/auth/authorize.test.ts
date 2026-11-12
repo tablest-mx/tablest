@@ -779,6 +779,44 @@ describe("comprobante de autorización para acciones futuras (ventas)", () => {
       expect((await pinState(manager.membershipId)).pin_failed_attempts).toBe(before);
     });
 
+    it("con versión (migración 0022) el comprobante la guarda; mal formada o sin sujeto: invalid sin comprobante ni intento gastado", async () => {
+      at(cashier.session, a);
+      const subject = randomUUID();
+      const g = await requestManagerAuthorization(manager.membershipId, manager.pin, PERMISSION, subject, 7);
+      if (!g.ok) throw new Error(g.reason);
+      const row = (
+        await db.query<{ subject_id: string; subject_version: number | null }>(
+          "select subject_id, subject_version from public.pin_authorizations where id = $1",
+          [g.authorizationId],
+        )
+      ).rows[0];
+      expect(row).toEqual({ subject_id: subject, subject_version: 7 });
+      // Sin versión, la columna queda nula (como antes).
+      const plain = await requestManagerAuthorization(manager.membershipId, manager.pin, PERMISSION, subject);
+      if (!plain.ok) throw new Error(plain.reason);
+      expect(
+        (await db.query("select subject_version from public.pin_authorizations where id = $1", [plain.authorizationId])).rows[0],
+      ).toEqual({ subject_version: null });
+
+      const before = (await pinState(manager.membershipId)).pin_failed_attempts;
+      const count = async () =>
+        (await db.query<{ n: number }>("select count(*)::int as n from public.pin_authorizations where authorized_by = $1", [manager.membershipId])).rows[0].n;
+      const issued = await count();
+      for (const bad of [0, -3, 2.5, 2 ** 31, "7", { v: 7 }, [7], true]) {
+        expect(
+          await requestManagerAuthorization(manager.membershipId, manager.pin, PERMISSION, subject, bad as never),
+          JSON.stringify(bad),
+        ).toEqual({ ok: false, reason: "invalid" });
+      }
+      // Una versión sin sujeto no tiene sentido.
+      expect(await requestManagerAuthorization(manager.membershipId, manager.pin, PERMISSION, null, 7)).toEqual({
+        ok: false,
+        reason: "invalid",
+      });
+      expect(await count()).toBe(issued);
+      expect((await pinState(manager.membershipId)).pin_failed_attempts).toBe(before);
+    });
+
     it("el sujeto no cambia las reglas del PIN: PIN equivocado sigue sumando intento e invalid", async () => {
       at(cashier.session, a);
       const m = await managerWithPin(a);

@@ -46,7 +46,8 @@ import { readDevice } from "./session";
  *
  * Para las acciones sensibles de bloques futuros (ventas): el navegador NUNCA debe
  * decir "me autorizó tal gerente". `requestManagerAuthorization` deja en la base un
- * comprobante de un solo uso (2 minutos, atado a quien lo pidió y al permiso) y la
+ * comprobante de un solo uso (2 minutos, atado a quien lo pidió, al permiso y, si se
+ * indica, al objetivo y a la versión de la cuenta que el gerente vio) y la
  * acción sensible lo canjea en el servidor con `redeemManagerAuthorization`, que
  * devuelve el id de la membresía que autorizó para guardarlo como `authorized_by`.
  */
@@ -65,6 +66,11 @@ export type AuthorizationAttempt =
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DUMMY_ORG = "00000000-0000-4000-8000-000000000000";
 const DUMMY_PIN = "0000";
+const INT32_MAX = 2_147_483_647;
+
+/** Versión de una cuenta: entero de 1 a 2^31-1 (como `orders.version`). */
+const isSubjectVersion = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= INT32_MAX;
 
 /**
  * Un intento de autorización contra una membresía del negocio `orgId`, pedido por la
@@ -76,6 +82,12 @@ const DUMMY_PIN = "0000";
  * Con `subjectId` el comprobante queda atado a ese objetivo (una línea, una cuenta):
  * solo se puede canjear para él. Sin sujeto, sirve como siempre. Un sujeto que no es
  * un uuid no gasta intentos y responde `invalid`.
+ *
+ * Con `subjectVersion` (solo junto a un sujeto) el comprobante queda atado además a la
+ * versión de la cuenta que el gerente vio: `cancel_order` la exige y la compara con la
+ * versión vigente, de modo que si la cuenta cambió después de autorizar, el comprobante
+ * ya no sirve. Una versión mal formada, o sin sujeto, responde `invalid` sin gastar
+ * intentos.
  */
 export async function attemptAuthorization(
   admin: SupabaseClient,
@@ -87,9 +99,12 @@ export async function attemptAuthorization(
     permissionKey: string;
     /** Objetivo del comprobante (p. ej. la línea o la cuenta que se anula); opcional. */
     subjectId?: string | null;
+    /** Versión de la cuenta que vio quien autoriza; opcional y solo con sujeto. */
+    subjectVersion?: number | null;
   },
 ): Promise<AuthorizationAttempt> {
   const subject = input.subjectId ?? null;
+  const subjectVersion = input.subjectVersion ?? null;
   const wellFormed =
     typeof input.orgId === "string" &&
     UUID.test(input.orgId) &&
@@ -98,7 +113,8 @@ export async function attemptAuthorization(
     typeof input.membershipId === "string" &&
     UUID.test(input.membershipId) &&
     isValidPin(input.pin) &&
-    (subject === null || (typeof subject === "string" && UUID.test(subject)));
+    (subject === null || (typeof subject === "string" && UUID.test(subject))) &&
+    (subjectVersion === null || (subject !== null && isSubjectVersion(subjectVersion)));
 
   const hash = await hashPin(
     wellFormed ? (input.orgId as string) : DUMMY_ORG,
@@ -114,6 +130,7 @@ export async function attemptAuthorization(
     p_pin_hash: hash,
     p_permission: input.permissionKey,
     p_subject: subject,
+    p_subject_version: subjectVersion,
   });
   if (error) throw new Error(`pin_authorize: ${error.message}`);
   const row = (Array.isArray(data) ? data[0] : data) as
@@ -141,13 +158,15 @@ async function currentContext(): Promise<SessionContext | null> {
  * Autoriza con el PIN de un gerente o dueño del negocio ACTUAL de la sesión y deja un
  * comprobante de un solo uso. No abre, cierra ni modifica ninguna sesión.
  * Cualquier fallo interno responde `invalid`: no se filtran detalles.
- * `subjectId` (opcional) ata el comprobante a un objetivo; ver `attemptAuthorization`.
+ * `subjectId` (opcional) ata el comprobante a un objetivo y `subjectVersion` (opcional)
+ * a la versión de la cuenta que se vio; ver `attemptAuthorization`.
  */
 export async function requestManagerAuthorization(
   membershipId: string,
   pin: string,
   permissionKey: string,
   subjectId?: string | null,
+  subjectVersion?: number | null,
 ): Promise<AuthorizationGrant> {
   const ctx = await currentContext();
   try {
@@ -159,6 +178,8 @@ export async function requestManagerAuthorization(
       permissionKey,
       // Un sujeto que no es texto (número, objeto...) llega tal cual y se rechaza como invalid.
       subjectId: typeof subjectId === "string" ? subjectId.slice(0, 64) : subjectId,
+      // Igual con la versión: lo que no es un entero válido se rechaza como invalid.
+      subjectVersion,
     });
     if (attempt.status !== "ok") return { ok: false, reason: attempt.status };
     return { ok: true, authorizedBy: attempt.authorizedBy, authorizationId: attempt.authorizationId };
@@ -194,7 +215,8 @@ export async function authorizeWithManagerPin(
  * sujeto (`subjectId`); uno sin sujeto, como siempre.
  *
  * Las operaciones de cuentas (anular una línea, cancelar una cuenta) NO pasan por
- * aquí: canjean el comprobante dentro de su propia transacción en la base.
+ * aquí: canjean el comprobante dentro de su propia transacción en la base, que además
+ * compara la versión de la cuenta guardada en el comprobante.
  */
 export async function redeemManagerAuthorization(
   authorizationId: string,

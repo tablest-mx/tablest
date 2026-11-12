@@ -124,7 +124,7 @@
       "stale": "La cuenta cambió en otro dispositivo. Recargamos para que veas lo último.",
       "no_open_shift": "Abre el turno de caja para continuar.",
       "shift_already_open": "Ya hay un turno abierto en esta sucursal.",
-      "open_orders": "Hay cuentas abiertas: cancélalas o cóbralas antes de cerrar el turno.",
+      "open_orders": "Hay cuentas abiertas: atiéndelas o cancélalas antes de cerrar el turno.",
       "invalid": "Revisa los datos e inténtalo de nuevo.",
       "not_found": "No encontramos eso: puede que ya no exista.",
       "conflict": "Esa acción ya no es posible en el estado actual de la cuenta.",

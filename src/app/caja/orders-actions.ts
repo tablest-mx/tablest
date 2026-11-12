@@ -256,7 +256,7 @@ export async function sendToKitchenAction(orderId: unknown, expectedVersion: unk
   );
 }
 
-/** `authorizationId`: comprobante de gerente atado a esta línea (`authorizeAction(..., itemId)`). */
+/** `authorizationId`: comprobante de gerente atado a esta línea (`authorizeAction(..., itemId, version)`). */
 export async function voidItemAction(input: unknown, orgId?: unknown) {
   const i = obj(input);
   const reason = reqText(i.reason, MAX_REASON);
@@ -280,7 +280,10 @@ export async function voidItemAction(input: unknown, orgId?: unknown) {
   return run("voidItemAction", "order.manage", orgId, (c) => voidItem(c, args), false);
 }
 
-/** `authorizationId`: comprobante de gerente atado a esta cuenta (`authorizeAction(..., orderId)`). */
+/**
+ * `authorizationId`: comprobante de gerente atado a esta cuenta Y a esta versión
+ * (`authorizeAction(..., orderId, expectedVersion)`): la base rechaza uno de otra versión.
+ */
 export async function cancelOrderAction(input: unknown, orgId?: unknown) {
   const i = obj(input);
   const reason = reqText(i.reason, MAX_REASON);
