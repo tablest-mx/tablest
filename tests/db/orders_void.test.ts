@@ -244,13 +244,61 @@ describe("void_item: autorización", () => {
     expect(consume.error).toBeNull();
     expect(consume.data).toBeNull();
 
-    // Y un comprobante gastado tampoco anula otra línea aunque se pida con ella.
-    const second = await sentOrder();
-    const spent = await receipt(a, cashier, manager, second.l1);
-    expect((await voidItem(cashier.client, second.o, second.l1, "Uno", spent)).error).toBeNull();
-    const third = await sentOrder();
-    expect((await voidItem(cashier.client, third.o, third.l1, "Dos", spent)).error?.message).toBe("forbidden");
-    expect((await itemRow(third.l1)).status).toBe("active");
+  });
+
+  it("un comprobante gastado se rechaza por sí mismo: la línea sigue activa y enviada, pero el comprobante ya no sirve", async () => {
+    const { o, l1 } = await sentOrder();
+    const r = await receipt(a, cashier, manager, l1);
+    // Se gasta por fuera de la anulación (rol de servicio): la línea no cambia de estado.
+    const spent = await db().rpc("consume_pin_authorization", {
+      p_org: a.orgId,
+      p_requester: cashier.membershipId,
+      p_authorization: r,
+      p_permission: "sale.cancel",
+      p_subject: l1,
+    });
+    expect(spent.data).toBe(manager.membershipId);
+    expect((await itemRow(l1)).status).toBe("active");
+    const res = await voidItem(cashier.client, o, l1, "Se cayó", r);
+    expect(res.error?.message).toBe("forbidden");
+    expect(res.error?.code).toBe("42501");
+    expect((await itemRow(l1)).status).toBe("active");
+    expect((await orderRow(o.orderId)).version).toBe(o.version);
+  });
+
+  it("un comprobante gastado en la línea A no sirve para la línea B, y el de B no se gasta con el intento ajeno", async () => {
+    const x = await sentOrder();
+    const rA = await receipt(a, cashier, manager, x.l1);
+    const first = await voidItem(cashier.client, x.o, x.l1, "Uno", rA);
+    expect(first.error).toBeNull();
+    x.o.version = (first.data as { version: number }).version;
+    const rB = await receipt(a, cashier, manager, x.l2);
+    expect((await voidItem(cashier.client, x.o, x.l2, "Dos", rA)).error?.message).toBe("forbidden");
+    expect((await itemRow(x.l2)).status).toBe("active");
+    expect(await usedAt(rB)).toBeNull();
+    expect((await voidItem(cashier.client, x.o, x.l2, "Dos", rB)).error).toBeNull();
+  });
+
+  it("dos anulaciones simultáneas con el MISMO comprobante sobre la MISMA línea: exactamente una gana", async () => {
+    for (let round = 0; round < 3; round++) {
+      const { o, l1 } = await sentOrder();
+      const r = await receipt(a, cashier, manager, l1);
+      const results = await Promise.all([
+        voidItem(cashier.client, o, l1, "Uno", r),
+        voidItem(cashier.client, o, l1, "Dos", r),
+      ]);
+      expect(results.filter((x) => x.error === null), "ronda " + round).toHaveLength(1);
+      expect(results.find((x) => x.error !== null)?.error?.message).toMatch(/^(stale|conflict|forbidden)$/);
+      expect((await itemRow(l1)).status).toBe("void");
+      expect((await orderRow(o.orderId)).version).toBe(o.version + 1);
+      expect(await usedAt(r)).not.toBeNull();
+    }
+    // Lo mismo al cancelar la cuenta.
+    const { o } = await sentOrder();
+    const r = await receipt(a, cashier, manager, o.orderId);
+    const both = await Promise.all([cancel(cashier.client, o, r, "Uno"), cancel(cashier.client, o, r, "Dos")]);
+    expect(both.filter((x) => x.error === null)).toHaveLength(1);
+    expect((await orderRow(o.orderId)).status).toBe("cancelled");
   });
 
   it("un comprobante vencido, de otro negocio o pedido por otra persona se rechaza", async () => {
@@ -282,6 +330,27 @@ describe("void_item: autorización", () => {
     await db().from("memberships").update({ active: false }).eq("id", m.membershipId);
     expect((await voidItem(cashier.client, o, l1, "Se cayó", r)).error?.message).toBe("forbidden");
     expect((await itemRow(l1)).status).toBe("active");
+  });
+
+  it("si el gerente pierde sale.cancel después de emitir el comprobante, este se rechaza y queda sin gastar", async () => {
+    const { o, l1 } = await sentOrder();
+    const r = await receipt(a, cashier, manager, l1);
+    const rc = await receipt(a, cashier, manager, o.orderId);
+    const del = await db().from("role_permissions").delete().eq("org_id", a.orgId).eq("role", "manager").eq("permission_key", "sale.cancel");
+    expect(del.error).toBeNull();
+    try {
+      expect((await voidItem(cashier.client, o, l1, "Se cayó", r)).error?.message).toBe("forbidden");
+      expect((await cancel(cashier.client, o, rc)).error?.message).toBe("forbidden");
+      expect(await usedAt(r)).toBeNull();
+      expect(await usedAt(rc)).toBeNull();
+      expect((await itemRow(l1)).status).toBe("active");
+      expect((await orderRow(o.orderId)).status).toBe("open");
+    } finally {
+      const back = await db().from("role_permissions").insert({ org_id: a.orgId, role: "manager", permission_key: "sale.cancel" });
+      expect(back.error).toBeNull();
+    }
+    // Devuelto el permiso, el mismo comprobante vuelve a servir.
+    expect((await voidItem(cashier.client, o, l1, "Se cayó", r)).error).toBeNull();
   });
 
   it("quien tiene sale.cancel (el dueño, o un rol al que se le dio) anula sin comprobante y authorized_by queda nulo", async () => {
@@ -431,7 +500,7 @@ describe("cancel_order con líneas enviadas", () => {
     const r = await receipt(a, cashier, manager, o.orderId);
     const res = await cancel(cashier.client, o, r, "  Se fueron  ");
     expect(res.error).toBeNull();
-    expect(res.data).toMatchObject({ order_id: o.orderId, version: o.version + 1, status: "cancelled", voided_items: 2 });
+    expect(res.data).toMatchObject({ order_id: o.orderId, version: o.version + 1, status: "cancelled", voided_items: 3 });
     for (const id of [l1, l2]) {
       expect(await itemRow(id)).toMatchObject({
         status: "void",
@@ -440,18 +509,48 @@ describe("cancel_order con líneas enviadas", () => {
         authorized_by: manager.membershipId,
       });
     }
-    // La línea sin enviar se deja como está.
-    expect(await itemRow(unsent.item_id)).toMatchObject({ status: "active", voided_by: null });
+    // La línea sin enviar también se anula (sigue sin enviar).
+    expect(await itemRow(unsent.item_id)).toMatchObject({
+      status: "void",
+      void_reason: "Se fueron",
+      voided_by: cashier.membershipId,
+      authorized_by: manager.membershipId,
+      sent_at: null,
+    });
     expect(await orderRow(o.orderId)).toMatchObject({
       status: "cancelled",
       cancel_reason: "Se fueron",
       cancelled_by: cashier.membershipId,
       authorized_by: manager.membershipId,
       version: o.version + 1,
-      // Las líneas anuladas ya no suman: queda solo lo que nunca se envió.
-      total_cents: 3500,
+      // Todas las líneas están anuladas: una cuenta cancelada siempre suma 0.
+      total_cents: 0,
+      tax_cents: 0,
+      subtotal_cents: 0,
     });
+    const { data: lines } = await db().from("order_items").select("status").eq("order_id", o.orderId);
+    expect(lines).toHaveLength(3);
+    expect(lines!.every((x) => x.status === "void")).toBe(true);
     expect(await usedAt(r)).not.toBeNull();
+  });
+
+  it("comprobantes vencido, pedido por otra persona o de otro permiso se rechazan al cancelar y no se gastan", async () => {
+    const { o, l1 } = await sentOrder();
+    const expired = await receipt(a, cashier, manager, o.orderId);
+    await db().from("pin_authorizations").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", expired);
+    const attempts = [
+      ["vencido", expired],
+      ["de otra persona", await receipt(a, cashier2, manager, o.orderId)],
+      ["de otro permiso", await receipt(a, cashier, manager, o.orderId, "discount.apply")],
+    ] as const;
+    for (const [what, r] of attempts) {
+      const res = await cancel(cashier.client, o, r);
+      expect(res.error?.message, what).toBe("forbidden");
+      expect(res.error?.code, what).toBe("42501");
+      expect(await usedAt(r), what).toBeNull();
+    }
+    expect(await orderRow(o.orderId)).toMatchObject({ status: "open", version: o.version });
+    expect((await itemRow(l1)).status).toBe("active");
   });
 
   it("con sale.cancel se cancela sin comprobante; authorized_by queda nulo", async () => {
@@ -473,14 +572,20 @@ describe("cancel_order con líneas enviadas", () => {
     expect((await cancel(cashier.client, o, r)).error).toBeNull();
   });
 
-  it("una cuenta sin ninguna línea enviada se sigue cancelando gratis; cancelar dos veces: conflict; después no se agrega nada", async () => {
+  it("una cuenta sin ninguna línea enviada se sigue cancelando gratis y anula sus líneas; cancelar dos veces: conflict; después no se agrega nada", async () => {
     const o = await fresh();
     const line = await add(o, cat.bebida);
     const res = await cancel(cashier.client, o);
     expect(res.error).toBeNull();
-    expect(res.data).toMatchObject({ status: "cancelled", voided_items: 0 });
-    expect(await itemRow(line.item_id)).toMatchObject({ status: "active" });
-    expect((await orderRow(o.orderId)).authorized_by).toBeNull();
+    expect(res.data).toMatchObject({ status: "cancelled", voided_items: 1 });
+    expect(await itemRow(line.item_id)).toMatchObject({
+      status: "void",
+      void_reason: "Se fueron",
+      voided_by: cashier.membershipId,
+      authorized_by: null,
+      sent_at: null,
+    });
+    expect(await orderRow(o.orderId)).toMatchObject({ authorized_by: null, total_cents: 0, tax_cents: 0, subtotal_cents: 0 });
 
     const v = (res.data as { version: number }).version;
     expect((await cancel(cashier.client, { orderId: o.orderId, version: v })).error?.message).toBe("conflict");
@@ -505,7 +610,23 @@ describe("cancel_order con líneas enviadas", () => {
     o.version = (res.data as { version: number }).version;
     const done = await cancel(cashier.client, o);
     expect(done.error).toBeNull();
+    // Ya no queda nada activo: no hay nada que anular ni que autorizar.
     expect(done.data).toMatchObject({ status: "cancelled", voided_items: 0 });
+    expect(await orderRow(o.orderId)).toMatchObject({ status: "cancelled", total_cents: 0 });
+  });
+
+  it("anuladas las enviadas, la línea sin enviar que queda se anula sin autorización y la cuenta suma 0", async () => {
+    const { o, l1, l2 } = await sentOrder();
+    let res = await voidItem(a.client, o, l1);
+    o.version = (res.data as { version: number }).version;
+    res = await voidItem(a.client, o, l2);
+    o.version = (res.data as { version: number }).version;
+    const unsent = await add(o, cat.bebida, 2);
+    const done = await cancel(cashier.client, o);
+    expect(done.error).toBeNull();
+    expect(done.data).toMatchObject({ status: "cancelled", voided_items: 1 });
+    expect((await itemRow(unsent.item_id)).status).toBe("void");
+    expect(await orderRow(o.orderId)).toMatchObject({ total_cents: 0, tax_cents: 0 });
   });
 
   it("otro negocio no puede cancelar la cuenta", async () => {

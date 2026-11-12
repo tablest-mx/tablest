@@ -480,9 +480,28 @@ describe("cancel_order", () => {
   it("una cuenta con líneas sin enviar se puede cancelar", async () => {
     const { branch } = await fresh();
     const o = await openTakeout(cashier.client, a.orgId, branch);
-    await seedItem(o.order_id);
-    expect((await cancel(cashier.client, a.orgId, o.order_id, 1)).error).toBeNull();
-    expect((await orderOf(o.order_id)).status).toBe("cancelled");
+    const item = await seedItem(o.order_id);
+    const res = await cancel(cashier.client, a.orgId, o.order_id, 1, "Se fueron");
+    expect(res.error).toBeNull();
+    expect(res.data).toMatchObject({ status: "cancelled", voided_items: 1 });
+    // Cancelar anula TODAS las líneas (también las sin enviar): totales en 0.
+    expect(await orderOf(o.order_id)).toMatchObject({
+      status: "cancelled",
+      total_cents: 0,
+      tax_cents: 0,
+      subtotal_cents: 0,
+      authorized_by: null,
+    });
+    const row = await one(db().from("order_items").select("*").eq("id", item).single<Record<string, unknown>>(), "línea");
+    expect(row).toMatchObject({
+      status: "void",
+      void_reason: "Se fueron",
+      voided_by: cashier.membershipId,
+      authorized_by: null,
+      sent_at: null,
+      round: null,
+    });
+    expect(row.voided_at).toBeTruthy();
   });
 
   it("sin order.manage, de otro negocio, inexistente o p_org ajeno se rechaza", async () => {

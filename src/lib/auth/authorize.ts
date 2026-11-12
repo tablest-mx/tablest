@@ -157,7 +157,8 @@ export async function requestManagerAuthorization(
       membershipId: typeof membershipId === "string" ? membershipId.slice(0, 64) : "",
       pin: typeof pin === "string" ? pin.slice(0, 16) : "",
       permissionKey,
-      subjectId: typeof subjectId === "string" ? subjectId.slice(0, 64) : null,
+      // Un sujeto que no es texto (número, objeto...) llega tal cual y se rechaza como invalid.
+      subjectId: typeof subjectId === "string" ? subjectId.slice(0, 64) : subjectId,
     });
     if (attempt.status !== "ok") return { ok: false, reason: attempt.status };
     return { ok: true, authorizedBy: attempt.authorizedBy, authorizationId: attempt.authorizationId };

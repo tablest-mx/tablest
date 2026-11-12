@@ -763,6 +763,22 @@ describe("comprobante de autorización para acciones futuras (ventas)", () => {
       expect((await pinState(manager.membershipId)).pin_failed_attempts).toBe(before);
     });
 
+    it("un sujeto que no es texto ni uuid (número, objeto, arreglo) responde invalid: sin comprobante ni intento gastado", async () => {
+      at(cashier.session, a);
+      const before = (await pinState(manager.membershipId)).pin_failed_attempts;
+      const count = async () =>
+        (await db.query<{ n: number }>("select count(*)::int as n from public.pin_authorizations where authorized_by = $1", [manager.membershipId])).rows[0].n;
+      const issued = await count();
+      for (const bad of [42, { id: randomUUID() }, [randomUUID()], true, ""]) {
+        const viaRequest = await requestManagerAuthorization(manager.membershipId, manager.pin, PERMISSION, bad as never);
+        expect(viaRequest, JSON.stringify(bad)).toEqual({ ok: false, reason: "invalid" });
+        const viaAuthorize = await authorizeWithManagerPin(manager.membershipId, manager.pin, PERMISSION, bad as never);
+        expect(viaAuthorize, JSON.stringify(bad)).toEqual({ ok: false, reason: "invalid" });
+      }
+      expect(await count()).toBe(issued);
+      expect((await pinState(manager.membershipId)).pin_failed_attempts).toBe(before);
+    });
+
     it("el sujeto no cambia las reglas del PIN: PIN equivocado sigue sumando intento e invalid", async () => {
       at(cashier.session, a);
       const m = await managerWithPin(a);
