@@ -118,6 +118,19 @@
     "idleNotice": "The register locks itself after {minutes, plural, one {# minute} other {# minutes}} of inactivity.",
     "notLinked": "This computer is not linked as a register.",
     "placeholder": "The sales screen will go here.",
+    "errors": {
+      "unauthenticated": "Your session ended. Please sign in again.",
+      "no_device": "Link this computer to a branch to use the register.",
+      "forbidden": "You don't have permission to do this.",
+      "stale": "The tab changed on another device. We reloaded it so you see the latest.",
+      "no_open_shift": "Open the cash shift to continue.",
+      "shift_already_open": "A shift is already open at this branch.",
+      "open_orders": "There are open tabs: cancel or collect them before closing the shift.",
+      "invalid": "Check the details and try again.",
+      "not_found": "We couldn't find that: it may no longer exist.",
+      "conflict": "That action is no longer possible in the tab's current state.",
+      "failed": "Couldn't complete that. Please try again."
+    },
     "unlock": {
       "title": "Who is serving?",
       "pickName": "Choose your name",
