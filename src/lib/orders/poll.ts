@@ -1,6 +1,11 @@
 // Refresco periódico. Es el ÚNICO lugar que sabe cómo se mantienen frescas las pantallas de
 // caja: hoy es sondeo; mañana se reemplaza por Realtime sin tocar a los componentes.
 // Puro (sin React ni DOM): se prueba con temporizadores falsos.
+//
+// OJO: la primera corrida ocurre DESPUÉS del intervalo, no al arrancar. Las pantallas cargan sus
+// datos iniciales al renderizar (en el servidor) y reciben el sondeo solo para mantenerse al día.
+// Además, el `fn` debe LANZAR cuando la acción devuelve `!ok` (no tragarse el error): solo así el
+// sondeo cuenta el fallo y aplica el retroceso.
 
 export type PollerDeps = {
   /** Reservado para pruebas; el sondeo no depende del reloj. */

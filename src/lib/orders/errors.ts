@@ -52,9 +52,23 @@ export function mapRpcError(
   if (!error) return "failed";
   const code = error.code ?? "";
   if (code === "42501") return "forbidden";
-  if (code === "22003" || code === "22P02") return "invalid";
+  // Fuera de rango (22003), texto inválido (22P02), carácter nulo (22021), demasiado largo (22001)
+  // y literal con bytes inválidos (22P05) son entradas malas, no fallas del servidor.
+  if (code === "22003" || code === "22P02" || code === "22021" || code === "22001" || code === "22P05") {
+    return "invalid";
+  }
   if (code === "23503") return "conflict";
   const message = error.message ?? "";
   if (Object.hasOwn(BY_MESSAGE, message)) return BY_MESSAGE[message];
   return "failed";
+}
+
+/**
+ * Llave de mensaje para las pantallas de caja. Un empleado con PIN sin la cookie de caja recibe
+ * `unauthenticated` (no hay vinculación de la que sacar el negocio): para él la salida es la misma
+ * que sin sucursal, "vincula esta computadora".
+ */
+export function boardErrorKey(key: unknown): OrderErrorKey {
+  const k = orderErrorKey(key);
+  return k === "unauthenticated" ? "no_device" : k;
 }

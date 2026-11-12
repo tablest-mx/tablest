@@ -10,7 +10,7 @@ export type SetupStep = {
 };
 
 /** Rutas de la sección que ya tienen pantalla. */
-export const READY_ROUTES: readonly string[] = ["/catalog/categories", "/catalog/options", "/catalog/taxes", "/catalog/products", "/catalog/promotions"];
+export const READY_ROUTES: readonly string[] = ["/catalog/categories", "/catalog/options", "/catalog/taxes", "/catalog/products", "/catalog/promotions", "/catalog/tables"];
 
 /** Pasos guiados de un catálogo nuevo; hecho = hay al menos un elemento. Opciones y promociones son opcionales. */
 export function catalogSetupSteps(counts: SetupCounts, readyRoutes: readonly string[] = READY_ROUTES): SetupStep[] {

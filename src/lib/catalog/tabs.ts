@@ -6,6 +6,7 @@ export const CATALOG_TABS = [
   { key: "options", href: "/catalog/options" },
   { key: "taxes", href: "/catalog/taxes" },
   { key: "promotions", href: "/catalog/promotions" },
+  { key: "tables", href: "/catalog/tables" },
 ] as const;
 
 /** Pestañas con su estado: las que aún no tienen pantalla se muestran como "próximamente". */

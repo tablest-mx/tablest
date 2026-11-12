@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapRpcError, orderErrorKey, ORDER_ERROR_KEYS } from "@/lib/orders/errors";
+import { boardErrorKey, mapRpcError, orderErrorKey, ORDER_ERROR_KEYS } from "@/lib/orders/errors";
 
 describe("mapRpcError", () => {
   it.each([
@@ -30,6 +30,10 @@ describe("mapRpcError", () => {
     );
   });
 
+  it.each(["22021", "22001", "22P05"])("texto que la base no acepta (%s) es invalid", (code) => {
+    expect(mapRpcError({ code, message: "texto" })).toBe("invalid");
+  });
+
   it("23503 (referencia rota) es conflict", () => {
     expect(mapRpcError({ code: "23503", message: "violates foreign key" })).toBe("conflict");
   });
@@ -55,5 +59,17 @@ describe("orderErrorKey", () => {
     expect(orderErrorKey("raro")).toBe("failed");
     expect(orderErrorKey(undefined)).toBe("failed");
     expect(orderErrorKey(42)).toBe("failed");
+  });
+});
+
+describe("boardErrorKey", () => {
+  it("un empleado sin cookie de caja (unauthenticated) ve la invitación a vincular", () => {
+    expect(boardErrorKey("unauthenticated")).toBe("no_device");
+    expect(boardErrorKey("no_device")).toBe("no_device");
+  });
+  it("lo demás se queda igual y lo desconocido es failed", () => {
+    expect(boardErrorKey("forbidden")).toBe("forbidden");
+    expect(boardErrorKey("open_orders")).toBe("open_orders");
+    expect(boardErrorKey("raro")).toBe("failed");
   });
 });

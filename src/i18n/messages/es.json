@@ -116,11 +116,9 @@
     "switchUser": "Cambiar usuario",
     "switching": "Cerrando…",
     "idleNotice": "La caja se bloquea sola tras {minutes, plural, one {# minuto} other {# minutos}} sin actividad.",
-    "notLinked": "Esta computadora no está vinculada como caja.",
-    "placeholder": "Aquí irá la pantalla de ventas.",
     "errors": {
       "unauthenticated": "Tu sesión terminó. Vuelve a entrar.",
-      "no_device": "Vincula esta computadora a una sucursal para usar la caja.",
+      "no_device": "Vincula esta computadora a una sucursal para usar la caja. Si ya la vinculaste, vuelve a entrar con tu PIN.",
       "forbidden": "No tienes permiso para esto.",
       "stale": "La cuenta cambió en otro dispositivo. Recargamos para que veas lo último.",
       "no_open_shift": "Abre el turno de caja para continuar.",
@@ -169,6 +167,73 @@
         "forbidden": "No puedes vincular esta computadora a esa sucursal.",
         "invalid": "Elige una sucursal."
       }
+    },
+    "board": {
+      "tables": "Mesas",
+      "free": "Libre",
+      "busy": "Ocupada",
+      "tableLabel": "{name}, {status}",
+      "noTables": "Aún no hay mesas activas. Un dueño o gerente las agrega en Catálogo, pestaña Mesas.",
+      "takeouts": "Cuentas para llevar abiertas",
+      "noTakeouts": "No hay cuentas para llevar abiertas.",
+      "orphans": "Cuentas de mesas ocultas",
+      "newTakeout": "Nueva cuenta para llevar",
+      "takeoutName": "Nombre del cliente (opcional)",
+      "openTakeout": "Abrir cuenta",
+      "opening": "Abriendo…",
+      "cancel": "Cancelar",
+      "refreshFailed": "No se pudo actualizar la lista. Reintentamos solos.",
+      "linkComputer": "Vincular esta computadora",
+      "shiftLink": "Turno de caja",
+      "noShiftWaiter": "Todavía no hay un turno abierto. Pide a un cajero o gerente que lo abra para empezar.",
+      "account": "Cuenta de {label}"
+    },
+    "shift": {
+      "openTitle": "Abre el turno para empezar",
+      "openHint": "Cuenta el efectivo que hay en la caja y escríbelo como fondo inicial.",
+      "openingCash": "Fondo de caja (pesos)",
+      "open": "Abrir turno",
+      "openingNow": "Abriendo…",
+      "invalidAmount": "Escribe un monto en pesos, por ejemplo 500 o 500.50.",
+      "invalidReason": "Escribe el motivo del movimiento.",
+      "title": "Turno de caja",
+      "back": "Volver a las mesas",
+      "noShift": "No hay turno abierto.",
+      "readOnly": "Solo un cajero, gerente o dueño puede abrir el turno, registrar movimientos y hacer el corte.",
+      "openedAt": "Abierto el {when}",
+      "openingAmount": "Fondo inicial: {amount}",
+      "openOrdersCount": "{count, plural, =0 {Sin cuentas abiertas} one {# cuenta abierta} other {# cuentas abiertas}}",
+      "seeOrders": "Ver cuentas abiertas",
+      "movements": "Movimientos de efectivo",
+      "noMovements": "Sin movimientos todavía.",
+      "in": "Entrada",
+      "out": "Salida",
+      "kind": "Tipo",
+      "amount": "Monto (pesos)",
+      "reason": "Motivo",
+      "addMovement": "Registrar movimiento",
+      "adding": "Registrando…",
+      "closeTitle": "Corte de caja",
+      "closeHint": "Cuenta el efectivo que hay en la caja y escríbelo. Al cerrar verás cuánto debía haber y la diferencia.",
+      "counted": "Efectivo contado (pesos)",
+      "note": "Nota (opcional)",
+      "close": "Cerrar turno",
+      "confirmClose": "¿Cerrar el turno con {amount} contados? No se puede deshacer.",
+      "confirm": "Sí, cerrar turno",
+      "closing": "Cerrando…",
+      "cancel": "Cancelar",
+      "closedTitle": "Turno cerrado",
+      "expected": "Efectivo esperado: {amount}",
+      "countedResult": "Efectivo contado: {amount}",
+      "differenceZero": "La caja cuadra: sin diferencia.",
+      "differenceOver": "Sobran {amount}.",
+      "differenceShort": "Faltan {amount}.",
+      "refreshFailed": "No se pudo actualizar el turno. Reintentamos solos."
+    },
+    "account": {
+      "title": "Cuenta",
+      "placeholder": "Aquí irá la cuenta con sus productos.",
+      "back": "Volver a las mesas"
     }
   },
   "settings": {
@@ -277,7 +342,8 @@
       "options": "Opciones",
       "taxes": "Impuestos",
       "promotions": "Promociones",
-      "soon": "próximamente"
+      "soon": "próximamente",
+      "tables": "Mesas"
     },
     "errors": {
       "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
@@ -586,6 +652,31 @@
         "unknownProduct": "producto sin nombre"
       },
       "unknownProduct": "producto sin nombre"
+    },
+    "tables": {
+      "title": "Mesas",
+      "hint": "Las mesas son de cada sucursal. Ordénalas con las flechas. Una mesa oculta no sale en la caja, pero no se borra: sus cuentas la conservan.",
+      "noBranches": "Este negocio aún no tiene sucursales.",
+      "branchPicker": "Sucursal de las mesas",
+      "branch": "Sucursal: {name}",
+      "name": "Nombre de la mesa",
+      "add": "Agregar mesa",
+      "adding": "Agregando…",
+      "empty": "Aún no hay mesas en esta sucursal.",
+      "hidden": "oculta",
+      "moveUp": "Subir {name}",
+      "moveDown": "Bajar {name}",
+      "hide": "Ocultar",
+      "show": "Mostrar",
+      "hideLabel": "Ocultar {name}",
+      "showLabel": "Mostrar {name}",
+      "edit": "Renombrar",
+      "editLabel": "Renombrar {name}",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "newName": "Nuevo nombre de {name}",
+      "list": "Lista de mesas"
     }
   }
 }

@@ -34,6 +34,8 @@ const INT32_MAX = 2_147_483_647;
 const MAX_NOTE = 200;
 const MAX_REASON = 200;
 const MAX_NAME = 120;
+// Tope del efectivo contado al cerrar: el mismo que close_shift en la base (0020).
+const MAX_COUNTED_CENTS = 100_000_000;
 const MAX_SHIFT_NOTE = 500; // el límite de `shifts.note`
 const MAX_MODIFIERS = 50;
 
@@ -117,7 +119,7 @@ export async function closeShiftAction(
   orgId?: unknown,
 ) {
   const n = optText(note, MAX_SHIFT_NOTE);
-  if (!isUuid(shiftId) || !isCents(countedCashCents) || n === undefined) return fail("invalid");
+  if (!isUuid(shiftId) || !isCents(countedCashCents) || countedCashCents > MAX_COUNTED_CENTS || n === undefined) return fail("invalid");
   return run("closeShiftAction", "shift.manage", orgId, (c) =>
     closeShift(c, shiftId, countedCashCents, n),
   );

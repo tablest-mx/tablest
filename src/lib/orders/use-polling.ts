@@ -7,6 +7,10 @@ import { createPoller, type Poller } from "./poll";
  * Mantiene fresca una pantalla: llama a `fn` cada `ms` mientras el componente esté montado y la
  * pestaña visible, y de inmediato al volver a enfocar la ventana. Es el único punto que habría
  * que cambiar para pasar a Realtime. Devuelve `refreshNow` para refrescar tras una acción.
+ *
+ * La primera corrida es tras `ms`, no al montar: la pantalla debe traer sus datos iniciales al
+ * renderizar en el servidor. `fn` debe LANZAR si la acción devuelve `!ok`, para que el sondeo
+ * cuente el fallo y aplique el retroceso (si no lanza, un error se vería como un éxito).
  */
 export function usePolling(fn: () => Promise<void>, ms: number): { refreshNow: () => void } {
   const fnRef = useRef(fn);

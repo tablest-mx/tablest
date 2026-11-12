@@ -649,6 +649,7 @@ describe("acciones", () => {
       openShiftAction(undefined),
       closeShiftAction("no-uuid", 100, null),
       closeShiftAction(id, 2 ** 31, null),
+      closeShiftAction(id, 100_000_001, null),
       closeShiftAction(id, 100, "x".repeat(501)),
       closeShiftAction(id, 100, 5),
       addCashMovementAction(id, "x", 100, "r"),
