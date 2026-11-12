@@ -1,0 +1,311 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import { useId, useState } from "react";
+import { formatCents } from "@/lib/catalog/money";
+import { orderTotals } from "@/lib/orders/configurator";
+import type { OrderDetail, OrderLine } from "@/lib/orders/service";
+import { btn, btnPrimary, card, errorText, field } from "../../../_components/ui";
+import type { ActionHandler } from "./types";
+
+const MAX_QTY = 99;
+const MAX_NOTE = 200;
+const MAX_REASON = 200;
+
+type Mode = "pending" | "sent" | "void";
+
+/**
+ * Líneas de la cuenta: por enviar (se editan y se quitan), enviadas por ronda (se anulan con
+ * motivo) y anuladas (tachadas, con su motivo). Los totales que se muestran son los de la base.
+ * El estado de cada formulario vive en su fila y se conserva entre recargas (llaves estables).
+ */
+export default function OrderLines({
+  order,
+  busy,
+  onUpdate,
+  onRemove,
+  onVoid,
+}: {
+  order: OrderDetail;
+  busy: boolean;
+  onUpdate: ActionHandler<[line: OrderLine, qty: number, note: string]>;
+  onRemove: ActionHandler<[line: OrderLine]>;
+  onVoid: ActionHandler<[line: OrderLine, reason: string]>;
+}) {
+  const t = useTranslations("caja.account.lines");
+  const locale = useLocale() === "en" ? "en" : "es";
+  const open = order.status === "open";
+
+  const pending = order.lines.filter((l) => l.status === "active" && l.sent_at === null);
+  const sent = order.lines.filter((l) => l.status === "active" && l.sent_at !== null);
+  const voided = order.lines.filter((l) => l.status === "void");
+  const rounds = [...new Set(sent.map((l) => l.round ?? 0))].sort((a, b) => a - b);
+  const pendingTotal = orderTotals(pending).totalCents;
+
+  const row = (line: OrderLine, mode: Mode) => (
+    <LineRow
+      key={line.id}
+      line={line}
+      mode={mode}
+      editable={open}
+      busy={busy}
+      onUpdate={onUpdate}
+      onRemove={onRemove}
+      onVoid={onVoid}
+    />
+  );
+
+  return (
+    <div className="flex flex-col gap-4">
+      {order.lines.length === 0 && <p className="text-sm opacity-80">{t("empty")}</p>}
+
+      {pending.length > 0 && (
+        <section aria-labelledby="lines-pending" className="flex flex-col gap-2">
+          <h3 id="lines-pending" className="flex flex-wrap items-baseline justify-between gap-2 font-semibold">
+            <span>{t("pending")}</span>
+            <span className="text-sm font-normal">
+              {t("pendingSubtotal", { amount: formatCents(pendingTotal, locale) })}
+            </span>
+          </h3>
+          <ul className="flex flex-col gap-2">{pending.map((l) => row(l, "pending"))}</ul>
+        </section>
+      )}
+
+      {rounds.map((round) => (
+        <section key={`round-${round}`} aria-label={t("round", { round })} className="flex flex-col gap-2">
+          <h3 className="font-semibold">
+            {t("sent")} · {t("round", { round })}
+          </h3>
+          <ul className="flex flex-col gap-2">
+            {sent.filter((l) => (l.round ?? 0) === round).map((l) => row(l, "sent"))}
+          </ul>
+        </section>
+      ))}
+
+      {voided.length > 0 && (
+        <section aria-labelledby="lines-voided" className="flex flex-col gap-2">
+          <h3 id="lines-voided" className="font-semibold">
+            {t("voided")}
+          </h3>
+          <ul className="flex flex-col gap-2">{voided.map((l) => row(l, "void"))}</ul>
+        </section>
+      )}
+
+      <dl className="flex flex-col gap-1 border-t border-foreground/30 pt-3 text-sm">
+        <div className="flex justify-between gap-3">
+          <dt>{t("subtotal")}</dt>
+          <dd>{formatCents(order.subtotal_cents, locale)}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt>{t("tax")}</dt>
+          <dd>{formatCents(order.tax_cents, locale)}</dd>
+        </div>
+        <div className="flex justify-between gap-3 text-xl font-semibold">
+          <dt>{t("total")}</dt>
+          <dd data-testid="order-total">{formatCents(order.total_cents, locale)}</dd>
+        </div>
+      </dl>
+    </div>
+  );
+}
+
+function LineRow({
+  line,
+  mode,
+  editable,
+  busy,
+  onUpdate,
+  onRemove,
+  onVoid,
+}: {
+  line: OrderLine;
+  mode: Mode;
+  editable: boolean;
+  busy: boolean;
+  onUpdate: ActionHandler<[line: OrderLine, qty: number, note: string]>;
+  onRemove: ActionHandler<[line: OrderLine]>;
+  onVoid: ActionHandler<[line: OrderLine, reason: string]>;
+}) {
+  const t = useTranslations("caja.account.lines");
+  const locale = useLocale() === "en" ? "en" : "es";
+  const reasonId = useId();
+  const [editing, setEditing] = useState(false);
+  const [qty, setQty] = useState(line.qty);
+  const [note, setNote] = useState(line.note ?? "");
+  const [voiding, setVoiding] = useState(false);
+  const [reason, setReason] = useState("");
+  const [needsReason, setNeedsReason] = useState(false);
+
+  const struck = mode === "void" ? "line-through opacity-70" : "";
+  const name = line.name_snapshot;
+
+  return (
+    <li className={`${card} flex flex-col gap-2 ${mode === "pending" ? "border-dashed" : ""}`}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className={`break-words font-medium ${struck}`}>
+            {t("qtyName", { qty: line.qty, name })}
+          </p>
+          {line.modifiers.length > 0 && (
+            <ul className={`text-sm opacity-80 ${struck}`}>
+              {line.modifiers.map((m) => (
+                <li key={m.id} className="break-words">
+                  {m.section_name_snapshot ? `${m.section_name_snapshot}: ${m.name_snapshot}` : m.name_snapshot}
+                </li>
+              ))}
+            </ul>
+          )}
+          {line.note && <p className={`break-words text-sm italic ${struck}`}>{t("note", { note: line.note })}</p>}
+        </div>
+        <p className={`shrink-0 font-semibold ${struck}`}>{formatCents(line.line_total_cents, locale)}</p>
+      </div>
+
+      {mode === "void" && (
+        <p className="text-sm">
+          <span className="font-semibold">{t("voidedLabel")}</span>
+          {line.void_reason ? ` · ${t("voidReason", { reason: line.void_reason })}` : ""}
+        </p>
+      )}
+
+      {mode === "pending" && editable && !editing && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={btn}
+            disabled={busy}
+            aria-label={t("editLabel", { name })}
+            onClick={() => {
+              setQty(line.qty);
+              setNote(line.note ?? "");
+              setEditing(true);
+            }}
+          >
+            {t("edit")}
+          </button>
+          <button
+            type="button"
+            className={btn}
+            disabled={busy}
+            aria-label={t("removeLabel", { name })}
+            onClick={() => void onRemove(line)}
+          >
+            {t("remove")}
+          </button>
+        </div>
+      )}
+
+      {mode === "pending" && editable && editing && (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (await onUpdate(line, qty, note)) setEditing(false);
+          }}
+        >
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className={`${btn} w-11 px-0`}
+              disabled={qty <= 1}
+              aria-label={t("decrease")}
+              onClick={() => setQty((q) => Math.max(1, q - 1))}
+            >
+              −
+            </button>
+            <output aria-live="polite" className="min-w-8 text-center text-lg font-semibold">
+              {qty}
+            </output>
+            <button
+              type="button"
+              className={`${btn} w-11 px-0`}
+              disabled={qty >= MAX_QTY}
+              aria-label={t("increase")}
+              onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))}
+            >
+              +
+            </button>
+          </div>
+          <input
+            className={field}
+            value={note}
+            maxLength={MAX_NOTE}
+            autoComplete="off"
+            aria-label={t("noteLabel")}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={btnPrimary} disabled={busy}>
+              {busy ? t("saving") : t("save")}
+            </button>
+            <button type="button" className={btn} disabled={busy} onClick={() => setEditing(false)}>
+              {t("cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {mode === "sent" && editable && !voiding && (
+        <div>
+          <button
+            type="button"
+            className={btn}
+            disabled={busy}
+            aria-label={t("voidLabel", { name })}
+            onClick={() => setVoiding(true)}
+          >
+            {t("void")}
+          </button>
+        </div>
+      )}
+
+      {mode === "sent" && editable && voiding && (
+        <form
+          className="flex flex-col gap-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const r = reason.trim();
+            if (!r) {
+              setNeedsReason(true);
+              return;
+            }
+            setNeedsReason(false);
+            if (await onVoid(line, r)) {
+              setVoiding(false);
+              setReason("");
+            }
+          }}
+        >
+          <label htmlFor={reasonId} className="flex flex-col gap-1 text-sm">
+            {t("voidReasonLabel")}
+            <input
+              id={reasonId}
+              className={field}
+              value={reason}
+              maxLength={MAX_REASON}
+              autoComplete="off"
+              autoFocus
+              aria-invalid={needsReason}
+              onChange={(e) => {
+                setReason(e.target.value);
+                setNeedsReason(false);
+              }}
+            />
+          </label>
+          {needsReason && (
+            <p role="alert" className={errorText}>
+              {t("needsReason")}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={btnPrimary} disabled={busy}>
+              {busy ? t("voiding") : t("voidConfirm")}
+            </button>
+            <button type="button" className={btn} disabled={busy} onClick={() => setVoiding(false)}>
+              {t("cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+    </li>
+  );
+}

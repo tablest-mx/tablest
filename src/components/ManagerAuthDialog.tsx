@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 import type { AuthorizeFailure, Authorizer } from "@/lib/auth/authorize";
 import { authorizeAction, listAuthorizersAction } from "./manager-auth-actions";
@@ -27,6 +28,12 @@ interface Props {
   permissionKey: string;
   /** Objetivo al que se ata el comprobante (id de la línea o de la cuenta); opcional. */
   subjectId?: string;
+  /**
+   * Qué se va a autorizar (producto, importe, mesa…). Se muestra al gerente ANTES de que
+   * teclee su PIN: el comprobante se ata al objetivo desde el cliente y quien lo firma debe
+   * ver a qué lo está atando.
+   */
+  details?: ReactNode;
   onAuthorized: (authorization: ManagerAuthorization) => void;
   onCancel: () => void;
 }
@@ -38,7 +45,7 @@ interface Props {
  * al terminar. No verifica nada aquí: el PIN solo viaja al servidor, que decide con
  * la sesión actual. No abre la sesión del gerente ni cambia la de quien atiende.
  */
-export default function ManagerAuthDialog({ permissionKey, subjectId, onAuthorized, onCancel }: Props) {
+export default function ManagerAuthDialog({ permissionKey, subjectId, details, onAuthorized, onCancel }: Props) {
   const t = useTranslations("managerAuth");
   const tPerm = useTranslations("settings.permissions");
   const [authorizers, setAuthorizers] = useState<Authorizer[] | null>(null);
@@ -103,12 +110,15 @@ export default function ManagerAuthDialog({ permissionKey, subjectId, onAuthoriz
         role="dialog"
         aria-modal="true"
         aria-labelledby="manager-auth-title"
-        className="flex w-full max-w-md flex-col items-center gap-4 rounded bg-background p-6 text-foreground shadow-lg"
+        className="flex max-h-[95dvh] w-full max-w-md flex-col items-center gap-4 overflow-y-auto rounded bg-background p-6 text-foreground shadow-lg"
       >
         <h2 id="manager-auth-title" className="text-xl font-semibold">
           {t("title")}
         </h2>
         <p className="text-center text-sm opacity-80">{t("description", { permission: permissionName })}</p>
+        {details && (
+          <div className="w-full rounded border border-foreground/40 bg-foreground/5 p-3 text-sm">{details}</div>
+        )}
 
         {authorizers === null ? (
           <p role="status">{t("loading")}</p>
