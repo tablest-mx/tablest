@@ -4,7 +4,9 @@ import en from "@/i18n/messages/en.json";
 import {
   blockedGroupIds,
   disabledOptionIds,
+  fromPriceCents,
   groupSelectionHint,
+  modifierGroupNames,
   orderTotals,
   selectedOptionRefs,
   toggleOption,
@@ -174,5 +176,38 @@ describe("paridad de la pantalla de cuenta", () => {
 
   it("caja.account tiene las mismas llaves en es y en", () => {
     expect(keys(es.caja.account).sort()).toEqual(keys(en.caja.account).sort());
+  });
+});
+
+describe("fromPriceCents", () => {
+  it("base 0 con precios por sección: el mínimo de las secciones", () => {
+    expect(fromPriceCents({ base_price_cents: 0, section_prices: { a: 3500, b: 2500, c: 4000 } })).toBe(2500);
+  });
+  it("con precio base propio o sin secciones no hay precio desde", () => {
+    expect(fromPriceCents({ base_price_cents: 4500, section_prices: { a: 900 } })).toBeNull();
+    expect(fromPriceCents({ base_price_cents: 0, section_prices: {} })).toBeNull();
+  });
+});
+
+describe("modifierGroupNames", () => {
+  const mod = (id: string) => ({ id, name: id, section_id: null, price_cents: 0, sort_order: 0 });
+  const group = (id: string, name: string, ids: string[]) => ({
+    id,
+    name,
+    min_select: 0,
+    max_select: 1,
+    sort_order: 0,
+    sections: [],
+    modifiers: ids.map(mod),
+  });
+  it("relaciona cada opción con el nombre de su grupo, en todos los productos", () => {
+    const m = modifierGroupNames([
+      { groups: [group("g1", "Guisado", ["quesillo", "rajas"]), group("g2", "Extras", ["queso2"])] },
+      { groups: [group("g2", "Extras", ["queso2", "crema"])] },
+    ]);
+    expect(m.get("quesillo")).toBe("Guisado");
+    expect(m.get("queso2")).toBe("Extras");
+    expect(m.get("crema")).toBe("Extras");
+    expect(m.get("desconocida")).toBeUndefined();
   });
 });

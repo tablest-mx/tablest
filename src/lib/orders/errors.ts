@@ -1,5 +1,6 @@
 // Errores de la capa de cuentas y turnos. Puro, sin imports de servidor: lo usan el servicio,
 // las acciones y las pantallas.
+import { isBadInputCode } from "@/lib/db-error-codes";
 
 export const ORDER_ERROR_KEYS = [
   "unauthenticated",
@@ -52,11 +53,8 @@ export function mapRpcError(
   if (!error) return "failed";
   const code = error.code ?? "";
   if (code === "42501") return "forbidden";
-  // Fuera de rango (22003), texto inválido (22P02), carácter nulo (22021), demasiado largo (22001)
-  // y literal con bytes inválidos (22P05) son entradas malas, no fallas del servidor.
-  if (code === "22003" || code === "22P02" || code === "22021" || code === "22001" || code === "22P05") {
-    return "invalid";
-  }
+  // Entradas malas (fuera de rango, texto inválido, nulo, demasiado largo): no son fallas del servidor.
+  if (isBadInputCode(code)) return "invalid";
   if (code === "23503") return "conflict";
   const message = error.message ?? "";
   if (Object.hasOwn(BY_MESSAGE, message)) return BY_MESSAGE[message];

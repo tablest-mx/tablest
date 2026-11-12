@@ -6,6 +6,8 @@ import { useState, useTransition } from "react";
 import { formatCents, parsePesosToCents } from "@/lib/catalog/money";
 import { boardErrorKey, type OrderErrorKey } from "@/lib/orders/errors";
 import type { OpenShift, ShiftClosed } from "@/lib/orders/service";
+import { formatWhen } from "@/lib/orders/format-when";
+import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
 import {
   addCashMovementAction,
@@ -20,19 +22,21 @@ export type ShiftPanelData = { shift: OpenShift | null; openOrders: number };
 
 const POLL_MS = 5000;
 
-/** Hora local del que mira: el servidor y el navegador pueden diferir, de ahí `suppressHydrationWarning`. */
-const whenText = (iso: string, locale: string) =>
-  new Intl.DateTimeFormat(locale === "en" ? "en-US" : "es-MX", {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(iso));
+const PLACEHOLDER = "…";
 
-function When({ iso, locale }: { iso: string; locale: string }) {
-  return (
-    <time dateTime={iso} suppressHydrationWarning>
-      {whenText(iso, locale)}
-    </time>
-  );
+/**
+ * Fecha y hora en la zona de quien mira. El servidor puede estar en otra zona (UTC), así que
+ * nunca se formatea en el servidor: hasta montar se pinta un marcador estable y ya en el
+ * navegador, la hora local de la caja.
+ */
+function useWhenText(): (iso: string, locale: "es" | "en") => string {
+  const mounted = useMounted();
+  return (iso, locale) => (mounted ? formatWhen(iso, locale) : PLACEHOLDER);
+}
+
+function When({ iso, locale }: { iso: string; locale: "es" | "en" }) {
+  const text = useWhenText();
+  return <time dateTime={iso}>{text(iso, locale)}</time>;
 }
 
 /**
@@ -49,6 +53,7 @@ export default function ShiftPanel({
   const t = useTranslations("caja.shift");
   const tErr = useTranslations("caja.errors");
   const locale = useLocale() === "en" ? "en" : "es";
+  const whenText = useWhenText();
   const [data, setData] = useState<ShiftPanelData>(initial);
   const [refreshError, setRefreshError] = useState(false);
   const [closed, setClosed] = useState<ShiftClosed | null>(null);
@@ -60,7 +65,8 @@ export default function ShiftPanel({
 
   const [counted, setCounted] = useState("");
   const [note, setNote] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  // Id del turno cuyo cierre se está confirmando: si el sondeo trae otro turno, la confirmación no vale.
+  const [confirmingFor, setConfirmingFor] = useState<string | null>(null);
   const [closeErrorKey, setCloseErrorKey] = useState<OrderErrorKey | null>(null);
   const [closeInvalid, setCloseInvalid] = useState(false);
 
@@ -78,6 +84,8 @@ export default function ShiftPanel({
   }, POLL_MS);
 
   const shift = data.shift;
+  const confirming = shift !== null && confirmingFor === shift.id;
+  const setConfirming = (on: boolean) => setConfirmingFor(on && shift ? shift.id : null);
   const money = (cents: number) => formatCents(cents, locale);
 
   const addMovement = (e: React.FormEvent) => {
@@ -174,7 +182,7 @@ export default function ShiftPanel({
       )}
 
       <section className={`${card} flex flex-col gap-1`} aria-label={t("title")}>
-        <p suppressHydrationWarning>{t("openedAt", { when: whenText(shift.opened_at, locale) })}</p>
+        <p>{t("openedAt", { when: whenText(shift.opened_at, locale) })}</p>
         <p>{t("openingAmount", { amount: money(shift.opening_cash_cents) })}</p>
         <p>{t("openOrdersCount", { count: data.openOrders })}</p>
       </section>

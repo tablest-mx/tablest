@@ -75,6 +75,8 @@ export type OpenOrderRow = {
   table_id: string | null;
   takeout_number: number | null;
   customer_name: string | null;
+  /** Nombre de la mesa de una cuenta de mesa (aunque ya esté oculta); null si es para llevar. */
+  table_name: string | null;
   version: number;
   total_cents: number;
   opened_at: string;
@@ -382,8 +384,14 @@ export async function getOpenShift(ctx: OrderCtx): Promise<OrderResult<OpenShift
 }
 
 /** Cuentas abiertas de la sucursal, de la más antigua a la más reciente. */
-export function listOpenOrders(ctx: OrderCtx): Promise<OrderResult<OpenOrderRow[]>> {
-  return readAll<OpenOrderRow>("orders", (from, to) =>
+const IN_CHUNK = 100; // ids por consulta `in`: mantiene corta la URL
+
+/**
+ * Cuentas abiertas de la sucursal. Cada cuenta de mesa trae el nombre de su mesa, también si
+ * la mesa ya se ocultó con la cuenta abierta (`listTables` solo trae las activas).
+ */
+export async function listOpenOrders(ctx: OrderCtx): Promise<OrderResult<OpenOrderRow[]>> {
+  const orders = await readAll<Omit<OpenOrderRow, "table_name">>("orders", (from, to) =>
     ctx.db
       .from("orders")
       .select("id, kind, table_id, takeout_number, customer_name, version, total_cents, opened_at")
@@ -394,9 +402,27 @@ export function listOpenOrders(ctx: OrderCtx): Promise<OrderResult<OpenOrderRow[
       .order("id", { ascending: true })
       .range(from, to),
   );
-}
+  if (!orders.ok) return orders;
 
-const IN_CHUNK = 100; // ids por consulta `in`: mantiene corta la URL
+  const tableIds = [...new Set(orders.data.map((o) => o.table_id).filter((id): id is string => id !== null))];
+  const names = new Map<string, string>();
+  for (let i = 0; i < tableIds.length; i += IN_CHUNK) {
+    const chunk = tableIds.slice(i, i + IN_CHUNK);
+    const rows = await readAll<{ id: string; name: string }>("dining_tables", (from, to) =>
+      ctx.db
+        .from("dining_tables")
+        .select("id, name")
+        .eq("org_id", ctx.orgId)
+        .eq("branch_id", ctx.branchId)
+        .in("id", chunk)
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    if (!rows.ok) return rows;
+    for (const r of rows.data) names.set(r.id, r.name);
+  }
+  return ok(orders.data.map((o) => ({ ...o, table_name: o.table_id ? (names.get(o.table_id) ?? null) : null })));
+}
 
 /** Una cuenta de la sucursal con TODAS sus líneas (también las anuladas) y las opciones de cada una. */
 export async function getOrder(ctx: OrderCtx, orderId: string): Promise<OrderResult<OrderDetail>> {

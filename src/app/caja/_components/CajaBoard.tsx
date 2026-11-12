@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import { formatCents } from "@/lib/catalog/money";
 import { boardErrorKey, type OrderErrorKey } from "@/lib/orders/errors";
 import type { DiningTable, OpenOrderRow, OpenShift } from "@/lib/orders/service";
@@ -53,6 +53,9 @@ export default function CajaBoard({
   const [takeoutName, setTakeoutName] = useState("");
   const [busyTable, setBusyTable] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  // Guarda síncrona contra el doble envío: `disabled={pending}` solo surte efecto tras el
+  // siguiente render, y dos toques seguidos abrirían dos cuentas para llevar.
+  const opening = useRef(false);
 
   const { refreshNow } = usePolling(async () => {
     const [tables, orders, shift] = await Promise.all([
@@ -75,16 +78,29 @@ export default function CajaBoard({
   const board = useMemo(() => boardTables(data.tables, data.orders), [data.tables, data.orders]);
 
   const open = (input: { kind: "dine_in"; tableId: string } | { kind: "takeout"; customerName: string }) => {
+    if (opening.current) return;
+    opening.current = true;
     setErrorKey(null);
     startTransition(async () => {
-      const res = await openOrderAction(input);
-      if (res.ok) {
-        router.push(`/caja/cuenta/${res.data.order_id}`);
-        return;
+      try {
+        const res = await openOrderAction(input);
+        if (res.ok) {
+          router.push(`/caja/cuenta/${res.data.order_id}`);
+          // Sigue bloqueado mientras se navega; si la pantalla se conservara al volver, se libera sola.
+          setTimeout(() => {
+            opening.current = false;
+          }, 3000);
+          return;
+        }
+        opening.current = false;
+        setBusyTable(null);
+        setErrorKey(boardErrorKey(res.error));
+        refreshNow();
+      } catch {
+        opening.current = false;
+        setBusyTable(null);
+        setErrorKey("failed");
       }
-      setBusyTable(null);
-      setErrorKey(boardErrorKey(res.error));
-      refreshNow();
     });
   };
 
@@ -245,8 +261,11 @@ export default function CajaBoard({
               <ul className="flex flex-col gap-2">
                 {board.orphans.map((o) => (
                   <li key={o.id}>
-                    <Link href={`/caja/cuenta/${o.id}`} className={`${btn} w-full justify-between gap-3`}>
-                      <span>{formatCents(o.total_cents, locale)}</span>
+                    <Link href={`/caja/cuenta/${o.id}`} className={`${btn} w-full justify-between gap-3 text-left`}>
+                      <span className="min-w-0 break-words">
+                        {tBoard("account", { label: o.table_name ?? tBoard("hiddenTable") })}
+                      </span>
+                      <span className="shrink-0 text-sm">{formatCents(o.total_cents, locale)}</span>
                     </Link>
                   </li>
                 ))}

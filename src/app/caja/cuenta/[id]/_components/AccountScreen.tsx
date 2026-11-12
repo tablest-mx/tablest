@@ -2,10 +2,10 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import ManagerAuthDialog from "@/components/ManagerAuthDialog";
 import { formatCents } from "@/lib/catalog/money";
-import { orderTotals } from "@/lib/orders/configurator";
+import { modifierGroupNames, orderTotals } from "@/lib/orders/configurator";
 import { boardErrorKey, fail, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
 import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
@@ -75,6 +75,8 @@ export default function AccountScreen({
   const [configuringId, setConfiguringId] = useState<string | null>(null);
   const [auth, setAuth] = useState<AuthTarget | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const groupOf = useMemo(() => modifierGroupNames(menu.products), [menu.products]);
 
   const orderRef = useRef(order);
   const busyRef = useRef(false);
@@ -442,7 +444,7 @@ export default function AccountScreen({
           <h2 id="account-lines" className="text-xl font-semibold">
             {tl("title")}
           </h2>
-          <OrderLines order={order} busy={busy} onUpdate={updateLine} onRemove={removeLine} onVoid={voidLine} />
+          <OrderLines order={order} groupOf={groupOf} busy={busy} onUpdate={updateLine} onRemove={removeLine} onVoid={voidLine} />
           {isOpen && (
             <div className="flex flex-col gap-3">
               <button

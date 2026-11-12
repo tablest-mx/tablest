@@ -13,6 +13,8 @@ import {
 export type TableRow = { id: string; name: string; active: boolean };
 
 const btn = "min-h-11 rounded-md border border-foreground/40 px-3 py-2 text-sm disabled:opacity-50";
+// Las flechas de orden son solo un símbolo: sin `min-w-11` quedan angostas para un dedo.
+const arrowBtn = `${btn} min-w-11`;
 const input = "min-h-11 rounded-md border border-foreground/40 bg-background px-3 py-2 text-base";
 
 /**
@@ -153,7 +155,7 @@ export default function TablesManager({
               )}
               <button
                 type="button"
-                className={btn}
+                className={arrowBtn}
                 disabled={pending || i === 0}
                 aria-label={t("moveUp", { name: row.name })}
                 onClick={() => move(row.id, "up")}
@@ -162,7 +164,7 @@ export default function TablesManager({
               </button>
               <button
                 type="button"
-                className={btn}
+                className={arrowBtn}
                 disabled={pending || i === tables.length - 1}
                 aria-label={t("moveDown", { name: row.name })}
                 onClick={() => move(row.id, "down")}

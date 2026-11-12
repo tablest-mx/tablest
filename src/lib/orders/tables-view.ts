@@ -6,6 +6,8 @@ export type BoardOrder = {
   table_id: string | null;
   takeout_number: number | null;
   customer_name: string | null;
+  /** Nombre de la mesa de una cuenta de mesa; puede faltar si no se conoce. */
+  table_name?: string | null;
   total_cents: number;
 };
 

@@ -21,12 +21,15 @@ type Mode = "pending" | "sent" | "void";
  */
 export default function OrderLines({
   order,
+  groupOf,
   busy,
   onUpdate,
   onRemove,
   onVoid,
 }: {
   order: OrderDetail;
+  /** Nombre del grupo de cada opción (id de la opción -> grupo), del menú vigente. */
+  groupOf: ReadonlyMap<string, string>;
   busy: boolean;
   onUpdate: ActionHandler<[line: OrderLine, qty: number, note: string]>;
   onRemove: ActionHandler<[line: OrderLine]>;
@@ -46,6 +49,7 @@ export default function OrderLines({
     <LineRow
       key={line.id}
       line={line}
+      groupOf={groupOf}
       mode={mode}
       editable={open}
       busy={busy}
@@ -111,6 +115,7 @@ export default function OrderLines({
 
 function LineRow({
   line,
+  groupOf,
   mode,
   editable,
   busy,
@@ -119,6 +124,7 @@ function LineRow({
   onVoid,
 }: {
   line: OrderLine;
+  groupOf: ReadonlyMap<string, string>;
   mode: Mode;
   editable: boolean;
   busy: boolean;
@@ -136,6 +142,14 @@ function LineRow({
   const [reason, setReason] = useState("");
   const [needsReason, setNeedsReason] = useState(false);
 
+  // "Guisado · Verde: Quesillo": el grupo distingue dos opciones con el mismo nombre y sección.
+  // La línea guarda solo la opción y su sección; el grupo sale del menú vigente (sin él, se omite).
+  const optionText = (m: OrderLine["modifiers"][number]) => {
+    const option = m.section_name_snapshot ? `${m.section_name_snapshot}: ${m.name_snapshot}` : m.name_snapshot;
+    const group = groupOf.get(m.modifier_id);
+    return group ? t("optionInGroup", { group, option }) : option;
+  };
+
   const struck = mode === "void" ? "line-through opacity-70" : "";
   const name = line.name_snapshot;
 
@@ -150,7 +164,7 @@ function LineRow({
             <ul className={`text-sm opacity-80 ${struck}`}>
               {line.modifiers.map((m) => (
                 <li key={m.id} className="break-words">
-                  {m.section_name_snapshot ? `${m.section_name_snapshot}: ${m.name_snapshot}` : m.name_snapshot}
+                  {optionText(m)}
                 </li>
               ))}
             </ul>

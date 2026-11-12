@@ -7,6 +7,7 @@ import { MissingSectionPriceError } from "@/lib/catalog/pricing";
 import {
   blockedGroupIds,
   disabledOptionIds,
+  fromPriceCents,
   groupSelectionHint,
   selectedOptionRefs,
   toggleOption,
@@ -52,6 +53,7 @@ export default function Configurator({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
+  const fromPrice = fromPriceCents(product);
   const disabled = useMemo(() => disabledOptionIds(product), [product]);
   const blocked = useMemo(() => blockedGroupIds(product), [product]);
   const validation = useMemo(
@@ -152,7 +154,9 @@ export default function Configurator({
             {product.name}
           </h2>
           <span className="shrink-0 text-lg font-semibold">
-            {formatCents(product.base_price_cents, locale)}
+            {fromPrice !== null
+              ? t("menu.from", { amount: formatCents(fromPrice, locale) })
+              : formatCents(product.base_price_cents, locale)}
           </span>
         </div>
 

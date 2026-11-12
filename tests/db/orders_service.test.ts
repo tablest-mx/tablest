@@ -399,6 +399,15 @@ describe("servicio: lecturas", () => {
     expect(open.map((r) => r.id)).toEqual([o.order_id, t2.order_id]);
     expect(open[0]).toMatchObject({ kind: "takeout", takeout_number: 1, total_cents: preview, version: line.version });
     expect(open[1]).toMatchObject({ kind: "dine_in", table_id: tables[0].id, customer_name: "Luis", total_cents: 0 });
+    // El nombre de la mesa viaja con la cuenta, también si la mesa se oculta con la cuenta abierta.
+    expect(open[0].table_name).toBeNull();
+    expect(open[1].table_name).toBe(tables[0].name);
+    const off = await db().from("dining_tables").update({ active: false }).eq("id", tables[0].id);
+    expect(off.error).toBeNull();
+    expect(data(await listTables(ctx)).map((t) => t.id)).not.toContain(tables[0].id);
+    expect(data(await listOpenOrders(ctx))[1]).toMatchObject({ table_id: tables[0].id, table_name: tables[0].name });
+    const on = await db().from("dining_tables").update({ active: true }).eq("id", tables[0].id);
+    expect(on.error).toBeNull();
 
     // Otra sucursal del mismo negocio no ve estas cuentas ni este turno.
     const elsewhere = ctxFor(cashier.client, a.orgId, otherBranch);

@@ -117,8 +117,8 @@
     "switching": "Cerrando…",
     "idleNotice": "La caja se bloquea sola tras {minutes, plural, one {# minuto} other {# minutos}} sin actividad.",
     "errors": {
-      "unauthenticated": "Tu sesión terminó. Vuelve a entrar.",
-      "no_device": "Vincula esta computadora a una sucursal para usar la caja. Si ya la vinculaste, vuelve a entrar con tu PIN.",
+      "unauthenticated": "Tu sesión terminó. Vuelve a entrar; si es una computadora nueva, vincúlala a una sucursal.",
+      "no_device": "Tu sesión venció o esta computadora no tiene una sucursal vinculada. Vuelve a entrar (con tu PIN o tu correo); si es una computadora nueva, vincúlala a una sucursal para usar la caja.",
       "forbidden": "No tienes permiso para esto.",
       "stale": "La cuenta cambió en otro dispositivo. Recargamos para que veas lo último.",
       "no_open_shift": "Abre el turno de caja para continuar.",
@@ -186,7 +186,8 @@
       "linkComputer": "Vincular esta computadora",
       "shiftLink": "Turno de caja",
       "noShiftWaiter": "Todavía no hay un turno abierto. Pide a un cajero o gerente que lo abra para empezar.",
-      "account": "Cuenta de {label}"
+      "account": "Cuenta de {label}",
+      "hiddenTable": "mesa oculta"
     },
     "shift": {
       "openTitle": "Abre el turno para empezar",
@@ -255,7 +256,8 @@
         "emptyCategory": "Esta categoría no tiene productos activos.",
         "unavailable": "No disponible",
         "unavailableHint": "Le faltan opciones o precios en el catálogo.",
-        "photoAlt": "Foto de {name}"
+        "photoAlt": "Foto de {name}",
+        "from": "desde {amount}"
       },
       "hint": {
         "exact": "Elige {count}",
@@ -289,6 +291,7 @@
         "voided": "Anuladas",
         "voidedLabel": "Anulada",
         "voidReason": "Motivo: {reason}",
+        "optionInGroup": "{group} · {option}",
         "qtyName": "{qty} × {name}",
         "note": "Nota: {note}",
         "pendingSubtotal": "Por enviar: {amount}",

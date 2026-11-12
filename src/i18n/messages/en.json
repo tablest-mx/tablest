@@ -117,8 +117,8 @@
     "switching": "Closing…",
     "idleNotice": "The register locks itself after {minutes, plural, one {# minute} other {# minutes}} of inactivity.",
     "errors": {
-      "unauthenticated": "Your session ended. Please sign in again.",
-      "no_device": "Link this computer to a branch to use the register. If you already linked it, sign in again with your PIN.",
+      "unauthenticated": "Your session ended. Sign in again; if this is a new computer, link it to a branch.",
+      "no_device": "Your session expired or this computer has no linked branch. Sign in again (with your PIN or your email); if it is a new computer, link it to a branch to use the register.",
       "forbidden": "You don't have permission to do this.",
       "stale": "The order changed on another device. We reloaded it so you see the latest.",
       "no_open_shift": "Open the cash shift to continue.",
@@ -186,7 +186,8 @@
       "linkComputer": "Link this computer",
       "shiftLink": "Cash shift",
       "noShiftWaiter": "There is no open shift yet. Ask a cashier or manager to open it so you can start.",
-      "account": "Order for {label}"
+      "account": "Order for {label}",
+      "hiddenTable": "hidden table"
     },
     "shift": {
       "openTitle": "Open the shift to get started",
@@ -255,7 +256,8 @@
         "emptyCategory": "This category has no active products.",
         "unavailable": "Unavailable",
         "unavailableHint": "It is missing options or prices in the catalog.",
-        "photoAlt": "Photo of {name}"
+        "photoAlt": "Photo of {name}",
+        "from": "from {amount}"
       },
       "hint": {
         "exact": "Choose {count}",
@@ -289,6 +291,7 @@
         "voided": "Voided",
         "voidedLabel": "Voided",
         "voidReason": "Reason: {reason}",
+        "optionInGroup": "{group} · {option}",
         "qtyName": "{qty} × {name}",
         "note": "Note: {note}",
         "pendingSubtotal": "To send: {amount}",

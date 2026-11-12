@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isBadInputCode } from "../db-error-codes";
 import { fetchAllPages } from "./paging";
 import { validateName } from "./validate";
 
@@ -71,12 +72,12 @@ export function dbFail(
       return fail("conflict");
     case "23514":
     case "23502":
-    case "22P02":
-    case "22003":
       return fail("invalid");
     case "PGRST116":
       return fail("not_found");
     default:
+      // Entrada mala (fuera de rango, texto inválido, carácter nulo, demasiado largo).
+      if (isBadInputCode(code)) return fail("invalid");
       console.error("catalogo: error de base", where, code || "sin codigo");
       return fail("failed");
   }

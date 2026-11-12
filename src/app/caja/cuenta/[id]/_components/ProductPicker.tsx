@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
 import { catalogImageUrl } from "@/lib/catalog/image-url";
-import { blockedGroupIds } from "@/lib/orders/configurator";
+import { blockedGroupIds, fromPriceCents } from "@/lib/orders/configurator";
 import type { Menu, MenuProduct } from "@/lib/orders/service";
 import { btn } from "../../../_components/ui";
 
@@ -69,6 +69,7 @@ export default function ProductPicker({
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {products.map((p) => {
             const blocked = blockedGroupIds(p).size > 0;
+            const from = fromPriceCents(p);
             const url = catalogImageUrl(p.image_path);
             return (
               <li key={p.id} className="min-w-0">
@@ -96,7 +97,11 @@ export default function ProductPicker({
                   )}
                   <span className="flex min-w-0 flex-col gap-1 p-2">
                     <span className="break-words font-semibold">{p.name}</span>
-                    <span className="text-sm">{formatCents(p.base_price_cents, locale)}</span>
+                    <span className="text-sm">
+                      {from !== null
+                        ? t("from", { amount: formatCents(from, locale) })
+                        : formatCents(p.base_price_cents, locale)}
+                    </span>
                     {blocked && (
                       <span className="text-xs font-medium text-red-700 dark:text-red-400">
                         {t("unavailable")} · {t("unavailableHint")}

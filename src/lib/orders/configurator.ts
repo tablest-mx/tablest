@@ -127,3 +127,33 @@ export function orderTotals(lines: readonly TotalsLine[]): {
   }
   return { totalCents, taxCents, subtotalCents: totalCents - taxCents, itemCount };
 }
+
+/**
+ * Precio "desde" de un producto cuyo precio base es 0 y cobra por sección: el mínimo de sus
+ * precios por sección. Un producto con precio base propio (o sin precios por sección) no lo
+ * necesita: devuelve null y se muestra su precio base.
+ */
+export function fromPriceCents(
+  product: Pick<MenuProduct, "base_price_cents" | "section_prices">,
+): number | null {
+  if (product.base_price_cents !== 0) return null;
+  const prices = Object.values(product.section_prices);
+  return prices.length === 0 ? null : Math.min(...prices);
+}
+
+/**
+ * Nombre del grupo de cada opción del menú vigente (modifier_id -> nombre del grupo). Solo para
+ * mostrar: la línea guarda el nombre de la opción y de su sección, no el del grupo; una opción
+ * que ya no está en el menú (desactivada) no aparece y se muestra sin grupo.
+ */
+export function modifierGroupNames(
+  products: readonly Pick<MenuProduct, "groups">[],
+): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const p of products) {
+    for (const g of p.groups) {
+      for (const m of g.modifiers) if (!out.has(m.id)) out.set(m.id, g.name);
+    }
+  }
+  return out;
+}
