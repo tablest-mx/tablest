@@ -159,6 +159,44 @@ export function modifierGroupNames(
   return out;
 }
 
+/** Nombre accesible del botón de una opción: "Espinacas, +$25.00" (o "Espinacas, no disponible"). */
+export function optionAriaLabel(name: string, price: string | null, unavailable: string | null): string {
+  return [name, unavailable ?? price].filter(Boolean).join(", ");
+}
+
+/**
+ * Las opciones de una línea en un orden lógico para mostrarlas: primero los grupos obligatorios
+ * (`min_select` >= 1: "Guisado"), luego los opcionales ("Guisado extra", "Complementos"), cada
+ * grupo en el orden del catálogo del producto y dentro de él las opciones en su orden. La base
+ * guarda las opciones de la línea sin posición (salen por id), así que el orden se rehace del
+ * menú vigente. Una opción que el menú ya no ofrece va al final, en su orden original. No muta
+ * la lista recibida.
+ */
+export function sortLineModifiers<T extends { modifier_id: string }>(
+  modifiers: readonly T[],
+  product: Pick<MenuProduct, "groups"> | null | undefined,
+): T[] {
+  const rank = new Map<string, number>();
+  if (product) {
+    const groups = product.groups.map((g, i) => ({ g, i }));
+    groups.sort((a, b) => {
+      const ra = a.g.min_select >= 1 ? 0 : 1;
+      const rb = b.g.min_select >= 1 ? 0 : 1;
+      return ra - rb || a.i - b.i;
+    });
+    let n = 0;
+    for (const { g } of groups) for (const m of g.modifiers) if (!rank.has(m.id)) rank.set(m.id, n++);
+  }
+  return modifiers
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => {
+      const ra = rank.get(a.m.modifier_id) ?? Number.MAX_SAFE_INTEGER;
+      const rb = rank.get(b.m.modifier_id) ?? Number.MAX_SAFE_INTEGER;
+      return ra - rb || a.i - b.i;
+    })
+    .map(({ m }) => m);
+}
+
 /**
  * Las opciones elegidas que el producto sigue ofreciendo, en el orden elegido. El menú pudo
  * cambiar con el configurador abierto: un id que ya no está en `product.groups` no se manda

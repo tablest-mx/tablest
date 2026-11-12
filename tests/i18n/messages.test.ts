@@ -26,3 +26,13 @@ describe("mensajes", () => {
     );
   });
 });
+
+describe("pantalla del PIN de autorización", () => {
+  it("cada error que devuelve la acción tiene texto en es y en", () => {
+    for (const key of ["unauthenticated", "forbidden", "invalid", "failed", "wrong_password"]) {
+      const get = (m: typeof es) => (m.settings.authPin.errors as Record<string, string>)[key];
+      expect(typeof get(es)).toBe("string");
+      expect(typeof get(en)).toBe("string");
+    }
+  });
+});

@@ -3,8 +3,8 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
-import { orderTotals } from "@/lib/orders/configurator";
-import type { OrderDetail, OrderLine } from "@/lib/orders/service";
+import { orderTotals, sortLineModifiers } from "@/lib/orders/configurator";
+import type { MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { btn, btnPrimary, card, errorText, field } from "../../../_components/ui";
 import type { ActionHandler, ActionKind } from "./types";
 
@@ -22,12 +22,15 @@ type Mode = "pending" | "sent" | "void";
 export default function OrderLines({
   order,
   groupOf,
+  productOf,
   busyKind,
   onUpdate,
   onRemove,
   onVoid,
 }: {
   order: OrderDetail;
+  /** Producto del menú vigente por id (para ordenar las opciones de cada línea). */
+  productOf: (productId: string) => MenuProduct | undefined;
   /** Nombre del grupo de cada opción (id de la opción -> grupo), del menú vigente. */
   groupOf: ReadonlyMap<string, string>;
   /** Acción en curso (null si ninguna): cada botón solo muestra su "…ando" si es la suya. */
@@ -51,6 +54,7 @@ export default function OrderLines({
       key={line.id}
       line={line}
       groupOf={groupOf}
+      productOf={productOf}
       mode={mode}
       editable={open}
       busyKind={busyKind}
@@ -117,6 +121,7 @@ export default function OrderLines({
 function LineRow({
   line,
   groupOf,
+  productOf,
   mode,
   editable,
   busyKind,
@@ -126,6 +131,7 @@ function LineRow({
 }: {
   line: OrderLine;
   groupOf: ReadonlyMap<string, string>;
+  productOf: (productId: string) => MenuProduct | undefined;
   mode: Mode;
   editable: boolean;
   busyKind: ActionKind | null;
@@ -164,7 +170,7 @@ function LineRow({
           </p>
           {line.modifiers.length > 0 && (
             <ul className={`text-sm opacity-80 ${struck}`}>
-              {line.modifiers.map((m) => (
+              {sortLineModifiers(line.modifiers, productOf(line.product_id)).map((m) => (
                 <li key={m.id} className="break-words">
                   {optionText(m)}
                 </li>

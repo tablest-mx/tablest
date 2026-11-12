@@ -34,9 +34,18 @@ function useWhenText(): (iso: string, locale: "es" | "en") => string {
   return (iso, locale) => (mounted ? formatWhen(iso, locale) : PLACEHOLDER);
 }
 
+// Antes de montar el texto es solo un marcador: se oculta (conserva el espacio) para que no
+// parpadee un "…" visible antes de la hora local.
+const HIDDEN_UNTIL_MOUNTED = "invisible";
+
 function When({ iso, locale }: { iso: string; locale: "es" | "en" }) {
+  const mounted = useMounted();
   const text = useWhenText();
-  return <time dateTime={iso}>{text(iso, locale)}</time>;
+  return (
+    <time dateTime={iso} className={mounted ? undefined : HIDDEN_UNTIL_MOUNTED}>
+      {text(iso, locale)}
+    </time>
+  );
 }
 
 /**
@@ -53,6 +62,7 @@ export default function ShiftPanel({
   const t = useTranslations("caja.shift");
   const tErr = useTranslations("caja.errors");
   const locale = useLocale() === "en" ? "en" : "es";
+  const mounted = useMounted();
   const whenText = useWhenText();
   const [data, setData] = useState<ShiftPanelData>(initial);
   const [refreshError, setRefreshError] = useState(false);
@@ -182,7 +192,9 @@ export default function ShiftPanel({
       )}
 
       <section className={`${card} flex flex-col gap-1`} aria-label={t("title")}>
-        <p>{t("openedAt", { when: whenText(shift.opened_at, locale) })}</p>
+        <p className={mounted ? undefined : HIDDEN_UNTIL_MOUNTED}>
+          {t("openedAt", { when: whenText(shift.opened_at, locale) })}
+        </p>
         <p>{t("openingAmount", { amount: money(shift.opening_cash_cents) })}</p>
         <p>{t("openOrdersCount", { count: data.openOrders })}</p>
       </section>

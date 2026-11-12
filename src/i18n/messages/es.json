@@ -406,7 +406,7 @@
       "errors": {
         "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
         "forbidden": "No puedes fijar un PIN de autorización en este negocio.",
-        "invalid": "El PIN debe tener exactamente 6 dígitos.",
+        "invalid": "El PIN debe tener exactamente 6 dígitos, solo números. Revisa que no hayas escrito tu contraseña en ese campo.",
         "failed": "No pudimos guardar el PIN. Inténtalo de nuevo.",
         "wrong_password": "La contraseña no es correcta."
       },

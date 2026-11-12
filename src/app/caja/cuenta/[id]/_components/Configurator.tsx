@@ -9,6 +9,7 @@ import {
   disabledOptionIds,
   fromPriceCents,
   groupSelectionHint,
+  optionAriaLabel,
   presentSelection,
   previewPriceCents,
   toggleOption,
@@ -96,6 +97,7 @@ export default function Configurator({
         <button
           type="button"
           aria-pressed={isOn}
+          aria-label={optionAriaLabel(m.name, priceText, off ? tc("unavailableOption") : null)}
           disabled={off || full || busy}
           onClick={() => setSelected((cur) => toggleOption(g, cur, m.id))}
           className={`flex min-h-11 w-full min-w-0 flex-col items-start justify-center rounded-md border-2 px-3 py-2 text-left disabled:opacity-50 ${

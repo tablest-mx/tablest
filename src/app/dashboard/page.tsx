@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { APP_NAME } from "@/config/app";
 import { isStaffAccount } from "@/lib/auth/accounts";
+import { canSeeStaffLink, STAFF_PERMISSION } from "@/lib/auth/nav-links";
 import { canSeeCatalog, CATALOG_PERMISSION } from "@/lib/catalog/access";
 import { createServerClient } from "@/lib/supabase/server";
 import { logoutAction } from "../login/actions";
@@ -25,6 +26,13 @@ export default async function DashboardPage() {
   const catalogOrg = (orgs ?? []).find((_, i) =>
     canSeeCatalog(perms[i]?.data === true ? [CATALOG_PERMISSION] : []),
   );
+  // Igual con Empleados: solo con `staff.manage` en algún negocio propio (la pantalla lo exige de nuevo).
+  const staffPerms = await Promise.all(
+    (orgs ?? []).map((o) => supabase.rpc("has_permission", { p_org: o.id, p_key: STAFF_PERMISSION })),
+  );
+  const staffOrg = (orgs ?? []).find((_, i) =>
+    canSeeStaffLink(staffPerms[i]?.data === true ? [STAFF_PERMISSION] : []),
+  );
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
@@ -43,9 +51,11 @@ export default async function DashboardPage() {
       )}
       {hasOrg && (
         <nav className="flex flex-wrap justify-center gap-4 text-sm">
-          <Link href="/staff" className="underline">
-            {t("staffLink")}
-          </Link>
+          {staffOrg && (
+            <Link href={`/staff?org=${staffOrg.id}`} className="underline">
+              {t("staffLink")}
+            </Link>
+          )}
           <Link href="/caja" className="underline">
             {t("registerScreenLink")}
           </Link>
