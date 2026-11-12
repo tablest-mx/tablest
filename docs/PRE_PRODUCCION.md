@@ -69,3 +69,14 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] Añadir una prueba de que `anon` y `authenticated` no pueden llamar `createSignedUploadUrl`/TUS/S3 sobre el bucket `catalog` (Bloque 2).
 - [ ] Revisar en navegador el remontaje/avisos tras las rondas de correcciones: aviso de desactivado, "precios guardados", promociones "regla guardada, productos no" (Bloque 2).
 - [ ] Recorrido manual del Bloque 2: ver `docs/RECORRIDO_BLOQUE_2.md` (lo no probado y los hallazgos están ahí).
+
+## BLOQUE 3A (cuentas y turnos) — requisitos y pendientes
+
+- [ ] **Multi-sucursal (Fase 3):** las funciones de escritura (`close_shift`, `add_cash_movement`, `add_item`, `update_item`, `remove_item`, `send_to_kitchen`, `void_item`, `cancel_order`) reciben solo el negocio y no verifican la sucursal de la caja; los permisos son por negocio. Antes de usar más de una sucursal: añadir `p_branch` y comprobarlo contra `orders.branch_id` / `shifts.branch_id` (revisión de la Tarea 7).
+- [ ] Borrar una sucursal o a un empleado que abrió turnos falla (sin cascada, para no perder historial de efectivo): el personal se desactiva, no se borra; el negocio completo sí se puede borrar (Tarea 2).
+- [ ] El filtro de `readDevice` solo verifica la firma de la cookie de la caja: una caja desvinculada sigue operando hasta que la cookie venza (patrón existente del Bloque 1).
+- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar). Sin pantalla de cocina ni cola de impresión todavía.
+- [ ] Comprobante de gerente atado al objetivo: resuelto en el 3A (columna `subject_id`); el diálogo de autorización debe MOSTRAR qué línea o cuenta se anula (tarea 9).
+- [ ] Orden de las opciones en `send_to_kitchen` sale del orden actual del catálogo (no hay posición guardada): si la impresión necesita estabilidad total, añadir columna de posición.
+- [ ] `close_shift`: el efectivo contado se limita a $1,000,000.00; un esperado mayor no se puede contar exacto (nota aceptada).
+- [ ] Una cuenta cancelada anula todas sus líneas (total $0.00); los reportes del 3B no necesitan filtrar importes de cuentas canceladas, pero sí su estado.
