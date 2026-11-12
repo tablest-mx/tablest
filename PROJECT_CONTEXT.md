@@ -40,7 +40,7 @@ Computadora + impresora térmica USB (modelo pendiente de compartir). Tabletas a
 - Pendientes antes de producción y para el bloque de ventas: `docs/PRE_PRODUCCION.md`.
 
 ## Siguiente paso
-Revisión final del Bloque 3A y pedir a Luis fusionar `bloque-3a` a `main`. Después, bloque 3B (cobro). Bloques propuestos: Personalización del negocio, Dispositivos, Impresión. El semanal de todos los modelos llegó a 99 % el 2026-11-12 (se reinicia el 2026-11-17); Fable agotado; usar Sonnet.
+Fusionar `bloque-3a` a `main` cuando Luis lo apruebe (revisión final hecha: 0 críticos; el importante, comprobante de cancelación atado a la versión de la cuenta, quedó arreglado en la migración 0022; 1730 pruebas pasan, 69 omitidas). Después, bloque 3B (cobro). Bloques propuestos: Personalización del negocio, Dispositivos, Impresión. Pendientes anotados en `docs/PRE_PRODUCCION.md` y hallazgos del recorrido en `docs/RECORRIDO_BLOQUE_3A.md`.
 
 ## Preferencias de Luis
 Español, hora Cancún, Windows sin Python. Llamarlo Sr Wayne. Pasos pequeños: resumir y esperar revisión antes de avanzar.
