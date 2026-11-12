@@ -6,7 +6,7 @@ import { formatCents } from "@/lib/catalog/money";
 import { orderTotals } from "@/lib/orders/configurator";
 import type { OrderDetail, OrderLine } from "@/lib/orders/service";
 import { btn, btnPrimary, card, errorText, field } from "../../../_components/ui";
-import type { ActionHandler } from "./types";
+import type { ActionHandler, ActionKind } from "./types";
 
 const MAX_QTY = 99;
 const MAX_NOTE = 200;
@@ -22,7 +22,7 @@ type Mode = "pending" | "sent" | "void";
 export default function OrderLines({
   order,
   groupOf,
-  busy,
+  busyKind,
   onUpdate,
   onRemove,
   onVoid,
@@ -30,7 +30,8 @@ export default function OrderLines({
   order: OrderDetail;
   /** Nombre del grupo de cada opción (id de la opción -> grupo), del menú vigente. */
   groupOf: ReadonlyMap<string, string>;
-  busy: boolean;
+  /** Acción en curso (null si ninguna): cada botón solo muestra su "…ando" si es la suya. */
+  busyKind: ActionKind | null;
   onUpdate: ActionHandler<[line: OrderLine, qty: number, note: string]>;
   onRemove: ActionHandler<[line: OrderLine]>;
   onVoid: ActionHandler<[line: OrderLine, reason: string]>;
@@ -52,7 +53,7 @@ export default function OrderLines({
       groupOf={groupOf}
       mode={mode}
       editable={open}
-      busy={busy}
+      busyKind={busyKind}
       onUpdate={onUpdate}
       onRemove={onRemove}
       onVoid={onVoid}
@@ -118,7 +119,7 @@ function LineRow({
   groupOf,
   mode,
   editable,
-  busy,
+  busyKind,
   onUpdate,
   onRemove,
   onVoid,
@@ -127,13 +128,14 @@ function LineRow({
   groupOf: ReadonlyMap<string, string>;
   mode: Mode;
   editable: boolean;
-  busy: boolean;
+  busyKind: ActionKind | null;
   onUpdate: ActionHandler<[line: OrderLine, qty: number, note: string]>;
   onRemove: ActionHandler<[line: OrderLine]>;
   onVoid: ActionHandler<[line: OrderLine, reason: string]>;
 }) {
   const t = useTranslations("caja.account.lines");
   const locale = useLocale() === "en" ? "en" : "es";
+  const busy = busyKind !== null;
   const reasonId = useId();
   const [editing, setEditing] = useState(false);
   const [qty, setQty] = useState(line.qty);
@@ -249,7 +251,7 @@ function LineRow({
           />
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={btnPrimary} disabled={busy}>
-              {busy ? t("saving") : t("save")}
+              {busyKind === "update" ? t("saving") : t("save")}
             </button>
             <button type="button" className={btn} disabled={busy} onClick={() => setEditing(false)}>
               {t("cancel")}
@@ -312,7 +314,7 @@ function LineRow({
           )}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={btnPrimary} disabled={busy}>
-              {busy ? t("voiding") : t("voidConfirm")}
+              {busyKind === "void" ? t("voiding") : t("voidConfirm")}
             </button>
             <button type="button" className={btn} disabled={busy} onClick={() => setVoiding(false)}>
               {t("cancel")}

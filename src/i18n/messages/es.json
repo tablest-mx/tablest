@@ -111,6 +111,7 @@
   },
   "caja": {
     "title": "Caja",
+    "takeoutWord": "Para llevar",
     "signedInAs": "Atiende: {name}",
     "branch": "Sucursal: {name}",
     "switchUser": "Cambiar usuario",
@@ -248,6 +249,9 @@
       "staleNotice": "La cuenta cambió en otro dispositivo. Ya la actualizamos: revisa y vuelve a intentarlo.",
       "dismiss": "Entendido",
       "sentOk": "Enviado a cocina: ronda {round}.",
+      "busyNotice": "Hay otra acción en curso. Espera un momento y vuelve a tocar.",
+      "productGone": "Ese producto ya no está en el menú. Se cerró el configurador.",
+      "authChanged": "La cuenta cambió mientras se autorizaba. Revisa lo que se anula ahora: el gerente debe autorizar de nuevo.",
       "linkComputer": "Vincular esta computadora",
       "menu": {
         "title": "Productos",

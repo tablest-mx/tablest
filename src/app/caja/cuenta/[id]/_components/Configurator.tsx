@@ -1,22 +1,22 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useDialogFocus } from "@/components/useDialogFocus";
 import { formatCents } from "@/lib/catalog/money";
-import { MissingSectionPriceError } from "@/lib/catalog/pricing";
 import {
   blockedGroupIds,
   disabledOptionIds,
   fromPriceCents,
   groupSelectionHint,
-  selectedOptionRefs,
+  presentSelection,
+  previewPriceCents,
   toggleOption,
   validateSelection,
 } from "@/lib/orders/configurator";
-import { previewLine } from "@/lib/orders/preview";
 import type { MenuGroup, MenuModifier, MenuProduct } from "@/lib/orders/service";
 import { btn, btnPrimary, field } from "../../../_components/ui";
-import type { NewLine } from "./types";
+import type { ActionKind, NewLine } from "./types";
 
 const MAX_QTY = 99;
 const MAX_NOTE = 200;
@@ -28,16 +28,25 @@ const MAX_NOTE = 200;
  */
 export default function Configurator({
   product,
-  busy,
+  busyKind,
+  notice,
   onAdd,
   onClose,
 }: {
   product: MenuProduct;
-  busy: boolean;
-  /** Devuelve true si se agregó (el configurador se cierra). */
+  /** Acción en curso (null si ninguna): mientras hay una, nada se puede tocar ni cerrar. */
+  busyKind: ActionKind | null;
+  /**
+   * Aviso del último intento (cuenta cambiada, datos inválidos, sin turno…). Se pinta AQUÍ,
+   * dentro del diálogo: la capa del configurador tapa el resto de la pantalla.
+   */
+  notice?: ReactNode;
+  /** Devuelve true si se agregó (el configurador se cierra); si no, queda abierto para reintentar. */
   onAdd: (line: NewLine) => Promise<boolean>;
   onClose: () => void;
 }) {
+  const busy = busyKind !== null;
+  const dialogRef = useDialogFocus<HTMLDivElement>();
   const t = useTranslations("caja.account");
   const tc = useTranslations("caja.account.config");
   const locale = useLocale() === "en" ? "en" : "es";
@@ -47,11 +56,12 @@ export default function Configurator({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      // Con una acción en curso no se cierra: el resultado (y su aviso) se vería sin contexto.
+      if (e.key === "Escape" && !busy) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, busy]);
 
   const fromPrice = fromPriceCents(product);
   const disabled = useMemo(() => disabledOptionIds(product), [product]);
@@ -61,20 +71,8 @@ export default function Configurator({
     [product.groups, selected],
   );
 
-  // Precio en vivo; una opción de sección sin precio no se puede elegir, pero si aun así llegara
-  // a estar elegida (el menú cambió con el configurador abierto) no se rompe la pantalla.
-  const price = useMemo(() => {
-    try {
-      return previewLine(
-        { baseCents: product.base_price_cents, sectionPrices: product.section_prices },
-        selectedOptionRefs(product, selected),
-        qty,
-      );
-    } catch (e) {
-      if (e instanceof MissingSectionPriceError) return null;
-      throw e;
-    }
-  }, [product, selected, qty]);
+  // Precio en vivo; null si una opción elegida ya no tiene precio de sección (el menú cambió).
+  const price = useMemo(() => previewPriceCents(product, selected, qty), [product, selected, qty]);
   const selectedDisabled = selected.some((id) => disabled.has(id));
 
   const missing = product.groups.filter((g) => validation.errors[g.id] === "min").map((g) => g.name);
@@ -138,16 +136,18 @@ export default function Configurator({
 
   const submit = async () => {
     if (!canAdd) return;
-    await onAdd({ productId: product.id, qty, note, modifierIds: selected });
+    await onAdd({ productId: product.id, qty, note, modifierIds: presentSelection(product, selected) });
   };
 
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/50 p-2 sm:items-center sm:p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="config-title"
-        className="flex max-h-[95dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-lg bg-background p-4 text-foreground shadow-lg"
+        className="flex max-h-[95dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-lg bg-background p-4 text-foreground shadow-lg outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="config-title" className="min-w-0 break-words text-xl font-semibold">
@@ -229,7 +229,7 @@ export default function Configurator({
           </div>
         </div>
 
-        <div aria-live="polite" className="flex flex-col gap-1">
+        <div className="flex flex-col gap-1">
           {missing.length > 0 && (
             <p role="status" className="text-sm opacity-80">
               {tc("missing", { groups: missing.join(", ") })}
@@ -250,11 +250,13 @@ export default function Configurator({
           </p>
         </div>
 
+        {notice}
+
         <div className="flex flex-wrap gap-3">
           <button type="button" disabled={!canAdd} onClick={submit} className={`${btnPrimary} flex-1`}>
-            {busy ? tc("adding") : tc("add")}
+            {busyKind === "add" ? tc("adding") : tc("add")}
           </button>
-          <button type="button" onClick={onClose} className={btn}>
+          <button type="button" disabled={busy} onClick={onClose} className={btn}>
             {tc("cancel")}
           </button>
         </div>

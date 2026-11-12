@@ -5,8 +5,25 @@ import Link from "next/link";
 import { useCallback, useMemo, useRef, useState } from "react";
 import ManagerAuthDialog from "@/components/ManagerAuthDialog";
 import { formatCents } from "@/lib/catalog/money";
+import {
+  authChangedSince,
+  authSnapshot,
+  createBusyGuard,
+  lineScope,
+  orderScope,
+  outcomeOf,
+  pickOrder,
+  receiptUsable,
+  reconcileReceipt,
+  sentLines,
+  settleReceipt,
+  thrownResult,
+  type AuthIntent,
+  type AuthSnapshot,
+  type Receipt,
+} from "@/lib/orders/account-state";
 import { modifierGroupNames, orderTotals } from "@/lib/orders/configurator";
-import { boardErrorKey, fail, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
+import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
 import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { usePolling } from "@/lib/orders/use-polling";
@@ -23,25 +40,27 @@ import {
 import { btn, btnPrimary, card, errorText } from "../../../_components/ui";
 import CancelOrderPanel from "./CancelOrderPanel";
 import Configurator from "./Configurator";
+import NoticeView from "./NoticeView";
 import OrderLines from "./OrderLines";
 import ProductPicker from "./ProductPicker";
-import type { NewLine, Notice } from "./types";
+import type { ActionKind, NewLine, Notice } from "./types";
 
 const POLL_MS = 5000;
 // El menú cambia poco: se vuelve a pedir una de cada MENU_EVERY corridas del sondeo.
 const MENU_EVERY = 6;
 const PERMISSION = "sale.cancel";
 
-type AuthTarget =
-  | { kind: "item"; line: OrderLine; reason: string }
-  | { kind: "order"; reason: string };
-
 /**
  * Pantalla de una cuenta: productos, configurador, líneas y acciones. El estado arranca de lo
  * que el servidor leyó al renderizar y lo mantiene el sondeo (más una recarga inmediata tras
- * cada acción); no se re-sincroniza con las props tras `revalidatePath`, a propósito, para no
- * perder formularios ni avisos. El navegador manda solo ids, cantidad y nota: los importes los
- * calcula la base y los totales que se ven son los suyos.
+ * cada acción). Las acciones de la cuenta NO revalidan la página (ver `orders-actions.ts`): si
+ * el servidor volviera a renderizarla y una lectura fallara, esta pantalla se sustituiría por un
+ * error y se perderían avisos, comprobante, configurador y diálogos. El navegador manda solo
+ * ids, cantidad y nota: los importes los calcula la base y los totales que se ven son los suyos.
+ *
+ * Autorización de gerente: el comprobante queda atado a lo que el gerente VIO (versión de la
+ * cuenta, sujeto, motivo y contenido; ver `account-state.ts`). Si algo cambia, se descarta y se
+ * vuelve a pedir autorización mostrando lo que hay ahora.
  */
 export default function AccountScreen({
   initialOrder,
@@ -60,6 +79,7 @@ export default function AccountScreen({
   canLink: boolean;
 }) {
   const t = useTranslations("caja.account");
+  const tCaja = useTranslations("caja");
   const tl = useTranslations("caja.account.lines");
   const ta = useTranslations("caja.account.actions");
   const tauth = useTranslations("caja.account.auth");
@@ -73,46 +93,75 @@ export default function AccountScreen({
   const [menuError, setMenuError] = useState(false);
   const [panel, setPanel] = useState<"menu" | "order">("menu");
   const [configuringId, setConfiguringId] = useState<string | null>(null);
-  const [auth, setAuth] = useState<AuthTarget | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [auth, setAuth] = useState<AuthIntent | null>(null);
+  const [busyKind, setBusyKind] = useState<ActionKind | null>(null);
+  const [guard] = useState(createBusyGuard);
 
+  const busy = busyKind !== null;
   const groupOf = useMemo(() => modifierGroupNames(menu.products), [menu.products]);
 
   const orderRef = useRef(order);
-  const busyRef = useRef(false);
+  const configuringRef = useRef<string | null>(null);
   const pollCount = useRef(0);
-  // Comprobante de gerente ya obtenido para un sujeto (línea o cuenta). Se conserva si la acción
-  // falla por `stale` (la base no lo consumió) para no pedirle al gerente que vuelva a teclear.
-  const receiptRef = useRef<{ subject: string; id: string } | null>(null);
+  // Comprobante de gerente obtenido para UNA cosa concreta (sujeto, versión, motivo y contenido
+  // que el gerente vio). Solo se reutiliza si todo sigue idéntico; ver `reconcileReceipt`.
+  const receiptRef = useRef<Receipt | null>(null);
 
   const orderId = initialOrder.id;
 
   const applyOrder = useCallback((next: OrderDetail) => {
-    // Nunca retrocede: una lectura que salió antes de una acción no pisa la versión nueva.
-    if (next.version < orderRef.current.version) return;
-    orderRef.current = next;
-    setOrder(next);
+    const winner = pickOrder(orderRef.current, next);
+    if (winner === orderRef.current) return;
+    orderRef.current = winner;
+    setOrder(winner);
   }, []);
 
-  const reloadOrder = useCallback(async (): Promise<OrderResult<OrderDetail>> => {
-    const r = await getOrderAction(orderId);
-    if (r.ok) {
-      applyOrder(r.data);
-      setPollError(null);
+  const openConfigurator = useCallback((id: string) => {
+    configuringRef.current = id;
+    setConfiguringId(id);
+  }, []);
+  const closeConfigurator = useCallback(() => {
+    configuringRef.current = null;
+    setConfiguringId(null);
+  }, []);
+
+  /** Relee la cuenta sin lanzar: si falla avisa (sin tocar el resultado de la acción) y sigue. */
+  const reloadOrder = useCallback(async (): Promise<boolean> => {
+    try {
+      const r = await getOrderAction(orderId);
+      if (r.ok) {
+        applyOrder(r.data);
+        setPollError(null);
+      } else {
+        setPollError(boardErrorKey(r.error));
+      }
+      return r.ok;
+    } catch {
+      setPollError("failed");
+      return false;
     }
-    return r;
   }, [applyOrder, orderId]);
 
+  /** Relee el menú sin lanzar. Si el producto que se configuraba ya no está, cierra con aviso. */
   const reloadMenu = useCallback(async (): Promise<boolean> => {
-    const m = await getMenuAction();
-    if (m.ok) {
-      setMenu(m.data);
-      setMenuError(false);
-    } else {
-      setMenuError(true);
+    try {
+      const m = await getMenuAction();
+      if (m.ok) {
+        setMenu(m.data);
+        setMenuError(false);
+        const id = configuringRef.current;
+        if (id && !m.data.products.some((p) => p.id === id)) {
+          closeConfigurator();
+          setNotice({ kind: "gone" });
+        }
+        return true;
+      }
+    } catch {
+      // cae al aviso de abajo
     }
-    return m.ok;
-  }, []);
+    setMenuError(true);
+    return false;
+  }, [closeConfigurator]);
 
   usePolling(async () => {
     // Lanza ante un `!ok` para que el sondeo cuente el fallo y aplique el retroceso.
@@ -127,32 +176,44 @@ export default function AccountScreen({
     if (pollCount.current % MENU_EVERY === 0 && !(await reloadMenu())) throw new Error("menu");
   }, POLL_MS);
 
-  /** Ejecuta una acción de escritura: una a la vez, aviso según el resultado y recarga inmediata. */
+  /**
+   * Ejecuta una acción de escritura: una a la vez. Devuelve null si la guardia `busy` la
+   * descartó (se avisa; no se hizo nada). Si la acción terminó, la cuenta se relee SIEMPRE
+   * (también tras `stale`) y un fallo de esa lectura no cambia el veredicto de la acción.
+   */
   const run = async <T,>(
+    kind: ActionKind,
     call: () => Promise<OrderResult<T>>,
     onOk?: (data: T) => void,
-  ): Promise<OrderResult<T>> => {
-    if (busyRef.current) return fail("conflict");
-    busyRef.current = true;
-    setBusy(true);
+  ): Promise<OrderResult<T> | null> => {
+    if (!guard.tryAcquire()) {
+      setNotice({ kind: "busy" });
+      return null;
+    }
+    setBusyKind(kind);
     setNotice(null);
     try {
-      const res = await call();
+      let res: OrderResult<T>;
+      try {
+        res = await call();
+      } catch {
+        res = thrownResult();
+      }
+      const plan = outcomeOf(res);
       if (res.ok) {
+        // Un aviso "hay otra acción en curso" de un toque descartado ya no aplica.
+        setNotice((n) => (n?.kind === "busy" ? null : n));
         onOk?.(res.data);
       } else {
-        setNotice(res.error === "stale" ? { kind: "stale" } : { kind: "error", key: boardErrorKey(res.error) });
-        // El catálogo pudo cambiar bajo el configurador: se vuelve a pedir el menú.
-        if (res.error === "invalid") void reloadMenu();
+        setNotice(plan.notice);
       }
+      // El catálogo pudo cambiar bajo el configurador: se vuelve a pedir el menú.
+      if (plan.reloadMenu) void reloadMenu();
       await reloadOrder();
       return res;
-    } catch {
-      setNotice({ kind: "error", key: "failed" });
-      return fail("failed");
     } finally {
-      busyRef.current = false;
-      setBusy(false);
+      guard.release();
+      setBusyKind(null);
     }
   };
 
@@ -160,6 +221,7 @@ export default function AccountScreen({
 
   const addLine = async (line: NewLine): Promise<boolean> => {
     const res = await run(
+      "add",
       () =>
         addItemAction({
           orderId,
@@ -169,14 +231,19 @@ export default function AccountScreen({
           note: line.note,
           modifierIds: line.modifierIds,
         }),
-      () => setConfiguringId(null),
+      closeConfigurator,
     );
-    return res.ok;
+    return res?.ok === true;
   };
 
   const pickProduct = (product: MenuProduct) => {
+    if (guard.busy) {
+      setNotice({ kind: "busy" });
+      return;
+    }
     if (product.groups.length > 0) {
-      setConfiguringId(product.id);
+      setNotice(null);
+      openConfigurator(product.id);
       return;
     }
     void addLine({ productId: product.id, qty: 1, note: "", modifierIds: [] });
@@ -184,97 +251,124 @@ export default function AccountScreen({
 
   const updateLine = async (line: OrderLine, qty: number, note: string): Promise<boolean> =>
     (
-      await run(() =>
+      await run("update", () =>
         updateItemAction({
           orderId,
           itemId: line.id,
           expectedVersion: version(),
           qty,
           note,
-          // Solo cantidad y nota: las opciones se quedan como están (la base conserva sus precios).
+          // Solo cantidad y nota: se mandan las mismas opciones. La base (0020, `update_item`)
+          // conserva nombre, sección y precio guardados de las opciones que la línea ya tenía y
+          // solo cotiza con el catálogo vigente las que se agreguen; si el conjunto de opciones
+          // no cambia, tampoco vuelve a validar el producto ni los mínimos y máximos.
           modifierIds: line.modifiers.map((m) => m.modifier_id),
         }),
       )
-    ).ok;
+    )?.ok === true;
 
   const removeLine = async (line: OrderLine): Promise<boolean> =>
-    (await run(() => removeItemAction({ orderId, itemId: line.id, expectedVersion: version() }))).ok;
+    (await run("remove", () => removeItemAction({ orderId, itemId: line.id, expectedVersion: version() })))?.ok ===
+    true;
 
   const send = async (): Promise<boolean> =>
     (
       await run(
+        "send",
         () => sendToKitchenAction(orderId, version()),
         (d) => setNotice({ kind: "sent", round: d.round }),
       )
-    ).ok;
+    )?.ok === true;
 
-  const takeReceipt = (subject: string): string | null =>
-    receiptRef.current?.subject === subject ? receiptRef.current.id : null;
-
-  /** Tras la acción: el comprobante se gastó o murió, salvo que haya sido `stale` (no se consumió). */
-  const settleReceipt = (res: OrderResult<unknown>) => {
-    if (res.ok || res.error !== "stale") receiptRef.current = null;
-  };
-
-  const doVoid = async (line: OrderLine, reason: string, authorizationId: string | null) => {
-    const res = await run(() =>
+  // Con comprobante, la versión que se manda es la que el gerente vio: si la cuenta cambió, la
+  // base responde `stale` y el comprobante no sirve (ver `settleReceipt`).
+  const doVoid = async (lineId: string, reason: string, receipt: Receipt | null): Promise<boolean> => {
+    const res = await run("void", () =>
       voidItemAction({
         orderId,
-        itemId: line.id,
-        expectedVersion: version(),
+        itemId: lineId,
+        expectedVersion: receipt ? receipt.version : version(),
         reason,
-        authorizationId,
+        authorizationId: receipt ? receipt.id : null,
       }),
     );
-    settleReceipt(res);
-    return res.ok;
+    if (receipt) receiptRef.current = settleReceipt(receipt, res);
+    return res?.ok === true;
   };
 
   const voidLine = async (line: OrderLine, reason: string): Promise<boolean> => {
-    const receipt = takeReceipt(line.id);
-    if (!canVoid && !receipt) {
+    if (canVoid) return doVoid(line.id, reason, null);
+    const live = orderRef.current;
+    const scope = lineScope(live, line.id, reason);
+    if (!scope) return false;
+    // Un comprobante que ya no corresponde (otra versión, otro motivo, otra línea) se descarta.
+    const receipt = reconcileReceipt(receiptRef.current, scope);
+    receiptRef.current = receipt;
+    if (!receipt) {
       // Sin `sale.cancel`: un gerente debe autorizar esta línea (el diálogo le muestra cuál es).
-      setAuth({ kind: "item", line, reason });
+      setAuth({ kind: "item", lineId: line.id, reason, openedVersion: live.version });
       return false;
     }
-    return doVoid(line, reason, canVoid ? null : receipt);
+    return doVoid(line.id, reason, receipt);
   };
 
-  const doCancel = async (reason: string, authorizationId: string | null) => {
-    const res = await run(() =>
-      cancelOrderAction({ orderId, expectedVersion: version(), reason, authorizationId }),
+  const doCancel = async (reason: string, receipt: Receipt | null): Promise<boolean> => {
+    const res = await run("cancel", () =>
+      cancelOrderAction({
+        orderId,
+        expectedVersion: receipt ? receipt.version : version(),
+        reason,
+        authorizationId: receipt ? receipt.id : null,
+      }),
     );
-    settleReceipt(res);
-    return res.ok;
+    if (receipt) receiptRef.current = settleReceipt(receipt, res);
+    return res?.ok === true;
   };
 
   const cancelOrder = async (reason: string): Promise<boolean> => {
-    const hasSent = orderRef.current.lines.some((l) => l.status === "active" && l.sent_at !== null);
-    const receipt = takeReceipt(orderId);
-    if (hasSent && !canVoid && !receipt) {
-      setAuth({ kind: "order", reason });
+    const live = orderRef.current;
+    // Con líneas enviadas hace falta un gerente (si quien opera no tiene `sale.cancel`).
+    if (canVoid || sentLines(live).length === 0) return doCancel(reason, null);
+    const scope = orderScope(live, reason);
+    if (!scope) return false;
+    const receipt = reconcileReceipt(receiptRef.current, scope);
+    receiptRef.current = receipt;
+    if (!receipt) {
+      setAuth({ kind: "order", reason, openedVersion: live.version });
       return false;
     }
-    return doCancel(reason, hasSent && !canVoid ? receipt : null);
+    return doCancel(reason, receipt);
   };
 
-  const onAuthorized = (authorizationId: string) => {
-    const target = auth;
-    setAuth(null);
-    if (!target) return;
-    if (target.kind === "item") {
-      receiptRef.current = { subject: target.line.id, id: authorizationId };
-      void doVoid(target.line, target.reason, authorizationId);
-    } else {
-      receiptRef.current = { subject: orderId, id: authorizationId };
-      void doCancel(target.reason, authorizationId);
+  /**
+   * El gerente tecleó su PIN viendo `shown`. Solo se ejecuta si eso sigue siendo exactamente lo
+   * vigente; si la cuenta cambió mientras tanto, no se hace nada: el diálogo (que se rehace con
+   * la cuenta vigente) vuelve a mostrar lo que se anula y el gerente debe autorizar de nuevo.
+   */
+  const onAuthorized = (shown: AuthSnapshot, authorizationId: string) => {
+    const receipt: Receipt = { ...shown.scope, id: authorizationId };
+    const live =
+      shown.kind === "item"
+        ? lineScope(orderRef.current, shown.line.id, shown.scope.reason)
+        : orderScope(orderRef.current, shown.scope.reason);
+    if (!receiptUsable(receipt, live)) {
+      receiptRef.current = null;
+      if (!live) {
+        setAuth(null);
+        setNotice({ kind: "stale" });
+      }
+      return;
     }
+    setAuth(null);
+    receiptRef.current = receipt;
+    if (shown.kind === "item") void doVoid(shown.line.id, shown.scope.reason, receipt);
+    else void doCancel(shown.scope.reason, receipt);
   };
 
   const isOpen = order.status === "open";
   const label =
     order.kind === "takeout" || order.table_id === null
-      ? takeoutLabel(order, locale)
+      ? takeoutLabel(order, tCaja("takeoutWord"))
       : (tableName ?? t("tableFallback"));
   const statusText =
     order.status === "open"
@@ -284,16 +378,23 @@ export default function AccountScreen({
         : t("statusClosed");
 
   const pending = order.lines.filter((l) => l.status === "active" && l.sent_at === null);
-  const hasSent = order.lines.some((l) => l.status === "active" && l.sent_at !== null);
+  const hasSent = sentLines(order).length > 0;
   const activeTotals = orderTotals(order.lines);
   const configuring = configuringId ? (menu.products.find((p) => p.id === configuringId) ?? null) : null;
 
-  const authDetails = (() => {
-    if (!auth) return null;
-    if (auth.kind === "item") {
-      const l = auth.line;
+  const snapshot = authSnapshot(auth, order);
+
+  const authDetails = (shown: AuthSnapshot, intent: AuthIntent) => {
+    const changed = authChangedSince(intent, shown) ? (
+      <p role="alert" className={`${errorText} text-left`}>
+        {t("authChanged")}
+      </p>
+    ) : null;
+    if (shown.kind === "item") {
+      const l = shown.line;
       return (
         <div className="flex flex-col gap-1 text-left">
+          {changed}
           <p className="font-semibold">{tauth("voidTitle")}</p>
           <p className="break-words font-medium">{tl("qtyName", { qty: l.qty, name: l.name_snapshot })}</p>
           {l.modifiers.length > 0 && (
@@ -307,23 +408,39 @@ export default function AccountScreen({
           )}
           <p>{tauth("amount", { amount: formatCents(l.line_total_cents, locale) })}</p>
           <p className="break-words">{tauth("where", { label })}</p>
-          <p className="break-words">{tauth("reason", { reason: auth.reason })}</p>
+          <p className="break-words">{tauth("reason", { reason: shown.scope.reason })}</p>
         </div>
       );
     }
-    const sentCount = order.lines.filter((l) => l.status === "active" && l.sent_at !== null).length;
     return (
       <div className="flex flex-col gap-1 text-left">
+        {changed}
         <p className="font-semibold">{tauth("cancelTitle")}</p>
         <p className="break-words font-medium">{label}</p>
-        <p>{tauth("sentLines", { count: sentCount })}</p>
-        <p>{tauth("total", { amount: formatCents(order.total_cents, locale) })}</p>
-        <p className="break-words">{tauth("reason", { reason: auth.reason })}</p>
+        <p>{tauth("sentLines", { count: shown.lines.length })}</p>
+        <ul className="flex flex-col gap-1">
+          {shown.lines.map((l) => (
+            <li key={l.id} className="break-words">
+              <span className="font-medium">{tl("qtyName", { qty: l.qty, name: l.name_snapshot })}</span>
+              {l.modifiers.length > 0 && (
+                <span className="opacity-80">
+                  {" "}
+                  ({l.modifiers.map((m) => m.name_snapshot).join(", ")})
+                </span>
+              )}{" "}
+              · {formatCents(l.line_total_cents, locale)}
+            </li>
+          ))}
+        </ul>
+        <p>{tauth("total", { amount: formatCents(shown.totalCents, locale) })}</p>
+        <p className="break-words">{tauth("reason", { reason: shown.scope.reason })}</p>
       </div>
     );
-  })();
+  };
 
   const showMenuPanel = panel === "menu";
+  const noticeView = <NoticeView notice={notice} canLink={canLink} onDismiss={() => setNotice(null)} />;
+  const configuringNow = isOpen ? configuring : null;
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -339,29 +456,8 @@ export default function AccountScreen({
         <h1 className="break-words text-3xl font-semibold">{label}</h1>
       </div>
 
-      {notice?.kind === "stale" && (
-        <div role="alert" className={`${card} flex flex-wrap items-center justify-between gap-3 border-amber-700 dark:border-amber-400`}>
-          <p className="min-w-0 flex-1 font-medium">{t("staleNotice")}</p>
-          <button type="button" className={btn} onClick={() => setNotice(null)}>
-            {t("dismiss")}
-          </button>
-        </div>
-      )}
-      {notice?.kind === "error" && (
-        <div role="alert" className="flex flex-wrap items-center gap-3">
-          <p className={errorText}>{tErr(notice.key)}</p>
-          {notice.key === "no_device" && canLink && (
-            <Link href="/caja/link" className={`${btn} underline`}>
-              {t("linkComputer")}
-            </Link>
-          )}
-        </div>
-      )}
-      {notice?.kind === "sent" && (
-        <p role="status" className="rounded-md border border-foreground/40 p-3 font-medium">
-          {t("sentOk", { round: notice.round })}
-        </p>
-      )}
+      {/* Con el configurador abierto el aviso se pinta dentro de él (su capa tapa la página). */}
+      {!configuringNow && noticeView}
       {pollError &&
         (pollError === "no_device" || pollError === "forbidden" || pollError === "not_found" ? (
           <div role="alert" className="flex flex-wrap items-center gap-3">
@@ -433,7 +529,7 @@ export default function AccountScreen({
             <h2 id="account-menu" className="text-xl font-semibold">
               {t("menu.title")}
             </h2>
-            <ProductPicker menu={menu} disabled={busy} onPick={pickProduct} />
+            <ProductPicker menu={menu} busy={busy} onPick={pickProduct} />
           </section>
         )}
 
@@ -444,7 +540,14 @@ export default function AccountScreen({
           <h2 id="account-lines" className="text-xl font-semibold">
             {tl("title")}
           </h2>
-          <OrderLines order={order} groupOf={groupOf} busy={busy} onUpdate={updateLine} onRemove={removeLine} onVoid={voidLine} />
+          <OrderLines
+            order={order}
+            groupOf={groupOf}
+            busyKind={busyKind}
+            onUpdate={updateLine}
+            onRemove={removeLine}
+            onVoid={voidLine}
+          />
           {isOpen && (
             <div className="flex flex-col gap-3">
               <button
@@ -453,7 +556,7 @@ export default function AccountScreen({
                 disabled={busy || pending.length === 0}
                 onClick={() => void send()}
               >
-                {busy
+                {busyKind === "send"
                   ? ta("sending")
                   : pending.length > 0
                     ? ta("sendCount", { count: orderTotals(pending).itemCount })
@@ -462,28 +565,32 @@ export default function AccountScreen({
               {pending.length === 0 && order.lines.length > 0 && (
                 <p className="text-sm opacity-80">{ta("nothingToSend")}</p>
               )}
-              <CancelOrderPanel hasSent={hasSent} busy={busy} onCancel={cancelOrder} />
+              <CancelOrderPanel hasSent={hasSent} busyKind={busyKind} onCancel={cancelOrder} />
             </div>
           )}
         </section>
       </div>
 
-      {configuring && isOpen && (
+      {configuringNow && (
         <Configurator
-          key={configuring.id}
-          product={configuring}
-          busy={busy}
+          key={configuringNow.id}
+          product={configuringNow}
+          busyKind={busyKind}
+          notice={noticeView}
           onAdd={addLine}
-          onClose={() => setConfiguringId(null)}
+          onClose={closeConfigurator}
         />
       )}
 
-      {auth && (
+      {auth && snapshot && (
         <ManagerAuthDialog
+          // La llave incluye la versión: si la cuenta cambia, el diálogo se rehace con lo vigente
+          // y el gerente vuelve a ver (y a autorizar) lo que se anula ahora.
+          key={`${snapshot.scope.subject}:${snapshot.scope.version}`}
           permissionKey={PERMISSION}
-          subjectId={auth.kind === "item" ? auth.line.id : orderId}
-          details={authDetails}
-          onAuthorized={(a) => onAuthorized(a.authorizationId)}
+          subjectId={snapshot.scope.subject}
+          details={authDetails(snapshot, auth)}
+          onAuthorized={(a) => onAuthorized(snapshot, a.authorizationId)}
           onCancel={() => setAuth(null)}
         />
       )}

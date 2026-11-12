@@ -1,3 +1,5 @@
+import { readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import es from "@/i18n/messages/es.json";
 import en from "@/i18n/messages/en.json";
@@ -8,6 +10,8 @@ import {
   groupSelectionHint,
   modifierGroupNames,
   orderTotals,
+  presentSelection,
+  previewPriceCents,
   selectedOptionRefs,
   toggleOption,
   validateSelection,
@@ -209,5 +213,92 @@ describe("modifierGroupNames", () => {
     expect(m.get("queso2")).toBe("Extras");
     expect(m.get("crema")).toBe("Extras");
     expect(m.get("desconocida")).toBeUndefined();
+  });
+});
+
+describe("grupo con rango real (between)", () => {
+  const g = group("topping", 2, 3, [mod("t1"), mod("t2"), mod("t3"), mod("t4")]);
+  it("menos del mínimo es min, dentro del rango es válido, más del máximo es max", () => {
+    expect(validateSelection([g], ["t1"]).errors).toEqual({ topping: "min" });
+    expect(validateSelection([g], ["t1", "t2"]).ok).toBe(true);
+    expect(validateSelection([g], ["t1", "t2", "t3"]).ok).toBe(true);
+    expect(validateSelection([g], ["t1", "t2", "t3", "t4"]).errors).toEqual({ topping: "max" });
+  });
+  it("toggleOption no deja pasar del máximo", () => {
+    expect(toggleOption(g, ["t1", "t2", "t3"], "t4")).toEqual(["t1", "t2", "t3"]);
+  });
+});
+
+describe("presentSelection: el navegador no manda ids que el menú ya quitó", () => {
+  const p = { groups: [guisado, extra] };
+  it("conserva las opciones vigentes en el orden elegido y suelta las demás", () => {
+    expect(presentSelection(p, ["extra-b", "guisado-a", "quitada", "crema-a"])).toEqual(["extra-b", "guisado-a"]);
+  });
+  it("sin grupos (el producto cambió) no queda nada", () => {
+    expect(presentSelection({ groups: [] }, ["guisado-a"])).toEqual([]);
+  });
+  it("la validación ya ignoraba el id quitado: coherente con lo que se manda", () => {
+    const selected = ["guisado-a", "quitada"];
+    expect(validateSelection(p.groups, selected).ok).toBe(true);
+    expect(presentSelection(p, selected)).toEqual(["guisado-a"]);
+  });
+});
+
+describe("previewPriceCents", () => {
+  const prod = (groups: MenuGroup[], section_prices: Record<string, number>) => ({
+    base_price_cents: 4000,
+    section_prices,
+    groups,
+  });
+  it("calcula base + opciones por la cantidad", () => {
+    const p = prod([group("g", 1, 1, [mod("verde", "s-verde")])], { "s-verde": 1000 });
+    expect(previewPriceCents(p, ["verde"], 2)).toBe(10000);
+  });
+  it("una opción elegida cuya sección ya no tiene precio da null, no lanza", () => {
+    const p = prod([group("g", 1, 1, [mod("verde", "s-verde")])], {});
+    expect(previewPriceCents(p, ["verde"], 1)).toBeNull();
+  });
+});
+
+describe("textos de la pantalla de cuenta", () => {
+  const placeholders = (v: string) => [...v.matchAll(/\{(\w+)\s*[,}]/g)].map((m) => m[1]).sort();
+  const leaves = (o: unknown, p = ""): [string, string][] =>
+    o && typeof o === "object"
+      ? Object.entries(o as Record<string, unknown>).flatMap(([k, v]) => leaves(v, `${p}${k}.`))
+      : [[p.slice(0, -1), String(o)]];
+
+  it("en caja, caja.account y managerAuth usan los mismos {placeholders} en es y en", () => {
+    const esLeaves = new Map([...leaves(es.caja, "caja."), ...leaves(es.managerAuth, "managerAuth.")]);
+    const enLeaves = new Map([...leaves(en.caja, "caja."), ...leaves(en.managerAuth, "managerAuth.")]);
+    expect([...esLeaves.keys()].sort()).toEqual([...enLeaves.keys()].sort());
+    for (const [key, value] of esLeaves) {
+      expect(placeholders(enLeaves.get(key) ?? ""), key).toEqual(placeholders(value));
+    }
+  });
+
+  it("toda llave literal que usan los componentes de la cuenta existe en es y en", () => {
+    const dir = path.resolve(__dirname, "../../src/app/caja/cuenta/[id]/_components");
+    const files = [
+      ...readdirSync(dir)
+        .filter((f) => f.endsWith(".tsx"))
+        .map((f) => path.join(dir, f)),
+      path.resolve(__dirname, "../../src/app/caja/_components/CajaBoard.tsx"),
+    ];
+    const resolve = (root: unknown, dotted: string): unknown =>
+      dotted.split(".").reduce<unknown>((o, k) => (o && typeof o === "object" ? (o as Record<string, unknown>)[k] : undefined), root);
+    let checked = 0;
+    for (const file of files) {
+      const src = readFileSync(file, "utf8");
+      for (const m of src.matchAll(/const (\w+) = useTranslations\("([^"]+)"\)/g)) {
+        const [, name, ns] = m;
+        for (const call of src.matchAll(new RegExp(`\\b${name}\\(\\s*"([^"]+)"`, "g"))) {
+          const full = `${ns}.${call[1]}`;
+          expect(typeof resolve(es, full), `es ${full} (${path.basename(file)})`).toBe("string");
+          expect(typeof resolve(en, full), `en ${full} (${path.basename(file)})`).toBe("string");
+          checked += 1;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(40);
   });
 });

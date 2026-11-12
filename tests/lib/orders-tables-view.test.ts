@@ -22,14 +22,14 @@ describe("tableStatus", () => {
 describe("takeoutLabel", () => {
   it("con nombre y sin nombre, en español e inglés", () => {
     const o = order({ kind: "takeout", takeout_number: 3, customer_name: "Rodrigo" });
-    expect(takeoutLabel(o, "es")).toBe("Para llevar 3 · Rodrigo");
-    expect(takeoutLabel(o, "en")).toBe("Takeout 3 · Rodrigo");
+    expect(takeoutLabel(o, "Para llevar")).toBe("Para llevar 3 · Rodrigo");
+    expect(takeoutLabel(o, "Takeout")).toBe("Takeout 3 · Rodrigo");
     const anon = order({ kind: "takeout", takeout_number: 12, customer_name: null });
-    expect(takeoutLabel(anon, "es")).toBe("Para llevar 12");
-    expect(takeoutLabel({ ...anon, customer_name: "   " }, "en")).toBe("Takeout 12");
+    expect(takeoutLabel(anon, "Para llevar")).toBe("Para llevar 12");
+    expect(takeoutLabel({ ...anon, customer_name: "   " }, "Takeout")).toBe("Takeout 12");
   });
   it("sin número no inventa uno", () => {
-    expect(takeoutLabel(order({ kind: "takeout", customer_name: "Ana" }), "es")).toBe("Para llevar · Ana");
+    expect(takeoutLabel(order({ kind: "takeout", customer_name: "Ana" }), "Para llevar")).toBe("Para llevar · Ana");
   });
 });
 

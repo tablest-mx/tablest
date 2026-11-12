@@ -3,7 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { btn, btnPrimary, card, errorText, field } from "../../../_components/ui";
-import type { ActionHandler } from "./types";
+import type { ActionHandler, ActionKind } from "./types";
 
 const MAX_REASON = 200;
 
@@ -14,13 +14,15 @@ const MAX_REASON = 200;
  */
 export default function CancelOrderPanel({
   hasSent,
-  busy,
+  busyKind,
   onCancel,
 }: {
   hasSent: boolean;
-  busy: boolean;
+  /** Acción en curso (null si ninguna). */
+  busyKind: ActionKind | null;
   onCancel: ActionHandler<[reason: string]>;
 }) {
+  const busy = busyKind !== null;
   const t = useTranslations("caja.account.actions");
   const tl = useTranslations("caja.account.lines");
   const reasonId = useId();
@@ -77,7 +79,7 @@ export default function CancelOrderPanel({
       )}
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={btnPrimary} disabled={busy}>
-          {busy ? t("cancelling") : t("cancelConfirm")}
+          {busyKind === "cancel" ? t("cancelling") : t("cancelConfirm")}
         </button>
         <button type="button" className={btn} disabled={busy} onClick={() => setOpen(false)}>
           {t("keep")}

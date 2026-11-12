@@ -111,6 +111,7 @@
   },
   "caja": {
     "title": "Cash register",
+    "takeoutWord": "Takeout",
     "signedInAs": "Serving: {name}",
     "branch": "Branch: {name}",
     "switchUser": "Switch user",
@@ -248,6 +249,9 @@
       "staleNotice": "The order changed on another device. We've updated it: review it and try again.",
       "dismiss": "Got it",
       "sentOk": "Sent to the kitchen: round {round}.",
+      "busyNotice": "Another action is still running. Wait a moment and tap again.",
+      "productGone": "That product is no longer on the menu. The configurator was closed.",
+      "authChanged": "The order changed while it was being authorized. Review what will be voided now: the manager must authorize again.",
       "linkComputer": "Link this computer",
       "menu": {
         "title": "Products",

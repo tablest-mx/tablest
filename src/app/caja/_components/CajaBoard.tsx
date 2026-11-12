@@ -210,7 +210,7 @@ export default function CajaBoard({
                       href={`/caja/cuenta/${o.id}`}
                       className={`${btn} w-full justify-between gap-3 text-left break-words`}
                     >
-                      <span className="min-w-0">{takeoutLabel(o, locale)}</span>
+                      <span className="min-w-0">{takeoutLabel(o, t("takeoutWord"))}</span>
                       <span className="shrink-0 text-sm">{formatCents(o.total_cents, locale)}</span>
                     </Link>
                   </li>

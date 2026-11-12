@@ -1,7 +1,8 @@
 // Ayudantes puros del configurador de la cuenta (sin React ni servidor). Solo sirven para
 // ayudar a quien captura y mostrar importes: el servidor (`add_item`) valida y calcula todo
 // de nuevo con el catálogo vigente.
-import type { OptionRef } from "@/lib/catalog/pricing";
+import { MissingSectionPriceError, type OptionRef } from "@/lib/catalog/pricing";
+import { previewLine } from "./preview";
 import type { MenuGroup, MenuProduct } from "./service";
 
 type GroupRules = Pick<MenuGroup, "id" | "min_select" | "max_select"> & {
@@ -156,4 +157,39 @@ export function modifierGroupNames(
     }
   }
   return out;
+}
+
+/**
+ * Las opciones elegidas que el producto sigue ofreciendo, en el orden elegido. El menú pudo
+ * cambiar con el configurador abierto: un id que ya no está en `product.groups` no se manda
+ * (la base lo rechazaría con `invalid` y el cajero no sabría por qué).
+ */
+export function presentSelection(
+  product: Pick<MenuProduct, "groups">,
+  selected: readonly string[],
+): string[] {
+  const offered = new Set(product.groups.flatMap((g) => g.modifiers.map((m) => m.id)));
+  return selected.filter((id) => offered.has(id));
+}
+
+/**
+ * Precio en vivo del configurador (solo vista previa; la base recalcula). null si una opción
+ * elegida con sección no tiene precio para este producto (el menú cambió con el configurador
+ * abierto): no se puede calcular, pero la pantalla no se rompe. Cualquier otro error sí sube.
+ */
+export function previewPriceCents(
+  product: Pick<MenuProduct, "base_price_cents" | "section_prices" | "groups">,
+  selected: readonly string[],
+  qty: number,
+): number | null {
+  try {
+    return previewLine(
+      { baseCents: product.base_price_cents, sectionPrices: product.section_prices },
+      selectedOptionRefs(product, selected),
+      qty,
+    );
+  } catch (e) {
+    if (e instanceof MissingSectionPriceError) return null;
+    throw e;
+  }
 }

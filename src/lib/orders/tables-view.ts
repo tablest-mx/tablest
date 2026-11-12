@@ -19,14 +19,14 @@ export function tableStatus(_table: { id: string }, openOrder: unknown): TableSt
   return openOrder ? "busy" : "free";
 }
 
-const TAKEOUT_WORD = { es: "Para llevar", en: "Takeout" } as const;
-
-/** "Para llevar 3 · Rodrigo" (o "Takeout 3 · Rodrigo"); sin nombre o sin número se omiten. */
+/**
+ * "Para llevar 3 · Rodrigo" (o "Takeout 3 · Rodrigo"); sin nombre o sin número se omiten.
+ * `word` es la palabra ya traducida (`caja.takeoutWord`): aquí no hay texto de interfaz.
+ */
 export function takeoutLabel(
   order: Pick<BoardOrder, "takeout_number" | "customer_name">,
-  locale: "es" | "en",
+  word: string,
 ): string {
-  const word = TAKEOUT_WORD[locale] ?? TAKEOUT_WORD.es;
   const head = order.takeout_number == null ? word : `${word} ${order.takeout_number}`;
   const name = order.customer_name?.trim();
   return name ? `${head} · ${name}` : head;

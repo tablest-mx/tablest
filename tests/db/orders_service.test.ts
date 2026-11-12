@@ -544,6 +544,8 @@ describe("acciones", () => {
     );
     expect(row).toEqual({ org_id: a.orgId, branch_id: branch, customer_name: "Pedro" });
 
+    // Las acciones de una cuenta abierta no revalidan la página (ver orders-actions.ts).
+    revalidate.mockClear();
     const added = data(
       (await addItemAction({
         orderId: opened.order_id,
@@ -575,6 +577,7 @@ describe("acciones", () => {
     );
     const sent = data((await sendToKitchenAction(opened.order_id, back.version)) as OrderResult<{ round: number; version: number }>);
     expect(sent.round).toBe(1);
+    expect(revalidate).not.toHaveBeenCalled();
 
     const open = data((await listOpenOrdersAction()) as OrderResult<{ id: string }[]>);
     expect(open.map((r) => r.id)).toEqual([opened.order_id]);

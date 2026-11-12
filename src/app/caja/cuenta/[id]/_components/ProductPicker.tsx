@@ -15,12 +15,16 @@ import { btn } from "../../../_components/ui";
  */
 export default function ProductPicker({
   menu,
-  disabled,
+  busy,
   onPick,
 }: {
   menu: Menu;
-  /** La cuenta no está abierta o hay una acción en curso. */
-  disabled: boolean;
+  /**
+   * Hay una acción en curso. El producto se ve atenuado pero sigue enfocable (`aria-disabled`, no
+   * `disabled`): así el foco puede volver a él al cerrar el configurador, y un toque en este
+   * lapso no se pierde en silencio (la pantalla avisa que hay otra acción en curso).
+   */
+  busy: boolean;
   onPick: (product: MenuProduct) => void;
 }) {
   const t = useTranslations("caja.account.menu");
@@ -75,9 +79,10 @@ export default function ProductPicker({
               <li key={p.id} className="min-w-0">
                 <button
                   type="button"
-                  disabled={disabled || blocked}
+                  disabled={blocked}
+                  aria-disabled={busy || undefined}
                   onClick={() => onPick(p)}
-                  className="flex min-h-11 w-full min-w-0 flex-col overflow-hidden rounded-lg border-2 border-foreground/40 text-left disabled:opacity-50"
+                  className="flex min-h-11 w-full min-w-0 flex-col overflow-hidden rounded-lg border-2 border-foreground/40 text-left disabled:opacity-50 aria-disabled:opacity-50"
                 >
                   {url ? (
                     // eslint-disable-next-line @next/next/no-img-element

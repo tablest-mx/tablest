@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 import type { AuthorizeFailure, Authorizer } from "@/lib/auth/authorize";
 import { authorizeAction, listAuthorizersAction } from "./manager-auth-actions";
+import { useDialogFocus } from "./useDialogFocus";
 
 // El PIN de autorización tiene exactamente 6 dígitos.
 const MAX_PIN = 6;
@@ -53,6 +54,7 @@ export default function ManagerAuthDialog({ permissionKey, subjectId, details, o
   const [pin, setPin] = useState("");
   const [error, setError] = useState<AuthorizeFailure | null>(null);
   const [pending, startTransition] = useTransition();
+  const dialogRef = useDialogFocus<HTMLDivElement>();
 
   useEffect(() => {
     let alive = true;
@@ -107,10 +109,12 @@ export default function ManagerAuthDialog({ permissionKey, subjectId, details, o
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="manager-auth-title"
-        className="flex max-h-[95dvh] w-full max-w-md flex-col items-center gap-4 overflow-y-auto rounded bg-background p-6 text-foreground shadow-lg"
+        className="flex max-h-[95dvh] w-full max-w-md flex-col items-center gap-4 overflow-y-auto rounded bg-background p-6 text-foreground shadow-lg outline-none"
       >
         <h2 id="manager-auth-title" className="text-xl font-semibold">
           {t("title")}
@@ -220,17 +224,17 @@ export default function ManagerAuthDialog({ permissionKey, subjectId, details, o
             <button
               type="submit"
               disabled={pending || pin.length < MIN_PIN}
-              className="w-full rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+              className="min-h-11 w-full rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
             >
               {pending ? t("submitting") : t("submit")}
             </button>
-            <button type="button" disabled={pending} onClick={() => pick(null)} className="text-sm underline">
+            <button type="button" disabled={pending} onClick={() => pick(null)} className="min-h-11 px-3 text-sm underline">
               {t("back")}
             </button>
           </form>
         )}
 
-        <button type="button" disabled={pending} onClick={onCancel} className="text-sm underline">
+        <button type="button" disabled={pending} onClick={onCancel} className="min-h-11 px-3 text-sm underline">
           {t("cancel")}
         </button>
       </div>

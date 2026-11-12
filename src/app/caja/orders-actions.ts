@@ -44,7 +44,7 @@ async function run<T>(
   permission: OrderPermission,
   orgId: unknown,
   fn: (ctx: OrderCtx) => Promise<OrderResult<T>>,
-  write = true,
+  revalidate = true,
 ): Promise<OrderResult<T>> {
   try {
     // `orgId` solo elige entre los negocios propios (lo valida resolveSessionContext).
@@ -52,8 +52,12 @@ async function run<T>(
     const ctx = await requireOrderCtx(permission, orgId ?? null);
     if (!ctx.ok) return ctx;
     const result = await fn(ctx.data);
-    // La interfaz no debe remontarse al revalidar: las pantallas usan llaves estables.
-    if (write && result.ok) revalidatePath("/caja", "layout");
+    // Revalidar re-ejecuta la página abierta en el servidor; si una lectura falla un instante, la
+    // página sustituye la pantalla por un error y el cliente pierde su estado. Por eso las
+    // acciones de una cuenta abierta NO revalidan (`revalidate = false`): la pantalla se recarga
+    // sola con `getOrderAction` tras cada acción y con su sondeo, y las páginas de caja son
+    // dinámicas (cookies), sin caché de cliente que volver a pedir al regresar.
+    if (revalidate && result.ok) revalidatePath("/caja", "layout");
     return result;
   } catch (e) {
     console.error(`${label} falló`, e instanceof Error ? e.message : "error");
@@ -204,7 +208,7 @@ export async function addItemAction(input: unknown, orgId?: unknown) {
     note,
     modifierIds,
   };
-  return run("addItemAction", "order.manage", orgId, (c) => addItem(c, args));
+  return run("addItemAction", "order.manage", orgId, (c) => addItem(c, args), false);
 }
 
 export async function updateItemAction(input: unknown, orgId?: unknown) {
@@ -229,7 +233,7 @@ export async function updateItemAction(input: unknown, orgId?: unknown) {
     note,
     modifierIds,
   };
-  return run("updateItemAction", "order.manage", orgId, (c) => updateItem(c, args));
+  return run("updateItemAction", "order.manage", orgId, (c) => updateItem(c, args), false);
 }
 
 export async function removeItemAction(input: unknown, orgId?: unknown) {
@@ -238,13 +242,17 @@ export async function removeItemAction(input: unknown, orgId?: unknown) {
     return fail("invalid");
   }
   const args = { orderId: i.orderId, itemId: i.itemId, expectedVersion: i.expectedVersion };
-  return run("removeItemAction", "order.manage", orgId, (c) => removeItem(c, args));
+  return run("removeItemAction", "order.manage", orgId, (c) => removeItem(c, args), false);
 }
 
 export async function sendToKitchenAction(orderId: unknown, expectedVersion: unknown, orgId?: unknown) {
   if (!isUuid(orderId) || !isVersion(expectedVersion)) return fail("invalid");
-  return run("sendToKitchenAction", "order.manage", orgId, (c) =>
-    sendToKitchen(c, orderId, expectedVersion),
+  return run(
+    "sendToKitchenAction",
+    "order.manage",
+    orgId,
+    (c) => sendToKitchen(c, orderId, expectedVersion),
+    false,
   );
 }
 
@@ -269,7 +277,7 @@ export async function voidItemAction(input: unknown, orgId?: unknown) {
     reason,
     authorizationId,
   };
-  return run("voidItemAction", "order.manage", orgId, (c) => voidItem(c, args));
+  return run("voidItemAction", "order.manage", orgId, (c) => voidItem(c, args), false);
 }
 
 /** `authorizationId`: comprobante de gerente atado a esta cuenta (`authorizeAction(..., orderId)`). */
@@ -286,5 +294,5 @@ export async function cancelOrderAction(input: unknown, orgId?: unknown) {
     reason,
     authorizationId,
   };
-  return run("cancelOrderAction", "order.manage", orgId, (c) => cancelOrder(c, args));
+  return run("cancelOrderAction", "order.manage", orgId, (c) => cancelOrder(c, args), false);
 }
