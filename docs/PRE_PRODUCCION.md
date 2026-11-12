@@ -1,4 +1,4 @@
-# Requisitos previos a producción (Bloques 1 y 2)
+# Requisitos previos a producción (Bloques 1, 2 y 3A)
 
 Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre paréntesis (informe de la tarea). Los informes originales viven en `.superpowers/` (no versionado).
 
@@ -22,7 +22,7 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 
 ## REQUISITOS PARA EL BLOQUE DE VENTAS
 
-- [ ] El recibo de autorización no está atado a la venta objetivo: añadir sujeto/hash del payload y canjearlo en la misma transacción que la operación (T6).
+- [x] El recibo de autorización no está atado a la venta objetivo: RESUELTO en el Bloque 3A (columna `subject_id`; el recibo se canjea en la misma transacción que la operación y el diálogo muestra qué línea o cuenta se anula) (T6).
 - [ ] Recibo no canjeado queda legible por quien tenga `staff.manage` (`authorizeWithManagerPin`) (T6).
 - [ ] Usuarios con correo en varios negocios no tienen selección de negocio actual para autorizar (T6).
 - [ ] Crecimiento de `access_log` en las rutas de fallo; falta índice `(org_id, created_at)` en `pin_authorize_failures` (T6).
@@ -75,8 +75,11 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] **Multi-sucursal (Fase 3):** las funciones de escritura (`close_shift`, `add_cash_movement`, `add_item`, `update_item`, `remove_item`, `send_to_kitchen`, `void_item`, `cancel_order`) reciben solo el negocio y no verifican la sucursal de la caja; los permisos son por negocio. Antes de usar más de una sucursal: añadir `p_branch` y comprobarlo contra `orders.branch_id` / `shifts.branch_id` (revisión de la Tarea 7).
 - [ ] Borrar una sucursal o a un empleado que abrió turnos falla (sin cascada, para no perder historial de efectivo): el personal se desactiva, no se borra; el negocio completo sí se puede borrar (Tarea 2).
 - [ ] El filtro de `readDevice` solo verifica la firma de la cookie de la caja: una caja desvinculada sigue operando hasta que la cookie venza (patrón existente del Bloque 1).
-- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar). Sin pantalla de cocina ni cola de impresión todavía.
-- [ ] Comprobante de gerente atado al objetivo: resuelto en el 3A (columna `subject_id`); el diálogo de autorización debe MOSTRAR qué línea o cuenta se anula (tarea 9).
+- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar). Sin pantalla de cocina ni cola de impresión todavía: "Enviar a cocina" solo registra la ronda.
+- [ ] Sondeo: hoy son 3 acciones de servidor cada 5 s por dispositivo abierto en la caja; reducirlo a UNA sola acción que devuelva mesas, cuentas abiertas y turno antes de tener muchos dispositivos.
+- [x] Comprobante de gerente atado al objetivo: resuelto en el 3A (columna `subject_id`); el diálogo de autorización muestra qué línea o cuenta se anula.
+- [ ] El nombre del grupo de opciones (p. ej. "Guisado", "Complementos extra") no se guarda en la línea: la cuenta lo reconstruye del catálogo. Si la impresión de comandas o tickets necesita fijarlo, añadir una columna snapshot en `order_item_modifiers` (migración).
+- [ ] Sin pruebas de componentes (no hay jsdom ni Testing Library): la interfaz de la caja solo se cubre con pruebas de lógica pura, de base de datos y el recorrido manual (`docs/RECORRIDO_BLOQUE_3A.md`).
 - [ ] Orden de las opciones en `send_to_kitchen` sale del orden actual del catálogo (no hay posición guardada): si la impresión necesita estabilidad total, añadir columna de posición.
 - [ ] `close_shift`: el efectivo contado se limita a $1,000,000.00; un esperado mayor no se puede contar exacto (nota aceptada).
 - [ ] Una cuenta cancelada anula todas sus líneas (total $0.00); los reportes del 3B no necesitan filtrar importes de cuentas canceladas, pero sí su estado.

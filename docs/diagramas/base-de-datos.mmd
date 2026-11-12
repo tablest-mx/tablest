@@ -22,6 +22,16 @@ erDiagram
     orgs ||--o{ promotions : "tiene"
     promotions ||--o{ promotion_targets : "aplica a"
     products ||--o{ promotion_targets : "objetivo"
+    branches ||--o{ dining_tables : "mesas"
+    branches ||--o{ shifts : "turnos"
+    memberships ||--o{ shifts : "abre / cierra"
+    shifts ||--o{ cash_movements : "entradas y salidas"
+    shifts ||--o{ orders : "cuentas del turno"
+    dining_tables ||--o{ orders : "cuenta en mesa"
+    orders ||--o{ order_items : "lineas"
+    products ||--o{ order_items : "copia al agregar"
+    order_items ||--o{ order_item_modifiers : "opciones elegidas"
+    modifiers ||--o{ order_item_modifiers : "copia al agregar"
 
     orgs {
         uuid id PK
@@ -137,4 +147,65 @@ erDiagram
         uuid promotion_id FK
         uuid product_id FK
         uuid section_id FK "opcional"
+    }
+    dining_tables {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        text name "unico por sucursal"
+        int sort_order
+        bool active
+    }
+    shifts {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid opened_by FK
+        int opening_cash_cents "fondo"
+        text status "open o closed; un turno abierto por sucursal"
+        int expected_cash_cents "al cerrar"
+        int counted_cash_cents
+        int difference_cents
+    }
+    cash_movements {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid shift_id FK
+        text kind "in o out"
+        int amount_cents
+        text reason
+    }
+    orders {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK "inmutable"
+        uuid shift_id FK
+        text kind "dine_in o takeout"
+        uuid table_id FK "opcional"
+        text customer_name "para llevar"
+        text status "open, cancelled; closed llega en 3B"
+        int version "control de cambios simultaneos"
+        int total_cents
+    }
+    order_items {
+        uuid id PK
+        uuid org_id FK
+        uuid order_id FK "sucursal heredada de la cuenta"
+        uuid product_id FK
+        text name_snapshot
+        int base_price_cents
+        int qty
+        text status "active o void"
+        int round "ronda de cocina"
+        int line_total_cents
+    }
+    order_item_modifiers {
+        uuid id PK
+        uuid org_id FK
+        uuid item_id FK
+        uuid modifier_id FK
+        text name_snapshot
+        text section_name_snapshot
+        int price_cents
     }

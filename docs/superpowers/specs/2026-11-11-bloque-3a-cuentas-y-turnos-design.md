@@ -20,7 +20,7 @@ Continúa `docs/superpowers/specs/2026-11-09-table-st-design.md` (sección 3: ve
 
 ## 1. Datos
 
-Todas las tablas llevan `org_id` y `branch_id`; las referencias entre tablas son claves compuestas `(org_id, id)`. **Los miembros del negocio solo leen** (RLS de lectura por `auth_org_ids()`); **ningún cliente tiene permiso de insertar, modificar ni borrar**: toda escritura pasa por las funciones de la sección 2. Excepción: las mesas las edita quien tenga `catalog.manage` con las políticas habituales.
+Todas las tablas llevan `org_id` y `branch_id`, **salvo `order_items` y `order_item_modifiers`**: no llevan `branch_id` y la sucursal se hereda de su cuenta (`orders.branch_id`, que es inmutable). Las referencias entre tablas son claves compuestas `(org_id, id)`. **Los miembros del negocio solo leen** (RLS de lectura por `auth_org_ids()`); **ningún cliente tiene permiso de insertar, modificar ni borrar**: toda escritura pasa por las funciones de la sección 2. Excepción: las mesas las edita quien tenga `catalog.manage` con las políticas habituales.
 
 - `dining_tables(id, org_id, branch_id, name, sort_order, active)`; nombre único por sucursal.
 - `shifts(id, org_id, branch_id, opened_by, opened_at, opening_cash_cents, status 'open'|'closed', closed_by, closed_at, expected_cash_cents, counted_cash_cents, difference_cents, note)`. Índice único parcial: un solo turno `open` por sucursal.
