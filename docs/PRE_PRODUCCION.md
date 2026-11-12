@@ -1,4 +1,4 @@
-# Requisitos previos a producción (Bloques 1 y 2)
+# Requisitos previos a producción (Bloques 1, 2 y 3A)
 
 Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre paréntesis (informe de la tarea). Los informes originales viven en `.superpowers/` (no versionado).
 
@@ -22,9 +22,10 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 
 ## REQUISITOS PARA EL BLOQUE DE VENTAS
 
-- [ ] El recibo de autorización no está atado a la venta objetivo: añadir sujeto/hash del payload y canjearlo en la misma transacción que la operación (T6).
+- [x] El recibo de autorización no está atado a la venta objetivo: RESUELTO en el Bloque 3A (columna `subject_id`; el recibo se canjea en la misma transacción que la operación y el diálogo muestra qué línea o cuenta se anula). Para cancelar una cuenta el recibo lleva además la versión de la cuenta que vio el gerente (columna `subject_version`, migración 0022): si la cuenta cambia después de autorizar, la base lo rechaza (T6, revisión final del 3A).
+- [ ] El MOTIVO de una anulación o cancelación no está atado al recibo en la base: solo lo compara la pantalla. Un cajero que llame a la acción directamente puede guardar un motivo distinto del que vio el gerente (no cambia qué se anula ni quién autorizó). Si se quiere cerrar: guardar el motivo, o su huella, en `pin_authorizations` (revisión final del 3A).
 - [ ] Recibo no canjeado queda legible por quien tenga `staff.manage` (`authorizeWithManagerPin`) (T6).
-- [ ] Usuarios con correo en varios negocios no tienen selección de negocio actual para autorizar (T6).
+- [ ] Usuarios con correo en varios negocios no tienen selección de negocio actual para autorizar (T6). Relacionado (M4 de la revisión final del 3A): las acciones de caja (`src/app/caja/orders-actions.ts`) aceptan un `orgId` opcional y el diálogo de autorización (`src/lib/auth/authorize.ts`) no; hoy ninguna pantalla de caja lo pasa, así que ambos resuelven el mismo negocio. Antes de que una pantalla lo pase, hay que pasarlo también a `authorizeAction` (o quitar el parámetro), o el recibo saldría de otro negocio y la anulación respondería `forbidden`.
 - [ ] Crecimiento de `access_log` en las rutas de fallo; falta índice `(org_id, created_at)` en `pin_authorize_failures` (T6).
 - [ ] Función de folio e inmutabilidad de ventas se implementan con la tabla `orders` (plan del Bloque 1).
 - [ ] Las promociones solo se guardan, no se aplican: el bloque de ventas debe implementarlas (Bloque 2).
@@ -69,3 +70,18 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] Añadir una prueba de que `anon` y `authenticated` no pueden llamar `createSignedUploadUrl`/TUS/S3 sobre el bucket `catalog` (Bloque 2).
 - [ ] Revisar en navegador el remontaje/avisos tras las rondas de correcciones: aviso de desactivado, "precios guardados", promociones "regla guardada, productos no" (Bloque 2).
 - [ ] Recorrido manual del Bloque 2: ver `docs/RECORRIDO_BLOQUE_2.md` (lo no probado y los hallazgos están ahí).
+
+## BLOQUE 3A (cuentas y turnos) — requisitos y pendientes
+
+- [ ] **Multi-sucursal (Fase 3):** las funciones de escritura (`close_shift`, `add_cash_movement`, `add_item`, `update_item`, `remove_item`, `send_to_kitchen`, `void_item`, `cancel_order`) reciben solo el negocio y no verifican la sucursal de la caja; los permisos son por negocio. Antes de usar más de una sucursal: añadir `p_branch` y comprobarlo contra `orders.branch_id` / `shifts.branch_id` (revisión de la Tarea 7).
+- [ ] Borrar una sucursal o a un empleado que abrió turnos falla (sin cascada, para no perder historial de efectivo): el personal se desactiva, no se borra; el negocio completo sí se puede borrar (Tarea 2).
+- [ ] El filtro de `readDevice` solo verifica la firma de la cookie de la caja: una caja desvinculada sigue operando hasta que la cookie venza (patrón existente del Bloque 1).
+- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar). Sin pantalla de cocina ni cola de impresión todavía: "Enviar a cocina" solo registra la ronda.
+- [ ] Sondeo: hoy son 3 acciones de servidor cada 5 s por dispositivo abierto en la caja; reducirlo a UNA sola acción que devuelva mesas, cuentas abiertas y turno antes de tener muchos dispositivos.
+- [x] Comprobante de gerente atado al objetivo: resuelto en el 3A (columna `subject_id`); el diálogo de autorización muestra qué línea o cuenta se anula. Desde la migración 0022 el comprobante guarda también la versión de la cuenta vista (`subject_version`): `cancel_order` la exige igual a la versión vigente y `void_item` la compara cuando el comprobante la trae.
+- [x] Un producto activo de una categoría desactivada ya no se puede agregar a una cuenta (`add_item` y cambio de opciones en `update_item` responden `invalid`; migración 0022).
+- [ ] El nombre del grupo de opciones (p. ej. "Guisado", "Complementos extra") no se guarda en la línea: la cuenta lo reconstruye del catálogo. Si la impresión de comandas o tickets necesita fijarlo, añadir una columna snapshot en `order_item_modifiers` (migración).
+- [ ] Sin pruebas de componentes (no hay jsdom ni Testing Library): la interfaz de la caja solo se cubre con pruebas de lógica pura, de base de datos y el recorrido manual (`docs/RECORRIDO_BLOQUE_3A.md`).
+- [ ] Orden de las opciones en `send_to_kitchen` sale del orden actual del catálogo (no hay posición guardada): si la impresión necesita estabilidad total, añadir columna de posición.
+- [ ] `close_shift`: el efectivo contado se limita a $1,000,000.00; un esperado mayor no se puede contar exacto (nota aceptada).
+- [ ] Una cuenta cancelada anula todas sus líneas (total $0.00); los reportes del 3B no necesitan filtrar importes de cuentas canceladas, pero sí su estado.

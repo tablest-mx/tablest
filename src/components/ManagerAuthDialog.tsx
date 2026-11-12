@@ -1,9 +1,11 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 import type { AuthorizeFailure, Authorizer } from "@/lib/auth/authorize";
 import { authorizeAction, listAuthorizersAction } from "./manager-auth-actions";
+import { useDialogFocus } from "./useDialogFocus";
 
 // El PIN de autorización tiene exactamente 6 dígitos.
 const MAX_PIN = 6;
@@ -25,6 +27,19 @@ export interface ManagerAuthorization {
 interface Props {
   /** Permiso que hace falta, p. ej. `sale.cancel`. */
   permissionKey: string;
+  /** Objetivo al que se ata el comprobante (id de la línea o de la cuenta); opcional. */
+  subjectId?: string;
+  /**
+   * Versión de la cuenta que se está mostrando en `details` (solo con `subjectId`). El
+   * comprobante queda atado a ella en la base: si la cuenta cambia después, ya no sirve.
+   */
+  subjectVersion?: number;
+  /**
+   * Qué se va a autorizar (producto, importe, mesa…). Se muestra al gerente ANTES de que
+   * teclee su PIN: el comprobante se ata al objetivo desde el cliente y quien lo firma debe
+   * ver a qué lo está atando.
+   */
+  details?: ReactNode;
   onAuthorized: (authorization: ManagerAuthorization) => void;
   onCancel: () => void;
 }
@@ -36,7 +51,14 @@ interface Props {
  * al terminar. No verifica nada aquí: el PIN solo viaja al servidor, que decide con
  * la sesión actual. No abre la sesión del gerente ni cambia la de quien atiende.
  */
-export default function ManagerAuthDialog({ permissionKey, onAuthorized, onCancel }: Props) {
+export default function ManagerAuthDialog({
+  permissionKey,
+  subjectId,
+  subjectVersion,
+  details,
+  onAuthorized,
+  onCancel,
+}: Props) {
   const t = useTranslations("managerAuth");
   const tPerm = useTranslations("settings.permissions");
   const [authorizers, setAuthorizers] = useState<Authorizer[] | null>(null);
@@ -44,6 +66,7 @@ export default function ManagerAuthDialog({ permissionKey, onAuthorized, onCance
   const [pin, setPin] = useState("");
   const [error, setError] = useState<AuthorizeFailure | null>(null);
   const [pending, startTransition] = useTransition();
+  const dialogRef = useDialogFocus<HTMLDivElement>();
 
   useEffect(() => {
     let alive = true;
@@ -79,7 +102,7 @@ export default function ManagerAuthDialog({ permissionKey, onAuthorized, onCance
     setPin("");
     startTransition(async () => {
       try {
-        const result = await authorizeAction(selected.id, candidate, permissionKey);
+        const result = await authorizeAction(selected.id, candidate, permissionKey, subjectId, subjectVersion);
         if (result.ok) {
           onAuthorized({ authorizedBy: result.authorizedBy, authorizationId: result.authorizationId });
         } else {
@@ -98,15 +121,20 @@ export default function ManagerAuthDialog({ permissionKey, onAuthorized, onCance
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="manager-auth-title"
-        className="flex w-full max-w-md flex-col items-center gap-4 rounded bg-background p-6 text-foreground shadow-lg"
+        className="flex max-h-[95dvh] w-full max-w-md flex-col items-center gap-4 overflow-y-auto rounded bg-background p-6 text-foreground shadow-lg outline-none"
       >
         <h2 id="manager-auth-title" className="text-xl font-semibold">
           {t("title")}
         </h2>
         <p className="text-center text-sm opacity-80">{t("description", { permission: permissionName })}</p>
+        {details && (
+          <div className="w-full rounded border border-foreground/40 bg-foreground/5 p-3 text-sm">{details}</div>
+        )}
 
         {authorizers === null ? (
           <p role="status">{t("loading")}</p>
@@ -208,17 +236,17 @@ export default function ManagerAuthDialog({ permissionKey, onAuthorized, onCance
             <button
               type="submit"
               disabled={pending || pin.length < MIN_PIN}
-              className="w-full rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+              className="min-h-11 w-full rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
             >
               {pending ? t("submitting") : t("submit")}
             </button>
-            <button type="button" disabled={pending} onClick={() => pick(null)} className="text-sm underline">
+            <button type="button" disabled={pending} onClick={() => pick(null)} className="min-h-11 px-3 text-sm underline">
               {t("back")}
             </button>
           </form>
         )}
 
-        <button type="button" disabled={pending} onClick={onCancel} className="text-sm underline">
+        <button type="button" disabled={pending} onClick={onCancel} className="min-h-11 px-3 text-sm underline">
           {t("cancel")}
         </button>
       </div>

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isBadInputCode } from "../db-error-codes";
 import { fetchAllPages } from "./paging";
 import { validateName } from "./validate";
 
@@ -71,12 +72,12 @@ export function dbFail(
       return fail("conflict");
     case "23514":
     case "23502":
-    case "22P02":
-    case "22003":
       return fail("invalid");
     case "PGRST116":
       return fail("not_found");
     default:
+      // Entrada mala (fuera de rango, texto inválido, carácter nulo, demasiado largo).
+      if (isBadInputCode(code)) return fail("invalid");
       console.error("catalogo: error de base", where, code || "sin codigo");
       return fail("failed");
   }
@@ -311,4 +312,119 @@ export async function setCategoryImagePath(
   if (error) return dbFail(error, "categories.imageSet");
   if (!data || data.length === 0) return fail("not_found");
   return ok({ previous: row.image_path });
+}
+
+// -------------------------------------------------------------------- mesas
+
+export type DiningTableRow = {
+  id: string;
+  branch_id: string;
+  name: string;
+  sort_order: number;
+  active: boolean;
+};
+const TABLE_COLS = "id, branch_id, name, sort_order, active";
+
+/**
+ * Mesas de UNA sucursal (activas e inactivas, en su orden). Una mesa nunca se borra (las cuentas
+ * la referencian sin cascada): se desactiva. El RLS exige `catalog.manage` para escribir.
+ */
+export async function listTables(
+  ctx: CatalogCtx,
+  branchId: string,
+): Promise<CatalogResult<DiningTableRow[]>> {
+  if (!isUuid(branchId)) return fail("invalid");
+  return readAll<DiningTableRow>("dining_tables.list", (from, to) =>
+    ctx.db
+      .from("dining_tables")
+      .select(TABLE_COLS)
+      .eq("org_id", ctx.orgId)
+      .eq("branch_id", branchId)
+      .order("sort_order", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+}
+
+export async function createTable(
+  ctx: CatalogCtx,
+  branchId: string,
+  input: { name: string },
+): Promise<CatalogResult<DiningTableRow>> {
+  const name = cleanName(input?.name);
+  if (!isUuid(branchId) || name === null) return fail("invalid");
+  const next = await nextOrder(ctx, "dining_tables", { branch_id: branchId });
+  if (!next.ok) return next;
+  const { data, error } = await ctx.db
+    .from("dining_tables")
+    .insert({ org_id: ctx.orgId, branch_id: branchId, name, sort_order: next.data })
+    .select(TABLE_COLS)
+    .single();
+  if (error) return dbFail(error, "dining_tables.create");
+  return ok(data as DiningTableRow);
+}
+
+export async function updateTable(
+  ctx: CatalogCtx,
+  branchId: string,
+  id: string,
+  patch: { name?: string },
+): Promise<CatalogResult<DiningTableRow>> {
+  if (!isUuid(branchId) || !isUuid(id) || !patch || typeof patch !== "object") return fail("invalid");
+  const set: Record<string, unknown> = {};
+  if (patch.name !== undefined) {
+    const name = cleanName(patch.name);
+    if (name === null) return fail("invalid");
+    set.name = name;
+  }
+  if (Object.keys(set).length === 0) return fail("invalid");
+  const { data, error } = await ctx.db
+    .from("dining_tables")
+    .update(set)
+    .eq("org_id", ctx.orgId)
+    .eq("branch_id", branchId)
+    .eq("id", id)
+    .select(TABLE_COLS);
+  if (error) return dbFail(error, "dining_tables.update");
+  if (!data || data.length === 0) return fail("not_found");
+  return ok(data[0] as DiningTableRow);
+}
+
+export async function setTableActive(
+  ctx: CatalogCtx,
+  branchId: string,
+  id: string,
+  active: boolean,
+): Promise<CatalogResult<DiningTableRow>> {
+  if (!isUuid(branchId) || !isUuid(id) || typeof active !== "boolean") return fail("invalid");
+  const { data, error } = await ctx.db
+    .from("dining_tables")
+    .update({ active })
+    .eq("org_id", ctx.orgId)
+    .eq("branch_id", branchId)
+    .eq("id", id)
+    .select(TABLE_COLS);
+  if (error) return dbFail(error, "dining_tables.active");
+  if (!data || data.length === 0) return fail("not_found");
+  return ok(data[0] as DiningTableRow);
+}
+
+export function moveTable(ctx: CatalogCtx, branchId: string, id: string, dir: "up" | "down") {
+  if (!isUuid(branchId)) return Promise.resolve(fail("invalid"));
+  return moveInList(ctx, "dining_tables", { branch_id: branchId }, id, dir);
+}
+
+export type BranchRef = { id: string; name: string };
+
+/** Sucursales del negocio (para elegir de cuál se administran las mesas), por nombre. */
+export async function listBranches(ctx: CatalogCtx): Promise<CatalogResult<BranchRef[]>> {
+  return readAll<BranchRef>("branches.list", (from, to) =>
+    ctx.db
+      .from("branches")
+      .select("id, name")
+      .eq("org_id", ctx.orgId)
+      .order("name", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 }

@@ -76,7 +76,7 @@ describe("register_org", () => {
     const ms = await db.from("memberships").select("user_id, role, display_name, active").eq("org_id", orgId);
     expect(ms.data).toEqual([{ user_id: u.userId, role: "owner", display_name: "Ana", active: true }]);
 
-    for (const key of ["sale.cancel", "sale.refund", "discount.apply", "promotion.remove", "staff.manage", "settings.manage", "catalog.manage"]) {
+    for (const key of ["sale.cancel", "sale.refund", "discount.apply", "promotion.remove", "staff.manage", "settings.manage", "catalog.manage", "order.manage", "shift.manage"]) {
       const r = await u.client.rpc("has_permission", { p_org: orgId, p_key: key });
       expect(r.data, key).toBe(true);
     }
@@ -85,17 +85,17 @@ describe("register_org", () => {
     expect(seen.data).toEqual([{ id: orgId }]);
   });
 
-  it("los permisos por defecto vienen del disparador: gerente todo menos settings.manage; cajero y mesero nada", async () => {
+  it("los permisos por defecto vienen del disparador: gerente todo menos settings.manage; cajero order+shift y mesero order", async () => {
     const u = await newUser("perm");
     const orgId = (await register(u)).data as string;
     const { data } = await adminClient().from("role_permissions").select("role, permission_key").eq("org_id", orgId);
     const by = (role: string) => (data ?? []).filter((r) => r.role === role).map((r) => r.permission_key).sort();
-    expect(by("owner")).toHaveLength(7);
+    expect(by("owner")).toHaveLength(9);
     expect(by("manager")).toEqual(
-      ["catalog.manage", "discount.apply", "promotion.remove", "sale.cancel", "sale.refund", "staff.manage"],
+      ["catalog.manage", "discount.apply", "order.manage", "promotion.remove", "sale.cancel", "sale.refund", "shift.manage", "staff.manage"],
     );
-    expect(by("cashier")).toEqual([]);
-    expect(by("waiter")).toEqual([]);
+    expect(by("cashier")).toEqual(["order.manage", "shift.manage"]);
+    expect(by("waiter")).toEqual(["order.manage"]);
   });
 
   it("otro usuario no ve el negocio recién registrado ni sus datos", async () => {

@@ -1,0 +1,253 @@
+import { describe, expect, it } from "vitest";
+import {
+  authChangedSince,
+  authSnapshot,
+  createBusyGuard,
+  lineScope,
+  orderScope,
+  outcomeOf,
+  pickOrder,
+  receiptUsable,
+  reconcileReceipt,
+  sentLines,
+  settleReceipt,
+  shouldReloadMenu,
+  thrownResult,
+  type AuthIntent,
+  type Receipt,
+} from "@/lib/orders/account-state";
+import { fail, ORDER_ERROR_KEYS, ok } from "@/lib/orders/errors";
+import type { OrderDetail, OrderLine } from "@/lib/orders/service";
+
+const line = (p: Partial<OrderLine> & { id: string }): OrderLine => ({
+  product_id: "p1",
+  name_snapshot: "Quesadilla",
+  base_price_cents: 0,
+  tax_rate_bps: 1600,
+  tax_kind: "rate",
+  qty: 1,
+  note: null,
+  status: "active",
+  round: 1,
+  sent_at: "2026-11-12T10:00:00Z",
+  line_total_cents: 5800,
+  tax_cents: 800,
+  void_reason: null,
+  voided_at: null,
+  created_at: "2026-11-12T09:59:00Z",
+  modifiers: [],
+  ...p,
+});
+
+const order = (p: Partial<OrderDetail> = {}): OrderDetail => ({
+  id: "o1",
+  shift_id: "s1",
+  kind: "dine_in",
+  table_id: "t1",
+  takeout_number: null,
+  customer_name: null,
+  status: "open",
+  version: 5,
+  subtotal_cents: 0,
+  tax_cents: 0,
+  total_cents: 11600,
+  opened_by: "m1",
+  opened_at: "2026-11-12T09:00:00Z",
+  cancel_reason: null,
+  lines: [line({ id: "l1" }), line({ id: "l2" })],
+  ...p,
+});
+
+describe("pickOrder: qué cuenta gana por versión", () => {
+  it("una lectura vieja no pisa la versión ya aplicada", () => {
+    const current = order({ version: 7 });
+    const old = order({ version: 6 });
+    expect(pickOrder(current, old)).toBe(current);
+  });
+  it("una versión mayor gana", () => {
+    const current = order({ version: 7 });
+    const next = order({ version: 8 });
+    expect(pickOrder(current, next)).toBe(next);
+  });
+  it("a igual versión gana la lectura nueva", () => {
+    const current = order({ version: 7 });
+    const next = order({ version: 7 });
+    expect(pickOrder(current, next)).toBe(next);
+  });
+});
+
+describe("createBusyGuard: una acción a la vez", () => {
+  it("el segundo toque no entra hasta soltar", () => {
+    const g = createBusyGuard();
+    expect(g.busy).toBe(false);
+    expect(g.tryAcquire()).toBe(true);
+    expect(g.busy).toBe(true);
+    expect(g.tryAcquire()).toBe(false);
+    g.release();
+    expect(g.busy).toBe(false);
+    expect(g.tryAcquire()).toBe(true);
+  });
+});
+
+describe("outcomeOf y shouldReloadMenu: manejo de stale y errores", () => {
+  it("éxito: sin aviso y sin recargar el menú", () => {
+    expect(outcomeOf(ok({ version: 2 }))).toEqual({ notice: null, reloadMenu: false });
+  });
+  it("stale: aviso de cuenta cambiada y el menú también se vuelve a pedir", () => {
+    expect(outcomeOf(fail("stale"))).toEqual({ notice: { kind: "stale" }, reloadMenu: true });
+  });
+  it("invalid, not_found y conflict recargan el menú; los demás no", () => {
+    for (const key of ORDER_ERROR_KEYS) {
+      const expected = ["stale", "invalid", "not_found", "conflict"].includes(key);
+      expect(shouldReloadMenu(key)).toBe(expected);
+    }
+  });
+  it("cada error trae su aviso (no_device incluido; unauthenticated se muestra como no_device)", () => {
+    expect(outcomeOf(fail("invalid")).notice).toEqual({ kind: "error", key: "invalid" });
+    expect(outcomeOf(fail("no_open_shift")).notice).toEqual({ kind: "error", key: "no_open_shift" });
+    expect(outcomeOf(fail("unauthenticated")).notice).toEqual({ kind: "error", key: "no_device" });
+    expect(outcomeOf(fail("failed")).notice).toEqual({ kind: "error", key: "failed" });
+  });
+  it("una acción que lanza cuenta como fallo", () => {
+    expect(thrownResult()).toEqual(fail("failed"));
+  });
+});
+
+describe("alcance del comprobante: lo que el gerente vio", () => {
+  it("línea: solo una línea activa y enviada; la huella cambia si la línea cambia", () => {
+    const o = order();
+    const a = lineScope(o, "l1", "Se cayó");
+    expect(a).toMatchObject({ subject: "l1", version: 5, reason: "Se cayó" });
+    expect(lineScope(o, "nope", "x")).toBeNull();
+    expect(lineScope(order({ lines: [line({ id: "l1", sent_at: null })] }), "l1", "x")).toBeNull();
+    expect(lineScope(order({ lines: [line({ id: "l1", status: "void" })] }), "l1", "x")).toBeNull();
+    const changed = lineScope(order({ lines: [line({ id: "l1", qty: 2 })] }), "l1", "Se cayó");
+    expect(changed?.seen).not.toBe(a?.seen);
+  });
+
+  it("cuenta: solo abierta; la huella cambia si cambian las líneas enviadas o el total", () => {
+    const o = order();
+    const a = orderScope(o, "Error");
+    expect(a).toMatchObject({ subject: "o1", version: 5, reason: "Error" });
+    expect(orderScope(order({ status: "cancelled" }), "x")).toBeNull();
+    expect(orderScope(order({ status: "closed" }), "x")).toBeNull();
+    const more = orderScope(order({ lines: [...o.lines, line({ id: "l3" })] }), "Error");
+    expect(more?.seen).not.toBe(a?.seen);
+    const total = orderScope(order({ total_cents: 999 }), "Error");
+    expect(total?.seen).not.toBe(a?.seen);
+  });
+
+  it("la huella de la cuenta no depende del orden de las líneas y no cuenta las por enviar", () => {
+    const l1 = line({ id: "l1" });
+    const l2 = line({ id: "l2" });
+    const a = orderScope(order({ lines: [l1, l2] }), "r");
+    const b = orderScope(order({ lines: [l2, l1, line({ id: "x", sent_at: null })] }), "r");
+    expect(b?.seen).toBe(a?.seen);
+    expect(sentLines(order({ lines: [l1, line({ id: "v", status: "void" }), line({ id: "p", sent_at: null })] })).map((l) => l.id)).toEqual(["l1"]);
+  });
+});
+
+describe("receiptUsable / reconcileReceipt: el comprobante nunca se reutiliza con otro estado", () => {
+  const base = lineScope(order(), "l1", "Se cayó")!;
+  const receipt: Receipt = { ...base, id: "auth-1" };
+
+  it("idéntico: sirve", () => {
+    expect(receiptUsable(receipt, base)).toBe(true);
+    expect(reconcileReceipt(receipt, base)).toBe(receipt);
+  });
+
+  it("otra versión (la cuenta cambió, p. ej. tras stale): se descarta", () => {
+    const want = lineScope(order({ version: 6 }), "l1", "Se cayó")!;
+    expect(receiptUsable(receipt, want)).toBe(false);
+    expect(reconcileReceipt(receipt, want)).toBeNull();
+  });
+
+  it("otro motivo: se descarta", () => {
+    const want = lineScope(order(), "l1", "Otro motivo")!;
+    expect(reconcileReceipt(receipt, want)).toBeNull();
+  });
+
+  it("otra línea: se descarta", () => {
+    const want = lineScope(order(), "l2", "Se cayó")!;
+    expect(reconcileReceipt(receipt, want)).toBeNull();
+  });
+
+  it("misma versión pero la línea cambió de contenido: se descarta", () => {
+    const want = lineScope(order({ lines: [line({ id: "l1", qty: 3 }), line({ id: "l2" })] }), "l1", "Se cayó")!;
+    expect(reconcileReceipt(receipt, want)).toBeNull();
+  });
+
+  it("cancelar cuenta: si llegaron más líneas enviadas, el comprobante de las anteriores no sirve", () => {
+    const seen = orderScope(order(), "Error")!;
+    const r: Receipt = { ...seen, id: "auth-2" };
+    expect(receiptUsable(r, seen)).toBe(true);
+    const grown = orderScope(order({ version: 6, lines: [...order().lines, line({ id: "l3" }), line({ id: "l4" })] }), "Error")!;
+    expect(receiptUsable(r, grown)).toBe(false);
+  });
+
+  it("sin comprobante o sin nada que hacer: no hay uso posible", () => {
+    expect(receiptUsable(null, base)).toBe(false);
+    expect(receiptUsable(receipt, null)).toBe(false);
+    expect(reconcileReceipt(null, base)).toBeNull();
+    expect(reconcileReceipt(receipt, null)).toBeNull();
+  });
+});
+
+describe("settleReceipt: qué queda del comprobante tras intentar la acción", () => {
+  const scope = lineScope(order(), "l1", "r")!;
+  const receipt: Receipt = { ...scope, id: "auth-1" };
+
+  it("éxito: se gastó", () => {
+    expect(settleReceipt(receipt, ok({}))).toBeNull();
+  });
+  it("stale y cualquier otro error: se suelta (no se reutiliza con otro estado)", () => {
+    expect(settleReceipt(receipt, fail("stale"))).toBeNull();
+    expect(settleReceipt(receipt, fail("forbidden"))).toBeNull();
+    expect(settleReceipt(receipt, fail("failed"))).toBeNull();
+    expect(settleReceipt(receipt, fail("conflict"))).toBeNull();
+  });
+  it("la guardia busy descartó el intento (null): el comprobante no se usó y se conserva", () => {
+    expect(settleReceipt(receipt, null)).toBe(receipt);
+  });
+  it("conservado por busy, solo vuelve a servir si todo sigue idéntico", () => {
+    const kept = settleReceipt(receipt, null);
+    expect(reconcileReceipt(kept, lineScope(order(), "l1", "r"))).toBe(receipt);
+    expect(reconcileReceipt(kept, lineScope(order({ version: 6 }), "l1", "r"))).toBeNull();
+  });
+});
+
+describe("authSnapshot: lo que ve el gerente sale de la cuenta vigente", () => {
+  const intentItem: AuthIntent = { kind: "item", lineId: "l1", reason: "Se cayó", openedVersion: 5 };
+  const intentOrder: AuthIntent = { kind: "order", reason: "Error", openedVersion: 5 };
+
+  it("sin intención o sin nada que autorizar: null", () => {
+    expect(authSnapshot(null, order())).toBeNull();
+    expect(authSnapshot(intentItem, order({ lines: [line({ id: "l1", status: "void" })] }))).toBeNull();
+    expect(authSnapshot(intentOrder, order({ status: "cancelled" }))).toBeNull();
+  });
+
+  it("línea: trae la línea y el alcance con la versión vigente", () => {
+    const s = authSnapshot(intentItem, order());
+    expect(s?.kind).toBe("item");
+    expect(s?.scope).toMatchObject({ subject: "l1", version: 5, reason: "Se cayó" });
+    expect(s && authChangedSince(intentItem, s)).toBe(false);
+  });
+
+  it("cuenta: lista las líneas enviadas que se anularán y el total", () => {
+    const o = order({ lines: [line({ id: "l1" }), line({ id: "l2" }), line({ id: "p", sent_at: null })] });
+    const s = authSnapshot(intentOrder, o);
+    expect(s?.kind === "order" && s.lines.map((l) => l.id)).toEqual(["l1", "l2"]);
+    expect(s?.kind === "order" && s.totalCents).toBe(11600);
+  });
+
+  it("si la lista cambia (versión nueva) el alcance cambia y se avisa que cambió", () => {
+    const before = authSnapshot(intentOrder, order())!;
+    const grownOrder = order({ version: 6, lines: [...order().lines, line({ id: "l3" })] });
+    const after = authSnapshot(intentOrder, grownOrder)!;
+    expect(after.scope.version).toBe(6);
+    expect(after.scope.seen).not.toBe(before.scope.seen);
+    expect(authChangedSince(intentOrder, after)).toBe(true);
+    // El comprobante de lo que se vio antes no sirve para lo de ahora.
+    expect(receiptUsable({ ...before.scope, id: "x" }, after.scope)).toBe(false);
+  });
+});

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireCatalogCtx } from "@/lib/catalog/context";
 import {
   createCategory,
+  createTable,
   createTax,
   fail,
   isCents,
@@ -11,8 +12,11 @@ import {
   listCategories,
   listTaxes,
   moveCategory,
+  moveTable,
   setCategoryActive,
+  setTableActive,
   updateCategory,
+  updateTable,
   updateTax,
   type CatalogCtx,
   type CatalogResult,
@@ -385,4 +389,36 @@ export async function setPromotionTargetsAction(id: unknown, targets: unknown, o
   const t = targetsOf(targets);
   if (!isUuid(id) || !t) return fail("invalid");
   return run("setPromotionTargetsAction", orgId, (c) => setPromotionTargets(c, id, t));
+}
+
+// ---------------------------------------------------------------------- mesas
+
+// La sucursal es del negocio de la sesión: la base lo comprueba (clave foránea compuesta
+// (org_id, branch_id) y RLS), así que una sucursal ajena no escribe nada.
+
+export async function createTableAction(branchId: unknown, input: unknown, orgId?: unknown) {
+  if (!isUuid(branchId)) return fail("invalid");
+  const i = obj(input);
+  if (typeof i.name !== "string") return fail("invalid");
+  const name = i.name;
+  return run("createTableAction", orgId, (c) => createTable(c, branchId, { name }));
+}
+
+export async function updateTableAction(branchId: unknown, id: unknown, patch: unknown, orgId?: unknown) {
+  if (!isUuid(branchId) || !isUuid(id)) return fail("invalid");
+  const p = obj(patch);
+  if (typeof p.name !== "string") return fail("invalid");
+  const name = p.name;
+  return run("updateTableAction", orgId, (c) => updateTable(c, branchId, id, { name }));
+}
+
+export async function setTableActiveAction(branchId: unknown, id: unknown, active: unknown, orgId?: unknown) {
+  if (!isUuid(branchId) || !isUuid(id) || typeof active !== "boolean") return fail("invalid");
+  return run("setTableActiveAction", orgId, (c) => setTableActive(c, branchId, id, active));
+}
+
+export async function moveTableAction(branchId: unknown, id: unknown, dir: unknown, orgId?: unknown) {
+  const d = dirOf(dir);
+  if (!isUuid(branchId) || !isUuid(id) || !d) return fail("invalid");
+  return run("moveTableAction", orgId, (c) => moveTable(c, branchId, id, d));
 }
