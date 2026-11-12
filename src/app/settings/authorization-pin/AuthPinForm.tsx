@@ -10,8 +10,11 @@ export default function AuthPinForm({ orgId }: { orgId: string }) {
   const t = useTranslations("settings.authPin");
   const [state, action, pending] = useActionState(setAuthorizationPinAction, initial);
 
+  // noValidate: la validación nativa del navegador frena el envío con un globo que no sale en
+  // el árbol de la página ni lo lee un lector de pantalla; el servidor valida igual y su error
+  // se pinta abajo con role="alert".
   return (
-    <form action={action} className="flex w-full max-w-sm flex-col gap-3">
+    <form action={action} noValidate className="flex w-full max-w-sm flex-col gap-3">
       <input type="hidden" name="orgId" value={orgId} />
       <label className="flex flex-col gap-1 text-sm">
         {t("pin")}

@@ -109,9 +109,11 @@ export default function CajaBoard({
   return (
     <div className="flex w-full flex-col gap-5">
       <div className="flex flex-wrap items-center gap-3">
-        <Link href="/caja/turno" className={btn}>
-          {tBoard("shiftLink")}
-        </Link>
+        {canManageShift && (
+          <Link href="/caja/turno" className={btn}>
+            {tBoard("shiftLink")}
+          </Link>
+        )}
         {canLink && errorKey === "no_device" && (
           <Link href="/caja/link" className={`${btn} underline`}>
             {tBoard("linkComputer")}

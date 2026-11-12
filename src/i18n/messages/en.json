@@ -406,7 +406,7 @@
       "errors": {
         "unauthenticated": "Your session ended. Log in again.",
         "forbidden": "You cannot set an authorization PIN in this business.",
-        "invalid": "The PIN must have exactly 6 digits.",
+        "invalid": "The PIN must have exactly 6 digits, numbers only. Check that you did not type your password in that field.",
         "failed": "We could not save the PIN. Try again.",
         "wrong_password": "That password is not correct."
       },

@@ -9,10 +9,12 @@ import {
   fromPriceCents,
   groupSelectionHint,
   modifierGroupNames,
+  optionAriaLabel,
   orderTotals,
   presentSelection,
   previewPriceCents,
   selectedOptionRefs,
+  sortLineModifiers,
   toggleOption,
   validateSelection,
 } from "@/lib/orders/configurator";
@@ -300,5 +302,49 @@ describe("textos de la pantalla de cuenta", () => {
       }
     }
     expect(checked).toBeGreaterThan(40);
+  });
+});
+
+describe("sortLineModifiers", () => {
+  // Orden de catálogo "malo": el opcional "extra" quedó antes del obligatorio "guisado".
+  const product = { groups: [extra, guisado, crema] };
+  const line = (id: string) => ({ modifier_id: id });
+
+  it("pone primero el grupo obligatorio y luego los opcionales en el orden del catálogo", () => {
+    const out = sortLineModifiers(
+      [line("crema-a"), line("extra-b"), line("guisado-c"), line("extra-a")],
+      product,
+    );
+    expect(out.map((m) => m.modifier_id)).toEqual(["guisado-c", "extra-a", "extra-b", "crema-a"]);
+  });
+
+  it("no depende del orden de entrada (las opciones llegan ordenadas por id)", () => {
+    const a = sortLineModifiers([line("extra-a"), line("guisado-a")], product);
+    const b = sortLineModifiers([line("guisado-a"), line("extra-a")], product);
+    expect(a).toEqual(b);
+  });
+
+  it("una opción que el menú ya no ofrece va al final, en su orden original", () => {
+    const out = sortLineModifiers([line("viejo-2"), line("extra-a"), line("viejo-1"), line("guisado-a")], product);
+    expect(out.map((m) => m.modifier_id)).toEqual(["guisado-a", "extra-a", "viejo-2", "viejo-1"]);
+  });
+
+  it("sin producto en el menú conserva el orden y no muta la entrada", () => {
+    const input = [line("b"), line("a")];
+    const out = sortLineModifiers(input, undefined);
+    expect(out.map((m) => m.modifier_id)).toEqual(["b", "a"]);
+    expect(out).not.toBe(input);
+  });
+});
+
+describe("optionAriaLabel", () => {
+  it("nombre y precio", () => {
+    expect(optionAriaLabel("Espinacas", "+$25.00", null)).toBe("Espinacas, +$25.00");
+  });
+  it("sin precio solo el nombre", () => {
+    expect(optionAriaLabel("Crema", null, null)).toBe("Crema");
+  });
+  it("no disponible reemplaza al precio", () => {
+    expect(optionAriaLabel("Crema", "+$8.00", "No disponible")).toBe("Crema, No disponible");
   });
 });

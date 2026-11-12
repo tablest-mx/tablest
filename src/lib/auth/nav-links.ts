@@ -1,0 +1,20 @@
+// Qué enlaces de navegación se muestran según los permisos reales de quien mira (sin React ni
+// servidor). Es comodidad de la pantalla: las páginas y acciones vuelven a exigir el permiso.
+
+/** Permiso que abre la pantalla de Empleados. */
+export const STAFF_PERMISSION = "staff.manage";
+/** Permiso para abrir turno, registrar movimientos y hacer el corte. */
+export const SHIFT_PERMISSION = "shift.manage";
+
+const has = (permissions: unknown, key: string): boolean =>
+  Array.isArray(permissions) && permissions.includes(key);
+
+/** El enlace "Empleados" solo se muestra con `staff.manage`. */
+export function canSeeStaffLink(permissions: string[]): boolean {
+  return has(permissions, STAFF_PERMISSION);
+}
+
+/** El enlace "Turno de caja" solo se muestra con `shift.manage`. */
+export function canSeeShiftLink(permissions: string[]): boolean {
+  return has(permissions, SHIFT_PERMISSION);
+}

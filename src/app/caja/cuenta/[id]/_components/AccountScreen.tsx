@@ -22,7 +22,7 @@ import {
   type AuthSnapshot,
   type Receipt,
 } from "@/lib/orders/account-state";
-import { modifierGroupNames, orderTotals } from "@/lib/orders/configurator";
+import { modifierGroupNames, orderTotals, sortLineModifiers } from "@/lib/orders/configurator";
 import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
 import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
@@ -99,6 +99,10 @@ export default function AccountScreen({
 
   const busy = busyKind !== null;
   const groupOf = useMemo(() => modifierGroupNames(menu.products), [menu.products]);
+  const productOf = useMemo(() => {
+    const byId = new Map(menu.products.map((p) => [p.id, p]));
+    return (id: string) => byId.get(id);
+  }, [menu.products]);
 
   const orderRef = useRef(order);
   const configuringRef = useRef<string | null>(null);
@@ -400,7 +404,7 @@ export default function AccountScreen({
           <p className="break-words font-medium">{tl("qtyName", { qty: l.qty, name: l.name_snapshot })}</p>
           {l.modifiers.length > 0 && (
             <ul className="opacity-80">
-              {l.modifiers.map((m) => (
+              {sortLineModifiers(l.modifiers, productOf(l.product_id)).map((m) => (
                 <li key={m.id} className="break-words">
                   {m.section_name_snapshot ? `${m.section_name_snapshot}: ${m.name_snapshot}` : m.name_snapshot}
                 </li>
@@ -426,7 +430,7 @@ export default function AccountScreen({
               {l.modifiers.length > 0 && (
                 <span className="opacity-80">
                   {" "}
-                  ({l.modifiers.map((m) => m.name_snapshot).join(", ")})
+                  ({sortLineModifiers(l.modifiers, productOf(l.product_id)).map((m) => m.name_snapshot).join(", ")})
                 </span>
               )}{" "}
               · {formatCents(l.line_total_cents, locale)}
@@ -544,6 +548,7 @@ export default function AccountScreen({
           <OrderLines
             order={order}
             groupOf={groupOf}
+            productOf={productOf}
             busyKind={busyKind}
             onUpdate={updateLine}
             onRemove={removeLine}

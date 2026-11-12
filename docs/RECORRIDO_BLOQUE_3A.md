@@ -21,14 +21,19 @@ Método: texto y árbol de accesibilidad de cada pantalla, clics y campos con la
 | 11 | Inglés, tema oscuro, 375 px y 768 px en `/caja`, cuenta y turno | PASS (con límites) | Inglés: las tres pantallas sin claves crudas ("Cash register", "Order", "Cash shift"; importes "MX$"). Oscuro: activo. 375 px: sin desplazamiento horizontal en las tres; la cuenta usa pestañas "Productos" / "Cuenta (n)" y el configurador cabe. 768 px: sin desplazamiento horizontal en las tres, cuenta en dos columnas. Revisión visual solo de /caja (375), cuenta y configurador (375 y 768); turno y el resto, por medición y texto. |
 | 12 | Un negocio nuevo no ve nada de Mary Kekas | PASS | Registro de "Negocio de prueba 3A": catálogo sin productos, "Tables" sin mesas, y la URL de una cuenta de Mary Kekas responde "sesión expirada o sin sucursal vinculada" (no se vio la cuenta). El negocio nuevo no vinculó caja, así que /caja no se probó con datos propios. |
 
-## Hallazgos (ninguno bloqueante; no se corrigieron)
+## Hallazgos (ninguno bloqueante; A, B, C, D y F corregidos en la rama `hallazgos-3a`, commit de "fix: hallazgos del recorrido del bloque 3A")
 
 - A. Al fijar el PIN de autorización con los campos en el orden equivocado (contraseña en el campo del PIN), la pantalla no mostró ningún mensaje de error visible; el diálogo del gerente luego dijo "Nadie puede autorizar esto aquí" (con el PIN no guardado). Error mío al llenar, pero falta retroalimentación de fallo en esa pantalla (por confirmar).
+  **Corregido.** Causa: el formulario usaba validación nativa (`required`, `pattern`, `maxLength`), así que el navegador frenaba el envío con un globo que no aparece en el árbol de la página y el aviso `role="alert"` nunca llegaba a pintarse. Ahora el formulario es `noValidate`: el servidor valida y su error sale con `role="alert"` (es/en; el de PIN inválido sugiere revisar que no se escribió la contraseña en ese campo). Verificado en el navegador con un PIN "abcdef". Prueba: `tests/auth/own-pin-validation.test.ts`.
 - B. El cajero y el mesero ven en el inicio los enlaces "Empleados" (y el mesero ve "Turno de caja" en /caja aunque solo sea lectura). Es el hallazgo D del Bloque 1; sus pantallas niegan el acceso.
+  **Corregido.** El inicio muestra "Empleados" solo con `staff.manage` (enlace con el negocio que lo concede) y /caja muestra "Turno de caja" solo con `shift.manage`; las pantallas siguen protegidas igual. Lógica pura en `src/lib/auth/nav-links.ts`, prueba `tests/lib/nav-links.test.ts`. En el navegador solo se vio el dueño (con enlace); cajero y mesero se cubren con la prueba.
 - C. En la cuenta, las opciones salen con el grupo "Guisado extra" antes de "Guisado" (orden del catálogo; ya anotado en PRE_PRODUCCION).
+  **Corregido.** Causa en la pantalla, no en el catálogo: las opciones de una línea se guardan sin posición y se leen por id (uuid), así que el orden era arbitrario. `sortLineModifiers` las ordena con el menú vigente (grupos obligatorios primero, luego opcionales en el orden del catálogo; opciones retiradas al final). Sin cambios en los datos de Mary Kekas. Prueba en `tests/lib/orders-configurator.test.ts`.
 - D. Los botones de opciones del configurador no tienen nombre accesible para el árbol de accesibilidad (aparecen como `button` sin nombre), solo se distinguen por posición.
+  **Corregido.** Cada botón lleva `aria-label` con nombre y precio ("Espinacas, +$25.00"; "…, No disponible" si no se puede elegir) y conserva `aria-pressed` y la altura mínima de 44 px. Prueba de `optionAriaLabel`. No se vio en el navegador (requiere vincular caja y abrir turno).
 - E. La caja se bloquea sola a los 2 minutos sin actividad: hay que ir rápido en una prueba manual; es el comportamiento esperado.
 - F. "Abierto el …" aparece un instante antes de la hora local (se completa tras hidratar).
+  **Corregido.** Era el marcador "…" que se pintaba hasta montar. Es el único lugar que formatea fechas (ShiftPanel); ahora el texto y las horas de los movimientos van `invisible` hasta que el navegador monta y formatea en hora local. Sin prueba de componente (no hay jsdom); `formatWhen` ya tiene prueba.
 
 ## No probado
 
