@@ -142,7 +142,14 @@ export default function ShiftPanel({
     if (cents === null) return;
     setCloseErrorKey(null);
     startTransition(async () => {
-      const res = await closeShiftAction(shift.id, cents, note);
+      // Mínimo de la Tarea 7: terminal y transferencia en 0 y sin presentes para el reparto.
+      // La pantalla de corte por forma de pago llega con la Tarea 13.
+      const res = await closeShiftAction({
+        shiftId: shift.id,
+        counted: { cashCents: cents, cardCents: 0, transferCents: 0 },
+        note,
+        tipMembers: [],
+      });
       if (res.ok) {
         setClosed(res.data);
         setConfirming(false);

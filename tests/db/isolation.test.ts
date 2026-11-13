@@ -349,6 +349,21 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
        ($1, 'Servicio', 7000, 1), ($1, 'Cocina', 3000, 2)`,
     [org.orgId],
   );
+  // Reparto de propinas (Bloque 3B, Tarea 7): solo lo escribe `close_shift` justo antes de
+  // cerrar (aquí, el administrador, con el turno sembrado aún abierto: el disparador lo
+  // permite). La parte del dueño en "Servicio"; "Cocina" queda libre a propósito para la
+  // fila de ataque (ver PROBE_ROWS).
+  const servicioId = await idOf(
+    "select id from public.tip_areas where org_id = $1 and name = 'Servicio'",
+    [org.orgId],
+  );
+  const cocinaId = await idOf("select id from public.tip_areas where org_id = $1 and name = 'Cocina'", [org.orgId]);
+  await db.query(
+    `insert into public.shift_tip_shares (org_id, branch_id, shift_id, position, area_id, area_name_snapshot,
+                                          share_bps, membership_id, amount_cents)
+     values ($1, $2, $3, 1, $4, 'Servicio', 7000, $5, 350)`,
+    [org.orgId, org.branchId, shiftId, servicioId, org.membershipId],
+  );
   seeded.set(org.orgId, {
     productId,
     guisadoId,
@@ -361,6 +376,7 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     freeBranchId,
     saleOrderId,
     probeRefundTax,
+    cocinaId,
   });
 }
 
@@ -379,6 +395,7 @@ const seeded = new Map<
     freeBranchId: string;
     saleOrderId: string;
     probeRefundTax: number;
+    cocinaId: string;
   }
 >();
 const seededOf = (orgId: string) => {
@@ -620,6 +637,19 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     request_id: randomUUID(),
     created_by: seededOf(orgId).membershipId,
   }),
+  // Una posición por turno y un empleado (o ninguno) por área (claves únicas): clonar la
+  // sembrada chocaría. Esta es la fila sin empleado de "Cocina" en el turno sembrado (abierto).
+  shift_tip_shares: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    shift_id: seededOf(orgId).shiftId,
+    position: 2,
+    area_id: seededOf(orgId).cocinaId,
+    area_name_snapshot: "Cocina",
+    share_bps: 3000,
+    membership_id: null,
+    amount_cents: 150,
+  }),
   // Un contador por sucursal (llave primaria): este es el de la sucursal libre, que nace en 1.
   folio_counters: (orgId) => ({ org_id: orgId, branch_id: seededOf(orgId).freeBranchId, last_folio: 1 }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
@@ -699,8 +729,8 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   modifiers: [...ORDER_LINES, "modifiers"],
   // delete de una sucursal o de una membresía que aparece en turnos, movimientos de
   // efectivo y cuentas del propio negocio (claves sin cascada: el historial no se pierde).
-  branches: [...ORDER_CHILDREN, "orders", "cash_movements", "shifts", "folio_counters"],
-  memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shifts"],
+  branches: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts", "folio_counters"],
+  memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts"],
 };
 
 /**
@@ -718,6 +748,7 @@ const IMMUTABLE_TABLES = [
   "orders",
   "folio_counters",
   "cash_movements",
+  "shift_tip_shares",
   "shifts",
 ];
 

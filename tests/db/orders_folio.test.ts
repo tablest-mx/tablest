@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { loadLocalEnv } from "./helpers/local-env";
 import { adminClient, cleanup, createOrgMember, createOrgWithOwner, type OrgMember, type OrgWithOwner } from "./helpers";
-import { addOk, ins, one, payCash, seedKitchenCatalog, type KitchenCatalog } from "./helpers/orders";
+import { addOk, closeShiftIn, ins, one, payCash, seedKitchenCatalog, type KitchenCatalog } from "./helpers/orders";
 
 /**
  * Bloque 3B, Tarea 5 (migración 0027): folio consecutivo por sucursal.
@@ -195,7 +195,7 @@ describe("folio consecutivo por sucursal", () => {
   it("el folio sigue entre turnos de la misma sucursal", async () => {
     const where = await branchWithShift();
     expect((await payCash(a, await orderIn(where))).folio).toBe(1);
-    const closed = await a.client.rpc("close_shift", { p_org: a.orgId, p_shift: where.shift, p_counted_cash_cents: 0, p_note: null });
+    const closed = await closeShiftIn(a.client, a.orgId, where.shift, 0);
     expect(closed.error).toBeNull();
     const reopened = await a.client.rpc("open_shift", { p_org: a.orgId, p_branch: where.branch, p_opening_cash_cents: 0 });
     expect(reopened.error).toBeNull();

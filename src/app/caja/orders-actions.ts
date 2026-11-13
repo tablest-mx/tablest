@@ -37,6 +37,7 @@ const MAX_NAME = 120;
 // Tope del efectivo contado al cerrar: el mismo que close_shift en la base (0020).
 const MAX_COUNTED_CENTS = 100_000_000;
 const MAX_SHIFT_NOTE = 500; // el límite de `shifts.note`
+const MAX_TIP_MEMBERS = 200; // presentes en el corte para el reparto de propinas
 const MAX_MODIFIERS = 50;
 
 async function run<T>(
@@ -116,17 +117,34 @@ export async function openShiftAction(openingCashCents: unknown, orgId?: unknown
   return run("openShiftAction", "shift.manage", orgId, (c) => openShift(c, openingCashCents));
 }
 
-export async function closeShiftAction(
-  shiftId: unknown,
-  countedCashCents: unknown,
-  note: unknown,
-  orgId?: unknown,
-) {
-  const n = optText(note, MAX_SHIFT_NOTE);
-  if (!isUuid(shiftId) || !isCents(countedCashCents) || countedCashCents > MAX_COUNTED_CENTS || n === undefined) return fail("invalid");
-  return run("closeShiftAction", "shift.manage", orgId, (c) =>
-    closeShift(c, shiftId, countedCashCents, n),
-  );
+/**
+ * Corte del turno. `input`: `{ shiftId, counted: { cashCents, cardCents, transferCents }, note,
+ * tipMembers }`; cada importe contado de 0 a 100,000,000 centavos, la nota de hasta 500 y hasta
+ * 200 membresías presentes (UUID, sin repetir) para el reparto de propinas. Sin `orgId`.
+ */
+export async function closeShiftAction(input: unknown) {
+  const i = obj(input);
+  const counted = obj(i.counted);
+  const n = optText(i.note, MAX_SHIFT_NOTE);
+  const members = i.tipMembers;
+  const isCounted = (v: unknown): v is number => isCents(v) && v <= MAX_COUNTED_CENTS;
+  if (
+    !isUuid(i.shiftId) ||
+    !isCounted(counted.cashCents) ||
+    !isCounted(counted.cardCents) ||
+    !isCounted(counted.transferCents) ||
+    n === undefined ||
+    !Array.isArray(members) ||
+    members.length > MAX_TIP_MEMBERS ||
+    !members.every(isUuid) ||
+    new Set(members).size !== members.length
+  ) {
+    return fail("invalid");
+  }
+  const shiftId = i.shiftId;
+  const amounts = { cashCents: counted.cashCents, cardCents: counted.cardCents, transferCents: counted.transferCents };
+  const tipMembers = [...(members as string[])];
+  return run("closeShiftAction", "shift.manage", null, (c) => closeShift(c, shiftId, amounts, n, tipMembers));
 }
 
 export async function addCashMovementAction(

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminClient, cleanup, createOrgMember, createOrgWithOwner, type OrgMember, type OrgWithOwner } from "./helpers";
-import { freshOrder as freshOrderRaw, ins, one } from "./helpers/orders";
+import { closeShiftIn, freshOrder as freshOrderRaw, ins, one } from "./helpers/orders";
 
 /**
  * Bloque 3A, Tarea 6 (migración 0020): `close_shift` con topes y `update_item` que
@@ -296,7 +296,7 @@ describe("close_shift: topes", () => {
     return (res.data as { shift_id: string }).shift_id;
   }
   const close = (shift: string, counted: number | null) =>
-    a.client.rpc("close_shift", { p_org: a.orgId, p_shift: shift, p_counted_cash_cents: counted, p_note: null });
+    closeShiftIn(a.client, a.orgId, shift, counted);
   const status = async (shift: string) =>
     (await db().from("shifts").select("status").eq("id", shift).single()).data?.status;
 

@@ -56,6 +56,14 @@ async function closedShift(org: OrgWithOwner, branchId: string): Promise<string>
       expected_cash_cents: 1000,
       counted_cash_cents: 1000,
       difference_cents: 0,
+      // Bloque 3B (0029): un turno cerrado lleva también terminal, transferencia y propinas.
+      expected_card_cents: 0,
+      counted_card_cents: 0,
+      difference_card_cents: 0,
+      expected_transfer_cents: 0,
+      counted_transfer_cents: 0,
+      difference_transfer_cents: 0,
+      tips_cents: 0,
     })
     .select("id")
     .single<{ id: string }>();
@@ -507,6 +515,13 @@ describe("inmutabilidad (disparadores, incluso para el servidor)", () => {
         expected_cash_cents: 1000,
         counted_cash_cents: 900,
         difference_cents: -100,
+        expected_card_cents: 0,
+        counted_card_cents: 0,
+        difference_card_cents: 0,
+        expected_transfer_cents: 0,
+        counted_transfer_cents: 0,
+        difference_transfer_cents: 0,
+        tips_cents: 0,
       })
       .eq("id", shiftId);
     expect(close.error).toBeNull();

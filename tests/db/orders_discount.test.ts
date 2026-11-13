@@ -11,7 +11,7 @@ import {
   type OrgMember,
   type OrgWithOwner,
 } from "./helpers";
-import { addOk, freshOrder, ins, one, receipt, seedKitchenCatalog, type FreshOrder, type KitchenCatalog } from "./helpers/orders";
+import { addOk, closeShiftIn, freshOrder, ins, one, receipt, seedKitchenCatalog, type FreshOrder, type KitchenCatalog } from "./helpers/orders";
 
 /**
  * Bloque 3B, Tarea 3 (migración 0025): ajustes de cuenta (`order_adjustments`), descuento
@@ -1228,13 +1228,13 @@ describe("order_adjustments: solo la escriben las funciones, y solo con la cuent
 
 describe("tope autorizado, porcentaje que redondea a 0, base 0 y turno cerrado (0026)", () => {
   const closeShiftRaw = (client: SupabaseClient, shift: string) =>
-    client.rpc("close_shift", { p_org: a.orgId, p_shift: shift, p_counted_cash_cents: 50000, p_note: null });
+    closeShiftIn(client, a.orgId, shift, 50000);
 
   /** Cierra un turno a la fuerza (rol de servicio): deja una cuenta abierta en un turno cerrado. */
   async function forceClose(shift: string) {
     const res = await db()
       .from("shifts")
-      .update({ status: "closed", closed_by: a.membershipId, closed_at: new Date().toISOString(), expected_cash_cents: 0, counted_cash_cents: 0, difference_cents: 0 })
+      .update({ status: "closed", closed_by: a.membershipId, closed_at: new Date().toISOString(), expected_cash_cents: 0, counted_cash_cents: 0, difference_cents: 0, expected_card_cents: 0, counted_card_cents: 0, difference_card_cents: 0, expected_transfer_cents: 0, counted_transfer_cents: 0, difference_transfer_cents: 0, tips_cents: 0 })
       .eq("id", shift);
     if (res.error) throw new Error(`cerrar turno: ${res.error.message}`);
   }
@@ -1445,7 +1445,10 @@ describe("tope autorizado, porcentaje que redondea a 0, base 0 y turno cerrado (
       await other.query(
         `update public.shifts
             set status = 'closed', closed_by = $2, closed_at = clock_timestamp(),
-                expected_cash_cents = 0, counted_cash_cents = 0, difference_cents = 0
+                expected_cash_cents = 0, counted_cash_cents = 0, difference_cents = 0,
+                expected_card_cents = 0, counted_card_cents = 0, difference_card_cents = 0,
+                expected_transfer_cents = 0, counted_transfer_cents = 0, difference_transfer_cents = 0,
+                tips_cents = 0
           where id = $1`,
         [o.shift, a.membershipId],
       );

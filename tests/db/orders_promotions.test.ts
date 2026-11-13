@@ -1091,7 +1091,7 @@ describe("remove_promotion", () => {
     // Turno cerrado con la cuenta abierta (solo alcanzable con el rol de servicio).
     const closed = await db()
       .from("shifts")
-      .update({ status: "closed", closed_by: a.membershipId, closed_at: new Date().toISOString(), expected_cash_cents: 0, counted_cash_cents: 0, difference_cents: 0 })
+      .update({ status: "closed", closed_by: a.membershipId, closed_at: new Date().toISOString(), expected_cash_cents: 0, counted_cash_cents: 0, difference_cents: 0, expected_card_cents: 0, counted_card_cents: 0, difference_card_cents: 0, expected_transfer_cents: 0, counted_transfer_cents: 0, difference_transfer_cents: 0, tips_cents: 0 })
       .eq("id", o.shift);
     expect(closed.error).toBeNull();
     const late = await removePromoRaw(a.client, o, mk.promo3x100, "Motivo");

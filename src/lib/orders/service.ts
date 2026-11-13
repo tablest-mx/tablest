@@ -12,11 +12,28 @@ export type OrderCtx = { db: SupabaseClient; orgId: string; branchId: string };
 
 export type ShiftOpened = { shift_id: string };
 export type CashMovementAdded = { movement_id: string };
+/** Una fila del reparto de propinas congelado al cerrar; `membership_id` nulo = área sin presentes. */
+export type ShiftTipShare = {
+  area_id: string;
+  area_name: string;
+  share_bps: number;
+  membership_id: string | null;
+  amount_cents: number;
+};
+/** Resultado de `close_shift`: esperado, contado y diferencia por forma de pago, propinas y su reparto. */
 export type ShiftClosed = {
   shift_id: string;
   expected_cash_cents: number;
   counted_cash_cents: number;
   difference_cents: number;
+  expected_card_cents: number;
+  counted_card_cents: number;
+  difference_card_cents: number;
+  expected_transfer_cents: number;
+  counted_transfer_cents: number;
+  difference_transfer_cents: number;
+  tips_cents: number;
+  tip_shares: ShiftTipShare[];
 };
 /** `existing`: ya había una cuenta abierta en esa mesa y se devuelve esa misma. */
 export type OrderOpened = {
@@ -197,17 +214,26 @@ export const openShift = (ctx: OrderCtx, openingCashCents: number) =>
     p_opening_cash_cents: openingCashCents,
   });
 
+/**
+ * Corte del turno: lo contado en efectivo, terminal y transferencia, la nota y las membresías
+ * presentes para el reparto de propinas (la base las ignora si el negocio guarda las propinas).
+ */
 export const closeShift = (
   ctx: OrderCtx,
   shiftId: string,
-  countedCashCents: number,
+  counted: { cashCents: number; cardCents: number; transferCents: number },
   note: string | null,
+  tipMembers: string[],
 ) =>
   rpc<ShiftClosed>(ctx, "close_shift", {
     p_org: ctx.orgId,
+    p_branch: ctx.branchId,
     p_shift: shiftId,
-    p_counted_cash_cents: countedCashCents,
+    p_counted_cash_cents: counted.cashCents,
+    p_counted_card_cents: counted.cardCents,
+    p_counted_transfer_cents: counted.transferCents,
     p_note: note,
+    p_tip_members: tipMembers,
   });
 
 export const addCashMovement = (

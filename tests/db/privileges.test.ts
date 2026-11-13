@@ -22,6 +22,7 @@ const AUTHENTICATED_FUNCTIONS = [
   "auth_org_ids",
   "cancel_order",
   "close_shift",
+  "get_shift_summary",
   "has_permission",
   "is_org_owner",
   "open_order",

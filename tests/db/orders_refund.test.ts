@@ -11,7 +11,7 @@ import {
   type OrgMember,
   type OrgWithOwner,
 } from "./helpers";
-import { addOk, freshOrder, ins, one, payCash, receipt } from "./helpers/orders";
+import { addOk, closeShiftIn, freshOrder, ins, one, payCash, receipt } from "./helpers/orders";
 
 /**
  * Bloque 3B, Tarea 6 (migración 0028): reembolsos por monto de ventas cobradas
@@ -135,7 +135,7 @@ async function saleWithTip(tip = 2000, method = "card"): Promise<Sale> {
 }
 
 async function closeShift(shiftId: string) {
-  const res = await a.client.rpc("close_shift", { p_org: a.orgId, p_shift: shiftId, p_counted_cash_cents: 0, p_note: null });
+  const res = await closeShiftIn(a.client, a.orgId, shiftId, 0);
   if (res.error) throw new Error(`close_shift: ${res.error.message}`);
 }
 
@@ -789,7 +789,7 @@ describe("refund_order: turno en el que sale el dinero", () => {
       const s = await sale();
       const [r, c] = await Promise.all([
         refundRaw(a.client, s, 1000, 0),
-        a.client.rpc("close_shift", { p_org: a.orgId, p_shift: s.shift, p_counted_cash_cents: 0, p_note: null }),
+        closeShiftIn(a.client, a.orgId, s.shift, 0),
       ]);
       // El cierre siempre sale (no hay cuentas abiertas); nadie se interbloquea.
       expect(c.error, `ronda ${round}`).toBeNull();

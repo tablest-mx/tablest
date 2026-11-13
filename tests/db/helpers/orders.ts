@@ -313,3 +313,34 @@ export async function recalcOrder(orgId: string, o: { orderId: string; version: 
   if (res.error) throw new Error(`_recalc_order: ${res.error.message}`);
   return res.data as Record<string, number>;
 }
+
+/**
+ * `close_shift` con la firma del Bloque 3B (0029) para las pruebas que solo cuentan efectivo:
+ * terminal y transferencia contados en 0 y sin presentes para el reparto. La sucursal es la
+ * del turno si es de `org`; si no (turno inexistente o de otro negocio), la sucursal
+ * principal de `org`, para que la base responda por el turno y no por la sucursal.
+ */
+export async function closeShiftIn(
+  client: SupabaseClient,
+  org: string,
+  shift: string,
+  countedCash: number | null,
+  note: string | null = null,
+) {
+  const own = await db().from("shifts").select("branch_id").eq("org_id", org).eq("id", shift).maybeSingle<{ branch_id: string }>();
+  const branch =
+    own.data?.branch_id ??
+    (await db().from("branches").select("id").eq("org_id", org).order("id").limit(1).maybeSingle<{ id: string }>()).data
+      ?.id ??
+    null;
+  return client.rpc("close_shift", {
+    p_org: org,
+    p_branch: branch,
+    p_shift: shift,
+    p_counted_cash_cents: countedCash,
+    p_counted_card_cents: 0,
+    p_counted_transfer_cents: 0,
+    p_note: note,
+    p_tip_members: [],
+  });
+}

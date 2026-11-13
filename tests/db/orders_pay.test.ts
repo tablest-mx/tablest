@@ -13,6 +13,7 @@ import {
 } from "./helpers";
 import {
   addOk,
+  closeShiftIn,
   freshOrder,
   ins,
   one,
@@ -520,7 +521,7 @@ describe("pay_order: casos de cobro", () => {
     const o = await orderWith(p10575);
     const closed = await db()
       .from("shifts")
-      .update({ status: "closed", closed_by: a.membershipId, closed_at: new Date().toISOString(), expected_cash_cents: 0, counted_cash_cents: 0, difference_cents: 0 })
+      .update({ status: "closed", closed_by: a.membershipId, closed_at: new Date().toISOString(), expected_cash_cents: 0, counted_cash_cents: 0, difference_cents: 0, expected_card_cents: 0, counted_card_cents: 0, difference_card_cents: 0, expected_transfer_cents: 0, counted_transfer_cents: 0, difference_transfer_cents: 0, tips_cents: 0 })
       .eq("id", o.shift);
     expect(closed.error).toBeNull();
     const res = await payRaw(cashier.client, o, [cash(10575, 10575)]);
@@ -589,7 +590,7 @@ describe("pay_order: idempotencia y cobros simultáneos", () => {
     expect((await payRaw(cashier2.client, o, payments, requestId)).data).toEqual(first);
     expect(await paymentsOf(o.orderId)).toHaveLength(2);
 
-    const closed = await a.client.rpc("close_shift", { p_org: a.orgId, p_shift: o.shift, p_counted_cash_cents: 0, p_note: null });
+    const closed = await closeShiftIn(a.client, a.orgId, o.shift, 0);
     expect(closed.error).toBeNull();
     const late = await payRaw(cashier.client, o, payments, requestId);
     expect(late.error).toBeNull();
@@ -691,7 +692,7 @@ describe("pay_order: idempotencia y cobros simultáneos", () => {
       expect(same.data, when).toEqual(first);
     };
     await check("turno abierto");
-    const closed = await a.client.rpc("close_shift", { p_org: a.orgId, p_shift: o.shift, p_counted_cash_cents: 0, p_note: null });
+    const closed = await closeShiftIn(a.client, a.orgId, o.shift, 0);
     expect(closed.error).toBeNull();
     await check("turno cerrado");
   });
@@ -718,7 +719,7 @@ describe("pay_order: idempotencia y cobros simultáneos", () => {
       const o = await orderWith(p10575);
       const [pay, close] = await Promise.all([
         payRaw(cashier.client, o, [cash(10575, 20000)]),
-        a.client.rpc("close_shift", { p_org: a.orgId, p_shift: o.shift, p_counted_cash_cents: 50000, p_note: null }),
+        closeShiftIn(a.client, a.orgId, o.shift, 50000),
       ]);
       expect(pay.error, `ronda ${round}`).toBeNull();
       expect([null, "open_orders"], `ronda ${round}`).toContain(close.error?.message ?? null);
