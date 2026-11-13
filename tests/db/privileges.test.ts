@@ -29,6 +29,7 @@ const AUTHENTICATED_FUNCTIONS = [
   "register_org",
   "remove_discount",
   "remove_item",
+  "remove_promotion",
   "send_to_kitchen",
   "set_member_tip_area",
   "set_order_customer",

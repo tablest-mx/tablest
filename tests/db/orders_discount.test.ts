@@ -109,6 +109,7 @@ interface AdjRow {
   amount_cents: number;
   percent_bps: number | null;
   value_cents: number | null;
+  cap_cents: number | null;
   reason: string | null;
   created_by: string | null;
   authorized_by: string | null;
@@ -164,11 +165,12 @@ async function check(id: string, what = "") {
     ).toEqual(prorateRef(disc?.amount_cents ?? 0, lines.map((l) => l.line_total_cents)));
   }
   if (disc) {
+    // Importe efectivo: porcentaje o monto topado a la base y, si lo autorizó un comprobante,
+    // al tope que vio el gerente (0026). Con base 0 la fila se conserva con importe 0.
     const base = o.gross_cents - promos;
-    expect(base, `${what} con base 0 no queda descuento`).toBeGreaterThan(0);
-    expect(disc.amount_cents, `${what} importe efectivo`).toBe(
-      disc.percent_bps !== null ? percentRef(base, disc.percent_bps) : Math.min(disc.value_cents!, base),
-    );
+    const wanted = disc.percent_bps !== null ? percentRef(base, disc.percent_bps) : Math.min(disc.value_cents!, base);
+    expect(disc.amount_cents, `${what} importe efectivo`).toBe(Math.min(wanted, disc.cap_cents ?? wanted));
+    expect(disc.cap_cents === null, `${what} tope solo con comprobante`).toBe(disc.authorized_by === null);
   }
   return { o, lines, all, disc, adjustments };
 }
@@ -546,7 +548,7 @@ describe("apply_discount: importe, reparto entre líneas e IVA sobre el neto", (
     expect((await check(o.orderId)).adjustments).toHaveLength(1);
   });
 
-  it("al quitar líneas el porcentaje se recalcula, el monto fijo se topa y con base 0 la fila desaparece", async () => {
+  it("al quitar líneas el porcentaje se recalcula, el monto fijo se topa y con base 0 la fila queda en 0 (no se borra)", async () => {
     // Porcentaje: sigue a la cuenta al agregar y al quitar.
     const o = await freshOrder(a);
     const l1 = await add(o, cat.quesadilla, 2, [cat.rajas]); // 9000
@@ -560,13 +562,17 @@ describe("apply_discount: importe, reparto entre líneas e IVA sobre el neto", (
     await removeItem(o, l2.item_id);
     expect((await check(o.orderId)).o).toMatchObject({ gross_cents: 10005, discount_cents: 1001, total_cents: 9004 });
     await removeItem(o, added.item_id);
+    const before = (await discountRow(o.orderId))!;
     await removeItem(o, l1.item_id);
     const empty = await check(o.orderId);
     expect(empty.o).toMatchObject({ gross_cents: 0, discount_cents: 0, total_cents: 0, tax_cents: 0 });
-    expect(empty.adjustments).toEqual([]);
-    // Una línea nueva ya no trae descuento: hay que volver a pedirlo.
+    // Base 0: el descuento NO se borra en silencio (0026); la misma fila queda con importe 0.
+    expect(empty.adjustments).toEqual([{ ...before, amount_cents: 0 }]);
+    // Y sigue vigente: una línea nueva lo recibe otra vez (para quitarlo está remove_discount).
     await add(o, cat.bebida);
-    expect((await check(o.orderId)).o).toMatchObject({ discount_cents: 0, total_cents: 3500 });
+    const revived = await check(o.orderId);
+    expect(revived.o).toMatchObject({ discount_cents: 350, total_cents: 3150 });
+    expect(revived.disc).toMatchObject({ id: before.id, percent_bps: 1000, amount_cents: 350 });
 
     // Monto fijo: se topa a la base, y vuelve a lo pedido si la base lo permite otra vez.
     const f = await freshOrder(a);
@@ -584,7 +590,10 @@ describe("apply_discount: importe, reparto entre líneas e IVA sobre el neto", (
     expect(back.disc).toMatchObject({ value_cents: 5000, amount_cents: 5000 });
     await removeItem(f, f2.item_id);
     await removeItem(f, back.lines[1].id);
-    expect((await check(f.orderId)).adjustments).toEqual([]);
+    const zero = await check(f.orderId);
+    expect(zero.o).toMatchObject({ gross_cents: 0, discount_cents: 0, total_cents: 0 });
+    expect(zero.adjustments).toHaveLength(1);
+    expect(zero.disc).toMatchObject({ value_cents: 5000, amount_cents: 0 });
   });
 
   it("las líneas enviadas también reciben su parte y su impuesto baja; update_item recalcula el reparto", async () => {
@@ -644,15 +653,16 @@ describe("apply_discount: importe, reparto entre líneas e IVA sobre el neto", (
     expect(t.all.find((l) => l.id === p2.item_id)).toMatchObject({ status: "void", discount_cents: 1400 });
   });
 
-  it("una fila de promoción ya existente baja la base del descuento manual (gross − promociones)", async () => {
+  it("una promoción aplicada baja la base del descuento manual (gross − promociones)", async () => {
+    // Desde la 0026 las filas `promotion` las escribe el recálculo (una metida a mano no
+    // sobrevive): la promoción es real, sobre un producto que solo usa esta prueba.
+    const combo = await product("Combo", 4500, "IVA 16 %");
+    const promoId = await ins("promotions", { org_id: a.orgId, name: "2x$80 en combos", kind: "n_for_price", qty: 2, price_cents: 8000 }, "promoción");
+    await ins("promotion_targets", { org_id: a.orgId, promotion_id: promoId, product_id: combo, section_id: null }, "objetivo");
     const o = await freshOrder(a);
-    await add(o, cat.quesadilla, 2, [cat.rajas]); // 9000
+    await add(o, combo, 2); // 9000, con promoción de 1000
     await add(o, cat.bebida); // 3500
-    await ins(
-      "order_adjustments",
-      { org_id: a.orgId, order_id: o.orderId, kind: "promotion", promotion_id: randomUUID(), name_snapshot: "3x2 de prueba", amount_cents: 1000 },
-      "promoción",
-    );
+    expect((await adjustmentsOf(o.orderId)).map((x) => [x.kind, x.promotion_id, x.amount_cents])).toEqual([["promotion", promoId, 1000]]);
     const out = await applyOk(o, "percent", 1000); // (12500 − 1000) × 10 % = 1150
     expect(out).toMatchObject({ discount_cents: 2150, total_cents: 10350 });
     const s = await check(o.orderId);
@@ -904,11 +914,13 @@ describe("versión, estado, sucursal y negocio", () => {
     const o = await freshOrder(a);
     await add(o, p23500);
     await applyOk(o, "percent", 1000);
+    const before = (await discountRow(o.orderId))!;
     await cancelOrder(o);
-    // Cancelar anula las líneas: la base queda en 0 y el descuento desaparece con ella.
+    // Cancelar anula las líneas: la base queda en 0. El descuento NO se borra (0026): su fila
+    // queda con importe 0 y conserva qué se pidió, el motivo y quién lo aplicó.
     const s = await check(o.orderId);
     expect(s.o).toMatchObject({ status: "cancelled", gross_cents: 0, discount_cents: 0, total_cents: 0, tax_cents: 0 });
-    expect(s.adjustments).toEqual([]);
+    expect(s.adjustments).toEqual([{ ...before, amount_cents: 0 }]);
     expect(s.all[0]).toMatchObject({ status: "void", discount_cents: 2350 });
 
     for (const res of [
@@ -1126,6 +1138,7 @@ describe("order_adjustments: solo la escriben las funciones, y solo con la cuent
       { reason: "Otro motivo" },
       { created_by: manager.membershipId },
       { authorized_by: manager.membershipId },
+      { cap_cents: 2350 },
       { promotion_id: randomUUID() },
       { name_snapshot: "Otro" },
       { created_at: "2001-01-01T00:00:00Z" },
@@ -1142,7 +1155,13 @@ describe("order_adjustments: solo la escriben las funciones, y solo con la cuent
       "promoción quitada",
     );
     await cancelOrder(o);
-    expect((await adjustmentsOf(o.orderId)).map((x) => x.id)).toEqual([removedId]);
+    // También el descuento (con importe 0: la base quedó en 0) sobrevive a la cancelación.
+    expect((await adjustmentsOf(o.orderId)).map((x) => [x.id, x.amount_cents])).toEqual([
+      [row.id, 0],
+      [removedId, 0],
+    ]);
+    expect((await db().from("order_adjustments").delete().eq("id", row.id)).error?.message).toBe("conflict");
+    expect((await db().from("order_adjustments").update({ amount_cents: 2350 }).eq("id", row.id)).error?.message).toBe("conflict");
 
     const frozen = () => db().from("order_adjustments");
     expect((await frozen().update({ amount_cents: 0, reason: "Otro" }).eq("id", removedId)).error?.message).toBe("conflict");
@@ -1156,7 +1175,7 @@ describe("order_adjustments: solo la escriben las funciones, y solo con la cuent
       const res = await frozen().insert({ org_id: a.orgId, order_id: o.orderId, ...extra });
       expect(res.error?.message, extra.kind).toBe("conflict");
     }
-    expect((await adjustmentsOf(o.orderId)).map((x) => x.id)).toEqual([removedId]);
+    expect((await adjustmentsOf(o.orderId)).map((x) => x.id)).toEqual([row.id, removedId]);
     // Las líneas de la cuenta cancelada tampoco cambian de descuento ni de impuesto.
     const line = (await linesOf(o.orderId))[0];
     expect((await db().from("order_items").update({ discount_cents: 0 }).eq("id", line.id)).error?.message).toBe("conflict");
@@ -1201,4 +1220,278 @@ describe("order_adjustments: solo la escriben las funciones, y solo con la cuent
     }
     expect(await orderRow(o.orderId)).toMatchObject({ gross_cents: 23500, discount_cents: 0, total_cents: 23500 });
   });
+});
+
+// ---------------------------------------------------------------------------
+// Arreglos de la revisión de la Tarea 3 (migración 0026)
+// ---------------------------------------------------------------------------
+
+describe("tope autorizado, porcentaje que redondea a 0, base 0 y turno cerrado (0026)", () => {
+  const closeShiftRaw = (client: SupabaseClient, shift: string) =>
+    client.rpc("close_shift", { p_org: a.orgId, p_shift: shift, p_counted_cash_cents: 50000, p_note: null });
+
+  /** Cierra un turno a la fuerza (rol de servicio): deja una cuenta abierta en un turno cerrado. */
+  async function forceClose(shift: string) {
+    const res = await db()
+      .from("shifts")
+      .update({ status: "closed", closed_by: a.membershipId, closed_at: new Date().toISOString(), expected_cash_cents: 0, counted_cash_cents: 0, difference_cents: 0 })
+      .eq("id", shift);
+    if (res.error) throw new Error(`cerrar turno: ${res.error.message}`);
+  }
+
+  it("cortesía del 100 % con comprobante sobre $10: al agregar $1,000 el descuento queda en $10 y el total sube", async () => {
+    const chicle = await product("Chicle", 1000, "IVA 16 %");
+    const fiesta = await product("Fiesta", 100_000, "IVA 16 %");
+    const o = await freshOrder(a, cashier.client);
+    const first = await addOk(a.orgId, cashier.client, o, chicle, 1, []);
+    const id = await receipt(a, "discount.apply", o.orderId, o.version, "Cortesía", 1000, cashier.membershipId);
+    const res = await applyRaw(cashier.client, o, "percent", 10000, "Cortesía", id);
+    expect(res.error).toBeNull();
+    expect(res.data).toMatchObject({ discount_cents: 1000, total_cents: 0 });
+    o.version += 1;
+    expect((await check(o.orderId)).disc).toMatchObject({ percent_bps: 10000, cap_cents: 1000, amount_cents: 1000, authorized_by: a.membershipId });
+
+    // El cajero agrega $1,000.00 (solo necesita order.manage): el gerente autorizó $10.00.
+    const added = await addOk(a.orgId, cashier.client, o, fiesta, 1, []);
+    expect(added).toMatchObject({ gross_cents: 101_000, discount_cents: 1000, total_cents: 100_000 });
+    let s = await check(o.orderId);
+    expect(s.disc).toMatchObject({ percent_bps: 10000, cap_cents: 1000, amount_cents: 1000 });
+    expect(s.lines.map((l) => l.discount_cents)).toEqual(prorateRef(1000, [1000, 100_000]));
+
+    // El tope es un máximo sobre la cuenta entera: aunque se quite la línea original, el
+    // 100 % de lo que queda sigue topado a $10.00.
+    await removeItem(o, first.item_id);
+    s = await check(o.orderId);
+    expect(s.o).toMatchObject({ gross_cents: 100_000, discount_cents: 1000, total_cents: 99_000 });
+
+    // Para descontar más hace falta OTRO comprobante, por el importe nuevo.
+    const short = await receipt(a, "discount.apply", o.orderId, o.version, "Cortesía", 1000, cashier.membershipId);
+    expect((await applyRaw(cashier.client, o, "percent", 10000, "Cortesía", short)).error?.message).toBe("forbidden");
+    expect(await usedAt(short)).toBeNull();
+    const fresh = await receipt(a, "discount.apply", o.orderId, o.version, "Cortesía", 100_000, cashier.membershipId);
+    const again = await applyRaw(cashier.client, o, "percent", 10000, "Cortesía", fresh);
+    expect(again.error).toBeNull();
+    expect(again.data).toMatchObject({ discount_cents: 100_000, total_cents: 0 });
+    o.version += 1;
+    expect((await check(o.orderId)).disc).toMatchObject({ cap_cents: 100_000, amount_cents: 100_000 });
+  });
+
+  it("el tope no sube el descuento: 50 % con comprobante baja con la base y vuelve solo hasta lo autorizado", async () => {
+    const o = await freshOrder(a, cashier.client);
+    await addOk(a.orgId, cashier.client, o, cat.bebida, 1, []); // 3500
+    const second = await addOk(a.orgId, cashier.client, o, p1005, 1, []); // 1005
+    const id = await receipt(a, "discount.apply", o.orderId, o.version, "Mitad", 2253, cashier.membershipId); // (4505 × 5000 + 5000) / 10000
+    expect((await applyRaw(cashier.client, o, "percent", 5000, "Mitad", id)).error).toBeNull();
+    o.version += 1;
+    expect((await check(o.orderId)).disc).toMatchObject({ cap_cents: 2253, amount_cents: 2253 });
+    await removeItem(o, second.item_id);
+    expect((await check(o.orderId)).disc).toMatchObject({ cap_cents: 2253, amount_cents: 1750 });
+    await add(o, p23500);
+    const s = await check(o.orderId);
+    expect(s.disc).toMatchObject({ cap_cents: 2253, amount_cents: 2253 });
+    expect(s.o).toMatchObject({ gross_cents: 27000, discount_cents: 2253, total_cents: 24747 });
+
+    // Un monto fijo con comprobante: su tope es el propio monto.
+    const f = await freshOrder(a, cashier.client);
+    await addOk(a.orgId, cashier.client, f, cat.bebida, 1, []);
+    const fixed = await receipt(a, "discount.apply", f.orderId, f.version, "Vale", 700, cashier.membershipId);
+    expect((await applyRaw(cashier.client, f, "amount", 700, "Vale", fixed)).error).toBeNull();
+    f.version += 1;
+    await add(f, p23500);
+    expect((await check(f.orderId)).disc).toMatchObject({ value_cents: 700, cap_cents: 700, amount_cents: 700 });
+  });
+
+  it("sin comprobante (permiso propio) el porcentaje sigue a la cuenta, sin tope", async () => {
+    const chicle = await product("Chicle 2", 1000, "IVA 16 %");
+    const fiesta = await product("Fiesta 2", 100_000, "IVA 16 %");
+    for (const client of [a.client, manager.client]) {
+      const o = await freshOrder(a);
+      await add(o, chicle);
+      const out = await applyOk(o, "percent", 10000, "Cortesía", client);
+      expect(out).toMatchObject({ discount_cents: 1000, total_cents: 0 });
+      const added = await add(o, fiesta);
+      expect(added).toMatchObject({ gross_cents: 101_000, discount_cents: 101_000, total_cents: 0 });
+      expect((await check(o.orderId)).disc).toMatchObject({ percent_bps: 10000, cap_cents: null, authorized_by: null, amount_cents: 101_000 });
+    }
+    // Con permiso propio un comprobante de más ni se gasta ni deja tope.
+    const o = await freshOrder(a);
+    await add(o, chicle);
+    const spare = await receipt(a, "discount.apply", o.orderId, o.version, "Cortesía", 1000, manager.membershipId);
+    expect((await applyRaw(manager.client, o, "percent", 10000, "Cortesía", spare)).error).toBeNull();
+    expect(await usedAt(spare)).toBeNull();
+    expect((await check(o.orderId)).disc).toMatchObject({ cap_cents: null, authorized_by: null });
+  });
+
+  it("un porcentaje que redondea a $0.00 es invalid y no gasta el comprobante", async () => {
+    const o = await freshOrder(a, cashier.client);
+    await addOk(a.orgId, cashier.client, o, p1005, 1, []);
+    // 1005 × 4 bps = 0.402 → 0; con 5 bps = 0.5025 → 1 (mitad hacia arriba).
+    const zero = await receipt(a, "discount.apply", o.orderId, o.version, "Simbólico", 0, cashier.membershipId);
+    for (const bps of [1, 4]) {
+      const res = await applyRaw(cashier.client, o, "percent", bps, "Simbólico", zero);
+      expect(res.error?.message, `${bps} bps`).toBe("invalid");
+      expect(res.error?.code).toBe("P0001");
+      expect((await applyRaw(a.client, o, "percent", bps, "Simbólico")).error?.message, `${bps} bps con permiso`).toBe("invalid");
+    }
+    expect(await usedAt(zero)).toBeNull();
+    expect(await discountRow(o.orderId)).toBeNull();
+    expect((await orderRow(o.orderId)).version).toBe(o.version);
+    // No reemplaza (ni borra) un descuento que ya estaba.
+    await applyOk(o, "percent", 1000);
+    const kept = (await discountRow(o.orderId))!;
+    expect((await applyRaw(a.client, o, "percent", 4, "Simbólico")).error?.message).toBe("invalid");
+    expect(await discountRow(o.orderId)).toEqual(kept);
+    // El primer porcentaje que ya da un centavo entra.
+    expect((await applyOk(o, "percent", 5, "Simbólico")).discount_cents).toBe(1);
+    await check(o.orderId);
+  });
+
+  it("base 0: aplicar es invalid sin gastar el comprobante; al recalcular la fila queda en 0 y no se pierde, tampoco al cancelar", async () => {
+    // Aplicar con base 0 (cuenta sin líneas): invalid.
+    const o = await freshOrder(a, cashier.client);
+    const zero = await receipt(a, "discount.apply", o.orderId, o.version, "Cortesía", 0, cashier.membershipId);
+    for (const [kind, value] of [
+      ["percent", 10000],
+      ["amount", 1],
+    ] as const) {
+      expect((await applyRaw(cashier.client, o, kind, value, "Cortesía", zero)).error?.message).toBe("invalid");
+      expect((await applyRaw(a.client, o, kind, value, "Cortesía")).error?.message).toBe("invalid");
+    }
+    expect(await usedAt(zero)).toBeNull();
+    expect(await adjustmentsOf(o.orderId)).toEqual([]);
+
+    // Descuento con comprobante; después se quitan todas las líneas (base 0).
+    const line = await addOk(a.orgId, cashier.client, o, p23500, 1, []);
+    const id = await receipt(a, "discount.apply", o.orderId, o.version, "Cortesía", 23500, cashier.membershipId);
+    expect((await applyRaw(cashier.client, o, "percent", 10000, "Cortesía", id)).error).toBeNull();
+    o.version += 1;
+    const row = (await discountRow(o.orderId))!;
+    await removeItem(o, line.item_id);
+    let s = await check(o.orderId);
+    expect(s.o).toMatchObject({ gross_cents: 0, discount_cents: 0, total_cents: 0 });
+    // La MISMA fila, con importe 0: quién lo pidió, quién lo autorizó, por qué y hasta cuánto.
+    expect(s.adjustments).toEqual([{ ...row, amount_cents: 0 }]);
+    expect(row).toMatchObject({ created_by: cashier.membershipId, authorized_by: a.membershipId, cap_cents: 23500, reason: "Cortesía" });
+    // Con base 0 no se puede aplicar otro encima (y el intento no borra el que hay).
+    expect((await applyRaw(a.client, o, "percent", 500, "Otro")).error?.message).toBe("invalid");
+    expect(await discountRow(o.orderId)).toEqual({ ...row, amount_cents: 0 });
+
+    // Vuelve a haber líneas: el descuento sigue ahí, hasta el tope autorizado.
+    await add(o, pCaro);
+    s = await check(o.orderId);
+    expect(s.disc).toMatchObject({ id: row.id, amount_cents: 23500 });
+    expect(s.o.total_cents).toBe(2_000_000_000 - 23500);
+
+    // Cancelar (anula todo: base 0): la fila se conserva con importe 0 y queda inmutable.
+    await send(o);
+    await cancelOrder(o);
+    s = await check(o.orderId);
+    expect(s.o).toMatchObject({ status: "cancelled", gross_cents: 0, discount_cents: 0, total_cents: 0 });
+    expect(s.adjustments).toEqual([{ ...row, amount_cents: 0 }]);
+    expect(s.all.filter((l) => l.status === "void").map((l) => l.discount_cents)).toEqual([23500]);
+    expect((await db().from("order_adjustments").delete().eq("id", row.id)).error?.message).toBe("conflict");
+
+    // remove_discount sobre una fila en 0 funciona como siempre.
+    const p = await freshOrder(a);
+    const only = await add(p, cat.bebida);
+    await applyOk(p, "amount", 500);
+    await removeItem(p, only.item_id);
+    expect((await check(p.orderId)).disc).toMatchObject({ value_cents: 500, amount_cents: 0 });
+    const removed = await removeRaw(a.client, p);
+    expect(removed.error).toBeNull();
+    expect(await adjustmentsOf(p.orderId)).toEqual([]);
+  });
+
+  it("turno cerrado: no_open_shift en las tres funciones, sin gastar el comprobante", async () => {
+    const o = await freshOrder(a, cashier.client);
+    await addOk(a.orgId, cashier.client, o, p23500, 1, []);
+    await applyOk(o, "percent", 1000);
+    const id = await receipt(a, "discount.apply", o.orderId, o.version, "Motivo", 1175, cashier.membershipId);
+    await forceClose(o.shift);
+    for (const [what, res] of [
+      ["apply", await applyRaw(a.client, o, "percent", 500, "Motivo")],
+      ["apply con comprobante", await applyRaw(cashier.client, o, "percent", 500, "Motivo", id)],
+      ["remove", await removeRaw(a.client, o)],
+      ["customer", await customerRaw(a.client, o, "Luis")],
+    ] as const) {
+      expect(res.error?.message, what).toBe("no_open_shift");
+      expect(res.error?.code, what).toBe("P0001");
+    }
+    expect(await usedAt(id)).toBeNull();
+    expect((await check(o.orderId)).o).toMatchObject({ version: o.version, discount_cents: 2350, customer_name: null });
+    // La versión se mira después del turno: con turno cerrado ni siquiera llega a `stale`.
+    expect((await applyRaw(a.client, o, "percent", 500, "Motivo", null, { p_expected_version: o.version - 1 })).error?.message).toBe("no_open_shift");
+  });
+
+  it("carrera contra close_shift: el descuento espera al cierre en curso (turno antes que cuenta) y el cierre espera al descuento", async () => {
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const other = new Client({ connectionString: loadLocalEnv().dbUrl });
+    await other.connect();
+    try {
+      // 1. Un cierre en curso tiene el turno `for update`: apply_discount se queda esperando
+      //    (no lee la cuenta ni gasta nada) y, cuando el cierre confirma, ve el turno cerrado.
+      const o = await freshOrder(a, cashier.client);
+      await addOk(a.orgId, cashier.client, o, p23500, 1, []);
+      const id = await receipt(a, "discount.apply", o.orderId, o.version, "Motivo", 2350, cashier.membershipId);
+      await other.query("begin");
+      await other.query("select 1 from public.shifts where id = $1 for update", [o.shift]);
+      let settled = false;
+      const pending = applyRaw(cashier.client, o, "percent", 1000, "Motivo", id).then((r) => {
+        settled = true;
+        return r;
+      });
+      await sleep(600);
+      expect(settled, "apply_discount espera al candado del turno").toBe(false);
+      await other.query(
+        `update public.shifts
+            set status = 'closed', closed_by = $2, closed_at = clock_timestamp(),
+                expected_cash_cents = 0, counted_cash_cents = 0, difference_cents = 0
+          where id = $1`,
+        [o.shift, a.membershipId],
+      );
+      await other.query("commit");
+      const lost = await pending;
+      expect(lost.error?.message).toBe("no_open_shift");
+      expect(await usedAt(id)).toBeNull();
+      expect((await check(o.orderId)).o).toMatchObject({ version: o.version, discount_cents: 0 });
+
+      // 2. Al revés: una operación de cuenta en curso tiene el turno `for share`; close_shift
+      //    (que lo pide `for update`) espera, y después decide con lo que quedó confirmado.
+      const p = await freshOrder(a);
+      await add(p, p23500);
+      await other.query("begin");
+      await other.query("select 1 from public.shifts where id = $1 for share", [p.shift]);
+      settled = false;
+      const closing = closeShiftRaw(a.client, p.shift).then((r) => {
+        settled = true;
+        return r;
+      });
+      await sleep(600);
+      expect(settled, "close_shift espera a la operación en curso").toBe(false);
+      await other.query("commit");
+      expect((await closing).error?.message).toBe("open_orders");
+
+      // 3. De verdad a la vez, varias veces: nunca hay interbloqueo ni un descuento en un turno
+      //    cerrado. Con la cuenta abierta el cierre se rechaza y el descuento entra.
+      for (let round = 0; round < 5; round++) {
+        const q = await freshOrder(a);
+        await add(q, p23500);
+        const [closed, applied] = await Promise.all([closeShiftRaw(a.client, q.shift), applyRaw(a.client, q, "percent", 1000, "Carrera")]);
+        expect(closed.error?.message, `ronda ${round}`).toBe("open_orders");
+        expect(applied.error, `ronda ${round}`).toBeNull();
+        expect((await check(q.orderId)).o).toMatchObject({ discount_cents: 2350, version: q.version + 1 });
+      }
+      // Y con la cuenta ya cancelada: el cierre entra y el descuento responde conflict (la
+      // cuenta ya no está abierta), gane quien gane el candado del turno.
+      const z = await freshOrder(a);
+      await add(z, p23500);
+      await cancelOrder(z);
+      const [closed, applied] = await Promise.all([closeShiftRaw(a.client, z.shift), applyRaw(a.client, z, "percent", 1000, "Carrera")]);
+      expect(closed.error).toBeNull();
+      expect(applied.error?.message).toBe("conflict");
+    } finally {
+      await other.query("rollback").catch(() => undefined);
+      await other.end();
+    }
+  }, 60_000);
 });

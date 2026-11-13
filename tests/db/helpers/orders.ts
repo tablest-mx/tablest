@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Client as PgClient } from "pg";
 import { adminClient, type OrgWithOwner } from "../helpers";
 
 /**
@@ -143,4 +144,127 @@ export async function receipt(
     },
     "comprobante",
   );
+}
+
+export interface MaryKekasCatalog {
+  pambazo: string; // base 0; guisado Roja 7000, Verde 5000; extra Verde 1500
+  quesadilla: string; // base 0; guisado Roja 5000, Verde 4000; extra Verde 1000
+  refresco: string; // 3500, sin grupos
+  sectionRoja: string; // sección del grupo Guisado
+  sectionVerde: string;
+  tinga: string; // Guisado, sección Roja
+  rajas: string; // Guisado, sección Verde
+  chicharron: string; // Guisado, sección Verde
+  extraRajas: string; // Guisado extra, sección Verde (otra sección: es de otro grupo)
+  crema: string; // Complementos, 800
+  promo3x2: string; // "3x2 en pambazos tradicionales" (producto entero)
+  promo3x100: string; // "3x$100 en quesadillas sección verde"
+}
+
+/**
+ * Catálogo con la forma del de Mary Kekas y sus DOS promociones (Bloque 3B, Tarea 4):
+ * pambazo y quesadilla con Guisado obligatorio (1..1, por sección), Guisado extra (0..10,
+ * por sección) y Complementos (0..3, precio fijo), más un refresco. Las promociones nacen
+ * válidas TODOS los días y sin horario (en el negocio real son miércoles/jueves y
+ * martes/miércoles): cada prueba cambia días, horario o vigencia cuando lo necesita.
+ */
+export async function seedMaryKekasPromos(orgId: string): Promise<MaryKekasCatalog> {
+  const category = await ins("categories", { org_id: orgId, name: "Mary Kekas", sort_order: 9 }, "categoría");
+  const iva = (
+    await one(db().from("taxes").select("id").eq("org_id", orgId).eq("name", "IVA 16 %").single<{ id: string }>(), "IVA")
+  ).id;
+  const prod = (name: string, base: number) =>
+    ins("products", { org_id: orgId, category_id: category, tax_id: iva, name, base_price_cents: base, active: true }, name);
+  const pambazo = await prod("Pambazo", 0);
+  const quesadilla = await prod("Quesadilla MK", 0);
+  const refresco = await prod("Refrescos Coca", 3500);
+  const group = (name: string, min: number, max: number) =>
+    ins("modifier_groups", { org_id: orgId, name, min_select: min, max_select: max }, name);
+  const guisado = await group("Guisado MK", 1, 1);
+  const extra = await group("Guisado extra MK", 0, 10);
+  const complementos = await group("Complementos MK", 0, 3);
+  const section = (groupId: string, name: string) =>
+    ins("modifier_sections", { org_id: orgId, group_id: groupId, name }, name);
+  const sectionRoja = await section(guisado, "Roja");
+  const sectionVerde = await section(guisado, "Verde");
+  const extraVerde = await section(extra, "Verde");
+  const opt = (groupId: string, sectionId: string | null, name: string, price = 0) =>
+    ins("modifiers", { org_id: orgId, group_id: groupId, section_id: sectionId, name, price_cents: price }, name);
+  const tinga = await opt(guisado, sectionRoja, "Tinga de pollo");
+  const rajas = await opt(guisado, sectionVerde, "Rajas con crema MK");
+  const chicharron = await opt(guisado, sectionVerde, "Chicharrón en salsa verde");
+  const extraRajas = await opt(extra, extraVerde, "Rajas extra");
+  const crema = await opt(complementos, null, "Crema MK", 800);
+  const prices: [string, string, string, number][] = [
+    [pambazo, guisado, sectionRoja, 7000],
+    [pambazo, guisado, sectionVerde, 5000],
+    [pambazo, extra, extraVerde, 1500],
+    [quesadilla, guisado, sectionRoja, 5000],
+    [quesadilla, guisado, sectionVerde, 4000],
+    [quesadilla, extra, extraVerde, 1000],
+  ];
+  for (const product of [pambazo, quesadilla]) {
+    for (const [g, order] of [
+      [guisado, 1],
+      [extra, 2],
+      [complementos, 3],
+    ] as const) {
+      const { error } = await db()
+        .from("product_modifier_groups")
+        .insert({ org_id: orgId, product_id: product, group_id: g, sort_order: order });
+      if (error) throw new Error(`grupo del producto: ${error.message}`);
+    }
+  }
+  for (const [product_id, group_id, section_id, price_cents] of prices) {
+    const { error } = await db().from("section_prices").insert({ org_id: orgId, product_id, group_id, section_id, price_cents });
+    if (error) throw new Error(`precio de sección: ${error.message}`);
+  }
+  const promo3x2 = await ins(
+    "promotions",
+    { org_id: orgId, name: "3x2 en pambazos tradicionales", kind: "x_for_y", buy_qty: 3, pay_qty: 2 },
+    "3x2",
+  );
+  const promo3x100 = await ins(
+    "promotions",
+    { org_id: orgId, name: "3x$100 en quesadillas sección verde", kind: "n_for_price", qty: 3, price_cents: 10000 },
+    "3x$100",
+  );
+  await ins("promotion_targets", { org_id: orgId, promotion_id: promo3x2, product_id: pambazo, section_id: null }, "objetivo 3x2");
+  await ins(
+    "promotion_targets",
+    { org_id: orgId, promotion_id: promo3x100, product_id: quesadilla, section_id: sectionVerde },
+    "objetivo 3x$100",
+  );
+  return {
+    pambazo, quesadilla, refresco, sectionRoja, sectionVerde,
+    tinga, rajas, chicharron, extraRajas, crema, promo3x2, promo3x100,
+  };
+}
+
+/**
+ * SOLO PARA PRUEBAS: fija `order_items.created_at` (inmutable para todos, también para el
+ * rol de servicio) conectándose como dueño de la tabla y desactivando el disparador dentro
+ * de UNA transacción: el `alter table` toma un candado que hace esperar a cualquier otra
+ * escritura de líneas, así que nadie más ve el disparador apagado. Sirve para probar la
+ * vigencia de una promoción según la hora en que se agregó la línea. No recalcula la
+ * cuenta: después hay que provocar un recálculo (`recalcOrder` o cualquier cambio).
+ */
+export async function setItemsCreatedAt(pg: PgClient, itemIds: string[], iso: string): Promise<void> {
+  await pg.query("begin");
+  try {
+    await pg.query("alter table public.order_items disable trigger order_items_guard");
+    await pg.query("update public.order_items set created_at = $2::timestamptz where id = any ($1::uuid[])", [itemIds, iso]);
+    await pg.query("alter table public.order_items enable trigger order_items_guard");
+    await pg.query("commit");
+  } catch (e) {
+    await pg.query("rollback");
+    throw e;
+  }
+}
+
+/** Recalcula una cuenta con el rol de servicio (la interna `_recalc_order`), sin cambiar su versión. */
+export async function recalcOrder(orgId: string, o: { orderId: string; version: number }): Promise<Record<string, number>> {
+  const res = await db().rpc("_recalc_order", { p_org: orgId, p_order: o.orderId, p_version: o.version });
+  if (res.error) throw new Error(`_recalc_order: ${res.error.message}`);
+  return res.data as Record<string, number>;
 }
