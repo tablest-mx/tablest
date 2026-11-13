@@ -61,6 +61,7 @@
     "registerScreenLink": "Cash register",
     "linkDeviceLink": "Link this computer as a register",
     "permissionsLink": "Permissions by role",
+    "tipsLink": "Tips",
     "authPinLink": "My authorization PIN",
     "catalogLink": "Catalog"
   },
@@ -426,6 +427,70 @@
         "wrong_password": "That password is not correct."
       },
       "password": "Your current password"
+    },
+    "tips": {
+      "title": "Tips",
+      "hint": "Choose how the shift tips are shared. Each change applies from the next close.",
+      "back": "Back to home",
+      "mode": {
+        "legend": "How tips are shared",
+        "business": "For the business",
+        "businessHint": "Tips are recorded at the close and are not shared among employees.",
+        "staff": "Among the staff",
+        "staffHint": "Each area gets its percentage, split among whoever was present during the shift."
+      },
+      "areas": {
+        "title": "Areas",
+        "hint": "Areas are never deleted: deactivate them when they are no longer used. Active areas must add up to 100% when sharing among staff.",
+        "empty": "There are no areas yet.",
+        "name": "Area name",
+        "percent": "Percentage",
+        "active": "Active",
+        "inactive": "Inactive",
+        "moveUp": "Move {name} up",
+        "moveDown": "Move {name} down",
+        "add": "Add area",
+        "maxReached": "You reached the maximum of {max} areas.",
+        "newName": "New area",
+        "total": "Active areas add up to {total}%",
+        "save": "Save configuration",
+        "saving": "Saving…",
+        "saved": "Configuration saved.",
+        "unsaved": "You have unsaved changes.",
+        "badPercent": "Enter a percentage from 0 to 100 with up to two decimals.",
+        "problems": {
+          "sum": "Active areas must add up to exactly 100%.",
+          "no_active": "Activate at least one area to share among the staff.",
+          "name": "Each area needs a name of 1 to 60 characters.",
+          "duplicate": "Two areas have the same name."
+        }
+      },
+      "members": {
+        "title": "Employees",
+        "hint": "Assign each employee to an area. Deactivating an area leaves its employees without an area.",
+        "empty": "There are no active employees.",
+        "employee": "Employee",
+        "role": "Role",
+        "area": "Area",
+        "areaLabel": "Area of {name}",
+        "none": "No area",
+        "saving": "Saving…",
+        "saved": "Saved.",
+        "noAreas": "Save at least one active area to assign employees."
+      },
+      "errors": {
+        "unauthenticated": "We could not identify your business. Sign in again or link this computer as a register.",
+        "no_device": "Link this computer as a register to continue.",
+        "forbidden": "Only the owner can configure tips.",
+        "stale": "The information changed. Reload the screen and try again.",
+        "no_open_shift": "There is no open shift.",
+        "shift_already_open": "A shift is already open.",
+        "open_orders": "There are open orders.",
+        "invalid": "Check the data: the configuration is not valid.",
+        "not_found": "We could not find that employee or area. Reload the screen.",
+        "conflict": "Another change collided with this one. Reload the screen and try again.",
+        "failed": "We could not save the change. Try again."
+      }
     }
   },
   "managerAuth": {

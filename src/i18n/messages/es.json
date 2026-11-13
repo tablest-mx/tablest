@@ -61,6 +61,7 @@
     "registerScreenLink": "Caja",
     "linkDeviceLink": "Vincular esta computadora como caja",
     "permissionsLink": "Permisos por puesto",
+    "tipsLink": "Propinas",
     "authPinLink": "Mi PIN de autorización",
     "catalogLink": "Catálogo"
   },
@@ -426,6 +427,70 @@
         "wrong_password": "La contraseña no es correcta."
       },
       "password": "Tu contraseña actual"
+    },
+    "tips": {
+      "title": "Propinas",
+      "hint": "Elige cómo se reparten las propinas del turno. Cada cambio vale desde el siguiente corte.",
+      "back": "Volver al inicio",
+      "mode": {
+        "legend": "Cómo se reparten",
+        "business": "Para el negocio",
+        "businessHint": "Las propinas se registran en el corte y no se reparten entre empleados.",
+        "staff": "Entre el personal",
+        "staffHint": "Cada área recibe su porcentaje y se divide entre quienes estuvieron presentes en el turno."
+      },
+      "areas": {
+        "title": "Áreas",
+        "hint": "Las áreas nunca se borran: si ya no se usan, desactívalas. Las activas deben sumar 100 % cuando se reparte entre el personal.",
+        "empty": "Todavía no hay áreas.",
+        "name": "Nombre del área",
+        "percent": "Porcentaje",
+        "active": "Activa",
+        "inactive": "Inactiva",
+        "moveUp": "Subir {name}",
+        "moveDown": "Bajar {name}",
+        "add": "Agregar área",
+        "maxReached": "Llegaste al máximo de {max} áreas.",
+        "newName": "Área nueva",
+        "total": "Activas suman {total} %",
+        "save": "Guardar configuración",
+        "saving": "Guardando…",
+        "saved": "Configuración guardada.",
+        "unsaved": "Tienes cambios sin guardar.",
+        "badPercent": "Escribe un porcentaje de 0 a 100 con hasta dos decimales.",
+        "problems": {
+          "sum": "Las áreas activas deben sumar exactamente 100 %.",
+          "no_active": "Activa al menos un área para repartir entre el personal.",
+          "name": "Cada área necesita un nombre de 1 a 60 caracteres.",
+          "duplicate": "Dos áreas tienen el mismo nombre."
+        }
+      },
+      "members": {
+        "title": "Empleados",
+        "hint": "Asigna cada empleado a un área. Al desactivar un área, sus empleados quedan sin área.",
+        "empty": "No hay empleados activos.",
+        "employee": "Empleado",
+        "role": "Puesto",
+        "area": "Área",
+        "areaLabel": "Área de {name}",
+        "none": "Sin área",
+        "saving": "Guardando…",
+        "saved": "Guardado.",
+        "noAreas": "Guarda al menos un área activa para asignar empleados."
+      },
+      "errors": {
+        "unauthenticated": "No pudimos identificar tu negocio. Vuelve a iniciar sesión o vincula esta computadora como caja.",
+        "no_device": "Vincula esta computadora como caja para continuar.",
+        "forbidden": "Solo el dueño puede configurar las propinas.",
+        "stale": "La información cambió. Recarga la pantalla e inténtalo de nuevo.",
+        "no_open_shift": "No hay un turno abierto.",
+        "shift_already_open": "Ya hay un turno abierto.",
+        "open_orders": "Hay cuentas abiertas.",
+        "invalid": "Revisa los datos: la configuración no es válida.",
+        "not_found": "No encontramos ese empleado o esa área. Recarga la pantalla.",
+        "conflict": "Otro cambio se cruzó con este. Recarga la pantalla e inténtalo de nuevo.",
+        "failed": "No pudimos guardar el cambio. Inténtalo de nuevo."
+      }
     }
   },
   "managerAuth": {

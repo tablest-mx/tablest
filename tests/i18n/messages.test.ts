@@ -36,3 +36,22 @@ describe("pantalla del PIN de autorización", () => {
     }
   });
 });
+
+describe("pantalla de propinas", () => {
+  it("cada error de la capa de cuentas tiene texto en es y en", async () => {
+    const { ORDER_ERROR_KEYS } = await import("@/lib/orders/errors");
+    for (const m of [es, en]) {
+      const errors = m.settings.tips.errors as Record<string, string>;
+      for (const key of ORDER_ERROR_KEYS) expect(typeof errors[key]).toBe("string");
+    }
+  });
+
+  it("cada problema de tipConfigError tiene texto en es y en", () => {
+    for (const m of [es, en]) {
+      const problems = m.settings.tips.areas.problems as Record<string, string>;
+      for (const key of ["sum", "no_active", "name", "duplicate"]) {
+        expect(typeof problems[key]).toBe("string");
+      }
+    }
+  });
+});

@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { APP_NAME } from "@/config/app";
 import { isStaffAccount } from "@/lib/auth/accounts";
-import { canSeeStaffLink, STAFF_PERMISSION } from "@/lib/auth/nav-links";
+import { canSeeStaffLink, canSeeTipsLink, SETTINGS_PERMISSION, STAFF_PERMISSION } from "@/lib/auth/nav-links";
 import { canSeeCatalog, CATALOG_PERMISSION } from "@/lib/catalog/access";
 import { createServerClient } from "@/lib/supabase/server";
 import { logoutAction } from "../login/actions";
@@ -32,6 +32,14 @@ export default async function DashboardPage() {
   );
   const staffOrg = (orgs ?? []).find((_, i) =>
     canSeeStaffLink(staffPerms[i]?.data === true ? [STAFF_PERMISSION] : []),
+  );
+
+  // Y con Propinas: solo con `settings.manage` (la pantalla y la base lo exigen de nuevo).
+  const settingsPerms = await Promise.all(
+    (orgs ?? []).map((o) => supabase.rpc("has_permission", { p_org: o.id, p_key: SETTINGS_PERMISSION })),
+  );
+  const showTips = settingsPerms.some((r) =>
+    canSeeTipsLink(r.data === true ? [SETTINGS_PERMISSION] : []),
   );
 
   return (
@@ -72,6 +80,11 @@ export default async function DashboardPage() {
               <Link href="/settings/permissions" className="underline">
                 {t("permissionsLink")}
               </Link>
+              {showTips && (
+                <Link href="/settings/tips" className="underline">
+                  {t("tipsLink")}
+                </Link>
+              )}
               <Link href="/settings/authorization-pin" className="underline">
                 {t("authPinLink")}
               </Link>
