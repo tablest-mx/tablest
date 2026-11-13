@@ -111,3 +111,36 @@ export async function addOk(
   o.version = out.version;
   return out;
 }
+
+/**
+ * Comprobante de gerente emitido con el rol de servicio (Bloque 3B): inserta la fila de
+ * `pin_authorizations` tal como la dejaría `pin_authorize` tras un PIN correcto, sin pasar
+ * por el PIN (eso lo cubren `orders_receipt.test.ts` y `orders_void.test.ts`). Lo firma el
+ * dueño de `org` (tiene todos los permisos); lo pide `requester` (membresía; por omisión
+ * el propio dueño). Vence en 2 minutos. Devuelve el id del comprobante.
+ */
+export async function receipt(
+  org: OrgWithOwner,
+  permission: string,
+  subject: string,
+  version: number | null,
+  reason: string | null,
+  amountCents: number | null,
+  requester: string = org.membershipId,
+): Promise<string> {
+  return ins(
+    "pin_authorizations",
+    {
+      org_id: org.orgId,
+      authorized_by: org.membershipId,
+      requested_by: requester,
+      permission_key: permission,
+      subject_id: subject,
+      subject_version: version,
+      subject_reason: reason,
+      subject_amount_cents: amountCents,
+      expires_at: new Date(Date.now() + 120_000).toISOString(),
+    },
+    "comprobante",
+  );
+}

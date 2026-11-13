@@ -275,6 +275,14 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      select $1, $2, m.id, 'Chorizo', 'Verde', 0 from public.modifiers m where m.org_id = $1 and m.name = 'Chorizo'`,
     [org.orgId, itemId],
   );
+  // Ajustes de cuenta (Bloque 3B, Tarea 3): solo los escriben las funciones (aquí, el
+  // administrador). El descuento manual de la cuenta sembrada; la promoción quitada queda
+  // libre a propósito para la fila de ataque (ver PROBE_ROWS).
+  await db.query(
+    `insert into public.order_adjustments (org_id, order_id, kind, amount_cents, percent_bps, reason, created_by)
+     values ($1, $2, 'discount', 400, 1000, 'Cliente frecuente', $3)`,
+    [org.orgId, orderId, org.membershipId],
+  );
   // Propinas (Bloque 3B, Tarea 1): modo "staff" con dos áreas; solo las escribe el
   // servidor (aquí, el administrador). La configuración de propinas la usa también
   // la membresía del dueño (su área). La zona horaria nace con la sucursal.
@@ -284,13 +292,29 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
        ($1, 'Servicio', 7000, 1), ($1, 'Cocina', 3000, 2)`,
     [org.orgId],
   );
-  seeded.set(org.orgId, { productId, guisadoId, complementosId, rojaId, promotionId });
+  seeded.set(org.orgId, {
+    productId,
+    guisadoId,
+    complementosId,
+    rojaId,
+    promotionId,
+    orderId,
+    membershipId: org.membershipId,
+  });
 }
 
 /** Ids sembrados por negocio, para armar filas de ataque válidas (ver PROBE_ROWS). */
 const seeded = new Map<
   string,
-  { productId: string; guisadoId: string; complementosId: string; rojaId: string; promotionId: string }
+  {
+    productId: string;
+    guisadoId: string;
+    complementosId: string;
+    rojaId: string;
+    promotionId: string;
+    orderId: string;
+    membershipId: string;
+  }
 >();
 const seededOf = (orgId: string) => {
   const s = seeded.get(orgId);
@@ -485,6 +509,19 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
   // Área de propinas nueva (el nombre no choca con "Servicio" ni "Cocina" sembradas):
   // si faltara la política/privilegio de inserción, esta fila entraría.
   tip_areas: (orgId) => ({ org_id: orgId, name: "Área ataque", share_bps: 0, sort_order: 9, active: true }),
+  // Solo cabe un descuento por cuenta (índice único): clonar el sembrado chocaría. Esta
+  // fila es una promoción quitada a mano de la cuenta sembrada, que la siembra deja libre:
+  // si faltara la política o el privilegio de inserción, entraría.
+  order_adjustments: (orgId) => ({
+    org_id: orgId,
+    order_id: seededOf(orgId).orderId,
+    kind: "promotion_removed",
+    promotion_id: seededOf(orgId).promotionId,
+    name_snapshot: "3x2 en quesadillas",
+    amount_cents: 0,
+    reason: "Ataque",
+    created_by: seededOf(orgId).membershipId,
+  }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
@@ -531,6 +568,8 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
  * la necesita, la prueba fallará con un 23xxx y habrá que agregarla.
  */
 const ORDER_LINES = ["order_item_modifiers", "order_items"];
+// Lo que cuelga de una cuenta: sus líneas y sus ajustes (que apuntan además a membresías).
+const ORDER_CHILDREN = [...ORDER_LINES, "order_adjustments"];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
   // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
@@ -559,8 +598,8 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   modifiers: [...ORDER_LINES, "modifiers"],
   // delete de una sucursal o de una membresía que aparece en turnos, movimientos de
   // efectivo y cuentas del propio negocio (claves sin cascada: el historial no se pierde).
-  branches: [...ORDER_LINES, "orders", "cash_movements", "shifts"],
-  memberships: [...ORDER_LINES, "orders", "cash_movements", "shifts"],
+  branches: [...ORDER_CHILDREN, "orders", "cash_movements", "shifts"],
+  memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shifts"],
 };
 
 /**
@@ -569,7 +608,14 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
  * borrado, dentro de la transacción de la prueba. Se vuelve a `origin` antes de que
  * el atacante ejecute nada, así que la defensa que se prueba sigue intacta.
  */
-const IMMUTABLE_TABLES = ["order_item_modifiers", "order_items", "orders", "cash_movements", "shifts"];
+const IMMUTABLE_TABLES = [
+  "order_item_modifiers",
+  "order_items",
+  "order_adjustments",
+  "orders",
+  "cash_movements",
+  "shifts",
+];
 
 async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
   const tables = OWN_ROW_CLEANUP[t.name];
