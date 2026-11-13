@@ -7,22 +7,30 @@ import { formatCents } from "@/lib/catalog/money";
 import { boardErrorKey, type OrderErrorKey } from "@/lib/orders/errors";
 import type { OpenOrderRow, ShiftClosed, ShiftSummary } from "@/lib/orders/service";
 import {
+  MAX_TIP_PRESENT,
   METHOD_ORDER,
+  absentNames,
+  buildCloseInput,
   countedAmounts,
   defaultPresent,
   differences,
+  makeLatestGuard,
   presentGroups,
+  reconcileTipContext,
   togglePresent,
+  validPresentIds,
   type CountedText,
 } from "@/lib/orders/shift-view";
 import type { TipConfig, TipMember } from "@/lib/orders/tips";
 import { closeShiftAction, listOpenOrdersAction } from "../../orders-actions";
-import { getShiftSummaryAction } from "../../checkout-actions";
+import { getShiftSummaryAction, getTipContextAction } from "../../checkout-actions";
 import { btn, btnPrimary, errorText, field, card } from "../../_components/ui";
 import { DifferenceText } from "./ShiftSummaryView";
 
 type Locale = "es" | "en";
 type Confirm = { summary: ShiftSummary };
+/** Aviso propio del corte: el personal o las propinas cambiaron, o no se pudieron leer. */
+type Notice = "changed" | "invalid" | "readFailed";
 
 /**
  * Corte de caja: lo contado en efectivo, terminal y transferencia, quién estuvo presente (solo
@@ -35,6 +43,7 @@ export default function CloseShiftForm({
   members,
   locale,
   onSummary,
+  onMembers,
   onClosed,
   onConflict,
   onChanged,
@@ -44,6 +53,7 @@ export default function CloseShiftForm({
   members: TipMember[];
   locale: Locale;
   onSummary: (s: ShiftSummary) => void;
+  onMembers: (m: TipMember[]) => void;
   onClosed: (c: ShiftClosed) => void;
   onConflict: () => void;
   onChanged: () => void;
@@ -54,65 +64,107 @@ export default function CloseShiftForm({
   const [text, setText] = useState<CountedText>({ cash: "", card: "", transfer: "" });
   const [invalid, setInvalid] = useState<string[]>([]);
   const [note, setNote] = useState("");
+  // Lo cargado de propinas y empleados: se relee al revisar el corte y al fallar el cierre.
+  const [tip, setTip] = useState({ config: tipConfig, members });
   const [present, setPresent] = useState<string[]>(() =>
     tipConfig ? defaultPresent(tipConfig, members) : [],
   );
+  const [notice, setNotice] = useState<Notice | null>(null);
+  // Solo la última revisión iniciada puede aplicar su respuesta.
+  const [guard] = useState(makeLatestGuard);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [errorKey, setErrorKey] = useState<OrderErrorKey | null>(null);
   const [openOrders, setOpenOrders] = useState<OpenOrderRow[]>([]);
   const money = (c: number) => formatCents(c, locale);
 
-  const staff = tipConfig?.mode === "staff";
-  const groups = tipConfig ? presentGroups(tipConfig, members) : [];
+  const staff = tip.config?.mode === "staff";
+  const groups = tip.config ? presentGroups(tip.config, tip.members) : [];
   const parsed = countedAmounts(text);
   // Solo cuentan los marcados que siguen en un área activa.
-  const validPresent = staff
-    ? present.filter((id) => groups.some((g) => g.members.some((m) => m.membership_id === id)))
-    : [];
+  const validPresent = validPresentIds(present, tip.config, tip.members);
+  const overLimit = validPresent.length > MAX_TIP_PRESENT;
+  const absent = absentNames(tip.config, tip.members, validPresent);
 
   const edited = () => {
+    guard.next();
     setConfirm(null);
     setErrorKey(null);
+    setNotice(null);
+  };
+
+  /** Aplica una lectura fresca de propinas y empleados; dice si cambió lo cargado. */
+  const applyTipContext = (fresh: { config: TipConfig; members: TipMember[] }): boolean => {
+    const r = reconcileTipContext({ config: tip.config, members: tip.members, present }, fresh);
+    setTip({ config: fresh.config, members: fresh.members });
+    onMembers(fresh.members);
+    if (r.changed) setPresent(r.present);
+    return r.changed;
   };
 
   const review = (e: React.FormEvent) => {
     e.preventDefault();
     setErrorKey(null);
-    if (!parsed.ok) {
-      setInvalid(parsed.invalid);
+    setNotice(null);
+    const built = buildCloseInput(shiftId, text, note, present, tip.config, tip.members);
+    if (!built.ok) {
+      if (built.reason === "counted") setInvalid(built.invalid);
       setConfirm(null);
       return;
     }
     setInvalid([]);
+    const turn = guard.next();
     startTransition(async () => {
-      const res = await getShiftSummaryAction(shiftId);
+      const [res, fresh] = await Promise.all([getShiftSummaryAction(shiftId), getTipContextAction()]);
+      if (!guard.isLatest(turn)) return;
       if (!res.ok) {
         setErrorKey(boardErrorKey(res.error));
         setConfirm(null);
         return;
       }
       onSummary(res.data);
+      if (!fresh.ok) {
+        // Sin saber quién está presente no se confirma: el cierre congelaría el reparto.
+        setNotice("readFailed");
+        setConfirm(null);
+        return;
+      }
+      if (applyTipContext(fresh.data)) {
+        setNotice("changed");
+        setConfirm(null);
+        return;
+      }
       setConfirm({ summary: res.data });
     });
   };
 
   const doClose = () => {
-    const amounts = countedAmounts(text);
-    if (!amounts.ok) {
-      setInvalid(amounts.invalid);
+    const built = buildCloseInput(shiftId, text, note, present, tip.config, tip.members);
+    if (!built.ok) {
+      if (built.reason === "counted") setInvalid(built.invalid);
       setConfirm(null);
       return;
     }
-    const tipMembers = validPresent;
     setErrorKey(null);
     startTransition(async () => {
-      const res = await closeShiftAction({ shiftId, counted: amounts.counted, note, tipMembers });
+      const res = await closeShiftAction(built.input);
       if (res.ok) {
         onClosed(res.data);
         return;
       }
       const key = boardErrorKey(res.error);
       setConfirm(null);
+      if (key === "invalid" && staff) {
+        // Una membresía pudo desactivarse: se relee la lista y se pide revisar de nuevo.
+        const fresh = await getTipContextAction();
+        if (fresh.ok) {
+          applyTipContext(fresh.data);
+          setNotice("invalid");
+        } else {
+          setNotice("readFailed");
+        }
+        onChanged();
+        return;
+      }
       setErrorKey(key);
       if (key === "open_orders") {
         const list = await listOpenOrdersAction();
@@ -132,9 +184,24 @@ export default function CloseShiftForm({
         {t("closeTitle")}
       </h2>
       <p className="text-sm opacity-80">{t("closeHint")}</p>
-      {tipConfig === null && (
+      {(tip.config === null || notice === "readFailed") && (
         <p role="alert" className={errorText}>
           {t("tipsUnavailable")}
+        </p>
+      )}
+      {notice === "changed" && (
+        <p role="alert" className={errorText}>
+          {t("tipsChanged")}
+        </p>
+      )}
+      {notice === "invalid" && (
+        <p role="alert" className={errorText}>
+          {t("tipsInvalid")}
+        </p>
+      )}
+      {overLimit && (
+        <p role="alert" className={errorText}>
+          {t("presentTooMany", { max: MAX_TIP_PRESENT })}
         </p>
       )}
       <form onSubmit={review} className="flex flex-col gap-3" noValidate>
@@ -178,7 +245,7 @@ export default function CloseShiftForm({
           />
         </label>
 
-        {tipConfig && !staff && <p className="text-sm opacity-80">{t("tipsBusiness")}</p>}
+        {tip.config && !staff && <p className="text-sm opacity-80">{t("tipsBusiness")}</p>}
         {staff && (
           <fieldset className="flex flex-col gap-2">
             <legend className="font-semibold">{t("presentTitle")}</legend>
@@ -240,7 +307,7 @@ export default function CloseShiftForm({
           </div>
         )}
         {!confirm && (
-          <button type="submit" disabled={pending || tipConfig === null} className={btnPrimary}>
+          <button type="submit" disabled={pending || tip.config === null} className={btnPrimary}>
             {pending ? t("reloading") : t("review")}
           </button>
         )}
@@ -265,6 +332,9 @@ export default function CloseShiftForm({
             </div>
           ))}
           {staff && <p className="text-sm">{t("confirmPresent", { count: validPresent.length })}</p>}
+          {staff && absent.length > 0 && (
+            <p className="text-sm break-words">{t("confirmAbsent", { names: absent.join(", ") })}</p>
+          )}
           <div className="flex flex-wrap gap-3">
             <button type="button" disabled={pending} className={btnPrimary} onClick={doClose}>
               {pending ? t("closing") : t("confirm")}

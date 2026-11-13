@@ -9,6 +9,7 @@ import type { TipConfig, TipMember } from "@/lib/orders/tips";
 import { formatWhen } from "@/lib/orders/format-when";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
+import { makeLatestGuard } from "@/lib/orders/shift-view";
 import {
   addCashMovementAction,
   getOpenShiftAction,
@@ -59,7 +60,7 @@ export default function ShiftPanel({
   initial,
   initialSummary,
   tipConfig,
-  members,
+  members: initialMembers,
   canManage,
 }: {
   initial: ShiftPanelData;
@@ -82,6 +83,10 @@ export default function ShiftPanel({
   const [summary, setSummary] = useState<ShiftSummary | null>(initialSummary);
   const [summaryLoading, setSummaryLoading] = useState(false);
   const [summaryFailed, setSummaryFailed] = useState(false);
+  // Empleados activos más recientes (el corte los relee): sus nombres salen en el reparto.
+  const [members, setMembers] = useState<TipMember[]>(initialMembers);
+  // Solo la última lectura del pre-corte aplica su respuesta (las viejas se ignoran).
+  const [summaryGuard] = useState(makeLatestGuard);
 
   const [kind, setKind] = useState<"in" | "out">("in");
   const [amount, setAmount] = useState("");
@@ -107,8 +112,10 @@ export default function ShiftPanel({
   const money = (cents: number) => formatCents(cents, locale);
 
   const loadSummary = async (id: string) => {
+    const turn = summaryGuard.next();
     setSummaryLoading(true);
     const res = await getShiftSummaryAction(id);
+    if (!summaryGuard.isLatest(turn)) return;
     setSummaryLoading(false);
     if (res.ok) {
       setSummary(res.data);
@@ -124,6 +131,8 @@ export default function ShiftPanel({
     if (!canManage || !shiftId || loadedFor.current === shiftId) return;
     loadedFor.current = shiftId;
     void loadSummary(shiftId);
+    // loadSummary solo usa setters y la guarda de orden, estables entre renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [canManage, shiftId]);
 
   const summaryForShift = summary && summary.shift_id === shiftId ? summary : null;
@@ -282,7 +291,13 @@ export default function ShiftPanel({
           tipConfig={tipConfig}
           members={members}
           locale={locale}
-          onSummary={setSummary}
+          onSummary={(s) => {
+            // Una lectura del corte reemplaza a cualquier recarga anterior aún en vuelo.
+            summaryGuard.next();
+            setSummaryLoading(false);
+            setSummary(s);
+          }}
+          onMembers={setMembers}
           onClosed={(c) => setClosed(c)}
           onConflict={() => setClosedElsewhere(true)}
           onChanged={refreshNow}

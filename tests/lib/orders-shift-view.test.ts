@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   COUNTED_MAX_CENTS,
+  MAX_TIP_PRESENT,
+  absentNames,
+  buildCloseInput,
   countedAmounts,
   defaultPresent,
   differences,
+  makeLatestGuard,
   parseCounted,
   presentGroups,
+  reconcileTipContext,
   sharesByArea,
   summaryRows,
+  tipSignature,
   togglePresent,
+  validPresentIds,
 } from "@/lib/orders/shift-view";
 import type { ShiftClosed, ShiftSummary } from "@/lib/orders/service";
 import type { TipConfig, TipMember } from "@/lib/orders/tips";
@@ -20,7 +27,7 @@ const summary: ShiftSummary = {
   cash_in_cents: 1000,
   cash_out_cents: 500,
   methods: {
-    cash: { sales_cents: 10575, tips_cents: 1000, refunds_cents: 2000, expected_cents: 59075 },
+    cash: { sales_cents: 10575, tips_cents: 1000, refunds_cents: 2000, expected_cents: 60075 },
     card: { sales_cents: 10575, tips_cents: 1500, refunds_cents: 0, expected_cents: 12075 },
     transfer: { sales_cents: 0, tips_cents: 0, refunds_cents: 0, expected_cents: 0 },
   },
@@ -60,7 +67,7 @@ describe("summaryRows", () => {
       salesCents: 10575,
       tipsCents: 1000,
       refundsCents: 2000,
-      expectedCents: 59075,
+      expectedCents: 60075,
     });
     expect(rows[1].expectedCents).toBe(12075);
   });
@@ -68,7 +75,7 @@ describe("summaryRows", () => {
 
 describe("differences", () => {
   it("contado menos esperado, con sobrante y faltante", () => {
-    expect(differences(summary, { cashCents: 60000, cardCents: 12000, transferCents: 0 })).toEqual({
+    expect(differences(summary, { cashCents: 61000, cardCents: 12000, transferCents: 0 })).toEqual({
       cashCents: 925,
       cardCents: -75,
       transferCents: 0,
@@ -144,5 +151,111 @@ describe("sharesByArea", () => {
   });
   it("vacío sin reparto", () => {
     expect(sharesByArea([], members)).toEqual([]);
+  });
+});
+
+describe("fixture de efectivo", () => {
+  it("el esperado coincide con fondo + entradas - salidas + ventas + propinas - reembolsos", () => {
+    expect(50000 + 1000 - 500 + 10575 + 1000 - 2000).toBe(summary.methods.cash.expected_cents);
+  });
+});
+
+describe("casos límite de sharesByArea y defaultPresent", () => {
+  it("un empleado que ya no está en la lista sale como raya", () => {
+    const s: ShiftClosed["tip_shares"] = [
+      { area_id: "a1", area_name: "Servicio", share_bps: 6000, membership_id: "ya-no", amount_cents: 5 },
+    ];
+    expect(sharesByArea(s, members)[0].people).toEqual([{ name: "—", amountCents: 5 }]);
+  });
+  it("staff sin miembros: nadie marcado", () => {
+    expect(defaultPresent(config, [])).toEqual([]);
+  });
+});
+
+describe("buildCloseInput", () => {
+  const text = { cash: "10", card: "0", transfer: "1.5" };
+  it("manda solo los presentes vigentes, sin repetir", () => {
+    const r = buildCloseInput("s1", text, "nota", ["m1", "m4", "m5", "zz", "m1", "m3"], config, members);
+    expect(r).toEqual({
+      ok: true,
+      input: {
+        shiftId: "s1",
+        counted: { cashCents: 1000, cardCents: 0, transferCents: 150 },
+        note: "nota",
+        tipMembers: ["m1", "m3"],
+      },
+    });
+  });
+  it("en business no manda presentes aunque haya marcados", () => {
+    const biz: TipConfig = { mode: "business", areas: config.areas };
+    const r = buildCloseInput("s1", text, "", ["m1"], biz, members);
+    expect(r.ok && r.input.tipMembers).toEqual([]);
+  });
+  it("no se envía con campos vacíos o inválidos", () => {
+    expect(buildCloseInput("s1", { cash: "", card: "0", transfer: "x" }, "", ["m1"], config, members)).toEqual({
+      ok: false,
+      reason: "counted",
+      invalid: ["cash", "transfer"],
+    });
+  });
+  it("más de 200 presentes: no se envía", () => {
+    const many = Array.from({ length: MAX_TIP_PRESENT + 1 }, (_, i) => member(`u${i}`, `U${i}`, "a1"));
+    const ids = many.map((m) => m.membership_id);
+    expect(buildCloseInput("s1", text, "", ids, config, many)).toEqual({ ok: false, reason: "too_many_present" });
+    expect(buildCloseInput("s1", text, "", ids.slice(1), config, many).ok).toBe(true);
+  });
+});
+
+describe("validPresentIds y absentNames", () => {
+  it("descarta marcados fuera de un área activa", () => {
+    expect(validPresentIds(["m1", "m4", "m5"], config, members)).toEqual(["m1"]);
+    expect(validPresentIds(["m1"], null, members)).toEqual([]);
+  });
+  it("nombra a los ausentes de áreas activas", () => {
+    expect(absentNames(config, members, ["m1"])).toEqual(["Beto", "Carla"]);
+    expect(absentNames(config, members, ["m1", "m2", "m3"])).toEqual([]);
+    expect(absentNames({ mode: "business", areas: config.areas }, members, [])).toEqual([]);
+  });
+});
+
+describe("reconcileTipContext", () => {
+  const loaded = { config, members, present: ["m1", "m3"] };
+  it("sin cambios conserva los presentes", () => {
+    expect(reconcileTipContext(loaded, { config, members: [...members] })).toEqual({
+      changed: false,
+      present: ["m1", "m3"],
+    });
+  });
+  it("de business a staff avisa y marca a todos", () => {
+    const biz: TipConfig = { mode: "business", areas: config.areas };
+    const r = reconcileTipContext({ config: biz, members, present: [] }, { config, members });
+    expect(r).toEqual({ changed: true, present: ["m1", "m2", "m3"] });
+  });
+  it("de staff a business avisa y no deja presentes", () => {
+    const r = reconcileTipContext(loaded, { config: { mode: "business", areas: config.areas }, members });
+    expect(r).toEqual({ changed: true, present: [] });
+  });
+  it("el desactivado sale, el nuevo entra marcado y el desmarcado sigue desmarcado", () => {
+    const fresh = [member("m1", "Ana", "a1"), member("m3", "Carla", "a2"), member("m6", "Fer", "a2")];
+    const r = reconcileTipContext({ config, members, present: ["m1"] }, { config, members: fresh });
+    expect(r).toEqual({ changed: true, present: ["m1", "m6"] });
+  });
+  it("un cambio de porcentaje de un área también cuenta", () => {
+    const cfg2: TipConfig = { ...config, areas: [{ ...config.areas[0], share_bps: 5000 }, ...config.areas.slice(1)] };
+    expect(tipSignature(cfg2, members)).not.toBe(tipSignature(config, members));
+    expect(reconcileTipContext(loaded, { config: cfg2, members }).changed).toBe(true);
+  });
+  it("sin configuración cargada siempre es cambio", () => {
+    expect(reconcileTipContext({ config: null, members: [], present: [] }, { config, members }).changed).toBe(true);
+  });
+});
+
+describe("makeLatestGuard", () => {
+  it("solo la última petición es vigente", () => {
+    const g = makeLatestGuard();
+    const a = g.next();
+    const b = g.next();
+    expect(g.isLatest(a)).toBe(false);
+    expect(g.isLatest(b)).toBe(true);
   });
 });

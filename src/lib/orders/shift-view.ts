@@ -126,3 +126,98 @@ export function sharesByArea(shares: ShiftClosed["tip_shares"], members: TipMemb
   }
   return out;
 }
+
+// ------------------------------------------------------------------ corte: propinas y envío
+
+/** Tope de presentes que acepta la acción de cierre. */
+export const MAX_TIP_PRESENT = 200;
+
+/** Presentes que cuentan: marcados que siguen en un área activa (solo `staff`), sin repetir. */
+export function validPresentIds(present: string[], config: TipConfig | null, members: TipMember[]): string[] {
+  if (!config || config.mode !== "staff") return [];
+  const valid = new Set(presentGroups(config, members).flatMap((g) => g.members.map((m) => m.membership_id)));
+  return [...new Set(present)].filter((id) => valid.has(id));
+}
+
+export type CloseInput = {
+  shiftId: string;
+  counted: CountedCents;
+  note: string;
+  tipMembers: string[];
+};
+
+export type BuildCloseResult =
+  | { ok: true; input: CloseInput }
+  | { ok: false; reason: "counted"; invalid: PaymentMethod[] }
+  | { ok: false; reason: "too_many_present" };
+
+/**
+ * Lo que se manda al cerrar: los tres importes ya validados y solo los presentes vigentes. No
+ * hay envío con campos vacíos o inválidos ni con más presentes de los que acepta la acción.
+ */
+export function buildCloseInput(
+  shiftId: string,
+  text: CountedText,
+  note: string,
+  present: string[],
+  config: TipConfig | null,
+  members: TipMember[],
+): BuildCloseResult {
+  const amounts = countedAmounts(text);
+  if (!amounts.ok) return { ok: false, reason: "counted", invalid: amounts.invalid };
+  const tipMembers = validPresentIds(present, config, members);
+  if (tipMembers.length > MAX_TIP_PRESENT) return { ok: false, reason: "too_many_present" };
+  return { ok: true, input: { shiftId, counted: amounts.counted, note, tipMembers } };
+}
+
+/** Nombres de quienes están en un área activa pero no están marcados como presentes. */
+export function absentNames(config: TipConfig | null, members: TipMember[], present: string[]): string[] {
+  if (!config) return [];
+  const here = new Set(present);
+  return presentGroups(config, members)
+    .flatMap((g) => g.members)
+    .filter((m) => !here.has(m.membership_id))
+    .map((m) => m.name);
+}
+
+/** Huella de lo que decide el reparto: modo y, en `staff`, áreas activas y sus empleados. */
+export function tipSignature(config: TipConfig, members: TipMember[]): string {
+  if (config.mode !== "staff") return "business";
+  const groups = presentGroups(config, members).map((g) => [
+    g.areaId,
+    g.shareBps,
+    g.members.map((m) => m.membership_id).sort(),
+  ]);
+  return JSON.stringify(["staff", groups]);
+}
+
+/**
+ * Compara lo cargado con una lectura fresca: si el modo, las áreas o los empleados cambiaron,
+ * devuelve los presentes reconstruidos (se conserva la marca de quien ya estaba; quien aparece
+ * nuevo entra marcado, igual que al abrir la pantalla) para descartar la confirmación.
+ */
+export function reconcileTipContext(
+  loaded: { config: TipConfig | null; members: TipMember[]; present: string[] },
+  fresh: { config: TipConfig; members: TipMember[] },
+): { changed: boolean; present: string[] } {
+  const same =
+    loaded.config !== null && tipSignature(loaded.config, loaded.members) === tipSignature(fresh.config, fresh.members);
+  if (same) return { changed: false, present: loaded.present };
+  const known = new Set(
+    loaded.config
+      ? presentGroups(loaded.config, loaded.members).flatMap((g) => g.members.map((m) => m.membership_id))
+      : [],
+  );
+  const marked = new Set(loaded.present);
+  const next = defaultPresent(fresh.config, fresh.members).filter((id) => !known.has(id) || marked.has(id));
+  return { changed: true, present: next };
+}
+
+/** Guarda de orden: solo la última petición iniciada puede aplicar su respuesta. */
+export function makeLatestGuard(): { next: () => number; isLatest: (n: number) => boolean } {
+  let last = 0;
+  return {
+    next: () => ++last,
+    isLatest: (n) => n === last,
+  };
+}

@@ -2,7 +2,7 @@
 
 import { isUuid } from "@/lib/catalog/service-core";
 import { requireOrderCtx, type OrderPermission } from "@/lib/orders/context";
-import { fail, type OrderResult } from "@/lib/orders/errors";
+import { fail, ok, type OrderResult } from "@/lib/orders/errors";
 import {
   MAX_PAYMENTS,
   MAX_REFERENCE,
@@ -22,6 +22,7 @@ import {
   setOrderCustomer,
   type OrderCtx,
 } from "@/lib/orders/service";
+import { getTipConfig, listTipMembers, type TipConfig, type TipMember } from "@/lib/orders/tips";
 
 /**
  * Acciones de servidor del cobro, los descuentos, los reembolsos y las ventas (Bloque 3B).
@@ -251,4 +252,17 @@ export async function findSaleByFolioAction(folio: unknown) {
 export async function getShiftSummaryAction(shiftId: unknown) {
   if (!isUuid(shiftId)) return fail("invalid");
   return run("getShiftSummaryAction", "shift.manage", (c) => getShiftSummary(c, shiftId));
+}
+
+/**
+ * Configuración de propinas y empleados activos, leídos de nuevo al revisar el corte para no
+ * cerrar con una lista vieja. Si cualquiera de las dos lecturas falla, falla toda la acción.
+ */
+export async function getTipContextAction(): Promise<OrderResult<{ config: TipConfig; members: TipMember[] }>> {
+  return run("getTipContextAction", "shift.manage", async (c) => {
+    const [config, members] = await Promise.all([getTipConfig(c), listTipMembers(c)]);
+    if (!config.ok) return config;
+    if (!members.ok) return members;
+    return ok({ config: config.data, members: members.data });
+  });
 }
