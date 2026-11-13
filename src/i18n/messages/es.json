@@ -130,6 +130,21 @@
       "conflict": "Esa acción ya no es posible en el estado actual de la cuenta.",
       "failed": "No se pudo completar. Inténtalo de nuevo."
     },
+    "checkout": {
+      "errors": {
+        "unauthenticated": "Tu sesión terminó. Vuelve a entrar para cobrar.",
+        "no_device": "Esta computadora no tiene una sucursal vinculada o tu sesión venció. Vuelve a entrar para cobrar.",
+        "forbidden": "No tienes permiso para cobrar, reembolsar o dar este descuento.",
+        "stale": "La cuenta cambió mientras la cobrabas. La recargamos: revisa el total y vuelve a cobrar.",
+        "no_open_shift": "No hay un turno abierto: abre el turno para cobrar o reembolsar.",
+        "shift_already_open": "Ya hay un turno abierto en esta sucursal.",
+        "open_orders": "Hay cuentas abiertas: cóbralas o cancélalas antes de cerrar el turno.",
+        "invalid": "Revisa los pagos, los importes y el motivo e inténtalo de nuevo.",
+        "not_found": "No encontramos esa cuenta o venta: puede que ya no exista o sea de otra sucursal.",
+        "conflict": "Esta cuenta ya se cobró con otros datos o esta operación ya no es posible. Revisa la venta antes de repetir.",
+        "failed": "No se pudo completar. Antes de repetir, revisa si el cobro ya quedó registrado."
+      }
+    },
     "unlock": {
       "title": "¿Quién atiende?",
       "pickName": "Elige tu nombre",

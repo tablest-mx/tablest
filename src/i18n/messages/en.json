@@ -130,6 +130,21 @@
       "conflict": "That action is no longer possible in the order's current state.",
       "failed": "Couldn't complete that. Please try again."
     },
+    "checkout": {
+      "errors": {
+        "unauthenticated": "Your session ended. Sign in again to take payment.",
+        "no_device": "This computer has no linked branch or your session expired. Sign in again to take payment.",
+        "forbidden": "You don't have permission to take payment, refund or give this discount.",
+        "stale": "The order changed while you were charging it. We reloaded it: check the total and charge again.",
+        "no_open_shift": "There is no open shift: open the shift to take payment or refund.",
+        "shift_already_open": "A shift is already open at this branch.",
+        "open_orders": "There are open orders: charge or cancel them before closing the shift.",
+        "invalid": "Check the payments, the amounts and the reason, then try again.",
+        "not_found": "We couldn't find that order or sale: it may no longer exist or belong to another branch.",
+        "conflict": "This order was already charged with different details, or this operation is no longer possible. Check the sale before repeating.",
+        "failed": "It could not be completed. Before repeating, check whether the payment was already recorded."
+      }
+    },
     "unlock": {
       "title": "Who is serving?",
       "pickName": "Choose your name",

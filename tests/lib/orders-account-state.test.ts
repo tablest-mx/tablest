@@ -31,6 +31,7 @@ const line = (p: Partial<OrderLine> & { id: string }): OrderLine => ({
   round: 1,
   sent_at: "2026-11-12T10:00:00Z",
   line_total_cents: 5800,
+  discount_cents: 0,
   tax_cents: 800,
   void_reason: null,
   voided_at: null,
@@ -48,6 +49,8 @@ const order = (p: Partial<OrderDetail> = {}): OrderDetail => ({
   customer_name: null,
   status: "open",
   version: 5,
+  gross_cents: 11600,
+  discount_cents: 0,
   subtotal_cents: 0,
   tax_cents: 0,
   total_cents: 11600,
@@ -55,6 +58,7 @@ const order = (p: Partial<OrderDetail> = {}): OrderDetail => ({
   opened_at: "2026-11-12T09:00:00Z",
   cancel_reason: null,
   lines: [line({ id: "l1" }), line({ id: "l2" })],
+  adjustments: [],
   ...p,
 });
 

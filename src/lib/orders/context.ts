@@ -8,7 +8,7 @@ import { fail, type OrderResult } from "./errors";
 import type { OrderCtx } from "./service";
 
 export type { OrderCtx } from "./service";
-export type OrderPermission = "order.manage" | "shift.manage";
+export type OrderPermission = "order.manage" | "shift.manage" | "payment.take";
 
 /** Núcleo de `requireOrderCtx` con la sesión y la vinculación dadas (lo que se prueba). */
 export async function orderCtxFrom(

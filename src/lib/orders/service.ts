@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/catalog/paging";
 import { fail, mapRpcError, ok, type OrderResult } from "./errors";
+import type { PaymentInput, PaymentMethod } from "./payments";
 
 // Sin imports de servidor: un script o una prueba pueden usar estas funciones con cualquier
 // cliente. Las escrituras llaman SOLO a las funciones de la base (los clientes no tienen
@@ -119,6 +120,8 @@ export type OrderLine = {
   round: number | null;
   sent_at: string | null;
   line_total_cents: number;
+  /** Parte del descuento de la cuenta que le tocó a la línea (una línea anulada la conserva). */
+  discount_cents: number;
   tax_cents: number;
   void_reason: string | null;
   voided_at: string | null;
@@ -134,6 +137,10 @@ export type OrderDetail = {
   customer_name: string | null;
   status: "open" | "cancelled" | "closed";
   version: number;
+  /** Suma de las líneas activas antes de promociones y descuento. */
+  gross_cents: number;
+  /** Promociones + descuento manual. */
+  discount_cents: number;
   subtotal_cents: number;
   tax_cents: number;
   total_cents: number;
@@ -141,6 +148,110 @@ export type OrderDetail = {
   opened_at: string;
   cancel_reason: string | null;
   lines: OrderLine[];
+  adjustments: OrderAdjustment[];
+};
+
+/**
+ * Renglón de ajuste de una cuenta. `name` es nulo en el descuento manual (solo lo trae la
+ * promoción). Las filas `promotion` se reinsertan en cada recálculo: usar `promotion_id`, no
+ * `id`, para identificarlas.
+ */
+export type OrderAdjustment = {
+  id: string;
+  kind: "promotion" | "discount" | "promotion_removed";
+  promotion_id: string | null;
+  name: string | null;
+  amount_cents: number;
+  percent_bps: number | null;
+  value_cents: number | null;
+  reason: string | null;
+};
+
+/** Resultado de aplicar o quitar un descuento o una promoción. */
+export type TotalsChange = {
+  version: number;
+  subtotal_cents: number;
+  tax_cents: number;
+  total_cents: number;
+  discount_cents: number;
+};
+export type OrderPaid = {
+  order_id: string;
+  folio: number;
+  version: number;
+  total_cents: number;
+  tip_cents: number;
+  change_cents: number;
+  sent_round: number | null;
+  closed_at: string;
+};
+export type RefundDone = {
+  refund_id: string;
+  order_id: string;
+  refunded_cents: number;
+  refunded_tip_cents: number;
+  remaining_cents: number;
+};
+export type SalePayment = {
+  id: string;
+  position: number;
+  method: PaymentMethod;
+  amount_cents: number;
+  tip_cents: number;
+  received_cents: number | null;
+  change_cents: number;
+  reference: string | null;
+  created_at: string;
+};
+export type SaleRefund = {
+  id: string;
+  position: number;
+  method: PaymentMethod;
+  amount_cents: number;
+  tip_cents: number;
+  tax_cents: number;
+  reason: string;
+  created_at: string;
+};
+/** Una venta cobrada: la cuenta cerrada con sus pagos y reembolsos (en orden de `position`). */
+export type SaleDetail = OrderDetail & {
+  folio: number;
+  tip_cents: number;
+  closed_at: string;
+  payments: SalePayment[];
+  refunds: SaleRefund[];
+  refunded_cents: number;
+  refunded_tip_cents: number;
+};
+export type SaleRow = {
+  id: string;
+  folio: number;
+  kind: "dine_in" | "takeout";
+  table_name: string | null;
+  takeout_number: number | null;
+  customer_name: string | null;
+  total_cents: number;
+  tip_cents: number;
+  refunded_cents: number;
+  closed_at: string;
+};
+export type ShiftMethodTotals = {
+  sales_cents: number;
+  tips_cents: number;
+  refunds_cents: number;
+  expected_cents: number;
+};
+/** Forma de `get_shift_summary` (turno abierto o cerrado). */
+export type ShiftSummary = {
+  shift_id: string;
+  status: "open" | "closed";
+  opening_cash_cents: number;
+  cash_in_cents: number;
+  cash_out_cents: number;
+  methods: Record<PaymentMethod, ShiftMethodTotals>;
+  tips_cents: number;
+  sales_count: number;
+  refunds_count: number;
 };
 
 export type MenuCategory = { id: string; name: string; sort_order: number; image_path: string | null };
@@ -362,6 +473,129 @@ export const cancelOrder = (
     p_authorization: input.authorizationId,
   });
 
+// ------------------------------------------------------------------ cobro, descuentos y reembolsos
+
+/** Cuerpo de un pago como lo espera `pay_order` (claves exactas; la base rechaza las demás). */
+function paymentBody(p: PaymentInput) {
+  return {
+    method: p.method,
+    amount_cents: p.amountCents,
+    tip_cents: p.tipCents,
+    received_cents: p.receivedCents,
+    reference: p.reference,
+  };
+}
+
+/** Cobra y cierra la cuenta, de forma atómica e idempotente por `requestId` (ver `payments.ts`). */
+export const payOrder = (
+  ctx: OrderCtx,
+  orderId: string,
+  expectedVersion: number,
+  payments: PaymentInput[],
+  requestId: string,
+) =>
+  rpc<OrderPaid>(ctx, "pay_order", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_order: orderId,
+    p_expected_version: expectedVersion,
+    p_payments: payments.map(paymentBody),
+    p_request_id: requestId,
+  });
+
+/** `value`: puntos base (1 a 10000) si es porcentaje; centavos si es monto. */
+export const applyDiscount = (
+  ctx: OrderCtx,
+  orderId: string,
+  expectedVersion: number,
+  kind: "percent" | "amount",
+  value: number,
+  reason: string,
+  authorizationId: string | null,
+) =>
+  rpc<TotalsChange>(ctx, "apply_discount", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_order: orderId,
+    p_expected_version: expectedVersion,
+    p_kind: kind,
+    p_value: value,
+    p_reason: reason,
+    p_authorization: authorizationId,
+  });
+
+export const removeDiscount = (ctx: OrderCtx, orderId: string, expectedVersion: number) =>
+  rpc<TotalsChange>(ctx, "remove_discount", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_order: orderId,
+    p_expected_version: expectedVersion,
+  });
+
+export const removePromotion = (
+  ctx: OrderCtx,
+  orderId: string,
+  expectedVersion: number,
+  promotionId: string,
+  reason: string,
+  authorizationId: string | null,
+) =>
+  rpc<TotalsChange>(ctx, "remove_promotion", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_order: orderId,
+    p_expected_version: expectedVersion,
+    p_promotion: promotionId,
+    p_reason: reason,
+    p_authorization: authorizationId,
+  });
+
+export const setOrderCustomer = (
+  ctx: OrderCtx,
+  orderId: string,
+  expectedVersion: number,
+  customerName: string | null,
+) =>
+  rpc<{ version: number; customer_name: string | null }>(ctx, "set_order_customer", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_order: orderId,
+    p_expected_version: expectedVersion,
+    p_customer_name: customerName,
+  });
+
+/** Reembolso de una venta cobrada; `requestId` nuevo por cada intento distinto (ver `payments.ts`). */
+export const refundOrder = (
+  ctx: OrderCtx,
+  orderId: string,
+  input: {
+    amountCents: number;
+    tipCents: number;
+    method: PaymentMethod;
+    reason: string;
+    requestId: string;
+    authorizationId: string | null;
+  },
+) =>
+  rpc<RefundDone>(ctx, "refund_order", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_order: orderId,
+    p_amount_cents: input.amountCents,
+    p_tip_cents: input.tipCents,
+    p_method: input.method,
+    p_reason: input.reason,
+    p_request_id: input.requestId,
+    p_authorization: input.authorizationId,
+  });
+
+export const getShiftSummary = (ctx: OrderCtx, shiftId: string) =>
+  rpc<ShiftSummary>(ctx, "get_shift_summary", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_shift: shiftId,
+  });
+
 // ------------------------------------------------------------------ lecturas
 
 /** Mesas activas de la sucursal, en su orden. */
@@ -455,7 +689,7 @@ export async function getOrder(ctx: OrderCtx, orderId: string): Promise<OrderRes
   const { data, error } = await ctx.db
     .from("orders")
     .select(
-      "id, shift_id, kind, table_id, takeout_number, customer_name, status, version, subtotal_cents, tax_cents, total_cents, opened_by, opened_at, cancel_reason",
+      "id, shift_id, kind, table_id, takeout_number, customer_name, status, version, gross_cents, discount_cents, subtotal_cents, tax_cents, total_cents, opened_by, opened_at, cancel_reason",
     )
     .eq("org_id", ctx.orgId)
     .eq("branch_id", ctx.branchId)
@@ -467,13 +701,13 @@ export async function getOrder(ctx: OrderCtx, orderId: string): Promise<OrderRes
     return fail(key);
   }
   if (!data) return fail("not_found");
-  const order = data as Omit<OrderDetail, "lines">;
+  const order = data as Omit<OrderDetail, "lines" | "adjustments">;
 
   const lines = await readAll<Omit<OrderLine, "modifiers">>("order_items", (from, to) =>
     ctx.db
       .from("order_items")
       .select(
-        "id, product_id, name_snapshot, base_price_cents, tax_rate_bps, tax_kind, qty, note, status, round, sent_at, line_total_cents, tax_cents, void_reason, voided_at, created_at",
+        "id, product_id, name_snapshot, base_price_cents, tax_rate_bps, tax_kind, qty, note, status, round, sent_at, line_total_cents, discount_cents, tax_cents, void_reason, voided_at, created_at",
       )
       .eq("org_id", ctx.orgId)
       .eq("order_id", orderId)
@@ -503,10 +737,167 @@ export async function getOrder(ctx: OrderCtx, orderId: string): Promise<OrderRes
       byItem.set(m.item_id, list);
     }
   }
+
+  const adjustments = await readAll<Omit<OrderAdjustment, "name"> & { name_snapshot: string | null }>(
+    "order_adjustments",
+    (from, to) =>
+      ctx.db
+        .from("order_adjustments")
+        .select("id, kind, promotion_id, name_snapshot, amount_cents, percent_bps, value_cents, reason")
+        .eq("org_id", ctx.orgId)
+        .eq("order_id", orderId)
+        .order("created_at", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+  );
+  if (!adjustments.ok) return adjustments;
+
   return ok({
     ...order,
     lines: lines.data.map((l) => ({ ...l, modifiers: byItem.get(l.id) ?? [] })),
+    adjustments: adjustments.data.map(({ name_snapshot, ...rest }) => ({ ...rest, name: name_snapshot })),
   });
+}
+
+// ------------------------------------------------------------------ ventas cobradas
+
+const SALE_COLS = "id, folio, kind, table_id, takeout_number, customer_name, total_cents, tip_cents, closed_at";
+type SaleBase = Omit<SaleRow, "table_name" | "refunded_cents"> & { table_id: string | null };
+
+/** Completa filas de venta con el nombre de su mesa y lo reembolsado (por lotes de ids). */
+async function saleRows(ctx: OrderCtx, rows: SaleBase[]): Promise<OrderResult<SaleRow[]>> {
+  const tableIds = [...new Set(rows.map((o) => o.table_id).filter((id): id is string => id !== null))];
+  const names = new Map<string, string>();
+  for (let i = 0; i < tableIds.length; i += IN_CHUNK) {
+    const chunk = tableIds.slice(i, i + IN_CHUNK);
+    const r = await readAll<{ id: string; name: string }>("dining_tables", (from, to) =>
+      ctx.db
+        .from("dining_tables")
+        .select("id, name")
+        .eq("org_id", ctx.orgId)
+        .eq("branch_id", ctx.branchId)
+        .in("id", chunk)
+        .order("id", { ascending: true })
+        .range(from, to),
+    );
+    if (!r.ok) return r;
+    for (const t of r.data) names.set(t.id, t.name);
+  }
+  const refunded = new Map<string, number>();
+  for (let i = 0; i < rows.length; i += IN_CHUNK) {
+    const chunk = rows.slice(i, i + IN_CHUNK).map((o) => o.id);
+    const r = await readAll<{ order_id: string; amount_cents: number }>("refunds", (from, to) =>
+      ctx.db
+        .from("refunds")
+        .select("order_id, amount_cents")
+        .eq("org_id", ctx.orgId)
+        .in("order_id", chunk)
+        .order("order_id", { ascending: true })
+        .order("position", { ascending: true })
+        .range(from, to),
+    );
+    if (!r.ok) return r;
+    for (const f of r.data) refunded.set(f.order_id, (refunded.get(f.order_id) ?? 0) + f.amount_cents);
+  }
+  return ok(
+    rows.map(({ table_id, ...o }) => ({
+      ...o,
+      table_name: table_id ? (names.get(table_id) ?? null) : null,
+      refunded_cents: refunded.get(o.id) ?? 0,
+    })),
+  );
+}
+
+/** Una venta cobrada de la sucursal con líneas, ajustes, pagos y reembolsos; `not_found` si la cuenta no está cerrada. */
+export async function getSale(ctx: OrderCtx, orderId: string): Promise<OrderResult<SaleDetail>> {
+  const order = await getOrder(ctx, orderId);
+  if (!order.ok) return order;
+  if (order.data.status !== "closed") return fail("not_found");
+
+  const head = await ctx.db
+    .from("orders")
+    .select("folio, tip_cents, closed_at")
+    .eq("org_id", ctx.orgId)
+    .eq("branch_id", ctx.branchId)
+    .eq("id", orderId)
+    .maybeSingle();
+  if (head.error) {
+    const key = mapRpcError(head.error);
+    if (key === "failed") console.error("cuentas: error de lectura", "orders", head.error.code || "sin codigo");
+    return fail(key);
+  }
+  const h = head.data as { folio: number | null; tip_cents: number; closed_at: string | null } | null;
+  if (!h || h.folio === null || h.closed_at === null) return fail("not_found");
+
+  const payments = await readAll<SalePayment>("payments", (from, to) =>
+    ctx.db
+      .from("payments")
+      .select("id, position, method, amount_cents, tip_cents, received_cents, change_cents, reference, created_at")
+      .eq("org_id", ctx.orgId)
+      .eq("order_id", orderId)
+      .order("position", { ascending: true })
+      .range(from, to),
+  );
+  if (!payments.ok) return payments;
+  const refunds = await readAll<SaleRefund>("refunds", (from, to) =>
+    ctx.db
+      .from("refunds")
+      .select("id, position, method, amount_cents, tip_cents, tax_cents, reason, created_at")
+      .eq("org_id", ctx.orgId)
+      .eq("order_id", orderId)
+      .order("position", { ascending: true })
+      .range(from, to),
+  );
+  if (!refunds.ok) return refunds;
+
+  return ok({
+    ...order.data,
+    folio: h.folio,
+    tip_cents: h.tip_cents,
+    closed_at: h.closed_at,
+    payments: payments.data,
+    refunds: refunds.data,
+    refunded_cents: refunds.data.reduce((s, r) => s + r.amount_cents, 0),
+    refunded_tip_cents: refunds.data.reduce((s, r) => s + r.tip_cents, 0),
+  });
+}
+
+/** Ventas cobradas de un turno de la sucursal, por folio (único por sucursal). */
+export async function listShiftSales(ctx: OrderCtx, shiftId: string): Promise<OrderResult<SaleRow[]>> {
+  const rows = await readAll<SaleBase>("orders", (from, to) =>
+    ctx.db
+      .from("orders")
+      .select(SALE_COLS)
+      .eq("org_id", ctx.orgId)
+      .eq("branch_id", ctx.branchId)
+      .eq("shift_id", shiftId)
+      .eq("status", "closed")
+      .order("folio", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  if (!rows.ok) return rows;
+  return saleRows(ctx, rows.data);
+}
+
+/** La venta con ese folio en la sucursal de la caja, o null. */
+export async function findSaleByFolio(ctx: OrderCtx, folio: number): Promise<OrderResult<SaleRow | null>> {
+  const { data, error } = await ctx.db
+    .from("orders")
+    .select(SALE_COLS)
+    .eq("org_id", ctx.orgId)
+    .eq("branch_id", ctx.branchId)
+    .eq("status", "closed")
+    .eq("folio", folio)
+    .maybeSingle();
+  if (error) {
+    const key = mapRpcError(error);
+    if (key === "failed") console.error("cuentas: error de lectura", "orders", error.code || "sin codigo");
+    return fail(key);
+  }
+  if (!data) return ok(null);
+  const rows = await saleRows(ctx, [data as SaleBase]);
+  return rows.ok ? ok(rows.data[0]) : rows;
 }
 
 type ProductRow = {
