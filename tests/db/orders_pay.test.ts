@@ -349,6 +349,21 @@ describe("pay_order: permisos y forma de los pagos", () => {
       const res = await payRaw(cashier.client, o, [card(10575)], randomUUID(), over);
       expect(res.error?.message, what).toBe("invalid");
     }
+    // Caracteres de control en la referencia (tabulador, saltos de línea, etc.): invalid,
+    // aunque estén en las orillas (el recorte solo quita espacios, como en el resto).
+    for (const ref of ["\tAUT", "AUT\n", "A\r\nB", "\t\n", "A\u0007B", "A\u007fB", "A\u0085B", " AUT\t "]) {
+      const res = await payRaw(cashier.client, o, [card(10575, 0, ref)]);
+      expect(res.error?.message, JSON.stringify(ref)).toBe("invalid");
+    }
+    await untouched(o);
+    // Tampoco entran por la tabla, ni con el rol de servicio.
+    for (const ref of ["A\tB", "AUT\n"]) {
+      const res = await db().from("payments").insert({
+        org_id: a.orgId, branch_id: o.branch, shift_id: o.shift, order_id: o.orderId, position: 1, method: "card",
+        amount_cents: 10575, tip_cents: 0, received_cents: null, change_cents: 0, reference: ref, created_by: a.membershipId,
+      });
+      expect(res.error?.code, JSON.stringify(ref)).toBe("23514");
+    }
     await untouched(o);
     // Con 60 caracteres (recortados) sí entra, y una referencia vacía es nula.
     const t = await orderWith(p10575);
@@ -640,6 +655,104 @@ describe("pay_order: idempotencia y cobros simultáneos", () => {
     expect(statuses).toEqual(["closed", "open"]);
   });
 
+  it("el mismo request_id con otro cuerpo (recibido, método, propina, número u orden de pagos, referencia): conflict y nada cambia, también tras cerrar el turno", async () => {
+    const o = await orderWith(p21150);
+    const requestId = randomUUID();
+    const payments = [cash(10575, 20000, 1000), card(10575, 1500, "AUT-1")];
+    const first = await payOk(cashier.client, o, payments, requestId);
+    const before = { order: await orderRow(o.orderId), pays: await paymentsOf(o.orderId) };
+    const counter = (await db().from("folio_counters").select("*").eq("branch_id", o.branch)).data;
+
+    const variants: [string, PaymentIn[]][] = [
+      ["otro recibido", [cash(10575, 50000, 1000), card(10575, 1500, "AUT-1")]],
+      ["otro método", [card(10575, 1000), card(10575, 1500, "AUT-1")]],
+      ["transferencia en lugar de terminal", [cash(10575, 20000, 1000), transfer(10575, 1500, "AUT-1")]],
+      ["otra propina", [cash(10575, 20000, 900), card(10575, 1500, "AUT-1")]],
+      ["otra referencia", [cash(10575, 20000, 1000), card(10575, 1500, "AUT-2")]],
+      ["sin referencia", [cash(10575, 20000, 1000), card(10575, 1500)]],
+      ["otro reparto del importe", [cash(10574, 20000, 1000), card(10576, 1500, "AUT-1")]],
+      ["orden invertido", [card(10575, 1500, "AUT-1"), cash(10575, 20000, 1000)]],
+      ["un pago menos", [cash(21150, 30000, 2500)]],
+      ["un pago más", [cash(10575, 20000, 1000), card(5000, 1500, "AUT-1"), card(5575)]],
+      ["sin pagos", []],
+    ];
+    const check = async (when: string) => {
+      for (const [what, body] of variants) {
+        const res = await payRaw(cashier.client, o, body, requestId);
+        expect(res.error?.message, `${when}: ${what}`).toBe("conflict");
+        expect(res.error?.code, `${when}: ${what}`).toBe("P0001");
+      }
+      expect(await orderRow(o.orderId)).toEqual(before.order);
+      expect(await paymentsOf(o.orderId)).toEqual(before.pays);
+      expect((await db().from("folio_counters").select("*").eq("branch_id", o.branch)).data).toEqual(counter);
+      // El reintento idéntico sigue dando lo guardado (la referencia se compara ya recortada).
+      const same = await payRaw(cashier.client, o, [cash(10575, 20000, 1000), card(10575, 1500, "  AUT-1 ")], requestId);
+      expect(same.error, when).toBeNull();
+      expect(same.data, when).toEqual(first);
+    };
+    await check("turno abierto");
+    const closed = await a.client.rpc("close_shift", { p_org: a.orgId, p_shift: o.shift, p_counted_cash_cents: 0, p_note: null });
+    expect(closed.error).toBeNull();
+    await check("turno cerrado");
+  });
+
+  it("doble clic con el mismo request_id y cuerpos distintos al mismo tiempo: uno cobra y el otro recibe conflict", async () => {
+    for (let round = 0; round < 3; round++) {
+      const o = await orderWith(p10575);
+      const requestId = randomUUID();
+      const [x, y] = await Promise.all([
+        payRaw(cashier.client, o, [cash(10575, 20000)], requestId),
+        payRaw(cashier.client, o, [cash(10575, 50000)], requestId),
+      ]);
+      const ok = [x, y].filter((r) => r.error === null);
+      expect(ok, `ronda ${round}`).toHaveLength(1);
+      expect([x, y].filter((r) => r.error !== null).map((r) => r.error?.message), `ronda ${round}`).toEqual(["conflict"]);
+      const { pays } = await paidState(o, ok[0].data as Paid);
+      expect(pays).toHaveLength(1);
+      expect(pays[0].change_cents).toBe((ok[0].data as Paid).change_cents);
+    }
+  });
+
+  it("pay_order contra close_shift al mismo tiempo: sin interbloqueo; el cobro sale y el corte espera o da open_orders", async () => {
+    for (let round = 0; round < 5; round++) {
+      const o = await orderWith(p10575);
+      const [pay, close] = await Promise.all([
+        payRaw(cashier.client, o, [cash(10575, 20000)]),
+        a.client.rpc("close_shift", { p_org: a.orgId, p_shift: o.shift, p_counted_cash_cents: 50000, p_note: null }),
+      ]);
+      expect(pay.error, `ronda ${round}`).toBeNull();
+      expect([null, "open_orders"], `ronda ${round}`).toContain(close.error?.message ?? null);
+      await paidState(o, pay.data as Paid);
+      const shift = await one(db().from("shifts").select("status").eq("id", o.shift).single<{ status: string }>(), "turno");
+      expect(shift.status, `ronda ${round}`).toBe(close.error ? "open" : "closed");
+    }
+  });
+
+  it("pay_order contra add_item sobre la misma versión: sin interbloqueo; uno gana y nunca se cobra el total viejo con la línea nueva", async () => {
+    for (let round = 0; round < 5; round++) {
+      const o = await orderWith(p10575);
+      const [pay, add] = await Promise.all([
+        payRaw(cashier.client, o, [card(10575)]),
+        a.client.rpc("add_item", {
+          p_org: a.orgId, p_order: o.orderId, p_expected_version: o.version, p_product: cat.bebida, p_qty: 1, p_note: null, p_modifier_ids: [],
+        }),
+      ]);
+      const ok = [pay, add].filter((r) => r.error === null);
+      expect(ok, `ronda ${round}`).toHaveLength(1);
+      const lines = (await linesOf(o.orderId)).filter((l) => l.status === "active");
+      if (pay.error === null) {
+        expect(["conflict", "stale"], `ronda ${round}`).toContain(add.error?.message);
+        await paidState(o, pay.data as Paid);
+        expect(lines).toHaveLength(1);
+      } else {
+        expect(pay.error.message, `ronda ${round}`).toBe("stale");
+        o.version = (add.data as { version: number }).version;
+        await untouched(o);
+        expect(lines).toHaveLength(2);
+      }
+    }
+  });
+
   it("una cuenta ya cobrada con otro request_id: conflict y nada cambia", async () => {
     const o = await orderWith(p10575);
     const first = await payOk(cashier.client, o, [cash(10575, 10575)]);
@@ -846,6 +959,88 @@ describe("venta cerrada: inmutable para todos", () => {
     expect(res.error?.message).toBe("conflict");
     await untouched(o);
     expect((await linesOf(o.orderId)).every((l) => l.sent_at === null)).toBe(true);
+  });
+
+  it("cierre directo (disparador): con una línea pendiente de cocina o con gross, descuento o impuesto descuadrados contra las líneas, conflict", async () => {
+    const o = await orderWith(p10575);
+    await rpcOk(o, "send_to_kitchen");
+    await addOk(a.orgId, a.client, o, cat.bebida, 1, []); // pendiente
+    const total = (await orderRow(o.orderId)).total_cents;
+    // Todo lo demás cuadra: pagos que suman el total y el contador en 1.
+    const pay = await db().from("payments").insert({
+      org_id: a.orgId, branch_id: o.branch, shift_id: o.shift, order_id: o.orderId, position: 1, method: "card",
+      amount_cents: total, tip_cents: 0, received_cents: null, change_cents: 0, reference: null, created_by: a.membershipId,
+    });
+    expect(pay.error).toBeNull();
+    const counter = await db().from("folio_counters").insert({ org_id: a.orgId, branch_id: o.branch, last_folio: 1 });
+    expect(counter.error).toBeNull();
+
+    const closeSql = `update public.orders
+                         set status = 'closed', folio = 1, closed_at = clock_timestamp(), closed_by = $2,
+                             payment_request_id = gen_random_uuid(), version = version + 1
+                       where id = $1`;
+    // Cada intento en su transacción, que se revierte.
+    const attempt = async (what: string, prep: string | null) => {
+      await pg.query("begin");
+      try {
+        if (prep) await pg.query(prep, [o.orderId]);
+        const err = await pg
+          .query(closeSql, [o.orderId, a.membershipId])
+          .then(() => null, (e: { message?: string }) => e.message);
+        expect(err, what).toBe("conflict");
+      } finally {
+        await pg.query("rollback");
+      }
+    };
+    await attempt("línea pendiente", null);
+    await rpcOk(o, "send_to_kitchen");
+    const mismatches: [string, string][] = [
+      // gross y descuento suben juntos (el total no cambia y los pagos siguen cuadrando).
+      ["gross y descuento", "update public.orders set gross_cents = gross_cents + 100, discount_cents = discount_cents + 100 where id = $1"],
+      // impuesto de la cuenta distinto de Σ impuestos de las líneas (subtotal + impuesto = total).
+      ["impuesto de más", "update public.orders set tax_cents = tax_cents + 1, subtotal_cents = subtotal_cents - 1 where id = $1"],
+      ["impuesto de menos", "update public.orders set tax_cents = tax_cents - 1, subtotal_cents = subtotal_cents + 1 where id = $1"],
+    ];
+    for (const [what, prep] of mismatches) await attempt(what, prep);
+    expect((await orderRow(o.orderId)).status).toBe("open");
+
+    // Control: con todo cuadrado el mismo cierre directo sí pasa.
+    const ok = await pg.query(closeSql, [o.orderId, a.membershipId]).then(() => null, (e: { message?: string }) => e.message);
+    expect(ok).toBeNull();
+    expect((await orderRow(o.orderId)).status).toBe("closed");
+  });
+
+  it("una violación del índice de folio no se disfraza de conflict (solo la del request_id lo es)", async () => {
+    const x = await orderWith(p10575);
+    // Solo alcanzable apagando los disparadores: una cuenta de la sucursal ya cerrada con el
+    // folio 1 sin contador. El siguiente cobro de la sucursal toma el folio 1 y choca.
+    await pg.query("begin");
+    try {
+      await pg.query("set local session_replication_role = replica");
+      await pg.query(
+        `update public.orders
+            set status = 'closed', folio = 1, closed_at = clock_timestamp(), closed_by = $2,
+                payment_request_id = gen_random_uuid(), version = version + 1
+          where id = $1`,
+        [x.orderId, a.membershipId],
+      );
+      await pg.query("commit");
+    } catch (e) {
+      await pg.query("rollback");
+      throw e;
+    }
+    const opened = await a.client.rpc("open_order", {
+      p_org: a.orgId, p_branch: x.branch, p_kind: "takeout", p_table: null, p_customer_name: null,
+    });
+    expect(opened.error).toBeNull();
+    const y: Ord = { orderId: (opened.data as { order_id: string }).order_id, version: (opened.data as { version: number }).version, branch: x.branch, shift: x.shift };
+    await addOk(a.orgId, a.client, y, p10575, 1, []);
+    const res = await payRaw(cashier.client, y, [card(10575)]);
+    expect(res.error?.code).toBe("23505");
+    expect(res.error?.message).not.toBe("conflict");
+    expect(res.error?.message).toContain("orders_branch_folio_idx");
+    await untouched(y);
+    expect((await db().from("folio_counters").select("*").eq("branch_id", x.branch)).data).toEqual([]);
   });
 
   it("nadie inserta pagos ni toca folio_counters directamente (42501)", async () => {
