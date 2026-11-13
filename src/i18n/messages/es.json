@@ -417,6 +417,7 @@
     "title": "Autorización de gerente",
     "description": "Se necesita la autorización de un gerente o dueño para: {permission}.",
     "amount": "Importe que autorizas: {amount}",
+    "reason": "Motivo: {reason}",
     "loading": "Cargando…",
     "pick": "¿Quién autoriza?",
     "noAuthorizers": "Nadie puede autorizar esto aquí. Un gerente o dueño debe fijar su PIN de autorización desde su cuenta.",

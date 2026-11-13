@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatCents, parsePesosToCents } from "@/lib/catalog/money";
+import { formatCents, hasCents, parsePesosToCents } from "@/lib/catalog/money";
 
 describe("parsePesosToCents", () => {
   it.each([
@@ -69,5 +69,14 @@ describe("formatCents: casos límite", () => {
   it("un valor negativo se formatea con signo (comportamiento documentado, no lanza)", () => {
     expect(formatCents(-500, "en")).toContain("5.00");
     expect(formatCents(-500, "en")).toMatch(/^-/);
+  });
+});
+
+describe("hasCents", () => {
+  it("0 es un importe; nulo e indefinido no (no llegan a formatCents)", () => {
+    expect(hasCents(0)).toBe(true);
+    expect(hasCents(2350)).toBe(true);
+    expect(hasCents(null)).toBe(false);
+    expect(hasCents(undefined)).toBe(false);
   });
 });

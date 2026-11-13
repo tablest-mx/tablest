@@ -332,6 +332,48 @@ describe("void_item y cancel_order: el motivo del comprobante es el de la operac
   });
 });
 
+describe("consume_pin_authorization (genérica): no canjea comprobantes atados", () => {
+  const generic = async (id: string, subject: string | null) => {
+    const res = await db().rpc("consume_pin_authorization", {
+      p_org: a.orgId,
+      p_requester: cashier.membershipId,
+      p_authorization: id,
+      p_permission: "discount.apply",
+      p_subject: subject,
+    });
+    if (res.error) throw new Error(`consume_pin_authorization: ${res.error.message}`);
+    return res.data as string | null;
+  };
+
+  it.each([
+    ["motivo", { reason: "Cliente frecuente" }],
+    ["importe", { amount: 500 }],
+    ["versión", { version: 3 }],
+    ["motivo, importe y versión", { reason: "Cliente frecuente", amount: 500, version: 3 }],
+  ] as [string, Issue][])("un comprobante con %s se rechaza sin gastarlo", async (_n, over) => {
+    const subject = randomUUID();
+    const r = await issue({ permission: "discount.apply", subject, ...over });
+    expect(await generic(r, subject)).toBeNull();
+    expect(await usedAt(r)).toBeNull();
+  });
+
+  it("un comprobante atado sigue sirviendo para la interna después del rechazo", async () => {
+    const subject = randomUUID();
+    const r = await issue({ permission: "discount.apply", subject, version: 3, reason: "Cliente frecuente", amount: 500 });
+    expect(await generic(r, subject)).toBeNull();
+    expect(await consume(r, { subject, amount: 500 })).toBe(manager.membershipId);
+  });
+
+  it("uno solo con sujeto, o sin sujeto, se canjea como antes", async () => {
+    const subject = randomUUID();
+    const bound = await issue({ permission: "discount.apply", subject });
+    expect(await generic(bound, subject)).toBe(manager.membershipId);
+    expect(await usedAt(bound)).not.toBeNull();
+    const free = await issue({ permission: "discount.apply" });
+    expect(await generic(free, null)).toBe(manager.membershipId);
+  });
+});
+
 describe("_consume_subject_authorization (interna, rol de servicio)", () => {
   const SUBJECT = () => randomUUID();
   /** Comprobante de descuento: sujeto, versión 3, motivo "Cliente frecuente", importe 2350. */

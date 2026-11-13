@@ -415,7 +415,6 @@ export default function AccountScreen({
           )}
           <p>{tauth("amount", { amount: formatCents(l.line_total_cents, locale) })}</p>
           <p className="break-words">{tauth("where", { label })}</p>
-          <p className="break-words">{tauth("reason", { reason: shown.scope.reason })}</p>
         </div>
       );
     }
@@ -440,7 +439,6 @@ export default function AccountScreen({
           ))}
         </ul>
         <p>{tauth("total", { amount: formatCents(shown.totalCents, locale) })}</p>
-        <p className="break-words">{tauth("reason", { reason: shown.scope.reason })}</p>
       </div>
     );
   };

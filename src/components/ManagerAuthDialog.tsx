@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 import type { AuthorizeFailure, Authorizer } from "@/lib/auth/authorize";
-import { formatCents } from "@/lib/catalog/money";
+import { formatCents, hasCents } from "@/lib/catalog/money";
 import { authorizeAction, listAuthorizersAction } from "./manager-auth-actions";
 import { useDialogFocus } from "./useDialogFocus";
 
@@ -44,7 +44,7 @@ interface Props {
    * Importe en centavos que se autoriza (descuento, promoción quitada, reembolso; solo con
    * `subjectId`). Se muestra aquí mismo y la base lo compara con el que la operación calcula.
    */
-  subjectAmountCents?: number;
+  subjectAmountCents?: number | null;
   /**
    * Qué se va a autorizar (producto, importe, mesa…). Se muestra al gerente ANTES de que
    * teclee su PIN: el comprobante se ata al objetivo desde el cliente y quien lo firma debe
@@ -157,7 +157,12 @@ export default function ManagerAuthDialog({
         {details && (
           <div className="w-full rounded border border-foreground/40 bg-foreground/5 p-3 text-sm">{details}</div>
         )}
-        {subjectAmountCents !== undefined && (
+        {subjectReason && (
+          <p className="w-full break-words rounded border border-foreground/40 bg-foreground/5 p-3 text-center text-sm">
+            {t("reason", { reason: subjectReason })}
+          </p>
+        )}
+        {hasCents(subjectAmountCents) && (
           <p className="w-full break-words rounded border border-foreground/40 bg-foreground/5 p-3 text-center text-lg font-semibold">
             {t("amount", { amount: formatCents(subjectAmountCents, locale) })}
           </p>

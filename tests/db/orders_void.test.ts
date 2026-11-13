@@ -272,7 +272,7 @@ describe("void_item: autorización", () => {
 
   it("un comprobante gastado se rechaza por sí mismo: la línea sigue activa y enviada, pero el comprobante ya no sirve", async () => {
     const { o, l1 } = await sentOrder();
-    const r = await receipt(a, cashier, manager, l1);
+    const r = await receipt(a, cashier, manager, l1, "sale.cancel", null, null);
     // Se gasta por fuera de la anulación (rol de servicio): la línea no cambia de estado.
     const spent = await db().rpc("consume_pin_authorization", {
       p_org: a.orgId,
