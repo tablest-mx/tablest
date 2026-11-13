@@ -146,8 +146,73 @@
         "failed": "No se pudo completar. Antes de repetir, revisa si el cobro ya quedó registrado."
       },
       "title": "Cobrar",
+      "titleFor": "Cobrar · {label}",
       "back": "Volver a la cuenta",
-      "provisional": "La pantalla de cobro todavía no está lista."
+      "loading": "Cargando el cobro…",
+      "empty": "Esta cuenta no tiene productos que cobrar.",
+      "cancelled": "Esta cuenta fue cancelada: ya no se puede cobrar.",
+      "goShift": "Ir al turno",
+      "grossLabel": "Productos",
+      "discountLabel": "Descuentos",
+      "totalLabel": "Total de la cuenta",
+      "modeLabel": "Cómo se paga",
+      "modes": {
+        "single": "Un pago",
+        "amounts": "Por montos",
+        "equal": "Partes iguales"
+      },
+      "partsLabel": "Partes",
+      "partsLess": "Menos partes",
+      "partsMore": "Más partes",
+      "partsValue": "{count} partes",
+      "paymentTitle": "Pago {n}",
+      "methodLabel": "Forma de pago",
+      "methods": {
+        "cash": "Efectivo",
+        "card": "Terminal",
+        "transfer": "Transferencia"
+      },
+      "amount": "Importe",
+      "tip": "Propina",
+      "tipNone": "Sin propina",
+      "tipPercent": "{percent} %",
+      "received": "Recibido",
+      "exact": "Exacto",
+      "change": "Cambio: {amount}",
+      "reference": "Referencia (opcional)",
+      "removePayment": "Quitar pago {n}",
+      "addPayment": "Agregar pago",
+      "summaryTitle": "Resumen",
+      "summaryPaid": "Pagado",
+      "summaryMissing": "Falta",
+      "summaryTips": "Propinas",
+      "summaryChange": "Cambio a devolver",
+      "summaryGrand": "Cliente paga en total",
+      "sumShort": "Faltan {amount} por cubrir. Agrega un pago o ajusta los importes.",
+      "sumOver": "Los pagos se pasan por {amount}. El excedente solo puede ser cambio en efectivo: corrige los importes.",
+      "rowProblem": "Pago {n}: {message}",
+      "problems": {
+        "count": "Debe haber de 1 a 20 pagos.",
+        "sum": "Los pagos deben sumar exactamente el total de la cuenta.",
+        "amount": "El importe no es válido.",
+        "tip": "La propina no es válida.",
+        "received": "Lo recibido no alcanza para el importe y la propina.",
+        "reference": "La referencia tiene caracteres no válidos o pasa de 60."
+      },
+      "tipWarn": "La propina del pago {n} es mayor que su importe. Si tecleaste un cero de más, corrígela.",
+      "tipWarnConfirm": "Sí, la propina es correcta",
+      "confirm": "Confirmar cobro",
+      "confirming": "Cobrando…",
+      "busy": "Hay un cobro en curso. Espera un momento.",
+      "retryNote": "No se confirmó el cobro. Puedes repetirlo: si ya se había registrado, no se duplica.",
+      "changed": "La cuenta cambió en otro dispositivo. Ya la actualizamos: el nuevo total es {amount}. Revisa los pagos antes de cobrar.",
+      "refreshFailed": "No se pudo actualizar la cuenta. Reintentamos solos.",
+      "successTitle": "Cobro registrado",
+      "successFolio": "Folio {folio}",
+      "successTotal": "Total de la cuenta: {amount}",
+      "successTips": "Propinas: {amount}",
+      "successChange": "Cambio a devolver: {amount}",
+      "viewReceipt": "Ver recibo"
     },
     "unlock": {
       "title": "¿Quién atiende?",
@@ -415,6 +480,13 @@
         "saving": "Guardando…",
         "clear": "Quitar nombre"
       }
+    },
+    "sale": {
+      "title": "Venta",
+      "folio": "Folio {folio}",
+      "total": "Total: {amount}",
+      "provisional": "El recibo completo todavía no está listo.",
+      "back": "Volver a las mesas"
     }
   },
   "settings": {
@@ -456,6 +528,9 @@
         },
         "shift": {
           "manage": "Abrir y cerrar turnos de caja"
+        },
+        "payment": {
+          "take": "Cobrar cuentas"
         }
       },
       "errors": {

@@ -146,8 +146,73 @@
         "failed": "It could not be completed. Before repeating, check whether the payment was already recorded."
       },
       "title": "Take payment",
-      "back": "Back to the check",
-      "provisional": "The payment screen is not ready yet."
+      "titleFor": "Take payment · {label}",
+      "back": "Back to the order",
+      "loading": "Loading checkout…",
+      "empty": "This order has no items to charge.",
+      "cancelled": "This order was cancelled: it can no longer be charged.",
+      "goShift": "Go to the shift",
+      "grossLabel": "Items",
+      "discountLabel": "Discounts",
+      "totalLabel": "Order total",
+      "modeLabel": "How it is paid",
+      "modes": {
+        "single": "One payment",
+        "amounts": "By amount",
+        "equal": "Equal parts"
+      },
+      "partsLabel": "Parts",
+      "partsLess": "Fewer parts",
+      "partsMore": "More parts",
+      "partsValue": "{count} parts",
+      "paymentTitle": "Payment {n}",
+      "methodLabel": "Payment method",
+      "methods": {
+        "cash": "Cash",
+        "card": "Card terminal",
+        "transfer": "Transfer"
+      },
+      "amount": "Amount",
+      "tip": "Tip",
+      "tipNone": "No tip",
+      "tipPercent": "{percent}%",
+      "received": "Received",
+      "exact": "Exact",
+      "change": "Change: {amount}",
+      "reference": "Reference (optional)",
+      "removePayment": "Remove payment {n}",
+      "addPayment": "Add payment",
+      "summaryTitle": "Summary",
+      "summaryPaid": "Paid",
+      "summaryMissing": "Missing",
+      "summaryTips": "Tips",
+      "summaryChange": "Change to give back",
+      "summaryGrand": "Customer pays in total",
+      "sumShort": "{amount} still to cover. Add a payment or adjust the amounts.",
+      "sumOver": "The payments exceed the total by {amount}. The excess can only be cash change: fix the amounts.",
+      "rowProblem": "Payment {n}: {message}",
+      "problems": {
+        "count": "There must be 1 to 20 payments.",
+        "sum": "The payments must add up exactly to the order total.",
+        "amount": "The amount is not valid.",
+        "tip": "The tip is not valid.",
+        "received": "The amount received does not cover the amount and tip.",
+        "reference": "The reference has invalid characters or is over 60 characters."
+      },
+      "tipWarn": "The tip on payment {n} is larger than its amount. If you typed an extra zero, fix it.",
+      "tipWarnConfirm": "Yes, the tip is correct",
+      "confirm": "Confirm payment",
+      "confirming": "Charging…",
+      "busy": "A payment is in progress. Wait a moment.",
+      "retryNote": "The payment was not confirmed. You can repeat it: if it was already recorded, it will not be duplicated.",
+      "changed": "The order changed on another device. We updated it: the new total is {amount}. Review the payments before charging.",
+      "refreshFailed": "Could not refresh the order. We keep retrying.",
+      "successTitle": "Payment recorded",
+      "successFolio": "Receipt no. {folio}",
+      "successTotal": "Order total: {amount}",
+      "successTips": "Tips: {amount}",
+      "successChange": "Change to give back: {amount}",
+      "viewReceipt": "View receipt"
     },
     "unlock": {
       "title": "Who is serving?",
@@ -415,6 +480,13 @@
         "saving": "Saving…",
         "clear": "Remove name"
       }
+    },
+    "sale": {
+      "title": "Sale",
+      "folio": "Receipt no. {folio}",
+      "total": "Total: {amount}",
+      "provisional": "The full receipt is not ready yet.",
+      "back": "Back to the tables"
     }
   },
   "settings": {
@@ -456,6 +528,9 @@
         },
         "shift": {
           "manage": "Open and close cash shifts"
+        },
+        "payment": {
+          "take": "Take payments"
         }
       },
       "errors": {
