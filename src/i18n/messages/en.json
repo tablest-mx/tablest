@@ -144,7 +144,10 @@
         "not_found": "We couldn't find that order or sale: it may no longer exist or belong to another branch.",
         "conflict": "This order was already charged with different details, or this operation is no longer possible. Check the sale before repeating.",
         "failed": "It could not be completed. Before repeating, check whether the payment was already recorded."
-      }
+      },
+      "title": "Take payment",
+      "back": "Back to the check",
+      "provisional": "The payment screen is not ready yet."
     },
     "unlock": {
       "title": "Who is serving?",
@@ -333,7 +336,9 @@
         "voidReasonLabel": "Reason for voiding",
         "voidConfirm": "Void line",
         "voiding": "Voiding…",
-        "needsReason": "Write the reason."
+        "needsReason": "Write the reason.",
+        "gross": "Gross amount",
+        "discounts": "Discounts"
       },
       "actions": {
         "send": "Send to the kitchen",
@@ -345,7 +350,10 @@
         "cancelWarnSent": "The order has products sent to the kitchen: all of them will be voided and a manager must authorize it.",
         "cancelConfirm": "Yes, cancel order",
         "cancelling": "Cancelling…",
-        "keep": "Don't cancel"
+        "keep": "Don't cancel",
+        "pay": "Take payment",
+        "payAmount": "Take payment · {amount}",
+        "payHint": "Everything on the check is charged; items not yet sent go to the kitchen when you charge."
       },
       "auth": {
         "voidTitle": "This line will be voided",
@@ -354,7 +362,58 @@
         "where": "On: {label}",
         "reason": "Reason: {reason}",
         "sentLines": "{count, plural, one {# line sent to the kitchen} other {# lines sent to the kitchen}}",
-        "total": "Order total: {amount}"
+        "total": "Order total: {amount}",
+        "discountTitle": "This discount will be applied",
+        "discountBase": "On: {amount}",
+        "discountKindPercent": "{percent}% discount",
+        "discountKindAmount": "Fixed amount",
+        "promotionTitle": "This promotion will be removed",
+        "promotionName": "{name}"
+      },
+      "adjustments": {
+        "title": "Promotions and discount",
+        "none": "This check has no promotions or discount.",
+        "promotion": "Promotion",
+        "promotionAmount": "−{amount}",
+        "removePromotion": "Remove",
+        "removePromotionLabel": "Remove the promotion {name}",
+        "removeReason": "Reason for removing the promotion",
+        "removeConfirm": "Remove promotion",
+        "removing": "Removing…",
+        "needsManagerPromotion": "A manager must authorize with their PIN.",
+        "manual": "Manual discount",
+        "manualPercent": "Manual discount · {percent}%",
+        "manualAmount": "Manual discount · fixed amount",
+        "manualReason": "Reason: {reason}",
+        "addDiscount": "Apply discount",
+        "changeDiscount": "Change discount",
+        "removeDiscount": "Remove discount",
+        "removingDiscount": "Removing…",
+        "cancel": "Cancel"
+      },
+      "discount": {
+        "title": "Manual discount",
+        "kindLabel": "Discount type",
+        "kindPercent": "Percentage",
+        "kindAmount": "Amount",
+        "valuePercent": "Percentage (%)",
+        "valueAmount": "Amount ($)",
+        "reason": "Reason",
+        "base": "Calculated on: {amount}",
+        "preview": "Discount: {amount}",
+        "previewInvalid": "Enter a valid value, above zero and no more than can be discounted.",
+        "needsManager": "You can't give discounts: a manager will authorize the amount shown with their PIN.",
+        "needsReason": "Enter the reason.",
+        "apply": "Apply discount",
+        "applying": "Applying…",
+        "cancel": "Cancel"
+      },
+      "customer": {
+        "label": "Customer (optional)",
+        "hint": "Just a name to identify the check.",
+        "save": "Save",
+        "saving": "Saving…",
+        "clear": "Remove name"
       }
     }
   },

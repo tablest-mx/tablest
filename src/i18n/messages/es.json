@@ -144,7 +144,10 @@
         "not_found": "No encontramos esa cuenta o venta: puede que ya no exista o sea de otra sucursal.",
         "conflict": "Esta cuenta ya se cobró con otros datos o esta operación ya no es posible. Revisa la venta antes de repetir.",
         "failed": "No se pudo completar. Antes de repetir, revisa si el cobro ya quedó registrado."
-      }
+      },
+      "title": "Cobrar",
+      "back": "Volver a la cuenta",
+      "provisional": "La pantalla de cobro todavía no está lista."
     },
     "unlock": {
       "title": "¿Quién atiende?",
@@ -333,7 +336,9 @@
         "voidReasonLabel": "Motivo de la anulación",
         "voidConfirm": "Anular línea",
         "voiding": "Anulando…",
-        "needsReason": "Escribe el motivo."
+        "needsReason": "Escribe el motivo.",
+        "gross": "Importe bruto",
+        "discounts": "Descuentos"
       },
       "actions": {
         "send": "Enviar a cocina",
@@ -345,7 +350,10 @@
         "cancelWarnSent": "La cuenta tiene productos enviados a cocina: se anularán todos y hace falta la autorización de un gerente.",
         "cancelConfirm": "Sí, cancelar cuenta",
         "cancelling": "Cancelando…",
-        "keep": "No cancelar"
+        "keep": "No cancelar",
+        "pay": "Cobrar",
+        "payAmount": "Cobrar · {amount}",
+        "payHint": "Se cobra todo lo que hay en la cuenta; lo que falte por enviar se manda a cocina al cobrar."
       },
       "auth": {
         "voidTitle": "Se anulará esta línea",
@@ -354,7 +362,58 @@
         "where": "En: {label}",
         "reason": "Motivo: {reason}",
         "sentLines": "{count, plural, one {# línea enviada a cocina} other {# líneas enviadas a cocina}}",
-        "total": "Total de la cuenta: {amount}"
+        "total": "Total de la cuenta: {amount}",
+        "discountTitle": "Se aplicará este descuento",
+        "discountBase": "Sobre: {amount}",
+        "discountKindPercent": "{percent} % de descuento",
+        "discountKindAmount": "Monto fijo",
+        "promotionTitle": "Se quitará esta promoción",
+        "promotionName": "{name}"
+      },
+      "adjustments": {
+        "title": "Promociones y descuento",
+        "none": "Esta cuenta no tiene promociones ni descuento.",
+        "promotion": "Promoción",
+        "promotionAmount": "−{amount}",
+        "removePromotion": "Quitar",
+        "removePromotionLabel": "Quitar la promoción {name}",
+        "removeReason": "Motivo para quitar la promoción",
+        "removeConfirm": "Quitar promoción",
+        "removing": "Quitando…",
+        "needsManagerPromotion": "Un gerente debe autorizar con su PIN.",
+        "manual": "Descuento manual",
+        "manualPercent": "Descuento manual · {percent} %",
+        "manualAmount": "Descuento manual · monto fijo",
+        "manualReason": "Motivo: {reason}",
+        "addDiscount": "Aplicar descuento",
+        "changeDiscount": "Cambiar descuento",
+        "removeDiscount": "Quitar descuento",
+        "removingDiscount": "Quitando…",
+        "cancel": "Cancelar"
+      },
+      "discount": {
+        "title": "Descuento manual",
+        "kindLabel": "Tipo de descuento",
+        "kindPercent": "Porcentaje",
+        "kindAmount": "Monto",
+        "valuePercent": "Porcentaje (%)",
+        "valueAmount": "Monto ($)",
+        "reason": "Motivo",
+        "base": "Se calcula sobre: {amount}",
+        "preview": "Descuento: {amount}",
+        "previewInvalid": "Escribe un valor válido, mayor que cero y que no pase de lo que se puede descontar.",
+        "needsManager": "Quien opera no puede dar descuentos: un gerente autorizará con su PIN el importe que se muestra.",
+        "needsReason": "Escribe el motivo.",
+        "apply": "Aplicar descuento",
+        "applying": "Aplicando…",
+        "cancel": "Cancelar"
+      },
+      "customer": {
+        "label": "Cliente (opcional)",
+        "hint": "Solo es un nombre para identificar la cuenta.",
+        "save": "Guardar",
+        "saving": "Guardando…",
+        "clear": "Quitar nombre"
       }
     }
   },

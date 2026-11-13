@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { webcrypto } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cashChange,
   discountAmount,
   draftFingerprint,
+  newRequestId,
+  refundFingerprint,
   remaining,
   splitEqual,
   tipFromPercent,
@@ -154,5 +157,40 @@ describe("draftFingerprint", () => {
     expect(draftFingerprint(3, [cash(100), card(50, 6, "R")])).not.toBe(base);
     expect(draftFingerprint(3, [cash(100), card(50, 5, "S")])).not.toBe(base);
     expect(draftFingerprint(3, [card(50, 5, "R"), cash(100)])).not.toBe(base);
+  });
+});
+
+describe("newRequestId", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+  it("da un UUID v4 con randomUUID", () => {
+    expect(newRequestId()).toMatch(V4);
+  });
+  it("sin randomUUID (HTTP sin contexto seguro) usa getRandomValues y sigue siendo UUID v4", () => {
+    vi.stubGlobal("crypto", { getRandomValues: (a: Uint8Array) => webcrypto.getRandomValues(a) });
+    const ids = new Set(Array.from({ length: 50 }, () => newRequestId()));
+    expect(ids.size).toBe(50);
+    for (const id of ids) expect(id).toMatch(V4);
+  });
+  it("con bytes fijos fija versión y variante", () => {
+    vi.stubGlobal("crypto", { getRandomValues: (a: Uint8Array) => a.fill(0xff) });
+    expect(newRequestId()).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff");
+    vi.stubGlobal("crypto", { getRandomValues: (a: Uint8Array) => a.fill(0) });
+    expect(newRequestId()).toBe("00000000-0000-4000-8000-000000000000");
+  });
+});
+
+describe("refundFingerprint", () => {
+  it("cambia con importe, propina, forma de devolución o motivo; igual si nada cambia", () => {
+    const base = refundFingerprint(5000, 500, "cash", "Producto frío");
+    expect(refundFingerprint(5000, 500, "cash", "Producto frío")).toBe(base);
+    expect(refundFingerprint(5001, 500, "cash", "Producto frío")).not.toBe(base);
+    expect(refundFingerprint(5000, 0, "cash", "Producto frío")).not.toBe(base);
+    expect(refundFingerprint(5000, 500, "card", "Producto frío")).not.toBe(base);
+    expect(refundFingerprint(5000, 500, "cash", "Otro")).not.toBe(base);
+  });
+  it("el motivo se compara recortado, como lo manda la acción", () => {
+    expect(refundFingerprint(100, 0, "card", "  Frío ")).toBe(refundFingerprint(100, 0, "card", "Frío"));
   });
 });

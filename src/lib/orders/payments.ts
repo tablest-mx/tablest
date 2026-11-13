@@ -11,7 +11,12 @@
 //     fallo de red. La base responde con el mismo folio, sin pagos duplicados.
 //   * La base responde `conflict` si el mismo identificador llega con otro cuerpo (o si otro
 //     cobro ya lo usó): nunca devuelve éxito por un cobro distinto del que el cajero ve.
-//   * Lo mismo vale para el reembolso (`refund_order`): identificador nuevo por intento distinto.
+//   * Lo mismo vale para el reembolso (`refund_order`): identificador nuevo por intento distinto
+//     (`refundFingerprint` resume su cuerpo).
+//
+// Resumen del turno (`get_shift_summary`): `sales_cents` por forma de pago NO incluye la propina
+// (va en `tips_cents`) y `refunds_cents` SÍ incluye la propina devuelta; el esperado es
+// `sales + tips - refunds`.
 
 export type PaymentMethod = "cash" | "card" | "transfer";
 
@@ -35,9 +40,19 @@ const isMoney = (v: unknown): v is number => isInt(v) && v >= 0 && v <= INT32_MA
 // Mismo criterio que la base: sin tabuladores, saltos de línea ni otros caracteres de control.
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
-/** Identificador nuevo para un intento de cobro o reembolso. */
+/**
+ * Identificador nuevo (UUID v4) para un intento de cobro o reembolso. `crypto.randomUUID` solo
+ * existe en contextos seguros (HTTPS o localhost); un POS abierto por `http://192.168.x.x` no lo
+ * tiene, pero `crypto.getRandomValues` sí: se arma el UUID a mano con él.
+ */
 export function newRequestId(): string {
-  return crypto.randomUUID();
+  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[6] = (b[6] & 0x0f) | 0x40; // versión 4
+  b[8] = (b[8] & 0x3f) | 0x80; // variante RFC 4122
+  const h = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
 /** Resumen estable del cuerpo de un cobro: cambia si cambia la versión o cualquier campo de un pago. */
@@ -46,6 +61,16 @@ export function draftFingerprint(version: number, payments: PaymentInput[]): str
     version,
     payments.map((p) => [p.method, p.amountCents, p.tipCents, p.receivedCents, p.reference ?? null]),
   ]);
+}
+
+/**
+ * Resumen estable del cuerpo de un reembolso. La base responde `conflict` si el mismo
+ * identificador llega con otro importe, propina, forma de devolución o motivo (el comprobante no
+ * entra): si cambia esta huella respecto al último envío, se regenera el identificador. El motivo
+ * va recortado, como lo manda la acción.
+ */
+export function refundFingerprint(amountCents: number, tipCents: number, method: PaymentMethod, reason: string): string {
+  return JSON.stringify([amountCents, tipCents, method, reason.trim()]);
 }
 
 /**

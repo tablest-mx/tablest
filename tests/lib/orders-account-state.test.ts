@@ -2,7 +2,15 @@ import { describe, expect, it } from "vitest";
 import {
   authChangedSince,
   authSnapshot,
+  canPay,
   createBusyGuard,
+  discountBase,
+  discountScope,
+  parseDiscountInput,
+  snapshotScope,
+  manualDiscount,
+  promotionScope,
+  visiblePromotions,
   lineScope,
   orderScope,
   outcomeOf,
@@ -17,7 +25,7 @@ import {
   type Receipt,
 } from "@/lib/orders/account-state";
 import { fail, ORDER_ERROR_KEYS, ok } from "@/lib/orders/errors";
-import type { OrderDetail, OrderLine } from "@/lib/orders/service";
+import type { OrderAdjustment, OrderDetail, OrderLine } from "@/lib/orders/service";
 
 const line = (p: Partial<OrderLine> & { id: string }): OrderLine => ({
   product_id: "p1",
@@ -271,5 +279,194 @@ describe("authSnapshot: lo que ve el gerente sale de la cuenta vigente", () => {
     expect(authChangedSince(intentOrder, after)).toBe(true);
     // El comprobante de lo que se vio antes no sirve para lo de ahora.
     expect(receiptUsable({ ...before.scope, id: "x" }, after.scope)).toBe(false);
+  });
+});
+
+const adj = (p: Partial<OrderAdjustment> & { id: string }): OrderAdjustment => ({
+  kind: "promotion",
+  promotion_id: "pr1",
+  name: "3x2 en pambazos",
+  amount_cents: 5000,
+  percent_bps: null,
+  value_cents: null,
+  reason: null,
+  ...p,
+});
+
+describe("discountBase: bruto menos promociones", () => {
+  it("resta solo las promociones, no el descuento manual ni las promociones quitadas", () => {
+    const o = order({
+      gross_cents: 23500,
+      adjustments: [
+        adj({ id: "a1", amount_cents: 5000 }),
+        adj({ id: "a2", promotion_id: "pr2", amount_cents: 1000 }),
+        adj({ id: "a3", kind: "discount", promotion_id: null, name: null, amount_cents: 700 }),
+        adj({ id: "a4", kind: "promotion_removed", promotion_id: "pr3", amount_cents: 0 }),
+      ],
+    });
+    expect(discountBase(o)).toBe(17500);
+    expect(discountBase(order({ gross_cents: 9000 }))).toBe(9000);
+  });
+});
+
+describe("discountScope: lo que ve el gerente al autorizar un descuento", () => {
+  const o = order({ gross_cents: 23500 });
+  it("porcentaje: importe efectivo sobre la base, ligado a cuenta y versión", () => {
+    expect(discountScope(o, "percent", 1000, "Cliente frecuente")).toMatchObject({
+      subject: "o1",
+      version: 5,
+      reason: "Cliente frecuente",
+      amountCents: 2350,
+    });
+  });
+  it("la base ya descuenta las promociones", () => {
+    const withPromo = order({ gross_cents: 23500, adjustments: [adj({ id: "a1", amount_cents: 3500 })] });
+    expect(discountScope(withPromo, "percent", 1000, "x")?.amountCents).toBe(2000);
+  });
+  it("monto fijo: es el propio monto; mayor que la base es null", () => {
+    expect(discountScope(o, "amount", 5000, "x")?.amountCents).toBe(5000);
+    expect(discountScope(o, "amount", 23501, "x")).toBeNull();
+  });
+  it("null con motivo vacío, valor inválido o cuenta que no está abierta", () => {
+    expect(discountScope(o, "percent", 1000, "   ")).toBeNull();
+    expect(discountScope(o, "percent", 0, "x")).toBeNull();
+    expect(discountScope(o, "percent", 10001, "x")).toBeNull();
+    expect(discountScope(order({ status: "closed", gross_cents: 23500 }), "percent", 1000, "x")).toBeNull();
+  });
+  it("el comprobante deja de servir si cambia la versión, el motivo o el importe", () => {
+    const want = discountScope(o, "percent", 1000, "Cliente")!;
+    const receipt: Receipt = { ...want, id: "auth1" };
+    expect(receiptUsable(receipt, discountScope(o, "percent", 1000, "Cliente"))).toBe(true);
+    expect(receiptUsable(receipt, discountScope(order({ gross_cents: 23500, version: 6 }), "percent", 1000, "Cliente"))).toBe(false);
+    expect(receiptUsable(receipt, discountScope(o, "percent", 1000, "Otro motivo"))).toBe(false);
+    expect(receiptUsable(receipt, discountScope(o, "percent", 1500, "Cliente"))).toBe(false);
+    expect(receiptUsable(receipt, discountScope(o, "amount", 2350, "Cliente"))).toBe(true);
+    expect(reconcileReceipt(receipt, discountScope(o, "percent", 1500, "Cliente"))).toBeNull();
+  });
+});
+
+describe("promotionScope y visiblePromotions", () => {
+  const o = order({
+    adjustments: [
+      adj({ id: "a1", promotion_id: "pr1", amount_cents: 5000 }),
+      adj({ id: "a2", promotion_id: "pr2", name: "Combo", amount_cents: 0 }),
+      adj({ id: "a3", kind: "promotion_removed", promotion_id: "pr3", amount_cents: 0 }),
+      adj({ id: "a4", kind: "discount", promotion_id: null, name: null, amount_cents: 300 }),
+    ],
+  });
+  it("toma el importe de esa promoción y ata cuenta, versión y motivo", () => {
+    expect(promotionScope(o, "pr1", "Se acabó")).toMatchObject({
+      subject: "o1",
+      version: 5,
+      reason: "Se acabó",
+      amountCents: 5000,
+    });
+  });
+  it("null si la promoción no está aplicada, fue quitada, el motivo está vacío o la cuenta no está abierta", () => {
+    expect(promotionScope(o, "nope", "x")).toBeNull();
+    expect(promotionScope(o, "pr3", "x")).toBeNull();
+    expect(promotionScope(o, "pr1", "  ")).toBeNull();
+    expect(promotionScope({ ...o, status: "closed" }, "pr1", "x")).toBeNull();
+  });
+  it("el importe de la huella cambia si el recálculo cambia el importe de la promoción", () => {
+    const later = order({ adjustments: [adj({ id: "zzz", promotion_id: "pr1", amount_cents: 4000 })] });
+    const a = promotionScope(o, "pr1", "x")!;
+    expect(receiptUsable({ ...a, id: "r" }, promotionScope(later, "pr1", "x"))).toBe(false);
+  });
+  it("visiblePromotions: solo promociones aplicadas, también en 0, ordenadas por promotion_id (no por id de fila)", () => {
+    const shown = visiblePromotions(o);
+    expect(shown.map((a) => a.promotion_id)).toEqual(["pr1", "pr2"]);
+    expect(shown[1].amount_cents).toBe(0);
+    // Un recálculo cambia los id de fila pero no el orden ni la clave.
+    const again = order({
+      adjustments: [
+        adj({ id: "n2", promotion_id: "pr2", name: "Combo", amount_cents: 0 }),
+        adj({ id: "n1", promotion_id: "pr1", amount_cents: 5000 }),
+      ],
+    });
+    expect(visiblePromotions(again).map((a) => a.promotion_id)).toEqual(["pr1", "pr2"]);
+  });
+  it("la fila del descuento manual se encuentra aparte", () => {
+    expect(manualDiscount(o)?.amount_cents).toBe(300);
+    expect(manualDiscount(order())).toBeNull();
+  });
+});
+
+describe("canPay", () => {
+  const perms = ["payment.take", "order.manage"];
+  it("abierta, con alguna línea activa y con payment.take", () => {
+    expect(canPay(order(), perms)).toBe(true);
+  });
+  it("falso para mesero (sin payment.take)", () => {
+    expect(canPay(order(), ["order.manage"])).toBe(false);
+  });
+  it("falso con la cuenta vacía o con solo líneas anuladas", () => {
+    expect(canPay(order({ lines: [] }), perms)).toBe(false);
+    expect(canPay(order({ lines: [line({ id: "l1", status: "void" })] }), perms)).toBe(false);
+  });
+  it("falso con la cuenta cancelada o cerrada", () => {
+    expect(canPay(order({ status: "cancelled" }), perms)).toBe(false);
+    expect(canPay(order({ status: "closed" }), perms)).toBe(false);
+  });
+});
+
+describe("parseDiscountInput", () => {
+  it("porcentaje en puntos base y monto en centavos", () => {
+    expect(parseDiscountInput("percent", "10")).toBe(1000);
+    expect(parseDiscountInput("percent", "12.5")).toBe(1250);
+    expect(parseDiscountInput("percent", "100")).toBe(10000);
+    expect(parseDiscountInput("amount", "50")).toBe(5000);
+    expect(parseDiscountInput("amount", "23.50")).toBe(2350);
+  });
+  it("null si está vacío, es cero, es texto o el porcentaje pasa de 100", () => {
+    for (const kind of ["percent", "amount"] as const) {
+      expect(parseDiscountInput(kind, "")).toBeNull();
+      expect(parseDiscountInput(kind, "0")).toBeNull();
+      expect(parseDiscountInput(kind, "abc")).toBeNull();
+      expect(parseDiscountInput(kind, "-5")).toBeNull();
+    }
+    expect(parseDiscountInput("percent", "101")).toBeNull();
+  });
+});
+
+describe("autorización de descuento y de promoción quitada", () => {
+  const o = order({
+    gross_cents: 23500,
+    adjustments: [adj({ id: "a1", promotion_id: "pr1", amount_cents: 3500 })],
+  });
+  const discountIntent: AuthIntent = {
+    kind: "discount",
+    discountKind: "percent",
+    value: 1000,
+    reason: "Cliente",
+    openedVersion: 5,
+  };
+  const promoIntent: AuthIntent = { kind: "promotion", promotionId: "pr1", reason: "Se acabó", openedVersion: 5 };
+
+  it("descuento: el gerente ve el importe efectivo sobre la base vigente", () => {
+    const snap = authSnapshot(discountIntent, o);
+    expect(snap).toMatchObject({ kind: "discount", baseCents: 20000, amountCents: 2000 });
+    expect(snap?.scope.amountCents).toBe(2000);
+    expect(authChangedSince(discountIntent, snap!)).toBe(false);
+    expect(authChangedSince(discountIntent, authSnapshot(discountIntent, { ...o, version: 6 })!)).toBe(true);
+  });
+  it("promoción: el gerente ve el nombre y el importe vigentes", () => {
+    const snap = authSnapshot(promoIntent, o);
+    expect(snap).toMatchObject({ kind: "promotion", promotion: { promotion_id: "pr1", amount_cents: 3500 } });
+    expect(snap?.scope.amountCents).toBe(3500);
+  });
+  it("sin nada que autorizar (promoción ya no aplicada, cuenta no abierta) es null", () => {
+    expect(authSnapshot(promoIntent, order())).toBeNull();
+    expect(authSnapshot(discountIntent, { ...o, status: "cancelled" })).toBeNull();
+  });
+  it("snapshotScope: lo vigente ahora; un comprobante de lo que se vio ya no sirve si cambió el importe", () => {
+    const snap = authSnapshot(discountIntent, o)!;
+    const receipt: Receipt = { ...snap.scope, id: "r1" };
+    expect(receiptUsable(receipt, snapshotScope(snap, o))).toBe(true);
+    const more = { ...o, adjustments: [adj({ id: "a9", promotion_id: "pr1", amount_cents: 0 })] };
+    expect(receiptUsable(receipt, snapshotScope(snap, more))).toBe(false);
+    const psnap = authSnapshot(promoIntent, o)!;
+    expect(receiptUsable({ ...psnap.scope, id: "r2" }, snapshotScope(psnap, o))).toBe(true);
+    expect(snapshotScope(psnap, order())).toBeNull();
   });
 });
