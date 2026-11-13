@@ -52,13 +52,23 @@ export default function SaleReceipt({
     setSale(next);
   };
 
-  const reload = async (): Promise<void> => {
+  const reload = async (): Promise<boolean> => {
     try {
       const r = await getSaleAction(sale.id);
       if (r.ok) apply(r.data);
+      return r.ok;
     } catch {
       // el sondeo lo reintenta
+      return false;
     }
+  };
+
+  // Tras un reembolso de resultado ambiguo no se reembolsa nada más hasta recargar la venta y
+  // ver lo acumulado (revisión T12 I1); si la recarga falla, se ofrece reintentarla.
+  const [hold, setHold] = useState<"reloading" | "failed" | null>(null);
+  const checkAfterAmbiguous = async () => {
+    setHold("reloading");
+    setHold((await reload()) ? null : "failed");
   };
 
   usePolling(async () => {
@@ -269,6 +279,8 @@ export default function SaleReceipt({
           canRefundDirect={canRefundDirect}
           onRefunded={() => void reload()}
           onReload={() => void reload()}
+          hold={hold}
+          onAmbiguous={() => void checkAfterAmbiguous()}
           onClose={() => setRefunding(false)}
         />
       )}

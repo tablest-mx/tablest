@@ -135,3 +135,24 @@ export function nextRefundRequest(
   if (prev.bodyKey === bodyKey) return prev;
   return { requestId: make(), bodyKey };
 }
+
+/**
+ * Qué hace el diálogo de reembolso tras un resultado fallido. `failed` es AMBIGUO (pudo quedar
+ * registrado): se recarga la venta y no se deja enviar nada hasta que esa recarga salga bien y
+ * se vean los acumulados (`hold`); si no, editar el importe daría otro `request_id` y la base lo
+ * tomaría como OTRO reembolso. `conflict` y `stale` dicen que la venta cambió: se recarga sin
+ * bloquear (la base no guardó nada). El resto (`invalid`, `no_open_shift`, ...) no recarga.
+ */
+export function refundFailurePlan(error: string): { reload: boolean; hold: boolean } {
+  if (error === "failed") return { reload: true, hold: true };
+  if (error === "conflict" || error === "stale") return { reload: true, hold: false };
+  return { reload: false, hold: false };
+}
+
+/**
+ * Se pedía el PIN del gerente pero el reembolso dejó de ser válido (otra caja reembolsó y el
+ * sondeo bajó lo que queda): el diálogo del gerente se cierra con aviso, sin reaparecer solo.
+ */
+export function refundAuthLost(asking: boolean, scope: ReceiptScope | null): boolean {
+  return asking && scope === null;
+}

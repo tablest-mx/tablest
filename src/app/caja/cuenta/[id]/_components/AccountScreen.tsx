@@ -7,20 +7,20 @@ import ManagerAuthDialog from "@/components/ManagerAuthDialog";
 import { formatCents } from "@/lib/catalog/money";
 import {
   authChangedSince,
+  authGone,
   authSnapshot,
-  canPay,
   createBusyGuard,
   discountScope,
   lineScope,
   orderScope,
   outcomeOf,
+  payState,
   pickOrder,
+  planAuthorized,
+  planReceiptUse,
   promotionScope,
-  receiptUsable,
-  reconcileReceipt,
   sentLines,
   settleReceipt,
-  snapshotScope,
   thrownResult,
   type AuthIntent,
   type AuthSnapshot,
@@ -82,6 +82,7 @@ export default function AccountScreen({
   canVoid,
   permissions,
   canLink,
+  shiftOpen,
 }: {
   initialOrder: OrderDetail;
   initialMenu: Menu;
@@ -93,6 +94,8 @@ export default function AccountScreen({
   permissions: string[];
   /** Dueño o gerente con correo: puede vincular esta computadora. */
   canLink: boolean;
+  /** El turno de la cuenta está abierto (leído al cargar; la base lo vuelve a exigir al cobrar). */
+  shiftOpen: boolean;
 }) {
   const t = useTranslations("caja.account");
   const tCaja = useTranslations("caja");
@@ -109,7 +112,13 @@ export default function AccountScreen({
   const [menuError, setMenuError] = useState(false);
   const [panel, setPanel] = useState<"menu" | "order">("menu");
   const [configuringId, setConfiguringId] = useState<string | null>(null);
-  const [auth, setAuth] = useState<AuthIntent | null>(null);
+  const [auth, setAuthState] = useState<AuthIntent | null>(null);
+  // Copia síncrona de `auth` para decidir al aplicar una cuenta nueva (ver `applyOrder`).
+  const authRef = useRef<AuthIntent | null>(null);
+  const setAuth = useCallback((next: AuthIntent | null) => {
+    authRef.current = next;
+    setAuthState(next);
+  }, []);
   const [discountOpen, setDiscountOpen] = useState(false);
   const [busyKind, setBusyKind] = useState<ActionKind | null>(null);
   const [guard] = useState(createBusyGuard);
@@ -127,7 +136,7 @@ export default function AccountScreen({
   const configuringRef = useRef<string | null>(null);
   const pollCount = useRef(0);
   // Comprobante de gerente obtenido para UNA cosa concreta (sujeto, versión, motivo y contenido
-  // que el gerente vio). Solo se reutiliza si todo sigue idéntico; ver `reconcileReceipt`.
+  // que el gerente vio). Solo se reutiliza si todo sigue idéntico; ver `planReceiptUse`.
   const receiptRef = useRef<Receipt | null>(null);
 
   const orderId = initialOrder.id;
@@ -137,6 +146,14 @@ export default function AccountScreen({
     if (winner === orderRef.current) return;
     orderRef.current = winner;
     setOrder(winner);
+    // Lo que se estaba autorizando dejó de existir (p. ej. el recálculo quitó la promoción): el
+    // diálogo del gerente se cierra con aviso y la intención se limpia (no reaparece sola).
+    if (authGone(authRef.current, winner)) {
+      authRef.current = null;
+      setAuthState(null);
+      receiptRef.current = null;
+      setNotice({ kind: "stale" });
+    }
   }, []);
 
   const openConfigurator = useCallback((id: string) => {
@@ -325,17 +342,16 @@ export default function AccountScreen({
   const voidLine = async (line: OrderLine, reason: string): Promise<boolean> => {
     if (canVoid) return doVoid(line.id, reason, null);
     const live = orderRef.current;
-    const scope = lineScope(live, line.id, reason);
-    if (!scope) return false;
     // Un comprobante que ya no corresponde (otra versión, otro motivo, otra línea) se descarta.
-    const receipt = reconcileReceipt(receiptRef.current, scope);
-    receiptRef.current = receipt;
-    if (!receipt) {
+    const plan = planReceiptUse(receiptRef.current, lineScope(live, line.id, reason));
+    receiptRef.current = plan.retained;
+    if (plan.action === "unavailable") return false;
+    if (plan.action === "ask") {
       // Sin `sale.cancel`: un gerente debe autorizar esta línea (el diálogo le muestra cuál es).
       setAuth({ kind: "item", lineId: line.id, reason, openedVersion: live.version });
       return false;
     }
-    return doVoid(line.id, reason, receipt);
+    return doVoid(line.id, reason, plan.retained);
   };
 
   const doCancel = async (reason: string, receipt: Receipt | null): Promise<boolean> => {
@@ -355,15 +371,14 @@ export default function AccountScreen({
     const live = orderRef.current;
     // Con líneas enviadas hace falta un gerente (si quien opera no tiene `sale.cancel`).
     if (canVoid || sentLines(live).length === 0) return doCancel(reason, null);
-    const scope = orderScope(live, reason);
-    if (!scope) return false;
-    const receipt = reconcileReceipt(receiptRef.current, scope);
-    receiptRef.current = receipt;
-    if (!receipt) {
+    const plan = planReceiptUse(receiptRef.current, orderScope(live, reason));
+    receiptRef.current = plan.retained;
+    if (plan.action === "unavailable") return false;
+    if (plan.action === "ask") {
       setAuth({ kind: "order", reason, openedVersion: live.version });
       return false;
     }
-    return doCancel(reason, receipt);
+    return doCancel(reason, plan.retained);
   };
 
   // Descuento y promoción quitada: con comprobante, la versión y el motivo que se mandan son los del
@@ -396,17 +411,17 @@ export default function AccountScreen({
     if (canDiscount) return doApplyDiscount(kind, value, reason, null);
     const live = orderRef.current;
     const scope = discountScope(live, kind, value, reason);
-    if (!scope) {
+    const plan = planReceiptUse(receiptRef.current, scope);
+    receiptRef.current = plan.retained;
+    if (plan.action === "unavailable" || !scope) {
       setNotice({ kind: "error", key: "invalid" });
       return false;
     }
-    const receipt = reconcileReceipt(receiptRef.current, scope);
-    receiptRef.current = receipt;
-    if (!receipt) {
+    if (plan.action === "ask") {
       setAuth({ kind: "discount", discountKind: kind, value, reason: scope.reason, openedVersion: live.version });
       return false;
     }
-    return doApplyDiscount(kind, value, scope.reason, receipt);
+    return doApplyDiscount(kind, value, scope.reason, plan.retained);
   };
 
   const removeDiscount = async (): Promise<boolean> =>
@@ -430,17 +445,17 @@ export default function AccountScreen({
     if (canRemovePromotion) return doRemovePromotion(promotionId, reason, null);
     const live = orderRef.current;
     const scope = promotionScope(live, promotionId, reason);
-    if (!scope) {
+    const plan = planReceiptUse(receiptRef.current, scope);
+    receiptRef.current = plan.retained;
+    if (plan.action === "unavailable" || !scope) {
       setNotice({ kind: "stale" });
       return false;
     }
-    const receipt = reconcileReceipt(receiptRef.current, scope);
-    receiptRef.current = receipt;
-    if (!receipt) {
+    if (plan.action === "ask") {
       setAuth({ kind: "promotion", promotionId, reason: scope.reason, openedVersion: live.version });
       return false;
     }
-    return doRemovePromotion(promotionId, scope.reason, receipt);
+    return doRemovePromotion(promotionId, scope.reason, plan.retained);
   };
 
   const saveCustomer = async (name: string | null): Promise<boolean> =>
@@ -456,16 +471,16 @@ export default function AccountScreen({
    * la cuenta vigente) vuelve a mostrar lo que se anula y el gerente debe autorizar de nuevo.
    */
   const onAuthorized = (shown: AuthSnapshot, authorizationId: string) => {
-    const receipt: Receipt = { ...shown.scope, id: authorizationId };
-    const live = snapshotScope(shown, orderRef.current);
-    if (!receiptUsable(receipt, live)) {
+    const plan = planAuthorized(shown, authorizationId, orderRef.current);
+    if (plan.action !== "run") {
       receiptRef.current = null;
-      if (!live) {
+      if (plan.action === "gone") {
         setAuth(null);
         setNotice({ kind: "stale" });
       }
       return;
     }
+    const receipt = plan.receipt;
     setAuth(null);
     receiptRef.current = receipt;
     switch (shown.kind) {
@@ -591,7 +606,7 @@ export default function AccountScreen({
   const noticeView = <NoticeView notice={notice} canLink={canLink} onDismiss={() => setNotice(null)} />;
   const configuringNow = isOpen ? configuring : null;
   const discountNow = isOpen && discountOpen;
-  const payAllowed = canPay(order, permissions);
+  const pay = payState(order, permissions, shiftOpen);
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -712,7 +727,18 @@ export default function AccountScreen({
             onRemoveDiscount={removeDiscount}
           />
           {isOpen && <CustomerField saved={order.customer_name} busyKind={busyKind} onSave={saveCustomer} />}
-          {payAllowed && (
+          {pay === "no_shift" && (
+            <div role="status" className="flex flex-col items-start gap-2">
+              <button type="button" className={btnPrimary} disabled>
+                {ta("payAmount", { amount: formatCents(order.total_cents, locale) })}
+              </button>
+              <p className="text-sm">{ta("payNoShift")}</p>
+              <Link href="/caja/turno" className={btn}>
+                {ta("goShift")}
+              </Link>
+            </div>
+          )}
+          {pay === "pay" && (
             <div className="flex flex-col gap-2">
               <Link
                 href={`/caja/cuenta/${orderId}/cobrar`}
@@ -766,6 +792,8 @@ export default function AccountScreen({
           order={order}
           busyKind={busyKind}
           needsManager={!canDiscount}
+          // Escape con el diálogo del gerente encima solo cancela al gerente (revisión T10 M2).
+          authPending={auth !== null}
           notice={noticeView}
           onApply={applyDiscount}
           onClose={() => setDiscountOpen(false)}

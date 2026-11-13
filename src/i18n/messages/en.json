@@ -453,7 +453,9 @@
         "keep": "Don't cancel",
         "pay": "Take payment",
         "payAmount": "Take payment · {amount}",
-        "payHint": "Everything on the check is charged; items not yet sent go to the kitchen when you charge."
+        "payHint": "Everything on the check is charged; items not yet sent go to the kitchen when you charge.",
+        "payNoShift": "Payment is not possible: this check's cash shift is not open.",
+        "goShift": "Go to shift"
       },
       "auth": {
         "voidTitle": "This line will be voided",
@@ -578,8 +580,11 @@
         "cancel": "Cancel",
         "close": "Close",
         "doneTitle": "Refund done",
-        "done": "Refunded {amount} (tip {tip}). {remaining} left to refund.",
+        "done": "Refunded {amount} (tip {tip}). {remaining} and {remainingTip} in tips left to refund.",
         "retryNote": "Before repeating, check the receipt: the refund may have been recorded. Repeating without changing anything does not duplicate it.",
+        "checking": "Checking the sale to see whether the refund was recorded…",
+        "checkFailed": "We could not check the sale. Check it before refunding again.",
+        "checkAgain": "Check the sale",
         "detailsTitle": "Refund of sale {folio}",
         "detailsAmount": "Amount: {amount}",
         "detailsTip": "Tip: {amount}",

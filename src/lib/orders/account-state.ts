@@ -254,6 +254,47 @@ export function snapshotScope(shown: AuthSnapshot, order: OrderDetail): ReceiptS
   }
 }
 
+/**
+ * Qué hacer al pedir una acción que puede necesitar al gerente, con el comprobante retenido y el
+ * alcance vigente: `use` (el comprobante coincide en todo), `ask` (hay que pedir al gerente: el
+ * retenido se descarta) o `unavailable` (ya no hay nada que autorizar; también se suelta).
+ * `retained` es lo que debe quedar guardado.
+ */
+export type ReceiptUsePlan =
+  | { action: "use"; retained: Receipt }
+  | { action: "ask"; retained: null }
+  | { action: "unavailable"; retained: null };
+
+export function planReceiptUse(retained: Receipt | null, scope: ReceiptScope | null): ReceiptUsePlan {
+  if (scope === null) return { action: "unavailable", retained: null };
+  return receiptUsable(retained, scope) ? { action: "use", retained } : { action: "ask", retained: null };
+}
+
+/**
+ * El gerente tecleó su PIN viendo `shown`: `run` si eso sigue siendo exactamente lo vigente (con
+ * el comprobante atado a lo que vio); `reask` si cambió pero sigue habiendo algo que autorizar
+ * (el diálogo se rehace con lo vigente; el comprobante no se usa); `gone` si ya no existe (se
+ * cierra el diálogo con aviso).
+ */
+export type AuthorizedPlan = { action: "run"; receipt: Receipt } | { action: "reask" } | { action: "gone" };
+
+export function planAuthorized(shown: AuthSnapshot, authorizationId: string, order: OrderDetail): AuthorizedPlan {
+  const receipt: Receipt = { ...shown.scope, id: authorizationId };
+  const live = snapshotScope(shown, order);
+  if (live === null) return { action: "gone" };
+  return receiptUsable(receipt, live) ? { action: "run", receipt } : { action: "reask" };
+}
+
+/**
+ * Hay una autorización pendiente cuyo sujeto ya no existe en la cuenta vigente (promoción que el
+ * recálculo quitó, descuento por monto mayor que la nueva base, línea anulada, cuenta cerrada):
+ * la pantalla limpia la intención y avisa, para que el diálogo no desaparezca en silencio ni
+ * reaparezca solo después.
+ */
+export function authGone(intent: AuthIntent | null, order: OrderDetail): boolean {
+  return intent !== null && authSnapshot(intent, order) === null;
+}
+
 /** Texto del cajero a valor del descuento: puntos base (porcentaje) o centavos (monto); null si no sirve. */
 export function parseDiscountInput(kind: "percent" | "amount", text: string): number | null {
   const v = kind === "percent" ? percentToBps(text) : parsePesosToCents(text);
@@ -337,4 +378,18 @@ export function canPay(order: Pick<OrderDetail, "status" | "lines">, permissions
     permissions.includes("payment.take") &&
     order.lines.some((l) => l.status === "active")
   );
+}
+
+/**
+ * Botón Cobrar: `pay` si se puede cobrar con el turno de la cuenta abierto; `no_shift` si se
+ * podría pero el turno no está abierto (se muestra deshabilitado con el motivo); null si no se
+ * muestra. La base lo vuelve a exigir (`no_open_shift`).
+ */
+export function payState(
+  order: Pick<OrderDetail, "status" | "lines">,
+  permissions: string[],
+  shiftOpen: boolean,
+): "pay" | "no_shift" | null {
+  if (!canPay(order, permissions)) return null;
+  return shiftOpen ? "pay" : "no_shift";
 }

@@ -18,7 +18,9 @@ import { newRequestId, refundFingerprint, type PaymentMethod } from "@/lib/order
 import {
   defaultRefundMethod,
   nextRefundRequest,
+  refundAuthLost,
   refundError,
+  refundFailurePlan,
   refundScope,
   refundable,
   type RefundError,
@@ -53,6 +55,8 @@ export default function RefundDialog({
   canRefundDirect,
   onRefunded,
   onReload,
+  hold,
+  onAmbiguous,
   onClose,
 }: {
   sale: SaleDetail;
@@ -62,6 +66,13 @@ export default function RefundDialog({
   onRefunded: (done: RefundDone) => void;
   /** La venta cambió o hay que verla de nuevo (`conflict`, `stale`). */
   onReload: () => void;
+  /**
+   * Tras un resultado ambiguo (`failed`) la pantalla recarga la venta; mientras `hold` no sea
+   * null no se envía nada (`reloading`: recargando; `failed`: la recarga falló, hay que
+   * reintentarla). Vive en la pantalla para que cerrar y reabrir el diálogo no lo salte.
+   */
+  hold: "reloading" | "failed" | null;
+  onAmbiguous: () => void;
   onClose: () => void;
 }) {
   const t = useTranslations("caja.sale.refund");
@@ -83,7 +94,9 @@ export default function RefundDialog({
   const [error, setError] = useState<OrderErrorKey | null>(null);
   const [submitting, setSubmitting] = useState(false);
   // `RefundDone` trae lo acumulado de la venta; aquí se muestra lo de ESTE reembolso.
-  const [done, setDone] = useState<{ amount: number; tip: number; remaining: number } | null>(null);
+  const [done, setDone] = useState<{ amount: number; tip: number; remaining: number; remainingTip: number } | null>(
+    null,
+  );
   const [asking, setAsking] = useState(false);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [guard] = useState(createBusyGuard);
@@ -95,6 +108,14 @@ export default function RefundDialog({
   const problem =
     amount === null ? "amount" : tip === null ? "tip" : refundError(sale, amount, tip, reason);
   const scope = problem === null && amount !== null && tip !== null ? refundScope(sale, amount, tip, reason) : null;
+
+  // El reembolso dejó de ser válido mientras el gerente teclea (otra caja reembolsó): el diálogo
+  // del PIN se cierra con aviso y no reaparece solo (revisión T12 I2). Ajuste durante el render.
+  if (refundAuthLost(asking, scope)) {
+    setAsking(false);
+    setShownProblem(problem ?? "amount");
+    setError("stale");
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -111,7 +132,7 @@ export default function RefundDialog({
   };
 
   const send = async (authorizationId: string | null) => {
-    if (amount === null || tip === null) return;
+    if (amount === null || tip === null || hold !== null) return;
     // Doble clic: el segundo toque llega antes de que React pinte el botón desactivado.
     if (!guard.tryAcquire()) return;
     setSubmitting(true);
@@ -136,12 +157,20 @@ export default function RefundDialog({
       // El comprobante se suelta tras cualquier resultado real: no se sabe si la base lo gastó.
       setReceipt((r) => settleReceipt(r, res));
       if (res.ok) {
-        setDone({ amount, tip, remaining: res.data.remaining_cents });
+        setDone({
+          amount,
+          tip,
+          remaining: res.data.remaining_cents,
+          remainingTip: Math.max(0, sale.tip_cents - res.data.refunded_tip_cents),
+        });
         onRefunded(res.data);
       } else {
-        // `conflict` suele ser un reintento con otro cuerpo o reembolsos que cambiaron; `stale`,
-        // una venta que cambió: se recarga y se avisa.
-        if (res.error === "conflict" || res.error === "stale") onReload();
+        // `failed` es ambiguo: la pantalla recarga y bloquea el envío hasta ver los acumulados.
+        // `conflict` (reintento con otro cuerpo o reembolsos que cambiaron) y `stale` (venta que
+        // cambió): se recarga y se avisa. Ver `refundFailurePlan`.
+        const plan = refundFailurePlan(res.error);
+        if (plan.hold) onAmbiguous();
+        else if (plan.reload) onReload();
         setError(boardErrorKey(res.error));
       }
     } finally {
@@ -151,7 +180,7 @@ export default function RefundDialog({
   };
 
   const submit = () => {
-    if (submitting) return;
+    if (submitting || hold !== null) return;
     if (problem !== null || scope === null) {
       setShownProblem(problem ?? "amount");
       return;
@@ -200,6 +229,7 @@ export default function RefundDialog({
                 amount: money(done.amount),
                 tip: money(done.tip),
                 remaining: money(done.remaining),
+                remainingTip: money(done.remainingTip),
               })}
             </p>
             <button type="button" className={btnPrimary} onClick={onClose}>
@@ -305,6 +335,19 @@ export default function RefundDialog({
               <div role="alert" className="flex flex-col items-start gap-2">
                 <p className={errorText}>{te(error)}</p>
                 {error === "failed" && <p className="text-sm">{t("retryNote")}</p>}
+                {hold === "reloading" && (
+                  <p role="status" className="text-sm">
+                    {t("checking")}
+                  </p>
+                )}
+                {hold === "failed" && (
+                  <>
+                    <p className="text-sm">{t("checkFailed")}</p>
+                    <button type="button" className={btn} onClick={onAmbiguous}>
+                      {t("checkAgain")}
+                    </button>
+                  </>
+                )}
                 {error === "no_open_shift" && (
                   <Link href="/caja/turno" className={btn}>
                     {t("goShift")}
@@ -314,7 +357,7 @@ export default function RefundDialog({
             )}
 
             <div className="flex flex-wrap gap-2">
-              <button type="submit" className={btnPrimary} disabled={submitting}>
+              <button type="submit" className={btnPrimary} disabled={submitting || hold !== null}>
                 {submitting ? t("submitting") : t("submit")}
               </button>
               <button type="button" className={btn} disabled={submitting} onClick={onClose}>

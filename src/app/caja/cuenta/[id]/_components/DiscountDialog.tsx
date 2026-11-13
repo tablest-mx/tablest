@@ -23,6 +23,7 @@ export default function DiscountDialog({
   order,
   busyKind,
   needsManager,
+  authPending = false,
   notice,
   onApply,
   onClose,
@@ -31,6 +32,8 @@ export default function DiscountDialog({
   busyKind: ActionKind | null;
   /** Quien opera no tiene `discount.apply`: un gerente autorizará el importe. */
   needsManager: boolean;
+  /** El diálogo del gerente está encima: Escape lo cancela a él, no cierra este. */
+  authPending?: boolean;
   notice?: ReactNode;
   /** `value`: puntos base (porcentaje) o centavos (monto). true si se aplicó (se cierra). */
   onApply: ActionHandler<[kind: "percent" | "amount", value: number, reason: string]>;
@@ -50,11 +53,11 @@ export default function DiscountDialog({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) onClose();
+      if (e.key === "Escape" && !busy && !authPending) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, busy]);
+  }, [onClose, busy, authPending]);
 
   const base = discountBase(order);
   const value = parseDiscountInput(kind, text);

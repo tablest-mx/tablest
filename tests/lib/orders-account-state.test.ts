@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   authChangedSince,
+  authGone,
+  payState,
+  planAuthorized,
+  planReceiptUse,
   authSnapshot,
   canPay,
   createBusyGuard,
@@ -468,5 +472,105 @@ describe("autorización de descuento y de promoción quitada", () => {
     const psnap = authSnapshot(promoIntent, o)!;
     expect(receiptUsable({ ...psnap.scope, id: "r2" }, snapshotScope(psnap, o))).toBe(true);
     expect(snapshotScope(psnap, order())).toBeNull();
+  });
+});
+
+describe("planReceiptUse: reutilizar, pedir al gerente o no hay nada que hacer", () => {
+  const o = order({ gross_cents: 23500, adjustments: [adj({ id: "a1", promotion_id: "pr1", amount_cents: 3500 })] });
+  const scope = discountScope(o, "percent", 1000, "Cliente")!;
+  const held: Receipt = { ...scope, id: "r1" };
+
+  it("comprobante idéntico: se usa y se conserva", () => {
+    expect(planReceiptUse(held, scope)).toEqual({ action: "use", retained: held });
+  });
+  it("otra versión, otro motivo u otro importe: se descarta y se pide al gerente", () => {
+    for (const want of [
+      discountScope({ ...o, version: 6 }, "percent", 1000, "Cliente"),
+      discountScope(o, "percent", 1000, "Otro motivo"),
+      discountScope(o, "percent", 1500, "Cliente"),
+      promotionScope(o, "pr1", "Cliente"),
+    ]) {
+      expect(planReceiptUse(held, want)).toEqual({ action: "ask", retained: null });
+    }
+  });
+  it("sin comprobante: se pide al gerente", () => {
+    expect(planReceiptUse(null, scope)).toEqual({ action: "ask", retained: null });
+  });
+  it("sin alcance (ya no hay qué autorizar): no se hace nada y el comprobante se suelta", () => {
+    expect(planReceiptUse(held, null)).toEqual({ action: "unavailable", retained: null });
+    expect(planReceiptUse(null, null)).toEqual({ action: "unavailable", retained: null });
+  });
+  it("tras usarlo: un intento descartado por `busy` lo conserva; stale o failed lo sueltan, y entonces se vuelve a pedir", () => {
+    const used = planReceiptUse(held, scope);
+    if (used.action !== "use") throw new Error("use");
+    expect(settleReceipt(used.retained, null)).toBe(held);
+    for (const res of [fail("stale" as const), fail("failed" as const), ok(1)]) {
+      const after = settleReceipt(used.retained, res);
+      expect(after).toBeNull();
+      expect(planReceiptUse(after, scope).action).toBe("ask");
+    }
+  });
+});
+
+describe("planAuthorized: qué hacer cuando el gerente teclea su PIN", () => {
+  const o = order({ gross_cents: 23500, adjustments: [adj({ id: "a1", promotion_id: "pr1", amount_cents: 3500 })] });
+  const discountIntent: AuthIntent = { kind: "discount", discountKind: "percent", value: 1000, reason: "Cliente", openedVersion: 5 };
+  const promoIntent: AuthIntent = { kind: "promotion", promotionId: "pr1", reason: "Se acabó", openedVersion: 5 };
+
+  it("lo que vio sigue vigente: se ejecuta con el comprobante atado a lo que vio", () => {
+    const shown = authSnapshot(discountIntent, o)!;
+    expect(planAuthorized(shown, "auth-1", o)).toEqual({ action: "run", receipt: { ...shown.scope, id: "auth-1" } });
+  });
+  it("la base del descuento cambió (otra versión o importe): no se ejecuta, se vuelve a pedir", () => {
+    const shown = authSnapshot(discountIntent, o)!;
+    expect(planAuthorized(shown, "auth-1", { ...o, version: 6 })).toEqual({ action: "reask" });
+    const cheaper = { ...o, gross_cents: 13500 };
+    expect(planAuthorized(shown, "auth-1", cheaper)).toEqual({ action: "reask" });
+  });
+  it("la promoción ya no está aplicada o la cuenta se cerró: gone (se cierra el diálogo con aviso)", () => {
+    const shown = authSnapshot(promoIntent, o)!;
+    expect(planAuthorized(shown, "auth-1", order({ version: 6 }))).toEqual({ action: "gone" });
+    expect(planAuthorized(shown, "auth-1", { ...o, status: "closed" })).toEqual({ action: "gone" });
+  });
+});
+
+describe("authGone: lo que se autoriza dejó de existir mientras el gerente teclea", () => {
+  const o = order({ gross_cents: 23500, adjustments: [adj({ id: "a1", promotion_id: "pr1", amount_cents: 3500 })] });
+  it("sin autorización pendiente: nada", () => {
+    expect(authGone(null, o)).toBe(false);
+  });
+  it("promoción quitada por el recálculo: se va (y no reaparece al volver la promoción, porque la intención se limpia)", () => {
+    const intent: AuthIntent = { kind: "promotion", promotionId: "pr1", reason: "x", openedVersion: 5 };
+    expect(authGone(intent, o)).toBe(false);
+    expect(authGone(intent, order({ version: 6 }))).toBe(true);
+  });
+  it("descuento por monto mayor que la nueva base: se va", () => {
+    const intent: AuthIntent = { kind: "discount", discountKind: "amount", value: 19000, reason: "x", openedVersion: 5 };
+    expect(authGone(intent, o)).toBe(false);
+    expect(authGone(intent, { ...o, version: 6, gross_cents: 15000 })).toBe(true);
+  });
+  it("línea o cuenta: la línea anulada o la cuenta cerrada en otro lado", () => {
+    const item: AuthIntent = { kind: "item", lineId: "l1", reason: "x", openedVersion: 5 };
+    expect(authGone(item, o)).toBe(false);
+    expect(authGone(item, { ...o, lines: [line({ id: "l1", status: "void" })] })).toBe(true);
+    const whole: AuthIntent = { kind: "order", reason: "x", openedVersion: 5 };
+    expect(authGone(whole, { ...o, status: "cancelled" })).toBe(true);
+  });
+  it("solo cambió la versión (sigue existiendo): no se va; el diálogo se rehace con lo vigente", () => {
+    const intent: AuthIntent = { kind: "discount", discountKind: "percent", value: 1000, reason: "x", openedVersion: 5 };
+    expect(authGone(intent, { ...o, version: 9 })).toBe(false);
+  });
+});
+
+describe("payState: botón Cobrar", () => {
+  const perms = ["payment.take"];
+  it("con turno abierto se cobra; sin turno abierto se muestra deshabilitado con motivo", () => {
+    expect(payState(order(), perms, true)).toBe("pay");
+    expect(payState(order(), perms, false)).toBe("no_shift");
+  });
+  it("sin poder cobrar (permiso, líneas, estado) no se muestra, con o sin turno", () => {
+    expect(payState(order(), ["order.manage"], true)).toBeNull();
+    expect(payState(order({ lines: [] }), perms, false)).toBeNull();
+    expect(payState(order({ status: "closed" }), perms, true)).toBeNull();
   });
 });

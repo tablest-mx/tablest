@@ -75,6 +75,15 @@ export default async function AccountPage({ params }: PageProps<"/caja/cuenta/[i
           .maybeSingle<{ name: string }>();
         tableName = table?.name ?? null;
       }
+      // Solo decide si se ofrece "Cobrar"; si la lectura falla se ofrece y la base lo exige de
+      // nuevo (`no_open_shift`).
+      const { data: shift, error: shiftError } = await ctx.data.db
+        .from("shifts")
+        .select("status")
+        .eq("org_id", ctx.data.orgId)
+        .eq("id", order.data.shift_id)
+        .maybeSingle<{ status: string }>();
+      const shiftOpen = shiftError ? true : shift?.status === "open";
       screen = true;
       body = (
         <AccountScreen
@@ -84,6 +93,7 @@ export default async function AccountPage({ params }: PageProps<"/caja/cuenta/[i
           canVoid={permissions.includes("sale.cancel")}
           permissions={permissions}
           canLink={!staff}
+          shiftOpen={shiftOpen}
         />
       );
     }

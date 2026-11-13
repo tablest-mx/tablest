@@ -4,7 +4,9 @@ import {
   nextRefundRequest,
   parseFolio,
   receiptTotals,
+  refundAuthLost,
   refundError,
+  refundFailurePlan,
   refundScope,
   refundable,
   saleStatus,
@@ -160,5 +162,41 @@ describe("nextRefundRequest", () => {
     const first = nextRefundRequest({ requestId: "ini", bodyKey: null }, fp(100), make);
     expect(nextRefundRequest(first, fp(100), make)).toBe(first);
     expect(nextRefundRequest(first, fp(200), make)).toEqual({ requestId: "nuevo", bodyKey: fp(200) });
+  });
+});
+
+describe("refundFailurePlan: qué hacer tras un reembolso fallido", () => {
+  it("failed (ambiguo): recarga y bloquea el envío hasta ver la venta recargada", () => {
+    expect(refundFailurePlan("failed")).toEqual({ reload: true, hold: true });
+  });
+  it("conflict y stale: recarga sin bloquear", () => {
+    expect(refundFailurePlan("conflict")).toEqual({ reload: true, hold: false });
+    expect(refundFailurePlan("stale")).toEqual({ reload: true, hold: false });
+  });
+  it("invalid, no_open_shift, forbidden: ni recarga ni bloquea", () => {
+    for (const e of ["invalid", "no_open_shift", "forbidden", "not_found"]) {
+      expect(refundFailurePlan(e)).toEqual({ reload: false, hold: false });
+    }
+  });
+  it("tras failed, editar el importe daría un request_id nuevo: por eso se bloquea", () => {
+    let n = 0;
+    const make = () => `id-${++n}`;
+    const first = nextRefundRequest({ requestId: "id-0", bodyKey: null }, refundFingerprint(5000, 0, "cash", "x"), make);
+    const edited = nextRefundRequest(first, refundFingerprint(3000, 0, "cash", "x"), make);
+    expect(edited.requestId).not.toBe(first.requestId);
+    expect(refundFailurePlan("failed").hold).toBe(true);
+  });
+});
+
+describe("refundAuthLost: el PIN del gerente se cierra si el reembolso deja de ser válido", () => {
+  it("pidiendo PIN y sin alcance: se cierra; con alcance o sin pedir: no", () => {
+    const s = sale();
+    const scope = refundScope(s, 1000, 0, "Motivo");
+    expect(scope).not.toBeNull();
+    expect(refundAuthLost(true, scope)).toBe(false);
+    expect(refundAuthLost(false, null)).toBe(false);
+    // Otra caja reembolsó casi todo: lo pedido ya no cabe.
+    const later = sale({ refunded_cents: s.total_cents - 500, version: s.version });
+    expect(refundAuthLost(true, refundScope(later, 1000, 0, "Motivo"))).toBe(true);
   });
 });

@@ -453,7 +453,9 @@
         "keep": "No cancelar",
         "pay": "Cobrar",
         "payAmount": "Cobrar · {amount}",
-        "payHint": "Se cobra todo lo que hay en la cuenta; lo que falte por enviar se manda a cocina al cobrar."
+        "payHint": "Se cobra todo lo que hay en la cuenta; lo que falte por enviar se manda a cocina al cobrar.",
+        "payNoShift": "No se puede cobrar: el turno de caja de esta cuenta no está abierto.",
+        "goShift": "Ir al turno"
       },
       "auth": {
         "voidTitle": "Se anulará esta línea",
@@ -578,8 +580,11 @@
         "cancel": "Cancelar",
         "close": "Cerrar",
         "doneTitle": "Reembolso hecho",
-        "done": "Se reembolsaron {amount} (propina {tip}). Quedan {remaining} por reembolsar.",
+        "done": "Se reembolsaron {amount} (propina {tip}). Quedan {remaining} y {remainingTip} de propina por reembolsar.",
         "retryNote": "Antes de repetir, revisa el recibo: el reembolso pudo haber quedado registrado. Si repites sin cambiar nada, no se duplica.",
+        "checking": "Revisando la venta para ver si el reembolso quedó registrado…",
+        "checkFailed": "No pudimos revisar la venta. Revísala antes de volver a reembolsar.",
+        "checkAgain": "Revisar la venta",
         "detailsTitle": "Reembolso de la venta {folio}",
         "detailsAmount": "Importe: {amount}",
         "detailsTip": "Propina: {amount}",
