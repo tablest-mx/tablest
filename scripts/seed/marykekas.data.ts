@@ -90,3 +90,24 @@ export const PROMOTIONS = [
     targets: [{ product: "Quesadilla", section: "Verde" }],
   },
 ] as const;
+
+/**
+ * Empleados de PRUEBA (Bloque 3B). Los PIN son valores de ejemplo para el entorno local, no reales.
+ * Cajero y mesero entran con PIN de 4 a 6 dígitos; el gerente y el dueño tienen cuenta con correo
+ * y su PIN de AUTORIZACIÓN (exactamente 6 dígitos) firma descuentos y reembolsos de un cajero.
+ */
+export const STAFF = [
+  { role: "cashier", displayName: "Cajero Uno", pin: "1111", tipArea: "Caja" },
+  { role: "waiter", displayName: "Mesero Uno", pin: "2222", tipArea: "Servicio" },
+] as const;
+export const MANAGER_DISPLAY_NAME = "Gerente Uno";
+export const MANAGER_AUTH_PIN = "654321";
+export const OWNER_AUTH_PIN = "123456";
+
+/** Propinas por defecto: modo `staff`, áreas que suman 100 % (puntos base). */
+export const TIP_MODE = "staff" as const;
+export const TIP_AREAS = [
+  { name: "Servicio", shareBps: 6000 },
+  { name: "Cocina", shareBps: 3000 },
+  { name: "Caja", shareBps: 1000 },
+] as const;

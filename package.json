@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "seed:marykekas": "tsx scripts/seed/marykekas.ts"
+    "seed:marykekas": "tsx --conditions=react-server scripts/seed/marykekas.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
