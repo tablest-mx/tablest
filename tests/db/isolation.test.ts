@@ -301,6 +301,45 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     "insert into public.branches (org_id, name) values ($1, 'Sucursal sin folio') returning id",
     [org.orgId],
   );
+  // Reembolsos (Bloque 3B, Tarea 6): solo sobre una venta cerrada, así que se cobra una
+  // cuenta para llevar de verdad (por la API, como el dueño: abrir, agregar, cobrar) y se le
+  // hace un reembolso parcial con `refund_order`. Queda margen para la fila de ataque
+  // (un segundo reembolso; ver PROBE_ROWS).
+  const rpc = async (fn: string, args: Record<string, unknown>) => {
+    const res = await org.client.rpc(fn, args);
+    if (res.error) throw new Error(`siembra ${fn}: ${res.error.message}`);
+    return res.data as Record<string, unknown>;
+  };
+  const sale = await rpc("open_order", {
+    p_org: org.orgId, p_branch: org.branchId, p_kind: "takeout", p_table: null, p_customer_name: null,
+  });
+  const saleOrderId = sale.order_id as string;
+  const chorizoId = await idOf("select id from public.modifiers where org_id = $1 and name = 'Chorizo'", [org.orgId]);
+  const added = await rpc("add_item", {
+    p_org: org.orgId, p_order: saleOrderId, p_expected_version: sale.version, p_product: productId,
+    p_qty: 1, p_note: null, p_modifier_ids: [chorizoId],
+  });
+  const saleTotal = (
+    await db.query<{ total: number }>("select total_cents as total from public.orders where id = $1", [saleOrderId])
+  ).rows[0].total;
+  await rpc("pay_order", {
+    p_org: org.orgId, p_branch: org.branchId, p_order: saleOrderId, p_expected_version: added.version,
+    p_payments: [{ method: "cash", amount_cents: saleTotal, tip_cents: 300, received_cents: saleTotal + 300, reference: null }],
+    p_request_id: randomUUID(),
+  });
+  await rpc("refund_order", {
+    p_org: org.orgId, p_branch: org.branchId, p_order: saleOrderId, p_amount_cents: 1000, p_tip_cents: 100,
+    p_method: "cash", p_reason: "Cliente inconforme", p_request_id: randomUUID(),
+  });
+  // Impuesto que llevaría la fila de ataque (un segundo reembolso de 500), según la base.
+  const probeRefundTax = (
+    await db.query<{ tax: number }>(
+      `select public._refund_tax(o.total_cents, o.tax_cents, r.amount_cents, r.tax_cents, 500) as tax
+         from public.orders o join public.refunds r on r.org_id = o.org_id and r.order_id = o.id
+        where o.id = $1`,
+      [saleOrderId],
+    )
+  ).rows[0].tax;
   // Propinas (Bloque 3B, Tarea 1): modo "staff" con dos áreas; solo las escribe el
   // servidor (aquí, el administrador). La configuración de propinas la usa también
   // la membresía del dueño (su área). La zona horaria nace con la sucursal.
@@ -320,6 +359,8 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     shiftId,
     membershipId: org.membershipId,
     freeBranchId,
+    saleOrderId,
+    probeRefundTax,
   });
 }
 
@@ -336,6 +377,8 @@ const seeded = new Map<
     shiftId: string;
     membershipId: string;
     freeBranchId: string;
+    saleOrderId: string;
+    probeRefundTax: number;
   }
 >();
 const seededOf = (orgId: string) => {
@@ -560,6 +603,23 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     reference: "Ataque",
     created_by: seededOf(orgId).membershipId,
   }),
+  // Un identificador por reembolso y una posición por venta (claves únicas): clonar el
+  // sembrado chocaría. Este es el segundo reembolso de la venta sembrada (ya reembolsados
+  // 1000): 500 con el impuesto proporcional que la base exige.
+  refunds: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    shift_id: seededOf(orgId).shiftId,
+    order_id: seededOf(orgId).saleOrderId,
+    position: 2,
+    method: "card",
+    amount_cents: 500,
+    tip_cents: 0,
+    tax_cents: seededOf(orgId).probeRefundTax,
+    reason: "Ataque",
+    request_id: randomUUID(),
+    created_by: seededOf(orgId).membershipId,
+  }),
   // Un contador por sucursal (llave primaria): este es el de la sucursal libre, que nace en 1.
   folio_counters: (orgId) => ({ org_id: orgId, branch_id: seededOf(orgId).freeBranchId, last_folio: 1 }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
@@ -608,9 +668,9 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
  * la necesita, la prueba fallará con un 23xxx y habrá que agregarla.
  */
 const ORDER_LINES = ["order_item_modifiers", "order_items"];
-// Lo que cuelga de una cuenta: sus líneas, sus ajustes y sus pagos (que apuntan además a
-// membresías, turnos y sucursales).
-const ORDER_CHILDREN = [...ORDER_LINES, "order_adjustments", "payments"];
+// Lo que cuelga de una cuenta: sus líneas, sus ajustes, sus pagos y sus reembolsos (que
+// apuntan además a membresías, turnos y sucursales).
+const ORDER_CHILDREN = [...ORDER_LINES, "order_adjustments", "payments", "refunds"];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
   // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
@@ -654,6 +714,7 @@ const IMMUTABLE_TABLES = [
   "order_items",
   "order_adjustments",
   "payments",
+  "refunds",
   "orders",
   "folio_counters",
   "cash_movements",
