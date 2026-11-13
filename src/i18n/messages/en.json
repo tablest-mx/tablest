@@ -762,7 +762,7 @@
       "errors": {
         "unauthenticated": "We could not identify your business. Sign in again or link this computer as a register.",
         "no_device": "Link this computer as a register to continue.",
-        "forbidden": "Only the owner can configure tips.",
+        "forbidden": "You do not have permission to configure tips.",
         "stale": "The information changed. Reload the screen and try again.",
         "no_open_shift": "There is no open shift.",
         "shift_already_open": "A shift is already open.",

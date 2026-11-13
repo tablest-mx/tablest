@@ -96,7 +96,13 @@ export default function TipsScreen({
   const save = () => {
     if (!canSave || !inputs) return;
     startTransition(async () => {
-      const r = await setTipConfigAction({ mode, areas: inputs });
+      // Si la acción rechaza (red caída), se avisa aquí en vez de perder la pantalla.
+      let r: Awaited<ReturnType<typeof setTipConfigAction>>;
+      try {
+        r = await setTipConfigAction({ mode, areas: inputs });
+      } catch {
+        r = { ok: false, error: "failed" };
+      }
       if (!r.ok) {
         setError(r.error);
         setSaved(false);
@@ -126,7 +132,12 @@ export default function TipsScreen({
     setMemberError(null);
     setMemberSaved(null);
     startTransition(async () => {
-      const r = await setMemberTipAreaAction({ membershipId, areaId });
+      let r: Awaited<ReturnType<typeof setMemberTipAreaAction>>;
+      try {
+        r = await setMemberTipAreaAction({ membershipId, areaId });
+      } catch {
+        r = { ok: false, error: "failed" };
+      }
       setMemberBusy(null);
       if (!r.ok) {
         setMemberError({ id: membershipId, error: r.error });

@@ -152,7 +152,7 @@ export default function SalesList({ shiftId, initialSales }: { shiftId: string |
           </p>
         )}
         {found && (
-          <div className="flex flex-col gap-2" aria-label={t("resultTitle")}>
+          <div role="group" className="flex flex-col gap-2" aria-label={t("resultTitle")}>
             {found.row ? (
               <ul className="flex flex-col gap-2">{renderRow(found.row)}</ul>
             ) : (
