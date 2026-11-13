@@ -24,7 +24,10 @@ export async function listAuthorizersAction(permissionKey: string): Promise<Auth
  * y tomar de ahí a quién guardar como autorizador, nunca de lo que diga el navegador.
  * Con `subjectId` el comprobante solo sirve para ese objetivo (una línea, una cuenta) y con
  * `subjectVersion`, solo mientras la cuenta siga en la versión que vio quien autoriza (la base
- * lo exige para cancelar una cuenta).
+ * lo exige para cancelar una cuenta). `subjectReason` y `subjectAmountCents` son el motivo y el
+ * importe que se le mostraron: la base los guarda y la operación que canjea el comprobante debe
+ * traer exactamente los mismos. Un motivo que no es texto o pasa de 200 caracteres, o un
+ * importe que no es un entero de 0 en adelante, responden `invalid`.
  */
 export async function authorizeAction(
   membershipId: string,
@@ -32,6 +35,16 @@ export async function authorizeAction(
   permissionKey: string,
   subjectId?: string | null,
   subjectVersion?: number | null,
+  subjectReason?: string | null,
+  subjectAmountCents?: number | null,
 ): Promise<AuthorizationGrant> {
-  return requestManagerAuthorization(membershipId, pin, permissionKey, subjectId, subjectVersion);
+  return requestManagerAuthorization(
+    membershipId,
+    pin,
+    permissionKey,
+    subjectId,
+    subjectVersion,
+    subjectReason,
+    subjectAmountCents,
+  );
 }

@@ -46,6 +46,7 @@ import {
   requestManagerAuthorization,
   setOwnAuthorizationPin,
 } from "@/lib/auth/authorize";
+import { authorizeAction } from "@/components/manager-auth-actions";
 import { hashPin } from "@/lib/auth/pin";
 import { verifyAccountPassword } from "@/lib/auth/reauth";
 import { openStaffSession, unlockStaff } from "@/lib/auth/pin-access";
@@ -815,6 +816,88 @@ describe("comprobante de autorización para acciones futuras (ventas)", () => {
       });
       expect(await count()).toBe(issued);
       expect((await pinState(manager.membershipId)).pin_failed_attempts).toBe(before);
+    });
+
+    it("con motivo e importe (migración 0024) el comprobante los guarda: motivo recortado, importe tal cual", async () => {
+      at(cashier.session, a);
+      const subject = randomUUID();
+      const row = async (id: string) =>
+        (
+          await db.query<{ subject_id: string; subject_version: number | null; subject_reason: string | null; subject_amount_cents: number | null }>(
+            "select subject_id, subject_version, subject_reason, subject_amount_cents from public.pin_authorizations where id = $1",
+            [id],
+          )
+        ).rows[0];
+      const g = await authorizeAction(manager.membershipId, manager.pin, "discount.apply", subject, 7, "  Cliente frecuente\n", 2350);
+      if (!g.ok) throw new Error(g.reason);
+      expect(await row(g.authorizationId)).toEqual({
+        subject_id: subject,
+        subject_version: 7,
+        subject_reason: "Cliente frecuente",
+        subject_amount_cents: 2350,
+      });
+      // Importe 0 se guarda como 0 (no como "sin importe"); sin motivo ni importe, nulos como antes.
+      const zero = await requestManagerAuthorization(manager.membershipId, manager.pin, "discount.apply", subject, 7, "Cortesía", 0);
+      if (!zero.ok) throw new Error(zero.reason);
+      expect(await row(zero.authorizationId)).toMatchObject({ subject_reason: "Cortesía", subject_amount_cents: 0 });
+      const plain = await authorizeAction(manager.membershipId, manager.pin, PERMISSION, subject, 7);
+      if (!plain.ok) throw new Error(plain.reason);
+      expect(await row(plain.authorizationId)).toMatchObject({ subject_reason: null, subject_amount_cents: null });
+      // authorizeWithManagerPin: sujeto, motivo e importe (sin versión).
+      const direct = await authorizeWithManagerPin(manager.membershipId, manager.pin, "sale.refund", subject, " Devolución ", 500);
+      expect(direct).toEqual({ ok: true, authorizedBy: manager.membershipId });
+      const last = (
+        await db.query<{ subject_version: number | null; subject_reason: string | null; subject_amount_cents: number | null; permission_key: string }>(
+          "select subject_version, subject_reason, subject_amount_cents, permission_key from public.pin_authorizations where subject_id = $1 order by created_at desc limit 1",
+          [subject],
+        )
+      ).rows[0];
+      expect(last).toEqual({ subject_version: null, subject_reason: "Devolución", subject_amount_cents: 500, permission_key: "sale.refund" });
+    });
+
+    it("authorizeAction con motivo no textual o importe negativo devuelve invalid: sin comprobante, sin intento gastado y con un solo hash", async () => {
+      at(cashier.session, a);
+      const subject = randomUUID();
+      const before = (await pinState(manager.membershipId)).pin_failed_attempts;
+      const count = async () =>
+        (await db.query<{ n: number }>("select count(*)::int as n from public.pin_authorizations where authorized_by = $1", [manager.membershipId])).rows[0].n;
+      const issued = await count();
+      const spy = vi.spyOn(bcrypt, "hash");
+      const invalid = { ok: false, reason: "invalid" };
+      for (const bad of [42, { r: "x" }, ["x"], true, "", "   ", "x".repeat(201)]) {
+        spy.mockClear();
+        expect(
+          await authorizeAction(manager.membershipId, manager.pin, PERMISSION, subject, 7, bad as never),
+          `motivo ${JSON.stringify(bad).slice(0, 30)}`,
+        ).toEqual(invalid);
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(
+          await requestManagerAuthorization(manager.membershipId, manager.pin, PERMISSION, subject, 7, bad as never),
+        ).toEqual(invalid);
+        expect(
+          await authorizeWithManagerPin(manager.membershipId, manager.pin, PERMISSION, subject, bad as never),
+        ).toEqual(invalid);
+      }
+      for (const bad of [-1, -2350, 1.5, 2 ** 31, "100", { c: 1 }, [1], true, Number.NaN, Number.POSITIVE_INFINITY]) {
+        spy.mockClear();
+        expect(
+          await authorizeAction(manager.membershipId, manager.pin, PERMISSION, subject, 7, "Se cayó", bad as never),
+          `importe ${String(bad)}`,
+        ).toEqual(invalid);
+        expect(spy).toHaveBeenCalledTimes(1);
+        expect(
+          await authorizeWithManagerPin(manager.membershipId, manager.pin, PERMISSION, subject, "Se cayó", bad as never),
+        ).toEqual(invalid);
+      }
+      // Motivo o importe sin sujeto no tienen sentido.
+      expect(await authorizeAction(manager.membershipId, manager.pin, PERMISSION, null, null, "Se cayó")).toEqual(invalid);
+      expect(await authorizeAction(manager.membershipId, manager.pin, PERMISSION, undefined, undefined, undefined, 100)).toEqual(invalid);
+      spy.mockRestore();
+      expect(await count()).toBe(issued);
+      expect((await pinState(manager.membershipId)).pin_failed_attempts).toBe(before);
+      // El límite es 200 ya recortado.
+      const ok = await authorizeAction(manager.membershipId, manager.pin, PERMISSION, subject, 7, ` ${"x".repeat(200)} `);
+      expect(ok.ok).toBe(true);
     });
 
     it("el sujeto no cambia las reglas del PIN: PIN equivocado sigue sumando intento e invalid", async () => {

@@ -416,6 +416,7 @@
   "managerAuth": {
     "title": "Manager authorization",
     "description": "A manager or owner must authorize this: {permission}.",
+    "amount": "Amount you are authorizing: {amount}",
     "loading": "Loading…",
     "pick": "Who is authorizing?",
     "noAuthorizers": "Nobody can authorize this here. A manager or owner must set their authorization PIN from their account.",

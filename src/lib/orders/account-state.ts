@@ -76,14 +76,25 @@ export const thrownResult = (): OrderResult<never> => fail("failed");
 
 /**
  * Lo que el gerente VIO al autorizar. El comprobante solo vale para esto: el mismo sujeto
- * (línea o cuenta), la misma versión de la cuenta, el mismo motivo y el mismo contenido.
+ * (línea o cuenta), la misma versión de la cuenta, el mismo motivo, el mismo importe y el mismo
+ * contenido.
  *
- * `subject` y `version` viajan al servidor al pedir el comprobante y quedan guardados en la
- * base (`pin_authorizations.subject_id` / `subject_version`), que los comprueba al canjearlo:
- * esa atadura no depende del navegador. Motivo y contenido solo se comparan aquí; el contenido
- * queda cubierto por la versión (cualquier cambio de la cuenta la sube).
+ * `subject`, `version`, `reason` y `amountCents` viajan al servidor al pedir el comprobante y
+ * quedan guardados en la base (`pin_authorizations.subject_id`, `subject_version`,
+ * `subject_reason` y `subject_amount_cents`; migraciones 0019, 0022 y 0024), que los comprueba
+ * al canjearlo: esa atadura no depende del navegador. El contenido (`seen`) solo se compara
+ * aquí; queda cubierto por la versión (cualquier cambio de la cuenta la sube).
+ *
+ * `amountCents` es el importe que se le mostró al gerente (descuento, promoción quitada,
+ * reembolso); null en las operaciones que no llevan importe (anular una línea, cancelar).
  */
-export type ReceiptScope = { subject: string; version: number; reason: string; seen: string };
+export type ReceiptScope = {
+  subject: string;
+  version: number;
+  reason: string;
+  seen: string;
+  amountCents: number | null;
+};
 export type Receipt = ReceiptScope & { id: string };
 
 const sortedIds = (line: OrderLine) => line.modifiers.map((m) => m.modifier_id).sort();
@@ -113,18 +124,18 @@ export function orderSeen(order: OrderDetail): string {
 export function lineScope(order: OrderDetail, lineId: string, reason: string): ReceiptScope | null {
   const line = order.lines.find((l) => l.id === lineId);
   if (!line || line.status !== "active" || line.sent_at === null) return null;
-  return { subject: line.id, version: order.version, reason, seen: lineSeen(line) };
+  return { subject: line.id, version: order.version, reason, seen: lineSeen(line), amountCents: null };
 }
 
 /** Alcance de cancelar la cuenta; null si ya no está abierta. */
 export function orderScope(order: OrderDetail, reason: string): ReceiptScope | null {
   if (order.status !== "open") return null;
-  return { subject: order.id, version: order.version, reason, seen: orderSeen(order) };
+  return { subject: order.id, version: order.version, reason, seen: orderSeen(order), amountCents: null };
 }
 
 /**
  * El comprobante se puede usar solo si TODO coincide con lo que se va a hacer ahora. Cualquier
- * cambio (versión, contenido, motivo, otro sujeto) lo vuelve inútil: hay que pedir al gerente
+ * cambio (versión, contenido, motivo, importe, otro sujeto) lo vuelve inútil: hay que pedir al gerente
  * otra vez, con lo que se muestra ahora.
  */
 export function receiptUsable(receipt: Receipt | null, want: ReceiptScope | null): receipt is Receipt {
@@ -134,6 +145,7 @@ export function receiptUsable(receipt: Receipt | null, want: ReceiptScope | null
     receipt.subject === want.subject &&
     receipt.version === want.version &&
     receipt.reason === want.reason &&
+    receipt.amountCents === want.amountCents &&
     receipt.seen === want.seen
   );
 }

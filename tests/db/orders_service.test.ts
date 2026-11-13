@@ -111,8 +111,11 @@ async function managerWithPin(org: OrgWithOwner): Promise<OrgMember & { pin: str
   return { ...m, pin };
 }
 
-/** Comprobante de gerente atado a `subject`, como lo crea el servidor en el flujo real. */
-async function receipt(requester: OrgMember, subject: string): Promise<string> {
+/**
+ * Comprobante de gerente atado a `subject` y al motivo `reason` (0024: la base lo compara con el
+ * de la anulación), como lo crea el servidor en el flujo real.
+ */
+async function receipt(requester: OrgMember, subject: string, reason = "Se cayó"): Promise<string> {
   const res = await attemptAuthorization(db(), {
     orgId: a.orgId,
     requesterId: requester.membershipId,
@@ -120,6 +123,7 @@ async function receipt(requester: OrgMember, subject: string): Promise<string> {
     pin: manager.pin,
     permissionKey: "sale.cancel",
     subjectId: subject,
+    subjectReason: reason,
   });
   if (res.status !== "ok") throw new Error(`comprobante: ${res.status}`);
   return res.authorizationId;
@@ -608,7 +612,7 @@ describe("acciones", () => {
       (await addItemAction({ orderId: o.order_id, expectedVersion: l1.version, productId: catA.bebida, qty: 1, note: null, modifierIds: [] })) as OrderResult<{ item_id: string; version: number }>,
     );
     const sent = data((await sendToKitchenAction(o.order_id, l2.version)) as OrderResult<{ version: number }>);
-    const wrong = await receipt(cashier, l2.item_id);
+    const wrong = await receipt(cashier, l2.item_id, "x");
     expect(
       await voidItemAction({ orderId: o.order_id, itemId: l1.item_id, expectedVersion: sent.version, reason: "x", authorizationId: wrong }),
     ).toEqual({ ok: false, error: "forbidden" });

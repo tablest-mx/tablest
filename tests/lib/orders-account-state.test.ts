@@ -185,6 +185,24 @@ describe("receiptUsable / reconcileReceipt: el comprobante nunca se reutiliza co
     expect(receiptUsable(r, grown)).toBe(false);
   });
 
+  it("lineScope y orderScope no llevan importe (anular y cancelar no lo usan)", () => {
+    expect(base.amountCents).toBeNull();
+    expect(orderScope(order(), "Error")!.amountCents).toBeNull();
+  });
+
+  it("otro importe (el que el gerente vio ya no es el que se va a aplicar): se descarta", () => {
+    const seen = { ...base, amountCents: 2350 };
+    const r: Receipt = { ...seen, id: "auth-3" };
+    expect(receiptUsable(r, seen)).toBe(true);
+    expect(receiptUsable(r, { ...seen, amountCents: 2351 })).toBe(false);
+    expect(receiptUsable(r, { ...seen, amountCents: 0 })).toBe(false);
+    // Con importe y sin importe no son lo mismo, en ningún sentido.
+    expect(receiptUsable(r, { ...seen, amountCents: null })).toBe(false);
+    expect(receiptUsable(receipt, { ...base, amountCents: 0 })).toBe(false);
+    expect(reconcileReceipt(r, { ...seen, amountCents: 2351 })).toBeNull();
+    expect(reconcileReceipt(r, seen)).toBe(r);
+  });
+
   it("sin comprobante o sin nada que hacer: no hay uso posible", () => {
     expect(receiptUsable(null, base)).toBe(false);
     expect(receiptUsable(receipt, null)).toBe(false);

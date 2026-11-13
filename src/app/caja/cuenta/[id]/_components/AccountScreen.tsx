@@ -286,14 +286,16 @@ export default function AccountScreen({
 
   // Con comprobante, la versión que se manda es la que el gerente vio: si la cuenta cambió, la
   // base responde `stale` y el comprobante no sirve (ver `settleReceipt`). Además el comprobante
-  // lleva esa versión guardada en la base, que la compara al canjearlo (migración 0022).
+  // lleva esa versión guardada en la base, que la compara al canjearlo (migración 0022). Con
+  // comprobante, el motivo que se manda es también el del comprobante: el que el gerente leyó y
+  // el que la base guardó (migración 0024); con otro, la base responde `forbidden`.
   const doVoid = async (lineId: string, reason: string, receipt: Receipt | null): Promise<boolean> => {
     const res = await run("void", () =>
       voidItemAction({
         orderId,
         itemId: lineId,
         expectedVersion: receipt ? receipt.version : version(),
-        reason,
+        reason: receipt ? receipt.reason : reason,
         authorizationId: receipt ? receipt.id : null,
       }),
     );
@@ -322,7 +324,7 @@ export default function AccountScreen({
       cancelOrderAction({
         orderId,
         expectedVersion: receipt ? receipt.version : version(),
-        reason,
+        reason: receipt ? receipt.reason : reason,
         authorizationId: receipt ? receipt.id : null,
       }),
     );
@@ -590,13 +592,16 @@ export default function AccountScreen({
 
       {auth && snapshot && (
         <ManagerAuthDialog
-          // La llave incluye la versión: si la cuenta cambia, el diálogo se rehace con lo vigente
-          // y el gerente vuelve a ver (y a autorizar) lo que se anula ahora.
-          key={`${snapshot.scope.subject}:${snapshot.scope.version}`}
+          // La llave incluye la versión y el motivo: si la cuenta (o lo pedido) cambia, el diálogo
+          // se rehace con lo vigente y el gerente vuelve a ver (y a autorizar) lo que se anula ahora.
+          key={`${snapshot.scope.subject}:${snapshot.scope.version}:${snapshot.scope.reason}`}
           permissionKey={PERMISSION}
           subjectId={snapshot.scope.subject}
           // La base ata el comprobante a esta versión (la que el gerente está viendo).
           subjectVersion={snapshot.scope.version}
+          // Y al motivo que el cajero escribió y el gerente está leyendo en `details`: es el
+          // mismo texto que después se manda a la operación (`receipt.reason`).
+          subjectReason={snapshot.scope.reason}
           details={authDetails(snapshot, auth)}
           onAuthorized={(a) => onAuthorized(snapshot, a.authorizationId)}
           onCancel={() => setAuth(null)}
