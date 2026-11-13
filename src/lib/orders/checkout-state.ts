@@ -70,13 +70,19 @@ function settleCash(p: PaymentInput): PaymentInput {
     : { ...p, receivedCents: null };
 }
 
-/** Cambia de modo conservando forma de pago, referencia y propina de cada fila cuando puede. */
+/**
+ * Cambia de modo conservando forma de pago, referencia y propina de cada fila cuando puede. A un
+ * solo pago, las propinas de todas las filas se juntan en la única (no se pierden). En los demás
+ * cambios la propina de cada fila se conserva como importe: la pantalla avisa que la revisen
+ * (`tipsNeedReview`).
+ */
 export function setMode(draft: CheckoutDraft, mode: CheckoutMode, totalCents: number, parts?: number): CheckoutDraft {
   if (totalCents <= 0) return { ...draft, mode, payments: [] };
   const first = draft.payments[0];
   if (mode === "single") {
     const base = first ?? cashPayment(totalCents);
-    const p = { ...base, amountCents: totalCents };
+    const tips = draft.payments.reduce((sum, x) => sum + x.tipCents, 0);
+    const p = { ...base, amountCents: totalCents, tipCents: tips };
     return {
       ...draft,
       mode,
@@ -94,6 +100,20 @@ export function setMode(draft: CheckoutDraft, mode: CheckoutMode, totalCents: nu
     return keepReceived(prev, { ...prev, amountCents });
   });
   return { ...draft, mode, parts: n, payments };
+}
+
+/**
+ * Tras un cambio de modo o de partes: había propinas y cambió el reparto de importes o el total de
+ * propinas. Las propinas son importes fijos por fila: si su base cambió, el cajero debe revisarlas.
+ */
+export function tipsNeedReview(before: PaymentInput[], after: PaymentInput[]): boolean {
+  const tips = (ps: PaymentInput[]) => ps.reduce((sum, x) => sum + x.tipCents, 0);
+  if (tips(before) === 0 && tips(after) === 0) return false;
+  return (
+    before.length !== after.length ||
+    before.some((x, i) => after[i]?.amountCents !== x.amountCents) ||
+    tips(before) !== tips(after)
+  );
 }
 
 /** Tras cambiar importe o propina: lo recibido de más se conserva si todavía alcanza. */
@@ -168,6 +188,19 @@ export function prepareSend(draft: CheckoutDraft, make: () => string): CheckoutD
   return { ...draft, payments, bodyKey, requestId: make() };
 }
 
+/**
+ * Fuerza un identificador nuevo para el MISMO cuerpo (tras `conflict`: ese id no produjo este
+ * cobro, así que repetirlo daría `conflict` otra vez). La huella queda la del cuerpo actual, así
+ * que `prepareSend` conserva el id nuevo.
+ */
+export function renewRequest(draft: CheckoutDraft, make: () => string): CheckoutDraft {
+  return {
+    ...draft,
+    requestId: make(),
+    bodyKey: draftFingerprint(draft.version, normalizePayments(draft.payments)),
+  };
+}
+
 // ------------------------------------------------------------------ resumen y propinas
 
 export type CheckoutSummary = {
@@ -207,6 +240,51 @@ export function tipWarnings(payments: PaymentInput[]): number[] {
     if (p.tipCents > 0 && p.tipCents > p.amountCents) out.push(i);
   });
   return out;
+}
+
+/** La casilla "la propina es correcta" vale solo para la huella exacta que se confirmó. */
+export function tipConfirmed(warned: number[], okFor: string | null, fingerprint: string): boolean {
+  return warned.length === 0 || okFor === fingerprint;
+}
+
+// ------------------------------------------------------------------ campos y Confirmar
+
+/**
+ * Campos de importe con texto que no es un importe ("$100", "10.505"): su valor NO entra al
+ * borrador, así que mientras haya alguno se cobraría otra cosa de la que se ve. Claves
+ * `fila:campo`. Devuelve el mismo conjunto si nada cambia.
+ */
+export function setFieldInvalid(set: ReadonlySet<string>, key: string, bad: boolean): ReadonlySet<string> {
+  if (set.has(key) === bad) return set;
+  const next = new Set(set);
+  if (bad) next.add(key);
+  else next.delete(key);
+  return next;
+}
+
+/** Errores del sondeo que dejan la pantalla sin poder cobrar (no un fallo pasajero de red). */
+export function pollBlocks(error: OrderErrorKey | null): boolean {
+  return error === "forbidden" || error === "no_device" || error === "not_found";
+}
+
+export type ConfirmBlock = "submitting" | "poll" | "empty" | "field" | "invalid" | "tip";
+
+/** Por qué Confirmar está deshabilitado (el primero que aplica); null si se puede cobrar. */
+export function confirmBlock(s: {
+  submitting: boolean;
+  pollBlocked: boolean;
+  activeLines: number;
+  invalidFields: number;
+  draftValid: boolean;
+  tipsConfirmed: boolean;
+}): ConfirmBlock | null {
+  if (s.submitting) return "submitting";
+  if (s.pollBlocked) return "poll";
+  if (s.activeLines === 0) return "empty";
+  if (s.invalidFields > 0) return "field";
+  if (!s.draftValid) return "invalid";
+  if (!s.tipsConfirmed) return "tip";
+  return null;
 }
 
 // ------------------------------------------------------------------ persistencia (sessionStorage)
@@ -282,4 +360,30 @@ export function payOutcome(res: OrderResult<OrderPaid>): "done" | "stale" | "ret
   if (e === "stale") return "stale";
   if (e === "failed") return "retry";
   return "blocked";
+}
+
+/**
+ * Qué hacer tras un cobro fallido. `stale`: la cuenta cambió; se borra el borrador guardado y se
+ * recarga (el borrador nuevo trae su propio id). `failed`: ambiguo; se repite con el MISMO id
+ * (la base devuelve el mismo folio si ya se cobró). `conflict`: ese id no produjo este cobro; se
+ * recarga y se fuerza un id nuevo (si no, repetir daría `conflict` sin fin). El resto se muestra.
+ */
+export function payFailurePlan(error: OrderErrorKey): { reload: boolean; discardStored: boolean; renewRequest: boolean } {
+  if (error === "stale") return { reload: true, discardStored: true, renewRequest: false };
+  if (error === "conflict") return { reload: true, discardStored: false, renewRequest: true };
+  return { reload: false, discardStored: false, renewRequest: false };
+}
+
+/**
+ * El aviso que queda tras recargar (`reload`: resultado de la recarga, null si no se recargó).
+ * Si la cuenta resultó cobrada se redirige a su venta y no se marca error; un `stale` que no
+ * se pudo recargar se muestra como `failed`.
+ */
+export function payErrorAfterReload(
+  error: OrderErrorKey,
+  reload: "ok" | "failed" | "redirected" | null,
+): OrderErrorKey | null {
+  if (reload === "redirected") return null;
+  if (error === "stale" && reload === "failed") return "failed";
+  return error;
 }

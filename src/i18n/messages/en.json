@@ -197,10 +197,14 @@
         "amount": "The amount is not valid.",
         "tip": "The tip is not valid.",
         "received": "The amount received does not cover the amount and tip.",
-        "reference": "The reference has invalid characters or is over 60 characters."
+        "reference": "The reference has invalid characters or is over 60 characters.",
+        "text": "Not a valid amount: use digits only, e.g. 120.50."
       },
       "tipWarn": "The tip on payment {n} is larger than its amount. If you typed an extra zero, fix it.",
       "tipWarnConfirm": "Yes, the tip is correct",
+      "tipReview": "How the check is split changed: review each payment's tip before charging.",
+      "fieldsInvalid": "Some amounts cannot be read: fix them before charging.",
+      "pollBlocked": "Payment cannot be taken from this screen right now: see the notice above.",
       "confirm": "Confirm payment",
       "confirming": "Charging…",
       "busy": "A payment is in progress. Wait a moment.",

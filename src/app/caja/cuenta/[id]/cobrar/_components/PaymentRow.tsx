@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { formatCents, parsePesosToCents } from "@/lib/catalog/money";
 import { tipFromPercent, type DraftErrorCode, type PaymentInput, type PaymentMethod } from "@/lib/orders/payments";
 import { card, errorText, field } from "../../../../_components/ui";
@@ -19,27 +19,44 @@ const parseText = (text: string) => (text.trim() === "" ? 0 : parsePesosToCents(
 /**
  * Campo de importe en pesos. Guarda lo que el cajero teclea mientras sea un importe válido y se
  * vuelve a poner con el valor del borrador cuando este cambia por otro lado (un cambio de modo,
- * "Exacto", un porcentaje de propina).
+ * "Exacto", un porcentaje de propina; `sync` cambia con cada uno de esos toques, aunque el valor
+ * sea el mismo). Un texto que no es un importe NO entra al borrador: se avisa al padre
+ * (`onValidity`) para bloquear Confirmar y se muestra el motivo.
  */
 function MoneyInput({
   label,
   value,
   onChange,
   disabled,
+  sync = 0,
+  fieldKey,
+  onValidity,
+  invalidText,
 }: {
   label: string;
   value: number;
   onChange: (cents: number) => void;
   disabled?: boolean;
+  sync?: number;
+  fieldKey: string;
+  onValidity: (key: string, bad: boolean) => void;
+  invalidText: string;
 }) {
   const id = useId();
+  const errId = useId();
   const [text, setText] = useState(toText(value));
   const [seen, setSeen] = useState(value);
-  if (value !== seen) {
+  const [seenSync, setSeenSync] = useState(sync);
+  if (value !== seen || sync !== seenSync) {
     setSeen(value);
+    setSeenSync(sync);
     if (parseText(text) !== value) setText(toText(value));
   }
   const bad = parseText(text) === null;
+  useEffect(() => {
+    onValidity(fieldKey, bad);
+    return () => onValidity(fieldKey, false);
+  }, [bad, fieldKey, onValidity]);
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <label htmlFor={id} className="text-sm font-medium">
@@ -54,6 +71,7 @@ function MoneyInput({
         disabled={disabled}
         value={text}
         aria-invalid={bad}
+        aria-describedby={bad ? errId : undefined}
         className={`${field} ${bad ? "border-red-700 dark:border-red-400" : ""}`}
         onChange={(e) => {
           const next = e.target.value;
@@ -65,6 +83,11 @@ function MoneyInput({
           }
         }}
       />
+      {bad && (
+        <p id={errId} className={errorText}>
+          {invalidText}
+        </p>
+      )}
     </div>
   );
 }
@@ -79,6 +102,7 @@ export default function PaymentRow({
   disabled,
   onChange,
   onRemove,
+  onValidity,
 }: {
   index: number;
   payment: PaymentInput;
@@ -89,6 +113,8 @@ export default function PaymentRow({
   disabled: boolean;
   onChange: (patch: Partial<PaymentInput>) => void;
   onRemove: () => void;
+  /** Un campo de esta fila tiene (o deja de tener) texto que no es un importe. */
+  onValidity: (key: string, bad: boolean) => void;
 }) {
   const t = useTranslations("caja.checkout");
   const locale = useLocale() === "en" ? "en" : "es";
@@ -100,6 +126,10 @@ export default function PaymentRow({
       ? payment.receivedCents - payment.amountCents - payment.tipCents
       : null;
   const exact = payment.amountCents + payment.tipCents;
+  // Toques que fijan un valor (porcentaje, "Exacto"): rehacen el texto aunque el valor no cambie.
+  const [tipSync, setTipSync] = useState(0);
+  const [receivedSync, setReceivedSync] = useState(0);
+  const invalidText = t("problems.text");
 
   return (
     <li className={`${card} flex min-w-0 flex-col gap-3`}>
@@ -113,7 +143,7 @@ export default function PaymentRow({
             type="button"
             disabled={disabled}
             aria-label={t("removePayment", { n })}
-            className={`${chip} ${chipOff} disabled:opacity-50`}
+            className={`${chip} ${chipOff} min-w-11 disabled:opacity-50`}
             onClick={onRemove}
           >
             ✕
@@ -143,6 +173,9 @@ export default function PaymentRow({
             value={payment.amountCents}
             disabled={disabled}
             onChange={(cents) => onChange({ amountCents: cents })}
+            fieldKey={`${index}:amount`}
+            onValidity={onValidity}
+            invalidText={invalidText}
           />
         )}
         <MoneyInput
@@ -150,6 +183,10 @@ export default function PaymentRow({
           value={payment.tipCents}
           disabled={disabled}
           onChange={(cents) => onChange({ tipCents: cents })}
+          sync={tipSync}
+          fieldKey={`${index}:tip`}
+          onValidity={onValidity}
+          invalidText={invalidText}
         />
       </div>
 
@@ -159,7 +196,10 @@ export default function PaymentRow({
           disabled={disabled}
           aria-pressed={payment.tipCents === 0}
           className={`${chip} disabled:opacity-50 ${payment.tipCents === 0 ? chipOn : chipOff}`}
-          onClick={() => onChange({ tipCents: 0 })}
+          onClick={() => {
+            setTipSync((n) => n + 1);
+            onChange({ tipCents: 0 });
+          }}
         >
           {t("tipNone")}
         </button>
@@ -173,7 +213,10 @@ export default function PaymentRow({
               disabled={disabled || payment.amountCents === 0}
               aria-pressed={on}
               className={`${chip} disabled:opacity-50 ${on ? chipOn : chipOff}`}
-              onClick={() => onChange({ tipCents: cents })}
+              onClick={() => {
+                setTipSync((n) => n + 1);
+                onChange({ tipCents: cents });
+              }}
             >
               {t("tipPercent", { percent: pct })}
             </button>
@@ -188,13 +231,20 @@ export default function PaymentRow({
             value={payment.receivedCents ?? 0}
             disabled={disabled}
             onChange={(cents) => onChange({ receivedCents: cents })}
+            sync={receivedSync}
+            fieldKey={`${index}:received`}
+            onValidity={onValidity}
+            invalidText={invalidText}
           />
           <div className="flex flex-wrap items-center gap-3">
             <button
               type="button"
               disabled={disabled}
               className={`${chip} ${chipOff} disabled:opacity-50`}
-              onClick={() => onChange({ receivedCents: exact })}
+              onClick={() => {
+                setReceivedSync((n) => n + 1);
+                onChange({ receivedCents: exact });
+              }}
             >
               {t("exact")}
             </button>

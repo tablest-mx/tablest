@@ -3,21 +3,28 @@
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
 import { createBusyGuard, pickOrder, thrownResult } from "@/lib/orders/account-state";
 import {
   addPayment,
   checkoutSummary,
+  confirmBlock,
   draftKey,
   newDraft,
   parseDraft,
-  payOutcome,
+  payErrorAfterReload,
+  payFailurePlan,
+  pollBlocks,
   prepareSend,
   removePayment,
+  renewRequest,
   serializeDraft,
+  setFieldInvalid,
   setMode,
+  tipConfirmed,
   tipWarnings,
+  tipsNeedReview,
   updatePayment,
   type CheckoutDraft,
   type CheckoutMode,
@@ -99,6 +106,16 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
       parseDraft(readStored(draftKey(orderId)), orderId, initialOrder.version) ??
       newDraft(orderId, initialOrder.version, initialOrder.total_cents, newRequestId()),
   );
+  // Copia síncrona del borrador vigente (tras `commit` dentro de un mismo envío).
+  const draftRef = useRef(draft);
+  // Campos de importe con texto que no se entiende (no entra al borrador): bloquean Confirmar.
+  const [invalidFields, setInvalidFields] = useState<ReadonlySet<string>>(() => new Set());
+  const markField = useCallback(
+    (key: string, bad: boolean) => setInvalidFields((s) => setFieldInvalid(s, key, bad)),
+    [],
+  );
+  // Un cambio de modo o de partes movió importes con propinas: hay que revisarlas.
+  const [tipReview, setTipReview] = useState(false);
   const [guard] = useState(createBusyGuard);
   const [submitting, setSubmitting] = useState(false);
   const [paid, setPaid] = useState<OrderPaid | null>(null);
@@ -113,6 +130,7 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
 
   /** Cambia el borrador y lo guarda; cualquier edición limpia el error del intento anterior. */
   const commit = (next: CheckoutDraft) => {
+    draftRef.current = next;
     setDraft(next);
     setSubmitError(null);
     writeStored(draftKey(orderId), serializeDraft(next));
@@ -123,12 +141,12 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
    * borrador anterior ya no vale (se cobra la versión que el cajero VE): se crea uno nuevo y se
    * avisa. Una cuenta cobrada en otro dispositivo lleva a su venta.
    */
-  const applyOrder = (next: OrderDetail) => {
+  const applyOrder = (next: OrderDetail): "ok" | "redirected" => {
     const cur = orderRef.current;
-    if (next.version < cur.version) return;
+    if (next.version < cur.version) return "ok";
     if (next.status === "closed") {
       router.replace(`/caja/venta/${encodeURIComponent(orderId)}`);
-      return;
+      return "redirected";
     }
     orderRef.current = pickOrder(cur, next);
     setOrder(orderRef.current);
@@ -136,7 +154,9 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
       setChangedTotal(next.total_cents);
       commit(newDraft(orderId, next.version, next.total_cents, newRequestId()));
       setSubmitError(null);
+      setTipReview(false);
     }
+    return "ok";
   };
 
   usePolling(async () => {
@@ -153,14 +173,13 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
     applyOrder(r.data);
   }, POLL_MS);
 
-  const reloadOrder = async (): Promise<boolean> => {
+  const reloadOrder = async (): Promise<"ok" | "failed" | "redirected"> => {
     try {
       const r = await getOrderAction(orderId);
-      if (!r.ok) return false;
-      applyOrder(r.data);
-      return true;
+      if (!r.ok) return "failed";
+      return applyOrder(r.data);
     } catch {
-      return false;
+      return "failed";
     }
   };
 
@@ -183,22 +202,20 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
       } catch {
         res = thrownResult();
       }
-      const outcome = payOutcome(res);
       if (res.ok) {
         paidRef.current = true;
         writeStored(draftKey(orderId), null);
         setPaid(res.data);
-      } else if (outcome === "stale") {
-        writeStored(draftKey(orderId), null);
-        const ok = await reloadOrder();
-        setChangedTotal(null);
-        setSubmitError(ok ? "stale" : "failed");
-      } else if (outcome === "retry") {
-        setSubmitError("failed");
       } else {
-        // `conflict` suele ser un reintento con otro cuerpo o una cuenta ya cobrada: se recarga.
-        if (res.error === "conflict") await reloadOrder();
-        setSubmitError(res.error);
+        // Ver `payFailurePlan`: `stale` recarga (y el aviso del nuevo total se conserva),
+        // `failed` repite con el mismo id, `conflict` recarga y renueva el id.
+        const plan = payFailurePlan(res.error);
+        if (plan.discardStored) writeStored(draftKey(orderId), null);
+        const reloaded = plan.reload ? await reloadOrder() : null;
+        if (plan.renewRequest && reloaded !== "redirected" && draftRef.current.requestId === ready.requestId) {
+          commit(renewRequest(draftRef.current, newRequestId));
+        }
+        setSubmitError(payErrorAfterReload(res.error, reloaded));
       }
     } finally {
       guard.release();
@@ -240,7 +257,7 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
         <h1 className="break-words text-3xl font-semibold">{t("titleFor", { label })}</h1>
       </div>
       {pollError &&
-        (pollError === "no_device" || pollError === "forbidden" || pollError === "not_found" ? (
+        (pollBlocks(pollError) ? (
           <p role="alert" className={errorText}>
             {t(`errors.${pollError}`)}
           </p>
@@ -271,13 +288,30 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
   const summary = checkoutSummary(total, draft.payments);
   const warned = tipWarnings(draft.payments);
   const fingerprint = draftFingerprint(draft.version, draft.payments);
-  const tipsConfirmed = warned.length === 0 || tipOkFor === fingerprint;
-  const canConfirm = active.length > 0 && validation.ok && tipsConfirmed && !submitting;
+  const tipsConfirmed = tipConfirmed(warned, tipOkFor, fingerprint);
+  const pollBlocked = pollBlocks(pollError);
+  const block = confirmBlock({
+    submitting,
+    pollBlocked,
+    activeLines: active.length,
+    invalidFields: invalidFields.size,
+    draftValid: validation.ok,
+    tipsConfirmed,
+  });
+  const canConfirm = block === null;
   const byAmount = draft.mode === "amounts";
+  const locked = submitting || pollBlocked;
 
-  const onMode = (mode: CheckoutMode) => commit(setMode(draft, mode, total));
-  const onParts = (parts: number) => commit(setMode(draft, "equal", total, parts));
-  const onPatch = (i: number, patch: Partial<PaymentInput>) => commit(updatePayment(draft, i, patch));
+  const reshape = (next: CheckoutDraft) => {
+    setTipReview(tipsNeedReview(draft.payments, next.payments));
+    commit(next);
+  };
+  const onMode = (mode: CheckoutMode) => reshape(setMode(draft, mode, total));
+  const onParts = (parts: number) => reshape(setMode(draft, "equal", total, parts));
+  const onPatch = (i: number, patch: Partial<PaymentInput>) => {
+    if (patch.tipCents !== undefined) setTipReview(false);
+    commit(updatePayment(draft, i, patch));
+  };
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -320,7 +354,7 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
                 <button
                   key={m}
                   type="button"
-                  disabled={submitting || (m === "equal" && total < 2)}
+                  disabled={locked || (m === "equal" && total < 2)}
                   aria-pressed={draft.mode === m}
                   className={`${chip} flex-1 disabled:opacity-50 ${draft.mode === m ? chipOn : chipOff}`}
                   onClick={() => draft.mode !== m && onMode(m)}
@@ -337,7 +371,7 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
               <button
                 type="button"
                 aria-label={t("partsLess")}
-                disabled={submitting || draft.parts <= 2}
+                disabled={locked || draft.parts <= 2}
                 className={`${chip} ${chipOff} min-w-11 disabled:opacity-50`}
                 onClick={() => onParts(draft.parts - 1)}
               >
@@ -349,7 +383,7 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
               <button
                 type="button"
                 aria-label={t("partsMore")}
-                disabled={submitting || draft.parts >= Math.min(MAX_PAYMENTS, total)}
+                disabled={locked || draft.parts >= Math.min(MAX_PAYMENTS, total)}
                 className={`${chip} ${chipOff} min-w-11 disabled:opacity-50`}
                 onClick={() => onParts(draft.parts + 1)}
               >
@@ -368,7 +402,8 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
                 canRemove={byAmount && draft.payments.length > 1}
                 problems={rowProblems(i)}
                 tipWarned={warned.includes(i)}
-                disabled={submitting}
+                disabled={locked}
+                onValidity={markField}
                 onChange={(patch) => onPatch(i, patch)}
                 onRemove={() => commit(removePayment(draft, i))}
               />
@@ -378,7 +413,7 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
           {byAmount && (
             <button
               type="button"
-              disabled={submitting || draft.payments.length >= MAX_PAYMENTS}
+              disabled={locked || draft.payments.length >= MAX_PAYMENTS}
               className={btn}
               onClick={() => commit(addPayment(draft, total))}
             >
@@ -419,13 +454,19 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
             {generalCount && <p className={errorText}>{t("problems.count")}</p>}
           </section>
 
+          {tipReview && (
+            <p role="status" className="text-sm font-medium text-amber-800 dark:text-amber-300">
+              {t("tipReview")}
+            </p>
+          )}
+
           {warned.length > 0 && (
             <label className={`${card} flex min-h-11 items-center gap-3 text-base`}>
               <input
                 type="checkbox"
                 className="size-6 shrink-0"
                 checked={tipOkFor === fingerprint}
-                disabled={submitting}
+                disabled={locked}
                 onChange={(e) => setTipOkFor(e.target.checked ? fingerprint : null)}
               />
               <span>{t("tipWarnConfirm")}</span>
@@ -443,6 +484,13 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
               )}
             </div>
           )}
+
+          {block === "field" && (
+            <p role="alert" className={errorText}>
+              {t("fieldsInvalid")}
+            </p>
+          )}
+          {block === "poll" && <p className="text-sm">{t("pollBlocked")}</p>}
 
           <button type="button" disabled={!canConfirm} className={btnPrimary} onClick={confirm}>
             {submitting ? t("confirming") : t("confirm")}

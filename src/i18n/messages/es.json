@@ -197,10 +197,14 @@
         "amount": "El importe no es válido.",
         "tip": "La propina no es válida.",
         "received": "Lo recibido no alcanza para el importe y la propina.",
-        "reference": "La referencia tiene caracteres no válidos o pasa de 60."
+        "reference": "La referencia tiene caracteres no válidos o pasa de 60.",
+        "text": "No es un importe válido: usa solo números, p. ej. 120.50."
       },
       "tipWarn": "La propina del pago {n} es mayor que su importe. Si tecleaste un cero de más, corrígela.",
       "tipWarnConfirm": "Sí, la propina es correcta",
+      "tipReview": "Cambió cómo se reparte la cuenta: revisa las propinas de cada pago antes de cobrar.",
+      "fieldsInvalid": "Hay importes que no se entienden: corrígelos antes de cobrar.",
+      "pollBlocked": "No se puede cobrar desde esta pantalla ahora: revisa el aviso de arriba.",
       "confirm": "Confirmar cobro",
       "confirming": "Cobrando…",
       "busy": "Hay un cobro en curso. Espera un momento.",

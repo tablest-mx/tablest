@@ -3,15 +3,23 @@ import { fail, ok } from "@/lib/orders/errors";
 import {
   addPayment,
   checkoutSummary,
+  confirmBlock,
   draftKey,
   newDraft,
   parseDraft,
+  payErrorAfterReload,
+  payFailurePlan,
   payOutcome,
+  pollBlocks,
   prepareSend,
   removePayment,
+  renewRequest,
   serializeDraft,
+  setFieldInvalid,
   setMode,
+  tipConfirmed,
   tipWarnings,
+  tipsNeedReview,
   updatePayment,
 } from "@/lib/orders/checkout-state";
 import { remaining, validateDraft, type PaymentInput } from "@/lib/orders/payments";
@@ -234,5 +242,106 @@ describe("checkoutSummary y propinas", () => {
     expect(tipWarnings(d.payments)).toEqual([0]);
     expect(tipWarnings(updatePayment(d, 0, { tipCents: 5000 }).payments)).toEqual([]);
     expect(sum(d.payments)).toBe(10000);
+  });
+});
+
+describe("setMode y propinas: nunca se pierden ni se arrastran en silencio", () => {
+  it("a un solo pago, las propinas de todas las filas se juntan en la única (no se pierden)", () => {
+    let d = setMode(newDraft(ORDER, 1, 10000, REQ), "equal", 10000, 2);
+    d = updatePayment(d, 0, { tipCents: 500 });
+    d = updatePayment(d, 1, { tipCents: 300 });
+    const single = setMode(d, "single", 10000);
+    expect(single.payments).toHaveLength(1);
+    expect(single.payments[0]).toMatchObject({ amountCents: 10000, tipCents: 800, receivedCents: 10800 });
+    expect(checkoutSummary(10000, single.payments).tipsCents).toBe(800);
+    expect(validateDraft(10000, single.payments)).toEqual({ ok: true });
+  });
+  it("tipsNeedReview: avisa si había propinas y cambió el reparto de importes o el total de propinas", () => {
+    const base = newDraft(ORDER, 1, 10000, REQ);
+    const withTip = updatePayment(base, 0, { tipCents: 1000 });
+    // single -> equal: la fila 0 conserva 1000 sobre 5000 (otra proporción): se avisa.
+    expect(tipsNeedReview(withTip.payments, setMode(withTip, "equal", 10000, 2).payments)).toBe(true);
+    // equal 2 -> 3 con propinas: se avisa.
+    const eq = updatePayment(setMode(base, "equal", 10000, 2), 1, { tipCents: 300 });
+    expect(tipsNeedReview(eq.payments, setMode(eq, "equal", 10000, 3).payments)).toBe(true);
+    // Sin propinas no hay nada que revisar.
+    expect(tipsNeedReview(base.payments, setMode(base, "equal", 10000, 2).payments)).toBe(false);
+    // single -> amounts conserva filas e importes: nada cambia.
+    expect(tipsNeedReview(withTip.payments, setMode(withTip, "amounts", 10000).payments)).toBe(false);
+  });
+});
+
+describe("tipConfirmed: la casilla vale solo para la huella exacta", () => {
+  it("sin avisos no hace falta; con avisos solo vale la huella confirmada", () => {
+    expect(tipConfirmed([], null, "f1")).toBe(true);
+    expect(tipConfirmed([0], null, "f1")).toBe(false);
+    expect(tipConfirmed([0], "f1", "f1")).toBe(true);
+    expect(tipConfirmed([0], "f1", "f2")).toBe(false);
+  });
+});
+
+describe("setFieldInvalid y confirmBlock: Confirmar bloqueado con texto inválido", () => {
+  it("marca y desmarca campos sin crear conjuntos nuevos si nada cambia", () => {
+    const empty: ReadonlySet<string> = new Set();
+    const one = setFieldInvalid(empty, "0:tip", true);
+    expect([...one]).toEqual(["0:tip"]);
+    expect(setFieldInvalid(one, "0:tip", true)).toBe(one);
+    expect(setFieldInvalid(empty, "0:tip", false)).toBe(empty);
+    expect([...setFieldInvalid(one, "0:tip", false)]).toEqual([]);
+  });
+  const okState = { submitting: false, pollBlocked: false, activeLines: 2, invalidFields: 0, draftValid: true, tipsConfirmed: true };
+  it("todo bien: null (se puede confirmar)", () => {
+    expect(confirmBlock(okState)).toBeNull();
+  });
+  it("un campo con texto inválido bloquea aunque el borrador valide (se cobraría otro valor)", () => {
+    expect(confirmBlock({ ...okState, invalidFields: 1 })).toBe("field");
+  });
+  it("orden: enviando, sondeo sin permiso o sin caja, sin productos, campo, borrador, propina", () => {
+    expect(confirmBlock({ ...okState, submitting: true, pollBlocked: true })).toBe("submitting");
+    expect(confirmBlock({ ...okState, pollBlocked: true, activeLines: 0 })).toBe("poll");
+    expect(confirmBlock({ ...okState, activeLines: 0, invalidFields: 1 })).toBe("empty");
+    expect(confirmBlock({ ...okState, invalidFields: 1, draftValid: false })).toBe("field");
+    expect(confirmBlock({ ...okState, draftValid: false, tipsConfirmed: false })).toBe("invalid");
+    expect(confirmBlock({ ...okState, tipsConfirmed: false })).toBe("tip");
+  });
+  it("pollBlocks: forbidden, no_device y not_found del sondeo bloquean; failed no", () => {
+    expect(pollBlocks("forbidden")).toBe(true);
+    expect(pollBlocks("no_device")).toBe(true);
+    expect(pollBlocks("not_found")).toBe(true);
+    expect(pollBlocks("failed")).toBe(false);
+    expect(pollBlocks(null)).toBe(false);
+  });
+});
+
+describe("payFailurePlan y payErrorAfterReload: stale, conflict y retry", () => {
+  it("stale: borra el borrador guardado y recarga; el id lo renueva el borrador nuevo", () => {
+    expect(payFailurePlan("stale")).toEqual({ reload: true, discardStored: true, renewRequest: false });
+  });
+  it("failed: reintento con el MISMO id (nada que recargar ni renovar)", () => {
+    expect(payFailurePlan("failed")).toEqual({ reload: false, discardStored: false, renewRequest: false });
+  });
+  it("conflict: recarga y fuerza un id nuevo (ese id no produjo este cobro)", () => {
+    expect(payFailurePlan("conflict")).toEqual({ reload: true, discardStored: false, renewRequest: true });
+  });
+  it("otros (invalid, no_open_shift, forbidden): solo se muestra", () => {
+    for (const e of ["invalid", "no_open_shift", "forbidden"] as const) {
+      expect(payFailurePlan(e)).toEqual({ reload: false, discardStored: false, renewRequest: false });
+    }
+  });
+  it("el aviso tras recargar: nada si se redirigió a la venta; stale sin recarga es failed", () => {
+    expect(payErrorAfterReload("stale", "ok")).toBe("stale");
+    expect(payErrorAfterReload("stale", "failed")).toBe("failed");
+    expect(payErrorAfterReload("stale", "redirected")).toBeNull();
+    expect(payErrorAfterReload("conflict", "redirected")).toBeNull();
+    expect(payErrorAfterReload("conflict", "ok")).toBe("conflict");
+    expect(payErrorAfterReload("failed", null)).toBe("failed");
+  });
+  it("renewRequest: tras conflict con cuerpo idéntico, el siguiente envío lleva otro id y la misma huella", () => {
+    const d = prepareSend(newDraft(ORDER, 1, 10000, REQ), () => REQ);
+    const renewed = renewRequest(d, () => REQ2);
+    expect(renewed.requestId).toBe(REQ2);
+    const again = prepareSend(renewed, () => "no-debe-usarse");
+    expect(again.requestId).toBe(REQ2);
+    expect(again.payments).toEqual(d.payments);
   });
 });
