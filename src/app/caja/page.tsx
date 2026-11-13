@@ -63,11 +63,12 @@ export default async function CajaPage() {
       </div>
     );
   } else {
-    const [tables, orders, shift, canShift] = await Promise.all([
+    const [tables, orders, shift, canShift, canSales] = await Promise.all([
       listTables(ctx.data),
       listOpenOrders(ctx.data),
       getOpenShift(ctx.data),
       requireOrderCtx("shift.manage"),
+      requireOrderCtx("payment.take"),
     ]);
     if (!tables.ok || !orders.ok || !shift.ok) {
       const failed = !tables.ok ? tables : !orders.ok ? orders : shift;
@@ -81,6 +82,7 @@ export default async function CajaPage() {
         <CajaBoard
           initial={{ tables: tables.data, orders: orders.data, shift: shift.data }}
           canManageShift={canShift.ok}
+          canSeeSales={canSales.ok}
           canLink={!staff}
         />
       );

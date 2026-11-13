@@ -175,7 +175,12 @@ export async function listOpenOrdersAction(orgId?: unknown) {
 
 export async function getOrderAction(orderId: unknown, orgId?: unknown) {
   if (!isUuid(orderId)) return fail("invalid");
-  return run("getOrderAction", "order.manage", orgId, (c) => getOrder(c, orderId), false);
+  // Lo leen la cuenta (`order.manage`) y la pantalla de cobro (`payment.take`): un rol con solo
+  // el segundo también debe poder refrescar. La base y el RLS siguen decidiendo qué se ve.
+  const read = (c: OrderCtx) => getOrder(c, orderId);
+  const res = await run("getOrderAction", "order.manage", orgId, read, false);
+  if (!res.ok && res.error === "forbidden") return run("getOrderAction", "payment.take", orgId, read, false);
+  return res;
 }
 
 export async function getMenuAction(orgId?: unknown) {

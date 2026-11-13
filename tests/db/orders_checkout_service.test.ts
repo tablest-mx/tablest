@@ -60,6 +60,7 @@ import {
   removePromotionAction,
   setOrderCustomerAction,
 } from "@/app/caja/checkout-actions";
+import { getOrderAction } from "@/app/caja/orders-actions";
 
 let a: OrgWithOwner;
 let cashier: OrgMember;
@@ -419,6 +420,34 @@ describe("servicio: descuentos, cliente, reembolsos y resumen", () => {
       difference_card_cents: 0,
       tips_cents: 300,
     });
+  });
+});
+
+describe("lectura de la cuenta para la pantalla de cobro", () => {
+  it("getOrderAction la lee con order.manage o con solo payment.take, y no sin ninguno", async () => {
+    const s = await setup();
+    const rp = () => adminClient().from("role_permissions");
+    const { data: before } = await rp().select("org_id, role, permission_key").eq("org_id", a.orgId).eq("role", "waiter");
+    const set = async (keys: string[]) => {
+      await rp().delete().eq("org_id", a.orgId).eq("role", "waiter");
+      if (keys.length) {
+        const { error } = await rp().insert(keys.map((k) => ({ org_id: a.orgId, role: "waiter", permission_key: k })));
+        if (error) throw new Error(error.message);
+      }
+    };
+    sess.session = waiter.client;
+    sess.device = { orgId: a.orgId, branchId: s.branch };
+    try {
+      await set(["order.manage"]);
+      expect((await getOrderAction(s.orderId)).ok).toBe(true);
+      await set(["payment.take"]);
+      expect((await getOrderAction(s.orderId)).ok).toBe(true);
+      await set([]);
+      expect(await getOrderAction(s.orderId)).toEqual({ ok: false, error: "forbidden" });
+    } finally {
+      await rp().delete().eq("org_id", a.orgId).eq("role", "waiter");
+      if (before?.length) await rp().insert(before);
+    }
   });
 });
 
