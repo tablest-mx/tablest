@@ -1010,3 +1010,33 @@ describe("relleno de la migración 0029", () => {
     }
   });
 });
+
+describe("close_shift: topes de la entrada (0033)", () => {
+  it("más de 200 presentes es invalid aun en modo business; 200 se aceptan (y se ignoran)", async () => {
+    const s = await newShift(a);
+    const many = Array.from({ length: 201 }, () => randomUUID());
+    const res = await closeRaw(a.client, a.orgId, s, { cash: 50000, members: many });
+    expect(res.error?.message).toBe("invalid");
+    await stillOpen(s.shift);
+    const out = await closeOk(a.client, a.orgId, s, { cash: 50000, members: many.slice(0, 200) });
+    expect(out.tip_shares).toEqual([]);
+  });
+
+  it("una nota con tabulador, salto de línea u otro carácter de control es invalid y el turno sigue abierto", async () => {
+    const s = await newShift(a);
+    for (const note of ["Faltó\tcambio", "línea 1\nlínea 2", "fin\r", "x\u0007y", "a\u007fb"]) {
+      const res = await closeRaw(a.client, a.orgId, s, { cash: 50000, note });
+      expect(res.error?.message, JSON.stringify(note)).toBe("invalid");
+    }
+    await stillOpen(s.shift);
+    await closeOk(a.client, a.orgId, s, { cash: 50000, note: "  Todo bien  " });
+    expect((await shiftRow(s.shift)).note).toBe("Todo bien");
+  });
+
+  it("las membresías presentes se bloquean en orden de id", async () => {
+    const def = await pg.query<{ src: string }>(
+      `select pg_get_functiondef('public.close_shift(uuid, uuid, uuid, integer, integer, integer, text, uuid[])'::regprocedure) as src`,
+    );
+    expect(def.rows[0].src).toMatch(/and m\.active\s+order by m\.id\s+for share/);
+  });
+});

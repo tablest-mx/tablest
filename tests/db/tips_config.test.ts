@@ -457,3 +457,140 @@ describe("escritura directa a las tablas de propinas", () => {
     expect(foreign.data).toEqual([]);
   });
 });
+
+describe("set_tip_config: limpieza atómica de áreas que quedan inactivas (0033)", () => {
+  const areaOf = async (membership: string) =>
+    (
+      await db().from("memberships").select("tip_area_id").eq("id", membership).single<{ tip_area_id: string | null }>()
+    ).data?.tip_area_id;
+  const assignOk = async (org: OrgWithOwner, membership: string, areaId: string | null) => {
+    const r = await org.client.rpc("set_member_tip_area", { p_org: org.orgId, p_membership: membership, p_area: areaId });
+    if (r.error) throw new Error(`set_member_tip_area: ${r.error.message}`);
+  };
+
+  it("desactivar un área deja sin área a sus membresías activas E inactivas en la misma llamada; las de áreas activas no cambian", async () => {
+    const org = await freshOrg("Limpieza");
+    const live = await createOrgMember(org.orgId, "waiter");
+    const gone = await createOrgMember(org.orgId, "cashier");
+    const keep = await createOrgMember(org.orgId, "waiter");
+    userIds.push(live.userId, gone.userId, keep.userId);
+    const cfg = await saveOk(org, "staff", [area("Servicio", 6000), area("Cocina", 4000)]);
+    const [servicio, cocina] = cfg.areas;
+    await assignOk(org, live.membershipId, cocina.id);
+    await assignOk(org, gone.membershipId, cocina.id);
+    await assignOk(org, keep.membershipId, servicio.id);
+    const off = await db().from("memberships").update({ active: false }).eq("id", gone.membershipId);
+    expect(off.error).toBeNull();
+
+    await saveOk(org, "staff", [area("Servicio", 10000, true, servicio.id), area("Cocina", 4000, false, cocina.id)]);
+    expect(await areaOf(live.membershipId)).toBeNull();
+    expect(await areaOf(gone.membershipId)).toBeNull();
+    expect(await areaOf(keep.membershipId)).toBe(servicio.id);
+
+    // Reactivar el área no revive asignaciones viejas, ni reactivar la membresía.
+    await saveOk(org, "staff", [area("Servicio", 6000, true, servicio.id), area("Cocina", 4000, true, cocina.id)]);
+    const on = await db().from("memberships").update({ active: true }).eq("id", gone.membershipId);
+    expect(on.error).toBeNull();
+    expect(await areaOf(live.membershipId)).toBeNull();
+    expect(await areaOf(gone.membershipId)).toBeNull();
+  });
+
+  it("también limpia punteros a un área que ya estaba inactiva (sembrados con el administrador) y no toca otros negocios", async () => {
+    const org = await freshOrg("Limpieza previa");
+    const other = await freshOrg("Limpieza ajena");
+    const m = await createOrgMember(org.orgId, "waiter");
+    const theirs = await createOrgMember(other.orgId, "waiter");
+    userIds.push(m.userId, theirs.userId);
+    const cfg = await saveOk(org, "business", [area("Vieja", 0, false), area("Nueva", 0)]);
+    const [vieja, nueva] = cfg.areas;
+    const seeded = await db().from("memberships").update({ tip_area_id: vieja.id }).eq("id", m.membershipId);
+    expect(seeded.error).toBeNull();
+    const otherCfg = await saveOk(other, "business", [area("Suya", 0)]);
+    await assignOk(other, theirs.membershipId, otherCfg.areas[0].id);
+
+    await saveOk(org, "business", [area("Vieja", 0, false, vieja.id), area("Nueva", 0, true, nueva.id)]);
+    expect(await areaOf(m.membershipId)).toBeNull();
+    expect(await areaOf(theirs.membershipId)).toBe(otherCfg.areas[0].id);
+  });
+
+  it("un guardado rechazado no limpia nada", async () => {
+    const org = await freshOrg("Limpieza rechazada");
+    const m = await createOrgMember(org.orgId, "waiter");
+    userIds.push(m.userId);
+    const cfg = await saveOk(org, "staff", [area("Servicio", 6000), area("Cocina", 4000)]);
+    const [servicio, cocina] = cfg.areas;
+    await assignOk(org, m.membershipId, cocina.id);
+    // Desactiva Cocina pero las activas no suman 10000: invalid.
+    const bad = await setConfig(org.client, org.orgId, "staff", [
+      area("Servicio", 6000, true, servicio.id),
+      area("Cocina", 4000, false, cocina.id),
+    ]);
+    expect(bad.error?.message).toBe("invalid");
+    expect(await areaOf(m.membershipId)).toBe(cocina.id);
+    const still = await db().from("tip_areas").select("active").eq("id", cocina.id).single();
+    expect(still.data).toEqual({ active: true });
+  });
+
+  it("es atómico: mientras espera el candado de una membresía nada se ve guardado, y si se cancela a la mitad no queda nada", async () => {
+    const org = await freshOrg("Limpieza atómica");
+    const m = await createOrgMember(org.orgId, "waiter");
+    userIds.push(m.userId);
+    const cfg = await saveOk(org, "staff", [area("Servicio", 6000), area("Cocina", 4000)]);
+    const [servicio, cocina] = cfg.areas;
+    await assignOk(org, m.membershipId, cocina.id);
+    const deactivate = [area("Servicio", 10000, true, servicio.id), area("Cocina", 4000, false, cocina.id)];
+
+    const holder = new Client({ connectionString: env.dbUrl });
+    await holder.connect();
+    try {
+      const blockedPid = async (): Promise<number> => {
+        for (let i = 0; i < 100; i++) {
+          const r = await pg.query<{ pid: number }>(
+            `select pid from pg_stat_activity
+              where wait_event_type = 'Lock' and query ilike '%set_tip_config%' and pid <> pg_backend_pid()`,
+          );
+          if (r.rows.length > 0) return r.rows[0].pid;
+          await new Promise((res) => setTimeout(res, 50));
+        }
+        throw new Error("set_tip_config no llegó a esperar el candado");
+      };
+      const stored = async () => ({
+        area: (await db().from("tip_areas").select("active, share_bps").eq("id", cocina.id).single()).data,
+        servicio: (await db().from("tip_areas").select("share_bps").eq("id", servicio.id).single()).data,
+        member: await areaOf(m.membershipId),
+      });
+      const before = { area: { active: true, share_bps: 4000 }, servicio: { share_bps: 6000 }, member: cocina.id };
+
+      // 1) Se cancela mientras espera: rollback completo.
+      await holder.query("begin");
+      await holder.query("select 1 from public.memberships where id = $1 for update", [m.membershipId]);
+      // El constructor de supabase-js no envía nada hasta `then`: Promise.resolve lo dispara ya.
+      const cancelled = Promise.resolve(setConfig(org.client, org.orgId, "staff", deactivate));
+      const pid = await blockedPid();
+      expect(await stored()).toEqual(before);
+      await pg.query("select pg_cancel_backend($1)", [pid]);
+      const res1 = await cancelled;
+      expect(res1.error).not.toBeNull();
+      await holder.query("rollback");
+      expect(await stored()).toEqual(before);
+
+      // 2) Espera y luego termina: área inactiva y membresía limpia a la vez.
+      await holder.query("begin");
+      await holder.query("select 1 from public.memberships where id = $1 for update", [m.membershipId]);
+      const waiting = Promise.resolve(setConfig(org.client, org.orgId, "staff", deactivate));
+      await blockedPid();
+      expect(await stored()).toEqual(before);
+      await holder.query("commit");
+      const res2 = await waiting;
+      expect(res2.error).toBeNull();
+      expect(await stored()).toEqual({
+        area: { active: false, share_bps: 4000 },
+        servicio: { share_bps: 10000 },
+        member: null,
+      });
+    } finally {
+      await holder.query("rollback").catch(() => undefined);
+      await holder.end();
+    }
+  }, 30_000);
+});

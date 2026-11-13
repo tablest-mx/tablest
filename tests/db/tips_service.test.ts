@@ -136,6 +136,48 @@ describe("servicio de propinas", () => {
     });
   });
 
+  it("guardar es UNA sola llamada a la base (sin lecturas ni limpieza en TS) y limpia también membresías inactivas", async () => {
+    const cfg = await getTipConfig(ownerCtx());
+    if (!cfg.ok) throw new Error("config");
+    const [cocina, salon, barra] = cfg.data.areas;
+    // Reactiva Barra y le asigna al gerente; luego el gerente se da de baja.
+    const on = await setTipConfig(ownerCtx(), "staff", [
+      area("Cocina", 6000, true, cocina.id),
+      area("Salón", 3000, true, salon.id),
+      area("Barra", 1000, true, barra.id),
+    ]);
+    expect(on.ok).toBe(true);
+    expect((await setMemberTipArea(ownerCtx(), manager.membershipId, barra.id)).ok).toBe(true);
+    const { adminClient } = await import("./helpers");
+    expect((await adminClient().from("memberships").update({ active: false }).eq("id", manager.membershipId)).error).toBeNull();
+    try {
+      const calls: string[] = [];
+      const spy = new Proxy(a.client, {
+        get(target, prop, receiver) {
+          const v = Reflect.get(target, prop, receiver);
+          if (prop === "rpc" || prop === "from") {
+            return (...args: unknown[]) => {
+              calls.push(`${String(prop)}:${String(args[0])}`);
+              return (v as (...x: unknown[]) => unknown).apply(target, args);
+            };
+          }
+          return v;
+        },
+      });
+      const r = await setTipConfig({ db: spy, orgId: a.orgId }, "staff", [
+        area("Cocina", 6000, true, cocina.id),
+        area("Salón", 4000, true, salon.id),
+        area("Barra", 1000, false, barra.id),
+      ]);
+      expect(r.ok).toBe(true);
+      expect(calls).toEqual(["rpc:set_tip_config"]);
+      const row = await adminClient().from("memberships").select("tip_area_id").eq("id", manager.membershipId).single();
+      expect(row.data).toEqual({ tip_area_id: null });
+    } finally {
+      await adminClient().from("memberships").update({ active: true }).eq("id", manager.membershipId);
+    }
+  });
+
   it("una lista que omite un área existente es invalid (las áreas no se borran)", async () => {
     const cfg = await getTipConfig(ownerCtx());
     if (!cfg.ok) throw new Error("config");

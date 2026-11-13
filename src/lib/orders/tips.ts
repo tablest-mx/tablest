@@ -229,15 +229,16 @@ export const setMemberTipArea = (
 
 /**
  * Guarda el modo y la lista COMPLETA de áreas (las áreas nunca se borran: las desactivadas
- * también viajan). Al terminar, los empleados que apuntaban a un área ahora inactiva quedan sin
- * área (revisión T1, M1); es idempotente, así que reintentar el guardado termina de limpiar.
+ * también viajan). La base deja sin área, en la MISMA transacción, a todo empleado (activo o
+ * no) que apuntaba a un área ahora inactiva (0033; revisiones T1 M1 y T9 I1): o se guarda todo
+ * o nada, en una sola llamada.
  */
-export async function setTipConfig(
+export function setTipConfig(
   ctx: TipCtx,
   mode: TipMode,
   areas: TipAreaInput[],
 ): Promise<OrderResult<TipConfig>> {
-  const saved = await rpc<TipConfig>(ctx, "set_tip_config", {
+  return rpc<TipConfig>(ctx, "set_tip_config", {
     p_org: ctx.orgId,
     p_mode: mode,
     p_areas: areas.map((a) => ({
@@ -247,19 +248,4 @@ export async function setTipConfig(
       active: a.active,
     })),
   });
-  if (!saved.ok) return saved;
-  const inactive = new Set(
-    saved.data.areas.filter((a) => !a.active).map((a) => a.id),
-  );
-  if (inactive.size > 0) {
-    const members = await listTipMembers(ctx);
-    if (!members.ok) return members;
-    for (const m of members.data) {
-      if (m.tip_area_id !== null && inactive.has(m.tip_area_id)) {
-        const cleared = await setMemberTipArea(ctx, m.membership_id, null);
-        if (!cleared.ok) return cleared;
-      }
-    }
-  }
-  return saved;
 }
