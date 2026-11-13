@@ -39,8 +39,10 @@ Computadora + impresora térmica USB (modelo pendiente de compartir). Tabletas a
 - Incluye: esquema multi-negocio con RLS y pruebas de aislamiento; registro del negocio; acceso con correo (dueño/gerente) y PIN (cajero/mesero) atado a la caja; permisos editables y autorización con PIN de gerente.
 - Pendientes antes de producción y para el bloque de ventas: `docs/PRE_PRODUCCION.md`.
 
+- **Bloque 3B (cobro) CASI COMPLETO en la rama `bloque-3b`** (spec `docs/superpowers/specs/2026-11-12-bloque-3b-cobro-design.md`, plan `docs/superpowers/plans/2026-11-12-bloque-3b-cobro.md`). Hecho y revisado: tareas 1 a 13 (permiso de cobro, comprobante atado a motivo/importe/versión, descuento manual con tope, promociones automáticas, cobro atómico con folio, reembolsos, corte por forma de pago con reparto de propinas, capa TypeScript, pantallas de propinas, cuenta, cobro, recibo/reembolso/ventas y turno) y tres rondas de arreglos. 2444 pruebas pasan, 90 omitidas; build y lint limpios. **Falta:** tarea 14 (datos de prueba, recorrido manual con cajero/gerente/mesero, cierre y documentos) y revisión final de la rama con Fable (reservar cupo: Fable semanal 91 %); luego pedir a Luis fusionar a `main`. Bitácora local: `.superpowers/sdd/2026-11-12-bloque-3b-cobro/progress.md`.
+
 ## Siguiente paso
-Fusionar `bloque-3a` a `main` cuando Luis lo apruebe (revisión final hecha: 0 críticos; el importante, comprobante de cancelación atado a la versión de la cuenta, quedó arreglado en la migración 0022; 1730 pruebas pasan, 69 omitidas). Después, bloque 3B (cobro). Bloques propuestos: Personalización del negocio, Dispositivos, Impresión. Pendientes anotados en `docs/PRE_PRODUCCION.md` y hallazgos del recorrido en `docs/RECORRIDO_BLOQUE_3A.md`.
+Terminar el Bloque 3B en la rama `bloque-3b`: tarea 14 (datos de prueba, recorrido manual, documentos de cierre, `docs/PRE_PRODUCCION.md`) y revisión final con Fable; luego pedir a Luis fusionar a `main`. Después: bloques propuestos Personalización del negocio, Dispositivos, Impresión.
 
 ## Decisiones ya tomadas para el bloque 3B (cobro)
 - Propinas: el dueño decide por negocio si se reparten por empleado o van todas al negocio, y cuánto corresponde a cada área; debe ser una configuración del negocio, no fija en el código.
