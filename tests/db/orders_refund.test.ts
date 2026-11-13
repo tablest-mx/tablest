@@ -384,10 +384,36 @@ describe("refund_order: importes", () => {
       ["solo espacios", "   "],
       ["nulo", null],
       ["201 caracteres", "x".repeat(201)],
+      ["solo tabuladores", "\t\t"],
+      ["solo saltos de línea", "\r\n"],
+      ["espacios y tabulador", "  \t  "],
+      ["tabulador en medio", "Cliente\tinconforme"],
+      ["salto de línea al final", `${REASON}\n`],
+      ["campana", `${REASON}\u0007`],
+      ["DEL", `${REASON}\u007f`],
     ] as const) {
       const res = await refundRaw(a.client, s, 100, 0, { reason });
       expect(res.error?.message, what).toBe("invalid");
     }
+    expect(await refundsOf(s.orderId)).toEqual([]);
+    // Escrito directamente con service_role, el check de la tabla lo rechaza (23514).
+    const direct = await db()
+      .from("refunds")
+      .insert({
+        org_id: a.orgId,
+        branch_id: s.branch,
+        shift_id: s.shift,
+        order_id: s.orderId,
+        position: 1,
+        method: "cash",
+        amount_cents: 100,
+        tip_cents: 0,
+        tax_cents: proportional(100, (await orderRow(s.orderId)).tax_cents as number, 21150),
+        reason: "Con\ttabulador",
+        request_id: randomUUID(),
+        created_by: a.membershipId,
+      });
+    expect(direct.error?.code).toBe("23514");
     expect(await refundsOf(s.orderId)).toEqual([]);
     // 200 caracteres (recortados) sí entran.
     await refundOk(a.client, s, 100, 0, { reason: `  ${"y".repeat(200)}  ` });
@@ -411,7 +437,15 @@ describe("refund_order: importes", () => {
     const rest = total - parts.reduce((x, y) => x + y, 0);
     await refundOk(a.client, s, rest, 0);
     const rows = await refundsOf(s.orderId);
-    parts.forEach((amount, i) => expect(rows[i].tax_cents, `parte ${amount}`).toBe(proportional(amount, tax, total)));
+    // Acumulado: el impuesto de cada reembolso es el proporcional de lo reembolsado HASTA él
+    // menos el de lo reembolsado antes (el primero es el proporcional suelto).
+    let cumulative = 0;
+    [...parts, rest].forEach((amount, i) => {
+      const before = proportional(cumulative, tax, total);
+      cumulative += amount;
+      expect(rows[i].tax_cents, `parte ${amount}`).toBe(proportional(cumulative, tax, total) - before);
+    });
+    expect(rows[0].tax_cents).toBe(proportional(parts[0], tax, total));
     expect(rows.reduce((x, r) => x + r.tax_cents, 0)).toBe(tax);
 
     // Mitad exacta: 25 sobre una venta de 100 con impuesto 14 es 3.5 y sube a 4.
@@ -437,6 +471,114 @@ describe("refund_order: importes", () => {
     }
     expect(running).toBe(14);
   });
+
+  it("el último centavo y el reembolso total no se atoran por el redondeo hacia abajo de los parciales", async () => {
+    // Caso de la revisión: 21150 con IVA 2917; los parciales de 18 redondean 2.48 a 2.
+    const s = await sale();
+    expect((await orderRow(s.orderId)).tax_cents).toBe(2917);
+    for (const amount of [18, 18, 21095, 18]) await refundOk(a.client, s, amount, 0);
+    const last = await refundOk(a.client, s, 1, 0);
+    expect(last).toMatchObject({ refunded_cents: 21150, remaining_cents: 0 });
+    const rows = await refundsOf(s.orderId);
+    expect(rows.map((r) => r.tax_cents)).toEqual([2, 3, 2909, 3, 0]);
+    expect(rows.reduce((x, r) => x + r.tax_cents, 0)).toBe(2917);
+
+    // El botón "reembolso total" pide lo que queda (21150 − 18 − 18 − 21095 = 19).
+    const t = await sale();
+    for (const amount of [18, 18, 21095]) await refundOk(a.client, t, amount, 0);
+    expect(await refundOk(a.client, t, 19, 0)).toMatchObject({ remaining_cents: 0 });
+    expect((await refundsOf(t.orderId)).reduce((x, r) => x + r.tax_cents, 0)).toBe(2917);
+
+    // Más extremo: venta de 100 con IVA 14, 33 reembolsos de 3 ¢ y el último centavo.
+    const small = await sale(p100);
+    for (let i = 0; i < 33; i++) await refundOk(a.client, small, 3, 0);
+    expect(await refundOk(a.client, small, 1, 0)).toMatchObject({ remaining_cents: 0 });
+    const smallRows = await refundsOf(small.orderId);
+    for (const r of smallRows) {
+      expect(r.tax_cents).toBeGreaterThanOrEqual(0);
+      expect(r.tax_cents).toBeLessThanOrEqual(r.amount_cents);
+    }
+    expect(smallRows.reduce((x, r) => x + r.tax_cents, 0)).toBe(14);
+  });
+
+  it("barrido: en muchas ventas y parciales al azar el impuesto nunca es negativo ni pasa del importe y suma exacto", async () => {
+    // Generador con semilla fija (mulberry32): el barrido es reproducible.
+    let seed = 0x3b06;
+    const rand = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const int = (lo: number, hi: number) => lo + Math.floor(rand() * (hi - lo + 1));
+    let tax_ = 0;
+    const taxOf = (total: number, prior: number, priorTax: number, amount: number) =>
+      pg
+        .query<{ t: number | null }>("select public._refund_tax($1, $2, $3, $4, $5) as t", [total, tax_, prior, priorTax, amount])
+        .then((r) => r.rows[0].t);
+    for (let sale_ = 0; sale_ < 400; sale_++) {
+      const total = sale_ % 4 === 0 ? int(1, 60) : int(1, 2_000_000);
+      // IVA incluido de tasas reales y, a veces, cualquier impuesto entre 0 y el total.
+      const kind = sale_ % 5;
+      tax_ =
+        kind === 0
+          ? 0
+          : kind === 1
+            ? total
+            : kind === 2
+              ? int(0, total)
+              : Math.round((total * (kind === 3 ? 16 : 8)) / (kind === 3 ? 116 : 108));
+      let prior = 0;
+      let priorTax = 0;
+      let steps = 0;
+      while (prior < total) {
+        const left = total - prior;
+        // Muchos parciales chicos, algunos grandes, a veces todo lo que queda y a veces casi
+        // todo (así el último reembolso es de 1 a 3 ¢, donde se nota el residuo del redondeo).
+        const r = rand();
+        const amount =
+          r < 0.1
+            ? left
+            : r < 0.25
+              ? Math.max(1, left - int(1, 3))
+              : Math.min(left, r < 0.7 ? int(1, Math.min(left, 40)) : int(1, left));
+        const t = await taxOf(total, prior, priorTax, amount);
+        const what = `venta ${total}/${tax_}, previo ${prior}/${priorTax}, importe ${amount}`;
+        expect(t, what).not.toBeNull();
+        expect(t!, what).toBeGreaterThanOrEqual(0);
+        expect(t!, what).toBeLessThanOrEqual(amount);
+        prior += amount;
+        priorTax += t!;
+        if (++steps > 60) {
+          // Lo que queda, de una vez (para acotar el barrido).
+          const restTax = await taxOf(total, prior, priorTax, total - prior);
+          if (total - prior > 0) {
+            expect(restTax!, what).toBeGreaterThanOrEqual(0);
+            expect(restTax!, what).toBeLessThanOrEqual(total - prior);
+            priorTax += restTax!;
+            prior = total;
+          }
+        }
+      }
+      expect(priorTax, `venta ${total}/${tax_}`).toBe(tax_);
+      // Solo propina (importe 0): impuesto 0.
+      expect(await taxOf(total, prior, priorTax, 0)).toBe(0);
+    }
+
+    // Y de punta a punta por `refund_order` en unas ventas reales.
+    for (let round = 0; round < 3; round++) {
+      const s = await sale();
+      let left = 21150;
+      while (left > 0) {
+        const amount = Math.min(left, rand() < 0.5 ? int(1, 60) : int(1, left));
+        await refundOk(a.client, s, amount, 0);
+        left -= amount;
+      }
+      const rows = await refundsOf(s.orderId);
+      for (const r of rows) expect(r.tax_cents).toBeLessThanOrEqual(r.amount_cents);
+      expect(rows.reduce((x, r) => x + r.tax_cents, 0)).toBe(2917);
+    }
+  }, 120_000);
 
   it("venta de total 0 con propina: se reembolsa solo propina con impuesto 0", async () => {
     const o = await freshOrder(a);
@@ -478,9 +620,12 @@ describe("refund_order: idempotencia y reembolsos simultáneos", () => {
     const s = await sale();
     const requestId = randomUUID();
     const first = await refundOk(a.client, s, 5000, 0, { requestId });
-    // Reintento idéntico y con otro cuerpo: devuelve el mismo reembolso, sin escribir.
+    // Reintento idéntico (también de otra persona y con el motivo con espacios): devuelve el
+    // mismo reembolso, sin escribir. Con otro cuerpo es conflict (prueba aparte).
     expect((await refundRaw(a.client, s, 5000, 0, { requestId })).data).toEqual(first);
-    expect((await refundRaw(manager.client, s, 9999, 0, { requestId })).data).toEqual(first);
+    expect((await refundRaw(manager.client, s, 5000, 0, { requestId, reason: ` ${REASON}  ` })).data).toEqual(first);
+    expect((await refundRaw(manager.client, s, 9999, 0, { requestId })).error?.message).toBe("conflict");
+    expect(await refundsOf(s.orderId)).toHaveLength(1);
     // Un reembolso posterior no cambia lo que devuelve la repetición del primero.
     await refundOk(a.client, s, 1000, 0);
     expect((await refundRaw(a.client, s, 5000, 0, { requestId })).data).toEqual(first);
@@ -497,6 +642,56 @@ describe("refund_order: idempotencia y reembolsos simultáneos", () => {
     const again = await refundRaw(cashier.client, s, 3000, 0, { requestId, authorization: auth });
     expect(again.error).toBeNull();
     expect(again.data).toEqual(first);
+    expect(await refundsOf(s.orderId)).toHaveLength(1);
+  });
+
+  it("mismo request_id con otro importe, propina, método o motivo: conflict sin escribir ni gastar comprobantes", async () => {
+    const s = await saleWithTip(2000);
+    const requestId = randomUUID();
+    const first = await refundOk(a.client, s, 5000, 500, { requestId, method: "card" });
+    const rows = await refundsOf(s.orderId);
+    const variants: [string, number | null, number | null, Opts][] = [
+      ["otro importe", 5001, 500, { method: "card" }],
+      ["importe menor", 4999, 500, { method: "card" }],
+      ["otra propina", 5000, 501, { method: "card" }],
+      ["sin propina", 5000, 0, { method: "card" }],
+      ["mismo total, otro reparto", 5500, 0, { method: "card" }],
+      ["otro método (efectivo)", 5000, 500, { method: "cash" }],
+      ["otro método (transferencia)", 5000, 500, { method: "transfer" }],
+      ["otro motivo", 5000, 500, { method: "card", reason: "Otro motivo" }],
+      ["motivo con otra mayúscula", 5000, 500, { method: "card", reason: REASON.toUpperCase() }],
+    ];
+    for (const [what, amount, tip, opts] of variants) {
+      const res = await refundRaw(a.client, s, amount, tip, { ...opts, requestId });
+      expect(res.error?.message, what).toBe("conflict");
+      expect(res.error?.code, what).toBe("P0001");
+    }
+    // Un cajero con comprobante válido para el cuerpo nuevo: conflict y el comprobante intacto.
+    const auth = await receipt(a, "sale.refund", s.orderId, s.version, REASON, 8000, cashier.membershipId);
+    const res = await refundRaw(cashier.client, s, 8000, 0, { requestId, authorization: auth, method: "cash" });
+    expect(res.error?.message).toBe("conflict");
+    expect(await receiptUsed(auth)).toBe(false);
+    // Nulos en la repetición: invalid (forma), no conflict ni éxito.
+    expect((await refundRaw(a.client, s, null, 500, { requestId, method: "card" })).error?.message).toBe("invalid");
+    expect((await refundRaw(a.client, s, 5000, null, { requestId, method: "card" })).error?.message).toBe("invalid");
+    expect(await refundsOf(s.orderId)).toEqual(rows);
+
+    // Con el turno cerrado: idéntico devuelve lo guardado; distinto, conflict.
+    await closeShift(s.shift);
+    expect((await refundRaw(a.client, s, 5000, 500, { requestId, method: "card" })).data).toEqual(first);
+    expect((await refundRaw(a.client, s, 5000, 500, { requestId, method: "cash" })).error?.message).toBe("conflict");
+    expect((await refundRaw(a.client, s, 4000, 500, { requestId, method: "card" })).error?.message).toBe("conflict");
+    expect(await refundsOf(s.orderId)).toEqual(rows);
+  });
+
+  it("repetición idéntica con comprobante: no se canjea otro comprobante", async () => {
+    const s = await sale();
+    const requestId = randomUUID();
+    const auth = await receipt(a, "sale.refund", s.orderId, s.version, REASON, 3000, cashier.membershipId);
+    const first = await refundOk(cashier.client, s, 3000, 0, { requestId, authorization: auth });
+    const fresh = await receipt(a, "sale.refund", s.orderId, s.version, REASON, 3000, cashier.membershipId);
+    expect((await refundRaw(cashier.client, s, 3000, 0, { requestId, authorization: fresh })).data).toEqual(first);
+    expect(await receiptUsed(fresh)).toBe(false);
     expect(await refundsOf(s.orderId)).toHaveLength(1);
   });
 
@@ -585,6 +780,32 @@ describe("refund_order: turno en el que sale el dinero", () => {
     expect(rows[1].id).toBe(out.refund_id);
     expect(await shiftRow(s.shift)).toEqual(closedBefore);
     expect((await orderRow(s.orderId)).shift_id).toBe(s.shift);
+  });
+
+  it("carrera contra close_shift del mismo turno: sin interbloqueo; o el reembolso entra antes del cierre o ve el turno cerrado", async () => {
+    let refunded = 0;
+    let rejected = 0;
+    for (let round = 0; round < 6; round++) {
+      const s = await sale();
+      const [r, c] = await Promise.all([
+        refundRaw(a.client, s, 1000, 0),
+        a.client.rpc("close_shift", { p_org: a.orgId, p_shift: s.shift, p_counted_cash_cents: 0, p_note: null }),
+      ]);
+      // El cierre siempre sale (no hay cuentas abiertas); nadie se interbloquea.
+      expect(c.error, `ronda ${round}`).toBeNull();
+      expect((await shiftRow(s.shift)).status).toBe("closed");
+      const rows = await refundsOf(s.orderId);
+      if (r.error === null) {
+        refunded++;
+        // Entró antes del cierre: quedó en el turno que se cerró.
+        expect(rows.map((x) => [x.shift_id, x.amount_cents])).toEqual([[s.shift, 1000]]);
+      } else {
+        rejected++;
+        expect(r.error.message, `ronda ${round}`).toBe("no_open_shift");
+        expect(rows).toEqual([]);
+      }
+    }
+    expect(refunded + rejected).toBe(6);
   });
 });
 
