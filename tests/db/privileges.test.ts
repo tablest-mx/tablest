@@ -26,6 +26,7 @@ const AUTHENTICATED_FUNCTIONS = [
   "is_org_owner",
   "open_order",
   "open_shift",
+  "pay_order",
   "register_org",
   "remove_discount",
   "remove_item",

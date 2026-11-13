@@ -262,6 +262,51 @@ export async function setItemsCreatedAt(pg: PgClient, itemIds: string[], iso: st
   }
 }
 
+export interface PaidOrder {
+  order_id: string;
+  folio: number;
+  version: number;
+  total_cents: number;
+  tip_cents: number;
+  change_cents: number;
+  sent_round: number | null;
+  closed_at: string;
+}
+
+/**
+ * Cobra el total de una cuenta abierta en efectivo exacto (sin propina ni cambio) con
+ * `pay_order` (Bloque 3B, Tarea 5); una cuenta de total 0 se cierra sin pagos. Lee el total
+ * con el rol de servicio, cobra con `client` (por omisión el dueño) y actualiza `o.version`.
+ * Para las pruebas de reembolsos, corte y capa de aplicación (Tareas 6 a 8).
+ */
+export async function payCash(
+  org: OrgWithOwner,
+  o: { orderId: string; version: number; branch: string },
+  client: SupabaseClient = org.client,
+  requestId: string = randomUUID(),
+): Promise<PaidOrder> {
+  const { total_cents } = await one(
+    db().from("orders").select("total_cents").eq("id", o.orderId).single<{ total_cents: number }>(),
+    "total de la cuenta",
+  );
+  const payments =
+    total_cents === 0
+      ? []
+      : [{ method: "cash", amount_cents: total_cents, tip_cents: 0, received_cents: total_cents, reference: null }];
+  const res = await client.rpc("pay_order", {
+    p_org: org.orgId,
+    p_branch: o.branch,
+    p_order: o.orderId,
+    p_expected_version: o.version,
+    p_payments: payments,
+    p_request_id: requestId,
+  });
+  if (res.error) throw new Error(`pay_order: ${res.error.message}`);
+  const out = res.data as PaidOrder;
+  o.version = out.version;
+  return out;
+}
+
 /** Recalcula una cuenta con el rol de servicio (la interna `_recalc_order`), sin cambiar su versión. */
 export async function recalcOrder(orgId: string, o: { orderId: string; version: number }): Promise<Record<string, number>> {
   const res = await db().rpc("_recalc_order", { p_org: orgId, p_order: o.orderId, p_version: o.version });

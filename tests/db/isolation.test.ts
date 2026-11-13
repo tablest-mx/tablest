@@ -283,6 +283,24 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      values ($1, $2, 'discount', 400, 1000, 'Cliente frecuente', $3)`,
     [org.orgId, orderId, org.membershipId],
   );
+  // Pagos y folio (Bloque 3B, Tarea 5): solo los escribe `pay_order` (aquí, el
+  // administrador). Un pago de la cuenta sembrada (abierta: el disparador lo permite) y el
+  // contador de folio de la sucursal. Una segunda sucursal sin contador queda libre a
+  // propósito para la fila de ataque de folio_counters (ver PROBE_ROWS).
+  await db.query(
+    `insert into public.payments (org_id, branch_id, shift_id, order_id, position, method, amount_cents,
+                                  tip_cents, received_cents, change_cents, created_by)
+     values ($1, $2, $3, $4, 1, 'cash', 3600, 500, 5000, 900, $5)`,
+    [org.orgId, org.branchId, shiftId, orderId, org.membershipId],
+  );
+  await db.query("insert into public.folio_counters (org_id, branch_id, last_folio) values ($1, $2, 1)", [
+    org.orgId,
+    org.branchId,
+  ]);
+  const freeBranchId = await idOf(
+    "insert into public.branches (org_id, name) values ($1, 'Sucursal sin folio') returning id",
+    [org.orgId],
+  );
   // Propinas (Bloque 3B, Tarea 1): modo "staff" con dos áreas; solo las escribe el
   // servidor (aquí, el administrador). La configuración de propinas la usa también
   // la membresía del dueño (su área). La zona horaria nace con la sucursal.
@@ -299,7 +317,9 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     rojaId,
     promotionId,
     orderId,
+    shiftId,
     membershipId: org.membershipId,
+    freeBranchId,
   });
 }
 
@@ -313,7 +333,9 @@ const seeded = new Map<
     rojaId: string;
     promotionId: string;
     orderId: string;
+    shiftId: string;
     membershipId: string;
+    freeBranchId: string;
   }
 >();
 const seededOf = (orgId: string) => {
@@ -522,6 +544,24 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     reason: "Ataque",
     created_by: seededOf(orgId).membershipId,
   }),
+  // Un pago por posición en cada cobro (clave única): clonar el sembrado chocaría. Este es
+  // el segundo pago de la cuenta sembrada (abierta): si faltara la política, entraría.
+  payments: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    shift_id: seededOf(orgId).shiftId,
+    order_id: seededOf(orgId).orderId,
+    position: 2,
+    method: "card",
+    amount_cents: 400,
+    tip_cents: 0,
+    received_cents: null,
+    change_cents: 0,
+    reference: "Ataque",
+    created_by: seededOf(orgId).membershipId,
+  }),
+  // Un contador por sucursal (llave primaria): este es el de la sucursal libre, que nace en 1.
+  folio_counters: (orgId) => ({ org_id: orgId, branch_id: seededOf(orgId).freeBranchId, last_folio: 1 }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
@@ -568,8 +608,9 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
  * la necesita, la prueba fallará con un 23xxx y habrá que agregarla.
  */
 const ORDER_LINES = ["order_item_modifiers", "order_items"];
-// Lo que cuelga de una cuenta: sus líneas y sus ajustes (que apuntan además a membresías).
-const ORDER_CHILDREN = [...ORDER_LINES, "order_adjustments"];
+// Lo que cuelga de una cuenta: sus líneas, sus ajustes y sus pagos (que apuntan además a
+// membresías, turnos y sucursales).
+const ORDER_CHILDREN = [...ORDER_LINES, "order_adjustments", "payments"];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
   // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
@@ -598,7 +639,7 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   modifiers: [...ORDER_LINES, "modifiers"],
   // delete de una sucursal o de una membresía que aparece en turnos, movimientos de
   // efectivo y cuentas del propio negocio (claves sin cascada: el historial no se pierde).
-  branches: [...ORDER_CHILDREN, "orders", "cash_movements", "shifts"],
+  branches: [...ORDER_CHILDREN, "orders", "cash_movements", "shifts", "folio_counters"],
   memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shifts"],
 };
 
@@ -612,7 +653,9 @@ const IMMUTABLE_TABLES = [
   "order_item_modifiers",
   "order_items",
   "order_adjustments",
+  "payments",
   "orders",
+  "folio_counters",
   "cash_movements",
   "shifts",
 ];
