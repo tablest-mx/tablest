@@ -96,12 +96,16 @@ export const unixMinute = (iso: string) => Math.floor(Date.parse(iso) / 60_000);
 
 /**
  * Comprobante de gerente de `clock.correct` (sobre `receipt()`): lo firma el dueño de `org`
- * y lo pide `requester` (por omisión el propio dueño). Atado a la persona, al tipo
- * (versión), al motivo y al minuto Unix de la hora (nulo para `void`).
+ * y lo pide `requester` (por omisión el propio dueño). Atado al sujeto, al tipo (versión),
+ * al motivo y al minuto Unix de la hora (nulo para `void`).
+ *
+ * `subjectId` es la checada que se corrige (`p_entry`, al reemplazar o anular) o, al
+ * agregar una checada (`p_entry` nulo), la persona (`p_staff`). Así un comprobante de una
+ * checada no sirve para otra, ni uno de "agregar" para reemplazar.
  */
 export function correctionReceipt(
   org: OrgWithOwner,
-  staffId: string,
+  subjectId: string,
   kind: "in" | "out" | "void",
   atIso: string | null,
   reason: string,
@@ -110,7 +114,7 @@ export function correctionReceipt(
   return receipt(
     org,
     "clock.correct",
-    staffId,
+    subjectId,
     CORRECTION_KIND_CODE[kind],
     reason,
     atIso === null ? null : unixMinute(atIso),

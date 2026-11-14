@@ -6,9 +6,12 @@
 --   * No redefine `pin_authorize`, `consume_pin_authorization` ni
 --     `_consume_subject_authorization`: usa la de la 0030 tal cual (`clock_timestamp()`,
 --     compara permiso, sujeto, versión, motivo e importe; un rechazo no escribe nada).
---   * Atadura del comprobante de corrección: permiso `clock.correct`, sujeto = la persona,
---     versión = código del tipo (`in` 1, `out` 2, `void` 3; exigida), motivo recortado,
---     importe = minuto Unix de la hora corregida (nulo para `void`).
+--   * Atadura del comprobante de corrección: permiso `clock.correct`, sujeto = la checada
+--     que se corrige (`p_entry`, al reemplazar o anular) o la persona (`p_staff`, al agregar
+--     con `p_entry` nulo), versión = código del tipo (`in` 1, `out` 2, `void` 3; exigida),
+--     motivo recortado, importe = minuto Unix de la hora corregida (nulo para `void`). Así
+--     el comprobante de una checada no sirve para otra, ni uno de "agregar" para reemplazar
+--     (la checada implica a la persona: se exige que sea suya).
 --   * `time_entries` sigue siendo solo inserción: una corrección es otra fila que apunta a la
 --     original (`corrects_entry_id`); la original no se toca. Lo único que se actualiza es la
 --     ruta de la foto (lo permite la guardia de la 0034).
@@ -59,7 +62,8 @@ grant execute on function public._clock_correction_json(public.time_entries) to 
 --      cuerpo, `conflict`; sin un comprobante de ese alcance, `forbidden`;
 --   5. `p_entry` de otra persona o sucursal: not_found; ya corregida: conflict; una anulación
 --      no se corrige: invalid; `|p_at − original| > 24 h`: invalid;
---   6. canje del comprobante (forbidden si no casa; un rechazo no lo gasta);
+--   6. canje del comprobante, con sujeto = `p_entry` (reemplazar o anular) o `p_staff`
+--      (agregar) (forbidden si no casa; un rechazo no lo gasta);
 --   7. inserción (`void` toma `occurred_at` del original). Dos correcciones simultáneas de la
 --      misma fila: la segunda espera la persona y responde `conflict` (la unicidad de
 --      `corrects_entry_id` es la última defensa);
@@ -85,6 +89,7 @@ set search_path = ''
 as $$
 declare
   v_member     uuid;
+  v_subject    uuid := coalesce(p_entry, p_staff);
   v_reason     text := btrim(p_reason);
   v_code       integer;
   v_amount     integer;
@@ -160,7 +165,7 @@ begin
          and a.org_id = p_org
          and a.requested_by = v_member
          and a.permission_key = 'clock.correct'
-         and a.subject_id = p_staff
+         and a.subject_id = v_subject
          and a.subject_version = v_code
          and a.subject_reason = v_reason
          and a.subject_amount_cents is not distinct from v_amount
@@ -194,7 +199,7 @@ begin
   end if;
 
   v_authorizer := public._consume_subject_authorization(
-    p_org, v_member, p_authorization, 'clock.correct', p_staff, v_code, true, v_reason, v_amount
+    p_org, v_member, p_authorization, 'clock.correct', v_subject, v_code, true, v_reason, v_amount
   );
   if v_authorizer is null then
     raise exception 'forbidden' using errcode = '42501';
@@ -258,7 +263,9 @@ grant execute on function public.clock_correct(uuid, uuid, uuid, uuid, text, tim
 
 -- Olvida la foto de una checada de esta sucursal (`clock.correct`): pone `photo_path` a
 -- nulo (`photo_status` queda `taken`: sí se tomó). El servidor borra después el objeto de
--- Storage con la ruta devuelta. Sin foto: conflict. Devuelve {entry_id, old_path}.
+-- Storage con la ruta devuelta. Sin foto: conflict. Deja en `access_log` quién la borró
+-- (`clock_photo_forgotten`, membresía = quien llama, detalle = id de la checada).
+-- Devuelve {entry_id, old_path}.
 create function public.clock_photo_forget(p_org uuid, p_branch uuid, p_entry uuid)
 returns jsonb
 language plpgsql
@@ -266,9 +273,10 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_path text;
+  v_member uuid;
+  v_path   text;
 begin
-  perform public._caller_membership(p_org);
+  v_member := public._caller_membership(p_org);
   if not public.has_permission(p_org, 'clock.correct') then
     raise exception 'forbidden' using errcode = '42501';
   end if;
@@ -291,6 +299,9 @@ begin
   update public.time_entries
      set photo_path = null
    where org_id = p_org and id = p_entry;
+
+  insert into public.access_log (org_id, membership_id, actor_membership_id, event, detail)
+  values (p_org, v_member, v_member, 'clock_photo_forgotten', p_entry::text);
 
   return jsonb_build_object('entry_id', p_entry, 'old_path', v_path);
 end;
@@ -337,11 +348,12 @@ grant execute on function public._clock_photo_failed(uuid, uuid) to service_role
 -- sucursal que tiene un registro efectivo (no anulado ni sustituido) dentro de
 -- `[opened_at, coalesce(closed_at, ahora)]`, o cuyo último registro efectivo anterior a
 -- `opened_at` es una entrada de menos de `stale_open_hours` antes de abrir. Turno de otra
--- sucursal: not_found. Devuelve {uses_clock, membership_ids}.
+-- sucursal: not_found. Devuelve {uses_clock, membership_ids}. `volatile` (por omisión):
+-- usa `clock_timestamp()` para el fin de un turno abierto.
 create function public.shift_clocked_members(p_org uuid, p_branch uuid, p_shift uuid)
 returns jsonb
 language plpgsql
-stable
+volatile
 security definer
 set search_path = ''
 as $$
