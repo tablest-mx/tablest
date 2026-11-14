@@ -583,9 +583,10 @@ grant execute on function public._staff_json(public.staff_members) to service_ro
 
 -- Crea (`p_staff` nulo; exige el hash del PIN de checada) o edita nombre, puesto y enlace
 -- a una cuenta (con `p_staff`; el hash debe venir nulo, el PIN se cambia con
--- `staff_set_pin`). Membresía de otro negocio o inactiva: `invalid`; ya enlazada a otra
--- persona o PIN repetido en el negocio: `conflict`. Devuelve
--- {id, name, role_title, membership_id, active}.
+-- `staff_set_pin`). Al editar, `p_membership` nulo CONSERVA el enlace actual; para
+-- quitarlo se manda `p_unlink = true` (con `p_membership` nulo; ambos a la vez: `invalid`).
+-- Membresía de otro negocio o inactiva: `invalid`; ya enlazada a otra persona o PIN
+-- repetido en el negocio: `conflict`. Devuelve {id, name, role_title, membership_id, active}.
 create function public.staff_upsert(
   p_org        uuid,
   p_branch     uuid,
@@ -593,7 +594,8 @@ create function public.staff_upsert(
   p_name       text,
   p_role_title text,
   p_membership uuid,
-  p_pin_hash   text
+  p_pin_hash   text,
+  p_unlink     boolean default false
 )
 returns jsonb
 language plpgsql
@@ -621,6 +623,9 @@ begin
       raise exception 'invalid' using errcode = 'P0001';
     end if;
   elsif p_pin_hash is not null then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+  if p_unlink is null or (p_unlink and p_membership is not null) then
     raise exception 'invalid' using errcode = 'P0001';
   end if;
 
@@ -651,7 +656,9 @@ begin
       returning * into v_row;
     else
       update public.staff_members
-         set name = v_name, role_title = v_title, membership_id = p_membership
+         set name = v_name, role_title = v_title,
+             membership_id = case when p_unlink then null
+                                  else coalesce(p_membership, v_row.membership_id) end
        where org_id = p_org and id = p_staff
       returning * into v_row;
     end if;
@@ -728,9 +735,9 @@ begin
 end;
 $$;
 
-revoke all on function public.staff_upsert(uuid, uuid, uuid, text, text, uuid, text) from public, anon, authenticated;
+revoke all on function public.staff_upsert(uuid, uuid, uuid, text, text, uuid, text, boolean) from public, anon, authenticated;
 revoke all on function public.staff_set_active(uuid, uuid, uuid, boolean)            from public, anon, authenticated;
 revoke all on function public.staff_set_pin(uuid, uuid, uuid, text)                  from public, anon, authenticated;
-grant execute on function public.staff_upsert(uuid, uuid, uuid, text, text, uuid, text) to authenticated, service_role;
+grant execute on function public.staff_upsert(uuid, uuid, uuid, text, text, uuid, text, boolean) to authenticated, service_role;
 grant execute on function public.staff_set_active(uuid, uuid, uuid, boolean)            to authenticated, service_role;
 grant execute on function public.staff_set_pin(uuid, uuid, uuid, text)                  to authenticated, service_role;

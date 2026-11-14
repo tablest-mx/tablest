@@ -72,6 +72,7 @@ const upsert = (
     p_membership: string | null;
     p_pin_hash: string | null;
     p_branch: string;
+    p_unlink: boolean;
   }>,
 ) =>
   client.rpc("staff_upsert", {
@@ -82,6 +83,7 @@ const upsert = (
     p_role_title: args.p_role_title ?? null,
     p_membership: args.p_membership ?? null,
     p_pin_hash: args.p_pin_hash ?? null,
+    ...(args.p_unlink === undefined ? {} : { p_unlink: args.p_unlink }),
   });
 
 describe("permisos del reloj", () => {
@@ -237,6 +239,38 @@ describe("personas que checan", () => {
       p_name: "Inactivo", p_membership: gone.membershipId, p_pin_hash: await hashClockPin(a.orgId, "8083"),
     });
     expect(inactive.error?.message).toBe("invalid");
+  });
+
+  it("editar sin p_membership conserva el enlace; solo p_unlink lo quita", async () => {
+    const linkedMember = await createOrgMember(a.orgId, "waiter");
+    users.push(linkedMember.userId);
+    const created = await upsert(a.client, a, {
+      p_name: "Enlazada", p_membership: linkedMember.membershipId, p_pin_hash: await hashClockPin(a.orgId, "8090"),
+    });
+    expect(created.error, created.error?.message).toBeNull();
+    const id = (created.data as { id: string }).id;
+
+    // Editar nombre y puesto sin mandar el enlace no lo quita.
+    const renamed = await upsert(a.client, a, { p_staff: id, p_name: "Enlazada Ruiz", p_role_title: "Mesera" });
+    expect(renamed.error, renamed.error?.message).toBeNull();
+    expect(renamed.data).toEqual({
+      id, name: "Enlazada Ruiz", role_title: "Mesera", membership_id: linkedMember.membershipId, active: true,
+    });
+    // Mandar el mismo enlace tampoco cambia nada.
+    const same = await upsert(a.client, a, { p_staff: id, p_name: "Enlazada Ruiz", p_membership: linkedMember.membershipId });
+    expect(same.error, same.error?.message).toBeNull();
+    expect((same.data as { membership_id: string }).membership_id).toBe(linkedMember.membershipId);
+    // Enlace y p_unlink a la vez: invalid.
+    const both = await upsert(a.client, a, {
+      p_staff: id, p_name: "Enlazada Ruiz", p_membership: linkedMember.membershipId, p_unlink: true,
+    });
+    expect(both.error?.message).toBe("invalid");
+    // Desenlazar explícitamente.
+    const unlinked = await upsert(a.client, a, { p_staff: id, p_name: "Enlazada Ruiz", p_unlink: true });
+    expect(unlinked.error, unlinked.error?.message).toBeNull();
+    expect((unlinked.data as { membership_id: string | null }).membership_id).toBeNull();
+    const row = await pg.query("select membership_id from public.staff_members where id = $1", [id]);
+    expect(row.rows[0].membership_id).toBeNull();
   });
 
   it("cajero sin staff.manage: forbidden", async () => {
