@@ -37,6 +37,9 @@ const AUTHENTICATED_FUNCTIONS = [
   "set_member_tip_area",
   "set_order_customer",
   "set_tip_config",
+  "staff_set_active",
+  "staff_set_pin",
+  "staff_upsert",
   "update_item",
   "void_item",
 ];

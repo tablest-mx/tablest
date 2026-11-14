@@ -361,12 +361,16 @@ describe("edición de permisos por rol", () => {
     if (!matrix) throw new Error("sin matriz");
     expect(matrix.permissions).toEqual([
       "catalog.manage",
+      "clock.correct",
+      "clock.export",
+      "clock.view",
       "discount.apply",
       "order.manage",
       "payment.take",
       "promotion.remove",
       "sale.cancel",
       "sale.refund",
+      "schedule.manage",
       "settings.manage",
       "shift.manage",
       "staff.manage",
