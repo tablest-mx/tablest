@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { isCents, isUuid } from "@/lib/catalog/service-core";
 import { requireOrderCtx, type OrderPermission } from "@/lib/orders/context";
 import { fail, type OrderResult } from "@/lib/orders/errors";
+import { hasControlChars } from "@/lib/orders/text";
 import {
   addCashMovement,
   addItem,
@@ -134,6 +135,7 @@ export async function closeShiftAction(input: unknown) {
     !isCounted(counted.cardCents) ||
     !isCounted(counted.transferCents) ||
     n === undefined ||
+    (n !== null && hasControlChars(n)) ||
     !Array.isArray(members) ||
     members.length > MAX_TIP_MEMBERS ||
     !members.every(isUuid) ||

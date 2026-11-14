@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useDialogFocus } from "@/components/useDialogFocus";
 import { formatCents } from "@/lib/catalog/money";
-import { discountBase, parseDiscountInput } from "@/lib/orders/account-state";
+import { discountBase, parseDiscountInput, reasonError } from "@/lib/orders/account-state";
 import { discountAmount } from "@/lib/orders/payments";
 import type { OrderDetail } from "@/lib/orders/service";
 import { btn, btnPrimary, errorText, field } from "../../../_components/ui";
@@ -49,7 +49,7 @@ export default function DiscountDialog({
   const [kind, setKind] = useState<"percent" | "amount">("percent");
   const [text, setText] = useState("");
   const [reason, setReason] = useState("");
-  const [needsReason, setNeedsReason] = useState(false);
+  const [reasonIssue, setReasonIssue] = useState<"empty" | "control" | null>(null);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -66,8 +66,9 @@ export default function DiscountDialog({
 
   const submit = async () => {
     const r = reason.trim();
-    if (!r) {
-      setNeedsReason(true);
+    const issue = reasonError(r);
+    if (issue) {
+      setReasonIssue(issue);
       return;
     }
     if (value === null || amount === null || busy) return;
@@ -133,16 +134,16 @@ export default function DiscountDialog({
               value={reason}
               maxLength={MAX_REASON}
               autoComplete="off"
-              aria-invalid={needsReason}
+              aria-invalid={reasonIssue !== null}
               onChange={(e) => {
                 setReason(e.target.value);
-                setNeedsReason(false);
+                setReasonIssue(null);
               }}
             />
           </label>
-          {needsReason && (
+          {reasonIssue && (
             <p role="alert" className={errorText}>
-              {tl("needsReason")}
+              {reasonIssue === "control" ? tl("reasonControl") : tl("needsReason")}
             </p>
           )}
           <p className="text-sm opacity-80">{t("base", { amount: formatCents(base, locale) })}</p>

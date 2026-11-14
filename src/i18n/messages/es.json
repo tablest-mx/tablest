@@ -151,6 +151,7 @@
       "loading": "Cargando el cobro…",
       "empty": "Esta cuenta no tiene productos que cobrar.",
       "cancelled": "Esta cuenta fue cancelada: ya no se puede cobrar.",
+      "noShift": "No se puede cobrar: el turno de caja de esta cuenta no está abierto.",
       "goShift": "Ir al turno",
       "grossLabel": "Productos",
       "discountLabel": "Descuentos",
@@ -343,6 +344,10 @@
       "tipsInvalid": "No se pudo cerrar: la lista de personal cambió (alguien se desactivó). Ya la actualizamos: revisa quién estuvo presente y vuelve a pulsar Revisar corte.",
       "presentTooMany": "Hay más de {max} personas marcadas como presentes y el corte solo acepta {max}. Desmarca a quien no haya estado para poder revisar el corte.",
       "confirmAbsent": "No recibirán propina por estar sin marcar: {names}.",
+      "confirmSplit": "Reparto previsto de las propinas del turno ({amount}):",
+      "confirmSplitArea": "{area} · {percent}%: {amount} entre {count, plural, one {# presente} other {# presentes}}.",
+      "confirmSplitUnassigned": "{area} · {percent}%: {amount}, sin presentes: quedará sin asignar.",
+      "noteInvalid": "La nota no puede llevar tabuladores, saltos de línea ni otros caracteres de control: quítalos para revisar el corte.",
       "review": "Revisar corte",
       "confirmTitle": "Confirma el corte",
       "confirmWith": "Esto saldrá al cerrar con lo que contaste. No se puede deshacer.",
@@ -379,6 +384,12 @@
       "busyNotice": "Hay otra acción en curso. Espera un momento y vuelve a tocar.",
       "productGone": "Ese producto ya no está en el menú. Se cerró el configurador.",
       "authChanged": "La cuenta cambió mientras se autorizaba. Revisa lo que se anula ahora: el gerente debe autorizar de nuevo.",
+      "authGone": {
+        "item": "La línea que se iba a anular ya no está activa en la cuenta (alguien la cambió o la anuló). Ya actualizamos la cuenta; el gerente no autorizó nada.",
+        "order": "La cuenta que se iba a cancelar ya no se puede cancelar así (cambió o ya no tiene líneas enviadas). Ya la actualizamos; el gerente no autorizó nada.",
+        "discount": "El descuento que se iba a autorizar ya no se puede aplicar con la cuenta actual (cambió la base o el importe). Ya la actualizamos; el gerente no autorizó nada.",
+        "promotion": "La promoción que se iba a quitar ya no está en la cuenta (el recálculo la quitó o ya la habían quitado). Ya la actualizamos; el gerente no autorizó nada."
+      },
       "linkComputer": "Vincular esta computadora",
       "menu": {
         "title": "Productos",
@@ -445,6 +456,7 @@
         "voidConfirm": "Anular línea",
         "voiding": "Anulando…",
         "needsReason": "Escribe el motivo.",
+        "reasonControl": "El motivo no puede llevar tabuladores, saltos de línea ni otros caracteres de control.",
         "gross": "Importe bruto",
         "discounts": "Descuentos"
       },

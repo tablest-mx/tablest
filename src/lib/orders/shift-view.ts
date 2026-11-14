@@ -2,6 +2,7 @@ import { parsePesosToCents } from "@/lib/catalog/money";
 import type { PaymentMethod } from "./payments";
 import type { ShiftClosed, ShiftSummary } from "./service";
 import type { TipConfig, TipMember } from "./tips";
+import { hasControlChars } from "./text";
 
 // Lógica pura de la pantalla de turno (Bloque 3B, Tarea 13): pre-corte, contado por forma de
 // pago, diferencias y reparto de propinas. Sin imports de servidor ni de React.
@@ -146,9 +147,15 @@ export type CloseInput = {
   tipMembers: string[];
 };
 
+/** La nota del corte no admite tabuladores, saltos de línea ni otros caracteres de control (igual que la base). */
+export function noteError(note: string): "control" | null {
+  return hasControlChars(note) ? "control" : null;
+}
+
 export type BuildCloseResult =
   | { ok: true; input: CloseInput }
   | { ok: false; reason: "counted"; invalid: PaymentMethod[] }
+  | { ok: false; reason: "note" }
   | { ok: false; reason: "too_many_present" };
 
 /**
@@ -165,6 +172,7 @@ export function buildCloseInput(
 ): BuildCloseResult {
   const amounts = countedAmounts(text);
   if (!amounts.ok) return { ok: false, reason: "counted", invalid: amounts.invalid };
+  if (noteError(note) !== null) return { ok: false, reason: "note" };
   const tipMembers = validPresentIds(present, config, members);
   if (tipMembers.length > MAX_TIP_PRESENT) return { ok: false, reason: "too_many_present" };
   return { ok: true, input: { shiftId, counted: amounts.counted, note, tipMembers } };
@@ -220,4 +228,61 @@ export function makeLatestGuard(): { next: () => number; isLatest: (n: number) =
     next: () => ++last,
     isLatest: (n) => n === last,
   };
+}
+
+// ------------------------------------------------------------------ reparto previsto
+
+/**
+ * Reparto proporcional como `_prorate` de la base: a cada peso `floor(importe × peso / suma)` y
+ * los centavos sobrantes, de uno en uno, a los de mayor residuo (empates por posición).
+ */
+export function prorate(amount: number, weights: number[]): number[] {
+  const sum = weights.reduce((a, b) => a + b, 0);
+  if (sum <= 0) return weights.map(() => 0);
+  const parts = weights.map((w) => ({ q: Math.floor((amount * w) / sum), r: (amount * w) % sum }));
+  let left = amount - parts.reduce((a, p) => a + p.q, 0);
+  const order = parts.map((_, i) => i).sort((a, b) => parts[b].r - parts[a].r || a - b);
+  const out = parts.map((p) => p.q);
+  for (const i of order) {
+    if (left <= 0) break;
+    out[i] += 1;
+    left -= 1;
+  }
+  return out;
+}
+
+export type TipPreviewRow = {
+  areaId: string;
+  areaName: string;
+  shareBps: number;
+  amountCents: number;
+  presentCount: number;
+};
+
+/**
+ * Lo que el corte repartirá por área con las propinas del turno y los presentes marcados (solo
+ * `staff`; vacío con `business`, sin áreas activas o con todas en 0 %, como la base). Es solo
+ * para mostrar antes de confirmar: el reparto definitivo lo calcula y congela la base.
+ */
+export function previewTipShares(
+  tipsCents: number,
+  config: TipConfig | null,
+  members: TipMember[],
+  present: string[],
+): TipPreviewRow[] {
+  if (!config || config.mode !== "staff") return [];
+  const groups = presentGroups(config, members);
+  if (groups.reduce((a, g) => a + g.shareBps, 0) <= 0) return [];
+  const here = new Set(validPresentIds(present, config, members));
+  const parts = prorate(
+    tipsCents,
+    groups.map((g) => g.shareBps),
+  );
+  return groups.map((g, i) => ({
+    areaId: g.areaId,
+    areaName: g.areaName,
+    shareBps: g.shareBps,
+    amountCents: parts[i],
+    presentCount: g.members.filter((m) => here.has(m.membership_id)).length,
+  }));
 }

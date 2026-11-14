@@ -2,6 +2,7 @@
 
 import { isUuid } from "@/lib/catalog/service-core";
 import { requireOrderCtx, type OrderPermission } from "@/lib/orders/context";
+import { hasControlChars } from "@/lib/orders/text";
 import { fail, ok, type OrderResult } from "@/lib/orders/errors";
 import {
   MAX_PAYMENTS,
@@ -68,6 +69,12 @@ function reqText(v: unknown, max: number): string | null {
   if (typeof v !== "string") return null;
   const t = v.trim();
   return t.length >= 1 && t.length <= max ? t : null;
+}
+
+/** Motivo obligatorio y sin caracteres de control (descuento y promoción quitada); null si no cumple. */
+function reasonText(v: unknown, max: number): string | null {
+  const t = reqText(v, max);
+  return t !== null && !hasControlChars(t) ? t : null;
 }
 
 /** Texto opcional: vacío o solo espacios -> null; lo que no es texto o es muy largo -> undefined. */
@@ -144,7 +151,7 @@ export async function payOrderAction(input: unknown) {
  */
 export async function applyDiscountAction(input: unknown) {
   const i = obj(input);
-  const reason = reqText(i.reason, MAX_REASON);
+  const reason = reasonText(i.reason, MAX_REASON);
   const authorizationId = authOf(i.authorizationId);
   const kind = i.kind;
   const valueOk =
@@ -178,7 +185,7 @@ export async function removeDiscountAction(input: unknown) {
 /** `input`: `{ orderId, expectedVersion, promotionId, reason, authorizationId }`. */
 export async function removePromotionAction(input: unknown) {
   const i = obj(input);
-  const reason = reqText(i.reason, MAX_REASON);
+  const reason = reasonText(i.reason, MAX_REASON);
   const authorizationId = authOf(i.authorizationId);
   if (
     !isUuid(i.orderId) ||

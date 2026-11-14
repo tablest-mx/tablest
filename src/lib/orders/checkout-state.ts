@@ -267,7 +267,7 @@ export function pollBlocks(error: OrderErrorKey | null): boolean {
   return error === "forbidden" || error === "no_device" || error === "not_found";
 }
 
-export type ConfirmBlock = "submitting" | "poll" | "empty" | "field" | "invalid" | "tip";
+export type ConfirmBlock = "submitting" | "poll" | "no_shift" | "empty" | "field" | "invalid" | "tip";
 
 /** Por qué Confirmar está deshabilitado (el primero que aplica); null si se puede cobrar. */
 export function confirmBlock(s: {
@@ -277,9 +277,12 @@ export function confirmBlock(s: {
   invalidFields: number;
   draftValid: boolean;
   tipsConfirmed: boolean;
+  /** El turno de la cuenta no está abierto (`false`): no se puede cobrar. Ausente = se supone abierto. */
+  shiftOpen?: boolean;
 }): ConfirmBlock | null {
   if (s.submitting) return "submitting";
   if (s.pollBlocked) return "poll";
+  if (s.shiftOpen === false) return "no_shift";
   if (s.activeLines === 0) return "empty";
   if (s.invalidFields > 0) return "field";
   if (!s.draftValid) return "invalid";

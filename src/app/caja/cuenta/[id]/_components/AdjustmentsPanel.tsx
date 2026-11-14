@@ -3,7 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
-import { discountBase, manualDiscount, visiblePromotions } from "@/lib/orders/account-state";
+import { discountBase, manualDiscount, reasonError, visiblePromotions } from "@/lib/orders/account-state";
 import type { OrderAdjustment, OrderDetail } from "@/lib/orders/service";
 import { bpsToPercent } from "@/lib/orders/tips";
 import { btn, btnPrimary, card, errorText, field } from "../../../_components/ui";
@@ -122,7 +122,7 @@ function PromotionRow({
   const busy = busyKind !== null;
   const [removing, setRemoving] = useState(false);
   const [reason, setReason] = useState("");
-  const [needsReason, setNeedsReason] = useState(false);
+  const [reasonIssue, setReasonIssue] = useState<"empty" | "control" | null>(null);
   const name = promotion.name ?? t("promotion");
 
   return (
@@ -148,11 +148,12 @@ function PromotionRow({
           onSubmit={async (e) => {
             e.preventDefault();
             const r = reason.trim();
-            if (!r) {
-              setNeedsReason(true);
+            const issue = reasonError(r);
+            if (issue) {
+              setReasonIssue(issue);
               return;
             }
-            setNeedsReason(false);
+            setReasonIssue(null);
             if (await onRemove(promotion.promotion_id ?? "", r)) {
               setRemoving(false);
               setReason("");
@@ -168,17 +169,17 @@ function PromotionRow({
               maxLength={MAX_REASON}
               autoComplete="off"
               autoFocus
-              aria-invalid={needsReason}
+              aria-invalid={reasonIssue !== null}
               onChange={(e) => {
                 setReason(e.target.value);
-                setNeedsReason(false);
+                setReasonIssue(null);
               }}
             />
           </label>
           {!canRemove && <p className="text-sm opacity-80">{t("needsManagerPromotion")}</p>}
-          {needsReason && (
+          {reasonIssue && (
             <p role="alert" className={errorText}>
-              {tl("needsReason")}
+              {reasonIssue === "control" ? tl("reasonControl") : tl("needsReason")}
             </p>
           )}
           <div className="flex flex-wrap gap-2">

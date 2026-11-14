@@ -304,6 +304,12 @@ describe("setFieldInvalid y confirmBlock: Confirmar bloqueado con texto inválid
     expect(confirmBlock({ ...okState, draftValid: false, tipsConfirmed: false })).toBe("invalid");
     expect(confirmBlock({ ...okState, tipsConfirmed: false })).toBe("tip");
   });
+  it("sin turno abierto: bloqueado desde el principio (antes de vacío y de campos)", () => {
+    expect(confirmBlock({ ...okState, shiftOpen: false })).toBe("no_shift");
+    expect(confirmBlock({ ...okState, shiftOpen: false, activeLines: 0, invalidFields: 1 })).toBe("no_shift");
+    expect(confirmBlock({ ...okState, shiftOpen: true })).toBeNull();
+    expect(confirmBlock({ ...okState, submitting: true, shiftOpen: false })).toBe("submitting");
+  });
   it("pollBlocks: forbidden, no_device y not_found del sondeo bloquean; failed no", () => {
     expect(pollBlocks("forbidden")).toBe(true);
     expect(pollBlocks("no_device")).toBe(true);

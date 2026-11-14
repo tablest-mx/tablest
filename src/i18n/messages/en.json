@@ -151,6 +151,7 @@
       "loading": "Loading checkout…",
       "empty": "This order has no items to charge.",
       "cancelled": "This order was cancelled: it can no longer be charged.",
+      "noShift": "Payment is not possible: the cash shift for this order is not open.",
       "goShift": "Go to the shift",
       "grossLabel": "Items",
       "discountLabel": "Discounts",
@@ -343,6 +344,10 @@
       "tipsInvalid": "The shift could not be closed: the staff list changed (someone was deactivated). We updated it: check who was present and tap Review close again.",
       "presentTooMany": "More than {max} people are marked present and the close accepts only {max}. Unmark anyone who was not there to review the close.",
       "confirmAbsent": "Will not receive tips because they are unmarked: {names}.",
+      "confirmSplit": "Planned split of the shift tips ({amount}):",
+      "confirmSplitArea": "{area} · {percent}%: {amount} among {count, plural, one {# person present} other {# people present}}.",
+      "confirmSplitUnassigned": "{area} · {percent}%: {amount}, no one present: it will stay unassigned.",
+      "noteInvalid": "The note cannot contain tabs, line breaks or other control characters: remove them to review the close.",
       "review": "Review close",
       "confirmTitle": "Confirm the close",
       "confirmWith": "This is what you will get when closing with what you counted. It cannot be undone.",
@@ -379,6 +384,12 @@
       "busyNotice": "Another action is still running. Wait a moment and tap again.",
       "productGone": "That product is no longer on the menu. The configurator was closed.",
       "authChanged": "The order changed while it was being authorized. Review what will be voided now: the manager must authorize again.",
+      "authGone": {
+        "item": "The line that was going to be voided is no longer active on the order (someone changed or voided it). We updated the order; the manager did not authorize anything.",
+        "order": "The order that was going to be cancelled can no longer be cancelled this way (it changed or has no sent lines). We updated it; the manager did not authorize anything.",
+        "discount": "The discount that was going to be authorized can no longer be applied to the current order (the base or the amount changed). We updated it; the manager did not authorize anything.",
+        "promotion": "The promotion that was going to be removed is no longer on the order (the recalculation dropped it or it was already removed). We updated it; the manager did not authorize anything."
+      },
       "linkComputer": "Link this computer",
       "menu": {
         "title": "Products",
@@ -445,6 +456,7 @@
         "voidConfirm": "Void line",
         "voiding": "Voiding…",
         "needsReason": "Write the reason.",
+        "reasonControl": "The reason cannot contain tabs, line breaks or other control characters.",
         "gross": "Gross amount",
         "discounts": "Discounts"
       },

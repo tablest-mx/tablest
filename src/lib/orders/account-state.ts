@@ -4,6 +4,7 @@
 import { boardErrorKey, fail, type OrderErrorKey, type OrderResult } from "./errors";
 import { parsePesosToCents } from "@/lib/catalog/money";
 import { discountAmount } from "./payments";
+import { hasControlChars } from "./text";
 import { percentToBps } from "./tips";
 import type { OrderAdjustment, OrderDetail, OrderLine } from "./service";
 
@@ -56,6 +57,8 @@ export type ActionKind =
 export type Notice =
   | { kind: "error"; key: OrderErrorKey }
   | { kind: "stale" }
+  /** Lo que se estaba autorizando ya no existe en la cuenta: el aviso dice qué era. */
+  | { kind: "authGone"; subject: AuthIntent["kind"] }
   | { kind: "sent"; round: number }
   /** Otra acción seguía en curso: el toque se descartó (se avisa, no se pierde en silencio). */
   | { kind: "busy" }
@@ -291,6 +294,18 @@ export function planAuthorized(shown: AuthSnapshot, authorizationId: string, ord
  * la pantalla limpia la intención y avisa, para que el diálogo no desaparezca en silencio ni
  * reaparezca solo después.
  */
+/** Qué se estaba autorizando (para el aviso propio cuando desaparece); null sin autorización pendiente. */
+export function authGoneSubject(intent: AuthIntent | null): AuthIntent["kind"] | null {
+  return intent ? intent.kind : null;
+}
+
+/** Motivo de un descuento o de una promoción quitada: obligatorio y sin caracteres de control. */
+export function reasonError(reason: string): "empty" | "control" | null {
+  const r = reason.trim();
+  if (r === "") return "empty";
+  return hasControlChars(r) ? "control" : null;
+}
+
 export function authGone(intent: AuthIntent | null, order: OrderDetail): boolean {
   return intent !== null && authSnapshot(intent, order) === null;
 }
