@@ -10,6 +10,8 @@ export const LOGIN_PATH = "/login";
 export const REGISTER_PATH = "/register";
 export const PIN_PATH = "/caja/unlock";
 export const REGISTER_SCREEN_PATH = "/caja";
+/** Reloj checador (Bloque 4): no usa sesión de empleado, solo la caja vinculada. */
+export const CLOCK_PATH = "/checador";
 
 export interface RouteContext {
   pathname: string;
@@ -61,6 +63,10 @@ export function decideRoute(ctx: RouteContext): RouteDecision | null {
   }
 
   if (hasUser) return null;
+
+  // El reloj checador no tiene sesión: en una computadora vinculada se abre tal cual (su
+  // acción exige otra vez la vinculación); sin vinculación no hay negocio del cual checar.
+  if (samePath(pathname, CLOCK_PATH)) return deviceLinked ? null : { redirect: LOGIN_PATH };
 
   // Sin sesión. Computadora de caja vinculada y bloqueada: a la pantalla de PIN,
   // salvo el login y el registro (el dueño o gerente debe poder entrar con correo).

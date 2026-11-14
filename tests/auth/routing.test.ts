@@ -94,6 +94,44 @@ describe("una cuenta de empleado solo vale en una caja vinculada a su negocio", 
   });
 });
 
+describe("/checador (reloj checador, Bloque 4)", () => {
+  const PATHS = ["/checador", "/checador/algo"];
+
+  it("con caja vinculada sin sesión pasa (no va a la pantalla de PIN)", () => {
+    for (const path of PATHS) expect(route(path, false, true), path).toBeNull();
+  });
+
+  it("sin vinculación ni sesión va a /login", () => {
+    for (const path of PATHS) expect(route(path, false, false), path).toBe("/login");
+  });
+
+  it("con sesión de empleado de su negocio en su caja pasa, sin cerrar la sesión", () => {
+    for (const path of PATHS) {
+      expect(
+        decideRoute({ pathname: path, hasUser: true, deviceOrgId: ORG_A, staffAccount: true, staffOrgId: ORG_A }),
+        path,
+      ).toBeNull();
+    }
+  });
+
+  it("con sesión de correo pasa, con o sin caja vinculada", () => {
+    for (const linked of [true, false]) expect(route("/checador", true, linked)).toBeNull();
+  });
+
+  it("una cuenta de empleado fuera de su caja sigue cerrándose también en /checador", () => {
+    expect(
+      decideRoute({ pathname: "/checador", hasUser: true, deviceOrgId: ORG_B, staffAccount: true, staffOrgId: ORG_A }),
+    ).toEqual({ redirect: "/login", signOut: true });
+    expect(
+      decideRoute({ pathname: "/checador", hasUser: true, deviceOrgId: null, staffAccount: true, staffOrgId: ORG_A }),
+    ).toEqual({ redirect: "/login", signOut: true });
+  });
+
+  it("una ruta que solo empieza parecido no es el checador", () => {
+    expect(route("/checadorx", false, true)).toBe("/caja/unlock");
+  });
+});
+
 describe("isStaffAccount", () => {
   const STAFF = { staff: true, org_id: ORG_A };
 
