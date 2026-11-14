@@ -373,10 +373,18 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      values ($1, $2, 'Ana', 'Mesera', $3, $4, $4) returning id`,
     [org.orgId, org.branchId, `hash-de-checada-${randomUUID()}`, org.membershipId],
   );
-  await db.query(
+  const entryId = await idOf(
     `insert into public.time_entries (org_id, branch_id, staff_id, kind, occurred_at, photo_status, source, request_id)
-     values ($1, $2, $3, 'in', now(), 'none', 'pin', $4)`,
+     values ($1, $2, $3, 'in', now(), 'none', 'pin', $4) returning id`,
     [org.orgId, org.branchId, staffId, randomUUID()],
+  );
+  // Y su corrección (Tarea 2): otra fila que apunta a la original, con quien corrigió y quien
+  // autorizó.
+  await db.query(
+    `insert into public.time_entries (org_id, branch_id, staff_id, kind, occurred_at, photo_status, source,
+                                      corrects_entry_id, reason, corrected_by, authorized_by, request_id)
+     values ($1, $2, $3, 'in', now() - interval '5 minutes', 'none', 'correction', $4, 'Hora real', $5, $5, $6)`,
+    [org.orgId, org.branchId, staffId, entryId, org.membershipId, randomUUID()],
   );
   await db.query("insert into public.attendance_settings (org_id, branch_id) values ($1, $2)", [
     org.orgId,
@@ -788,7 +796,8 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
     "folio_counters",
     ...CLOCK_TABLES,
   ],
-  memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts"],
+  // Las correcciones de checadas (Tarea 2) guardan quién corrigió y quién autorizó.
+  memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts", "time_entries"],
 };
 
 /**
