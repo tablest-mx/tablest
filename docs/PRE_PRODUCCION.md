@@ -114,3 +114,10 @@ Cobro y reembolso
 - [ ] `set_tip_config` limpia el área de empleados cuyas áreas se desactivan en la misma transacción (0033); las áreas no se borran, solo se desactivan (el tope de 20 cuenta también las inactivas).
 - [ ] El texto "solo el dueño" de la pantalla de propinas debe seguir al permiso `settings.manage`, que es configurable (revisión T9).
 - [ ] Recorrido manual del Bloque 3B: ver `docs/RECORRIDO_BLOQUE_3B.md` (lo no probado y los hallazgos están ahí).
+
+## BLOQUE 4 (reloj checador) — requisitos y pendientes
+
+Límite de intentos del PIN de checada (riesgos aceptados para la Fase 1; revisión de la Tarea 1)
+- [ ] **M1, bloqueo de toda la sucursal (DoS):** 10 PIN equivocados en 15 min dejan a la sucursal sin checar hasta que el décimo fallo más reciente cumple 15 min. Bloqueada no se cuentan más fallos, así que basta un fallo cada 1 a 2 min tras vencer el bloqueo para mantenerla bloqueada indefinidamente; con una cookie de vinculación robada se puede hacer a distancia. Hace falta la tableta o su cookie. Valorar un aviso al gerente o un límite por dispositivo, y mostrar `retry_at` en `/checador` (Tarea 6). El reintento legítimo de una checada también responde `locked` mientras dure el bloqueo (el bloqueo se revisa antes del `request_id`).
+- [ ] **M3, `forbidden` e `inactive` no cuentan como fallo:** confirman que ese PIN existe en el negocio (persona de otra sucursal o dada de baja). Desde la tableta de la sucursal A se pueden sacar PINs válidos de la sucursal B, sumando los intentos de ambas. Opciones: contar también esos casos como fallo, o aceptarlo junto con "PIN de 4 dígitos adivinable".
+- [ ] **M4, `staff.manage` puede descubrir PINs ajenos por la unicidad:** `staff_set_pin`/`staff_upsert` responden `conflict` si el PIN ya lo usa otra persona del negocio (`unique (org_id, clock_pin_hash)`, necesaria para buscar por PIN), sin límite de intentos. Un gerente podría así checar por otra persona sin dejar registro de cambio de PIN. Riesgo aceptado; mitigaciones posibles: auditoría de altas y cambios de PIN, o límite de intentos en esas funciones.
