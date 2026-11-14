@@ -35,11 +35,26 @@ Método: texto y árbol de accesibilidad de cada pantalla, clics y campos con la
 | 24 | 375 px y 768 px en cuenta, cobro, recibo, ventas y turno | PASS (medición) | Con Cajero Uno: a 375 px las cinco pantallas con `scrollWidth` = 375 (sin desplazamiento horizontal) y ningún botón de menos de 40 px de alto; el diálogo de reembolso a 375 px ocupa 0–375 y sus seis botones miden 44 px. A 768 px, `scrollWidth` 753–768 (sin desbordar; la diferencia es la barra de desplazamiento). Solo medición y texto: las capturas del panel salieron demasiado pequeñas para revisar el diseño a ojo. |
 | 25 | `/settings/tips` con suma distinta de 100 % | PASS | En modo "Entre el personal" (60/30/10), al poner 50 en Servicio: "Activas suman 90 %", alerta "Las áreas activas deben sumar exactamente 100 %." y "Guardar configuración" queda deshabilitado. |
 | 26 | Cambiar el reparto a "Para el negocio" como dueño | PASS | "Configuración guardada."; la base tiene `tip_settings.mode = business`. |
+| 27 | Inglés y tema oscuro en cuenta, cobro, recibo, ventas y turno | PASS | Con el selector de la pantalla de PIN en EN y el tema oscuro (fondo rgb(10,10,10), texto rgb(237,237,237), clase `dark`), las cinco pantallas salen sin claves crudas: "Take payment", "Card terminal", "Receipt no. 5", "Shift sales", "Pre-close", "Cash count", "Review close"; importes con "MX$". "Mesa 1" no se traduce (es el nombre de la mesa en los datos). Solo texto y colores medidos; no se revisó a ojo. El tema claro se usó en todas las filas anteriores. |
+| 28 | Cobro con terminal y propina del 15 % en inglés (Folio 5, $35.00) | PASS | "15%" da propina MX$5.25 y "Customer pays in total MX$40.25"; "Payment recorded · Receipt no. 5". |
+| 29 | Corte en modo `business` (propinas todas al negocio) con diferencia por forma de pago | PASS | La pantalla dice "This business does not split tips by employee: there is no need to mark who was present." y no hay lista de presentes. Contado: efectivo $200.00 (sin diferencia), terminal $40.00 (faltan $0.25 de $40.25), transferencia $0.00. Al cerrar: "Shift tips: MX$5.25 · No split by employee: tips stay with the business."; no se crean filas de reparto (0 en `shift_tip_shares` para ese turno). |
+| 30 | `conflict` real de cobro (mismo `request_id` con otro cuerpo) desde la pantalla | NO PROBADO | No hay forma de provocarlo desde el navegador sin modificar el código: la pantalla genera un `request_id` nuevo al cambiar el borrador. Lo cubren las pruebas de base de datos (`orders_pay`, `orders_refund`) y las de la capa TypeScript. |
 
 ## Hallazgos
 
-(ninguno todavía)
+Ninguno corregido (según lo pedido). Ninguno bloquea el cobro normal.
+
+- A. (Fila 13) Cuando la promoción o el descuento desaparece mientras el gerente autoriza, el diálogo se cierra con el aviso genérico "La cuenta cambió en otro dispositivo…"; no dice que la promoción ya no existe. Es aceptable, pero el aviso es el mismo que para cualquier cambio.
+- B. (Fila 19) La confirmación del corte en modo `staff` solo dice "2 presentes marcados para el reparto de propinas"; el reparto en importes (Servicio $34.50, Cocina $17.25 sin asignar, Caja $5.75) se ve hasta después de cerrar. No es un error; si se quiere, mostrar el reparto previsto antes de confirmar.
+- C. (Filas 23 y 29) Una cuenta que se quedó abierta en un turno ya cerrado (aquí Mesa 6, cerrada a la fuerza por SQL, que en el uso normal no ocurre porque la base no deja cerrar un turno con cuentas abiertas) aparece como "1 cuenta abierta" en el turno nuevo y como "Ocupada" en las mesas, no se puede cobrar ("el turno de caja de esta cuenta no está abierto"), y el corte del turno nuevo se cerró sin avisar de ella. Solo se puede cancelar. Escenario artificial; se anota por si algún día un turno se cierra por otro camino.
+- D. (Fila 23) Abrir `/cobrar` por la URL en una cuenta sin turno abierto carga el formulario completo y solo falla al confirmar (con mensaje claro); el botón de la cuenta sí está deshabilitado.
+- E. La caja se bloquea sola a los 2 minutos sin actividad y el panel del navegador integrado se quedó oculto a mitad del recorrido (hubo que volver a vincular la caja); no es un defecto de la aplicación.
 
 ## No probado
 
-(se llena al terminar)
+- `conflict` real de cobro desde la pantalla (fila 30).
+- Revisión visual a ojo de las cinco pantallas a 375 px y 768 px y del tema oscuro: solo mediciones de desbordamiento, alto de botones y texto (las capturas del panel salieron demasiado pequeñas).
+- Cortesía del 100 % (cuenta de $0.00) y reembolso en terminal/transferencia: no se probaron en pantalla (cubiertos por las pruebas de base de datos).
+- Tres partes iguales con propina distinta en cada parte y "Exacto" en efectivo; el reparto `staff` con más de un empleado por área y con ausentes marcados a mano (solo se corrió con todos presentes).
+- Un gerente real autorizando con su sesión de correo (se usó siempre el PIN de autorización del gerente de prueba).
+- Un negocio nuevo que no ve nada de Mary Kekas: ver fila 31 (si no aparece, no se probó).
