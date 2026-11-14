@@ -1163,5 +1163,32 @@
       "newName": "New name for {name}",
       "list": "Table list"
     }
+  },
+  "checador": {
+    "errors": {
+      "invalid_pin": "Wrong PIN. Try again.",
+      "locked": "Too many wrong PIN attempts. The time clock unlocks at {time}.",
+      "inactive": "Your record is deactivated. Talk to your manager.",
+      "too_soon": "You already clocked {kind} at {time}. Wait a minute before clocking again.",
+      "forbidden": "That PIN belongs to another branch: clock in at yours.",
+      "invalid": "We couldn't read that punch. Enter your PIN again.",
+      "no_device": "This computer isn't linked to a branch. Link it to use the time clock.",
+      "failed": "We couldn't record the punch. Try again."
+    }
+  },
+  "equipo": {
+    "errors": {
+      "unauthenticated": "Your session ended. Sign in again.",
+      "no_device": "Your business has several branches: open Team from the register linked to the branch you want to see.",
+      "forbidden": "You don't have permission to do this.",
+      "stale": "The information changed. We reloaded so you see the latest.",
+      "no_open_shift": "There is no open register shift.",
+      "shift_already_open": "There is already an open shift at this branch.",
+      "open_orders": "There are open tickets at this branch.",
+      "invalid": "Check the details and try again.",
+      "not_found": "We couldn't find that: it may no longer exist.",
+      "conflict": "That clashes with what's already saved (for example, a PIN someone else uses or a punch that was already corrected).",
+      "failed": "Couldn't complete it. Try again."
+    }
   }
 }

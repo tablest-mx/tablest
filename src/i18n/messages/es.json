@@ -1163,5 +1163,32 @@
       "newName": "Nuevo nombre de {name}",
       "list": "Lista de mesas"
     }
+  },
+  "checador": {
+    "errors": {
+      "invalid_pin": "PIN incorrecto. Inténtalo de nuevo.",
+      "locked": "Demasiados intentos con PIN incorrecto. El checador se desbloquea a las {time}.",
+      "inactive": "Tu registro está dado de baja. Habla con tu gerente.",
+      "too_soon": "Ya checaste tu {kind} a las {time}. Espera un minuto para volver a checar.",
+      "forbidden": "Ese PIN es de otra sucursal: checa en la tuya.",
+      "invalid": "No se pudo leer la checada. Vuelve a teclear tu PIN.",
+      "no_device": "Esta computadora no está vinculada a una sucursal. Vincúlala para usar el checador.",
+      "failed": "No se pudo registrar la checada. Inténtalo de nuevo."
+    }
+  },
+  "equipo": {
+    "errors": {
+      "unauthenticated": "Tu sesión terminó. Vuelve a entrar.",
+      "no_device": "Tu negocio tiene varias sucursales: abre Equipo desde la caja vinculada a la sucursal que quieres ver.",
+      "forbidden": "No tienes permiso para esto.",
+      "stale": "La información cambió. Recargamos para que veas lo último.",
+      "no_open_shift": "No hay un turno de caja abierto.",
+      "shift_already_open": "Ya hay un turno abierto en esta sucursal.",
+      "open_orders": "Hay cuentas abiertas en esta sucursal.",
+      "invalid": "Revisa los datos e inténtalo de nuevo.",
+      "not_found": "No encontramos eso: puede que ya no exista.",
+      "conflict": "Eso choca con lo que ya está guardado (por ejemplo, un PIN que ya usa otra persona o una checada ya corregida).",
+      "failed": "No se pudo completar. Inténtalo de nuevo."
+    }
   }
 }
