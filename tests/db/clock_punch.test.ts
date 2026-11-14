@@ -122,18 +122,106 @@ describe("clock_punch: entrada y salida", () => {
     expect(await entriesOf(ana)).toHaveLength(1);
   });
 
-  it("mismo request_id con otro PIN: conflict", async () => {
+  it("mismo request_id con otro PIN: invalid_pin y cuenta como fallo (no revela si el PIN es el de la checada)", async () => {
     const br = await freshBranch();
-    await seedStaff(br, { name: "Ana", pin: "6821" });
+    const ana = await seedStaff(br, { name: "Ana", pin: "6821" });
     const beto = await seedStaff(br, { name: "Beto", pin: "6822" });
     const requestId = randomUUID();
     await ok(await punch(br, "6821", requestId));
+    // El PIN válido de otra persona con el request_id de Ana: igual que un PIN equivocado.
     const res = await punch(br, "6822", requestId);
-    expect(res.error?.message).toBe("conflict");
+    expect(res.error, res.error?.message).toBeNull();
+    expect(res.data).toEqual({ status: "invalid_pin" });
     expect(await entriesOf(beto)).toEqual([]);
-    // Ni un PIN inexistente con ese request_id: tampoco cuenta como fallo.
+    expect(await failuresOf(br.branchId)).toBe(1);
+    // Un PIN inexistente con ese request_id: también fallo.
     const unknown = await punch(br, "0000", requestId);
-    expect(unknown.error?.message).toBe("conflict");
+    expect(unknown.error, unknown.error?.message).toBeNull();
+    expect(unknown.data).toEqual({ status: "invalid_pin" });
+    expect(await failuresOf(br.branchId)).toBe(2);
+    expect(await entriesOf(ana)).toHaveLength(1);
+  });
+
+  it("10 reintentos con PIN equivocado y el mismo request_id bloquean la sucursal; bloqueada, ni el reintento legítimo pasa", async () => {
+    const br = await freshBranch();
+    const ana = await seedStaff(br, { name: "Ana", pin: "6831" });
+    const requestId = randomUUID();
+    const first = await ok(await punch(br, "6831", requestId));
+    for (let i = 1; i <= 9; i++) {
+      expect((await punch(br, String(1000 + i), requestId)).data, `fallo ${i}`).toEqual({ status: "invalid_pin" });
+    }
+    const tenth = (await punch(br, "1010", requestId)).data as { status: string; retry_at: string };
+    expect(tenth.status).toBe("locked");
+    expect(await failuresOf(br.branchId)).toBe(10);
+    // Bloqueada: el request_id de Ana con su PIN correcto responde locked (no confirma el PIN).
+    const replay = (await punch(br, "6831", requestId)).data as { status: string; retry_at: string };
+    expect(replay.status).toBe("locked");
+    expect(replay.retry_at).toBe(tenth.retry_at);
+    // Y uno equivocado tampoco suma.
+    expect(((await punch(br, "1011", requestId)).data as { status: string }).status).toBe("locked");
+    expect(await failuresOf(br.branchId)).toBe(10);
+    // Al vencer el bloqueo, el reintento legítimo vuelve a dar lo guardado.
+    await ageClockFailures(pg, br.orgId, br.branchId, 15);
+    expect(await ok(await punch(br, "6831", requestId))).toMatchObject({ entry_id: first.entry_id, replayed: true });
+    expect(await entriesOf(ana)).toHaveLength(1);
+  });
+
+  it("sucursal bloqueada: un request_id ajeno con el PIN correcto responde locked", async () => {
+    const br = await freshBranch();
+    const ana = await seedStaff(br, { name: "Ana", pin: "6841" });
+    const anaRequest = randomUUID();
+    await ok(await punch(br, "6841", anaRequest));
+    // Se bloquea con request_id nuevos.
+    for (let i = 0; i < 10; i++) await punch(br, "6849");
+    expect(await failuresOf(br.branchId)).toBe(10);
+    const res = await punch(br, "6841", anaRequest);
+    expect(res.error, res.error?.message).toBeNull();
+    expect((res.data as { status: string }).status).toBe("locked");
+    expect(await entriesOf(ana)).toHaveLength(1);
+  });
+
+  it("reintento desde otra sucursal: conflict sin importar el PIN y sin contar fallo", async () => {
+    const home = await freshBranch();
+    const away = await freshBranch();
+    const ana = await seedStaff(home, { name: "Ana", pin: "6851" });
+    const requestId = randomUUID();
+    await ok(await punch(home, "6851", requestId));
+    for (const pin of ["6851", "6859"]) {
+      const res = await punch(away, pin, requestId);
+      expect(res.error?.message, pin).toBe("conflict");
+    }
+    expect(await failuresOf(away.branchId)).toBe(0);
+    expect(await entriesOf(ana)).toHaveLength(1);
+  });
+
+  it("reintento con otra foto (estado o ruta distintos): conflict", async () => {
+    const br = await freshBranch();
+    const ana = await seedStaff(br, { name: "Ana", pin: "6861" });
+    const withPhoto = randomUUID();
+    const taken = { status: "taken" as const, path: photoPathFor(br, withPhoto) };
+    const first = await ok(await punch(br, "6861", withPhoto, taken));
+    for (const other of [
+      { status: "none" as const, path: null },
+      { status: "failed" as const, path: null },
+    ]) {
+      const res = await punch(br, "6861", withPhoto, other);
+      expect(res.error?.message, other.status).toBe("conflict");
+    }
+    // Sin foto la primera vez y con foto en el reintento: la ruta no quedaría registrada.
+    await setEntryOccurredAt(pg, first.entry_id, ago(5 * 60_000));
+    const noPhoto = randomUUID();
+    await ok(await punch(br, "6861", noPhoto));
+    for (const other of [
+      { status: "taken" as const, path: photoPathFor(br, noPhoto) },
+      { status: "declined" as const, path: null },
+    ]) {
+      const res = await punch(br, "6861", noPhoto, other);
+      expect(res.error?.message, other.status).toBe("conflict");
+    }
+    // El reintento idéntico sí.
+    expect((await ok(await punch(br, "6861", withPhoto, taken))).replayed).toBe(true);
+    expect(await entriesOf(ana)).toHaveLength(2);
+    expect(await failuresOf(br.branchId)).toBe(0);
   });
 
   it("otro request_id dentro de 60 s: too_soon sin fila nueva", async () => {
@@ -162,6 +250,74 @@ describe("clock_punch: entrada y salida", () => {
     expect((await ok(await punch(br, "8822"))).kind).toBe("out");
     expect((await entriesOf(ana)).map((e) => e.kind)).toEqual(["in", "in"]);
     expect((await entriesOf(bea)).map((e) => e.kind)).toEqual(["in", "out"]);
+  });
+});
+
+describe("clock_punch: concurrencia", () => {
+  it("dos toques simultáneos de la misma persona con request_id distintos: uno ok y otro too_soon, una sola fila", async () => {
+    const br = await freshBranch();
+    const ana = await seedStaff(br, { name: "Ana", pin: "9821" });
+    const results = await Promise.all([punch(br, "9821"), punch(br, "9821"), punch(br, "9821")]);
+    for (const r of results) expect(r.error, r.error?.message).toBeNull();
+    const statuses = results.map((r) => (r.data as { status: string }).status).sort();
+    expect(statuses).toEqual(["ok", "too_soon", "too_soon"]);
+    const rows = await entriesOf(ana);
+    expect(rows.map((e) => e.kind)).toEqual(["in"]);
+  });
+
+  it("con la primera checada sin confirmar, la segunda de la misma persona espera y luego da too_soon", async () => {
+    // Determinista: dos conexiones; la primera deja su transacción abierta. Sin el candado de
+    // sucursal ni el `for update`, la segunda no esperaría e insertaría otra entrada.
+    const br = await freshBranch();
+    const ana = await seedStaff(br, { name: "Ana", pin: "9851" });
+    const hash = await hashClockPin(br.orgId, "9851");
+    const call = "select public.clock_punch($1, $2, $3, $4, 'none', null) as r";
+    const c1 = new Client({ connectionString: env.dbUrl });
+    const c2 = new Client({ connectionString: env.dbUrl });
+    await c1.connect();
+    await c2.connect();
+    try {
+      await c1.query("begin");
+      const first = (await c1.query(call, [br.orgId, br.branchId, hash, randomUUID()])).rows[0].r;
+      expect(first.status).toBe("ok");
+      let settled = false;
+      const second = c2.query(call, [br.orgId, br.branchId, hash, randomUUID()]).then((res) => {
+        settled = true;
+        return res.rows[0].r;
+      });
+      await new Promise((r) => setTimeout(r, 500));
+      expect(settled, "la segunda checada debe esperar a la primera").toBe(false);
+      await c1.query("commit");
+      expect(await second).toMatchObject({ status: "too_soon", last_kind: "in" });
+      expect(await entriesOf(ana)).toHaveLength(1);
+    } finally {
+      await c1.end();
+      await c2.end();
+    }
+  });
+
+  it("dos toques simultáneos con el mismo request_id: uno ok y otro replayed, una sola fila", async () => {
+    const br = await freshBranch();
+    const ana = await seedStaff(br, { name: "Ana", pin: "9831" });
+    const requestId = randomUUID();
+    const [r1, r2] = await Promise.all([punch(br, "9831", requestId), punch(br, "9831", requestId)]);
+    const outs = [await ok(r1), await ok(r2)];
+    expect(outs.map((o) => o.replayed).sort()).toEqual([false, true]);
+    expect(outs[0].entry_id).toBe(outs[1].entry_id);
+    expect(await entriesOf(ana)).toHaveLength(1);
+  });
+
+  it("el mismo request_id en dos sucursales a la vez: una ok y la otra conflict", async () => {
+    const home = await freshBranch();
+    const away = await freshBranch();
+    const ana = await seedStaff(home, { name: "Ana", pin: "9841" });
+    const bea = await seedStaff(away, { name: "Bea", pin: "9842" });
+    const requestId = randomUUID();
+    const [r1, r2] = await Promise.all([punch(home, "9841", requestId), punch(away, "9842", requestId)]);
+    const okCount = [r1, r2].filter((r) => r.error === null && (r.data as { status: string }).status === "ok").length;
+    expect(okCount).toBe(1);
+    expect([r1, r2].filter((r) => r.error?.message === "conflict")).toHaveLength(1);
+    expect((await entriesOf(ana)).length + (await entriesOf(bea)).length).toBe(1);
   });
 });
 

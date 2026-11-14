@@ -390,9 +390,11 @@ grant execute on function public._attendance_settings(uuid, uuid) to service_rol
 -- de la cookie firmada de vinculación y calcula `p_pin_hash` con `hashClockPin`.
 --
 -- Orden: forma (`invalid`) → sucursal del negocio (`forbidden`) → candado de sucursal →
--- `request_id` ya usado (misma checada de esa persona: se devuelve con `replayed`; si no,
--- `conflict`) → bloqueo por fallos (≥ 10 en 15 min: `locked`) → persona por hash
--- (`for update`; no existe: se cuenta el fallo, `invalid_pin` o `locked`) → otra sucursal
+-- bloqueo por fallos (≥ 10 en 15 min: `locked`) → `request_id` ya usado (otra sucursal u
+-- origen: `conflict`; PIN que no es el de esa checada: se cuenta el fallo, `invalid_pin` o
+-- `locked`; misma persona con otra foto: `conflict`; idéntico: se devuelve con `replayed`)
+-- → persona por hash (`for update`; no existe: se cuenta el fallo, `invalid_pin` o
+-- `locked`) → otra sucursal
 -- (`forbidden`) → inactiva (`inactive`) → último registro efectivo de hace menos de 60 s
 -- (`too_soon`) → salida si el último efectivo es una entrada más reciente que
 -- `stale_open_hours`; si no, entrada.
@@ -421,6 +423,7 @@ declare
   v_retry    timestamptz;
   v_stale    integer;
   v_kind     text;
+  v_failed   boolean := false;
 begin
   -- Forma.
   if p_org is null or p_branch is null or p_request_id is null
@@ -443,27 +446,9 @@ begin
   -- Una checada a la vez por sucursal: serializa el doble toque y el conteo de fallos.
   perform pg_advisory_xact_lock(hashtextextended('clock:' || p_branch::text, 0));
 
-  -- Reintento del mismo intento: se devuelve lo guardado sin insertar.
-  select e.* into v_entry
-    from public.time_entries e
-   where e.org_id = p_org and e.request_id = p_request_id;
-  if found then
-    select s.* into v_staff
-      from public.staff_members s
-     where s.org_id = p_org and s.id = v_entry.staff_id;
-    if v_entry.source <> 'pin'
-       or v_entry.branch_id <> p_branch
-       or v_staff.clock_pin_hash is distinct from p_pin_hash then
-      raise exception 'conflict' using errcode = 'P0001';
-    end if;
-    return jsonb_build_object(
-      'status', 'ok', 'entry_id', v_entry.id, 'staff_id', v_entry.staff_id, 'name', v_staff.name,
-      'kind', v_entry.kind, 'occurred_at', v_entry.occurred_at,
-      'photo_status', v_entry.photo_status, 'photo_path', v_entry.photo_path, 'replayed', true);
-  end if;
-
   -- Bloqueo: con 10 fallos en los últimos 15 minutos, hasta que el décimo más reciente
-  -- cumpla 15 minutos. Un acierto no reinicia la cuenta.
+  -- cumpla 15 minutos. Un acierto no reinicia la cuenta. Va ANTES del reintento: bloqueada
+  -- la sucursal, tampoco un reintento por `request_id` confirma o descarta un PIN.
   v_now := clock_timestamp();
   select f.created_at + interval '15 minutes' into v_retry
     from public.clock_pin_failures f
@@ -475,11 +460,42 @@ begin
     return jsonb_build_object('status', 'locked', 'retry_at', v_retry);
   end if;
 
-  select s.* into v_staff
-    from public.staff_members s
-   where s.org_id = p_org and s.clock_pin_hash = p_pin_hash
-     for update;
-  if not found then
+  -- Reintento del mismo intento: se devuelve lo guardado sin insertar. Otra sucursal u
+  -- otro origen: `conflict` sin mirar el PIN. PIN que no es el de la checada: cuenta como
+  -- fallo y responde como un PIN equivocado (no sirve para probar PINs). Reintento con
+  -- otra foto (estado o ruta): `conflict`; el reintento debe ser idéntico.
+  select e.* into v_entry
+    from public.time_entries e
+   where e.org_id = p_org and e.request_id = p_request_id;
+  if found then
+    if v_entry.source <> 'pin' or v_entry.branch_id <> p_branch then
+      raise exception 'conflict' using errcode = 'P0001';
+    end if;
+    select s.* into v_staff
+      from public.staff_members s
+     where s.org_id = p_org and s.id = v_entry.staff_id;
+    if v_staff.clock_pin_hash is distinct from p_pin_hash then
+      v_failed := true;
+    else
+      if v_entry.photo_status <> p_photo_status
+         or v_entry.photo_path is distinct from p_photo_path then
+        raise exception 'conflict' using errcode = 'P0001';
+      end if;
+      return jsonb_build_object(
+        'status', 'ok', 'entry_id', v_entry.id, 'staff_id', v_entry.staff_id, 'name', v_staff.name,
+        'kind', v_entry.kind, 'occurred_at', v_entry.occurred_at,
+        'photo_status', v_entry.photo_status, 'photo_path', v_entry.photo_path, 'replayed', true);
+    end if;
+  end if;
+
+  if not v_failed then
+    select s.* into v_staff
+      from public.staff_members s
+     where s.org_id = p_org and s.clock_pin_hash = p_pin_hash
+       for update;
+    v_failed := not found;
+  end if;
+  if v_failed then
     insert into public.clock_pin_failures (org_id, branch_id) values (p_org, p_branch);
     v_now := clock_timestamp();
     select f.created_at + interval '15 minutes' into v_retry
