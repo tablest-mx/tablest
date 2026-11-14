@@ -51,6 +51,18 @@ function NoticeBody({ notice, canLink, onDismiss }: Props) {
           </button>
         </div>
       );
+    case "authGone":
+      return (
+        <div
+          role="alert"
+          className={`${card} flex flex-wrap items-center justify-between gap-3 border-amber-700 dark:border-amber-400`}
+        >
+          <p className="min-w-0 flex-1 font-medium">{t(`authGone.${notice.subject}`)}</p>
+          <button type="button" className={btn} onClick={onDismiss}>
+            {t("dismiss")}
+          </button>
+        </div>
+      );
     case "error":
       return (
         <div role="alert" className="flex flex-wrap items-center gap-3">

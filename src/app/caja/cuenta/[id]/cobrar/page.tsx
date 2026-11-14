@@ -70,8 +70,16 @@ export default async function CheckoutPage({ params }: PageProps<"/caja/cuenta/[
           .maybeSingle<{ name: string }>();
         tableName = table?.name ?? null;
       }
+      // Si la lectura falla se supone abierto y la base lo exige de nuevo (`no_open_shift`).
+      const { data: shift, error: shiftError } = await ctx.data.db
+        .from("shifts")
+        .select("status")
+        .eq("org_id", ctx.data.orgId)
+        .eq("id", order.data.shift_id)
+        .maybeSingle<{ status: string }>();
+      const shiftOpen = shiftError ? true : shift?.status === "open";
       screen = true;
-      body = <CheckoutScreen initialOrder={order.data} tableName={tableName} />;
+      body = <CheckoutScreen initialOrder={order.data} tableName={tableName} shiftOpen={shiftOpen} />;
     }
   }
 

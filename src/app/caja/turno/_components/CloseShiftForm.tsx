@@ -16,6 +16,7 @@ import {
   differences,
   makeLatestGuard,
   presentGroups,
+  previewTipShares,
   reconcileTipContext,
   togglePresent,
   validPresentIds,
@@ -64,6 +65,7 @@ export default function CloseShiftForm({
   const [text, setText] = useState<CountedText>({ cash: "", card: "", transfer: "" });
   const [invalid, setInvalid] = useState<string[]>([]);
   const [note, setNote] = useState("");
+  const [noteBad, setNoteBad] = useState(false);
   // Lo cargado de propinas y empleados: se relee al revisar el corte y al fallar el cierre.
   const [tip, setTip] = useState({ config: tipConfig, members });
   const [present, setPresent] = useState<string[]>(() =>
@@ -108,10 +110,12 @@ export default function CloseShiftForm({
     const built = buildCloseInput(shiftId, text, note, present, tip.config, tip.members);
     if (!built.ok) {
       if (built.reason === "counted") setInvalid(built.invalid);
+      setNoteBad(built.reason === "note");
       setConfirm(null);
       return;
     }
     setInvalid([]);
+    setNoteBad(false);
     const turn = guard.next();
     startTransition(async () => {
       const [res, fresh] = await Promise.all([getShiftSummaryAction(shiftId), getTipContextAction()]);
@@ -141,6 +145,7 @@ export default function CloseShiftForm({
     const built = buildCloseInput(shiftId, text, note, present, tip.config, tip.members);
     if (!built.ok) {
       if (built.reason === "counted") setInvalid(built.invalid);
+      setNoteBad(built.reason === "note");
       setConfirm(null);
       return;
     }
@@ -175,6 +180,7 @@ export default function CloseShiftForm({
     });
   };
 
+  const preview = confirm ? previewTipShares(confirm.summary.tips_cents, tip.config, tip.members, present) : [];
   const diff = confirm && parsed.ok ? differences(confirm.summary, parsed.counted) : null;
   const diffKeyed = { cash: diff?.cashCents, card: diff?.cardCents, transfer: diff?.transferCents };
 
@@ -238,11 +244,18 @@ export default function CloseShiftForm({
             value={note}
             maxLength={500}
             autoComplete="off"
+            aria-invalid={noteBad}
             onChange={(e) => {
               setNote(e.target.value);
+              setNoteBad(false);
               edited();
             }}
           />
+          {noteBad && (
+            <span role="alert" className={errorText}>
+              {t("noteInvalid")}
+            </span>
+          )}
         </label>
 
         {tip.config && !staff && <p className="text-sm opacity-80">{t("tipsBusiness")}</p>}
@@ -332,6 +345,27 @@ export default function CloseShiftForm({
             </div>
           ))}
           {staff && <p className="text-sm">{t("confirmPresent", { count: validPresent.length })}</p>}
+          {staff && preview.length > 0 && (
+            <div className="flex flex-col gap-0.5">
+              <p className="text-sm font-medium">{t("confirmSplit", { amount: money(confirm.summary.tips_cents) })}</p>
+              {preview.map((r) => (
+                <p key={r.areaId} className="text-sm break-words">
+                  {r.presentCount > 0
+                    ? t("confirmSplitArea", {
+                        area: r.areaName,
+                        percent: r.shareBps / 100,
+                        amount: money(r.amountCents),
+                        count: r.presentCount,
+                      })
+                    : t("confirmSplitUnassigned", {
+                        area: r.areaName,
+                        percent: r.shareBps / 100,
+                        amount: money(r.amountCents),
+                      })}
+                </p>
+              ))}
+            </div>
+          )}
           {staff && absent.length > 0 && (
             <p className="text-sm break-words">{t("confirmAbsent", { names: absent.join(", ") })}</p>
           )}

@@ -8,6 +8,7 @@ import { formatCents } from "@/lib/catalog/money";
 import {
   authChangedSince,
   authGone,
+  authGoneSubject,
   authSnapshot,
   createBusyGuard,
   discountScope,
@@ -149,10 +150,11 @@ export default function AccountScreen({
     // Lo que se estaba autorizando dejó de existir (p. ej. el recálculo quitó la promoción): el
     // diálogo del gerente se cierra con aviso y la intención se limpia (no reaparece sola).
     if (authGone(authRef.current, winner)) {
+      const subject = authGoneSubject(authRef.current);
       authRef.current = null;
       setAuthState(null);
       receiptRef.current = null;
-      setNotice({ kind: "stale" });
+      setNotice(subject ? { kind: "authGone", subject } : { kind: "stale" });
     }
   }, []);
 
@@ -448,7 +450,7 @@ export default function AccountScreen({
     const plan = planReceiptUse(receiptRef.current, scope);
     receiptRef.current = plan.retained;
     if (plan.action === "unavailable" || !scope) {
-      setNotice({ kind: "stale" });
+      setNotice({ kind: "authGone", subject: "promotion" });
       return false;
     }
     if (plan.action === "ask") {
@@ -476,7 +478,7 @@ export default function AccountScreen({
       receiptRef.current = null;
       if (plan.action === "gone") {
         setAuth(null);
-        setNotice({ kind: "stale" });
+        setNotice({ kind: "authGone", subject: shown.kind });
       }
       return;
     }

@@ -73,9 +73,12 @@ function writeStored(key: string, value: string | null): void {
 export default function CheckoutScreen({
   initialOrder,
   tableName,
+  shiftOpen,
 }: {
   initialOrder: OrderDetail;
   tableName: string | null;
+  /** El turno de la cuenta está abierto; si no, Confirmar queda deshabilitado desde el principio. */
+  shiftOpen: boolean;
 }) {
   const mounted = useMounted();
   const t = useTranslations("caja.checkout");
@@ -87,10 +90,18 @@ export default function CheckoutScreen({
       </p>
     );
   }
-  return <CheckoutForm initialOrder={initialOrder} tableName={tableName} />;
+  return <CheckoutForm initialOrder={initialOrder} tableName={tableName} shiftOpen={shiftOpen} />;
 }
 
-function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; tableName: string | null }) {
+function CheckoutForm({
+  initialOrder,
+  tableName,
+  shiftOpen,
+}: {
+  initialOrder: OrderDetail;
+  tableName: string | null;
+  shiftOpen: boolean;
+}) {
   const t = useTranslations("caja.checkout");
   const tCaja = useTranslations("caja");
   const tAccount = useTranslations("caja.account");
@@ -297,6 +308,7 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
     invalidFields: invalidFields.size,
     draftValid: validation.ok,
     tipsConfirmed,
+    shiftOpen,
   });
   const canConfirm = block === null;
   const byAmount = draft.mode === "amounts";
@@ -489,6 +501,14 @@ function CheckoutForm({ initialOrder, tableName }: { initialOrder: OrderDetail; 
             <p role="alert" className={errorText}>
               {t("fieldsInvalid")}
             </p>
+          )}
+          {block === "no_shift" && (
+            <div role="alert" className="flex flex-col items-start gap-2">
+              <p className={errorText}>{t("noShift")}</p>
+              <Link href="/caja/turno" className={btn}>
+                {t("goShift")}
+              </Link>
+            </div>
           )}
           {block === "poll" && <p className="text-sm">{t("pollBlocked")}</p>}
 
