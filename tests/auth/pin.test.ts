@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { hashPin, isValidPin, verifyPin } from "@/lib/auth/pin";
+import { hashClockPin, hashPin, isValidPin, verifyPin } from "@/lib/auth/pin";
 
 const ORG_A = "11111111-1111-4111-8111-111111111111";
 const ORG_B = "22222222-2222-4222-8222-222222222222";
@@ -67,5 +67,33 @@ describe("hashPin / verifyPin", () => {
   it("rechaza PIN o negocio con formato inválido en lugar de hashearlos", async () => {
     await expect(hashPin(ORG_A, "12")).rejects.toThrow();
     await expect(hashPin("no-es-uuid", "1234")).rejects.toThrow();
+  });
+});
+
+describe("hashClockPin (PIN de checada, Bloque 4)", () => {
+  it("hashClockPin es determinista por negocio y distinto de hashPin con el mismo PIN", async () => {
+    const clock = await hashClockPin(ORG_A, "4821");
+    expect(await hashClockPin(ORG_A, "4821")).toBe(clock);
+    expect(await hashClockPin(ORG_A.toUpperCase(), "4821")).toBe(clock);
+    // Separación de dominio: no sirve como PIN de caja ni de autorización.
+    expect(clock).not.toBe(await hashPin(ORG_A, "4821"));
+    expect(await verifyPin(ORG_A, "4821", clock)).toBe(false);
+    // Por negocio: el mismo PIN en otro negocio da otro hash.
+    expect(await hashClockPin(ORG_B, "4821")).not.toBe(clock);
+    expect(await hashClockPin(ORG_A, "4822")).not.toBe(clock);
+    expect(clock).toMatch(/^\$2[aby]\$\d\d\$[./A-Za-z0-9]{53}$/);
+    expect(clock).not.toContain("4821");
+  });
+
+  it("PIN de 3 o 7 dígitos lanza", async () => {
+    await expect(hashClockPin(ORG_A, "123")).rejects.toThrow();
+    await expect(hashClockPin(ORG_A, "1234567")).rejects.toThrow();
+    await expect(hashClockPin(ORG_A, "12a4")).rejects.toThrow();
+    await expect(hashClockPin("no-es-uuid", "1234")).rejects.toThrow();
+  });
+
+  it("falla cerrado sin PIN_PEPPER", async () => {
+    delete process.env.PIN_PEPPER;
+    await expect(hashClockPin(ORG_A, "4821")).rejects.toThrow(/PIN_PEPPER/);
   });
 });

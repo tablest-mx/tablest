@@ -47,20 +47,41 @@ function hmac(secret: string, message: string): Buffer {
   return createHmac("sha256", secret).update(message, "utf8").digest();
 }
 
-/** Sal de bcrypt fija para el negocio: 16 bytes derivados del secreto y del `orgId`. */
-function orgSalt(secret: string, orgId: string): string {
-  const bytes = hmac(secret, `pin-salt:${orgId}`).subarray(0, 16);
+/** Sal de bcrypt fija: 16 bytes derivados del secreto y de la etiqueta (dominio + `orgId`). */
+function fixedSalt(secret: string, label: string): string {
+  const bytes = hmac(secret, label).subarray(0, 16);
   return `$2b$${BCRYPT_COST}$${bcrypt.encodeBase64(bytes, 16)}`;
 }
 
-export async function hashPin(orgId: string, pin: string): Promise<string> {
+/**
+ * bcrypt( HMAC(PIN_PEPPER, `${prefix}${org}:${pin}`), sal de HMAC(PIN_PEPPER, `${saltLabel}:${org}`) ).
+ * El prefijo y la etiqueta de la sal separan dominios: el mismo PIN da hashes sin relación.
+ */
+async function pepperedHash(fn: string, orgId: string, pin: string, prefix: string, saltLabel: string) {
   const secret = pepper();
   const org = typeof orgId === "string" ? orgId.toLowerCase() : "";
-  if (!UUID.test(org)) throw new Error("hashPin: negocio inválido");
-  if (!isValidPin(pin)) throw new Error("hashPin: el PIN debe tener de 4 a 6 dígitos");
+  if (!UUID.test(org)) throw new Error(`${fn}: negocio inválido`);
+  if (!isValidPin(pin)) throw new Error(`${fn}: el PIN debe tener de 4 a 6 dígitos`);
   // 44 caracteres en base64: por debajo del límite de 72 bytes de bcrypt y sin nulos.
-  const peppered = hmac(secret, `${org}:${pin}`).toString("base64");
-  return bcrypt.hash(peppered, orgSalt(secret, org));
+  const peppered = hmac(secret, `${prefix}${org}:${pin}`).toString("base64");
+  return bcrypt.hash(peppered, fixedSalt(secret, `${saltLabel}:${org}`));
+}
+
+export async function hashPin(orgId: string, pin: string): Promise<string> {
+  return pepperedHash("hashPin", orgId, pin, "", "pin-salt");
+}
+
+/**
+ * Hash del PIN de CHECADA (Bloque 4): mismo esquema que `hashPin` (determinista por
+ * negocio, porque la base exige `unique (org_id, clock_pin_hash)` y busca a la persona por
+ * él), pero con separación de dominio: el PIN de checada no sirve como PIN de caja ni de
+ * autorización y viceversa.
+ *
+ *   hashClockPin(orgId, pin) = bcrypt( HMAC(PIN_PEPPER, "clock:" + orgId + ":" + pin),
+ *                                      sal de HMAC(PIN_PEPPER, "clock-pin-salt:" + orgId) )
+ */
+export async function hashClockPin(orgId: string, pin: string): Promise<string> {
+  return pepperedHash("hashClockPin", orgId, pin, "clock:", "clock-pin-salt");
 }
 
 /** Compara en tiempo constante el hash del PIN tecleado con el guardado. */
