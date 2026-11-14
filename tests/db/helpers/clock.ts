@@ -2,6 +2,7 @@ import type { Client as PgClient } from "pg";
 import { randomUUID } from "node:crypto";
 import { hashClockPin } from "@/lib/auth/pin";
 import { adminClient, type OrgWithOwner } from "../helpers";
+import { receipt } from "./orders";
 
 /**
  * Utilidades de las pruebas del reloj checador (Bloque 4). Todo con el rol de servicio,
@@ -84,6 +85,36 @@ export function setEntryOccurredAt(pg: PgClient, entryId: string, iso: string) {
     "time_entries_guard",
     "update public.time_entries set occurred_at = $2::timestamptz where id = $1",
     [entryId, iso],
+  );
+}
+
+/** Código del tipo de corrección que ata el comprobante (`subject_version`). */
+export const CORRECTION_KIND_CODE = { in: 1, out: 2, void: 3 } as const;
+
+/** Minuto Unix de una hora (importe atado al comprobante de corrección). */
+export const unixMinute = (iso: string) => Math.floor(Date.parse(iso) / 60_000);
+
+/**
+ * Comprobante de gerente de `clock.correct` (sobre `receipt()`): lo firma el dueño de `org`
+ * y lo pide `requester` (por omisión el propio dueño). Atado a la persona, al tipo
+ * (versión), al motivo y al minuto Unix de la hora (nulo para `void`).
+ */
+export function correctionReceipt(
+  org: OrgWithOwner,
+  staffId: string,
+  kind: "in" | "out" | "void",
+  atIso: string | null,
+  reason: string,
+  requester: string = org.membershipId,
+): Promise<string> {
+  return receipt(
+    org,
+    "clock.correct",
+    staffId,
+    CORRECTION_KIND_CODE[kind],
+    reason,
+    atIso === null ? null : unixMinute(atIso),
+    requester,
   );
 }
 
