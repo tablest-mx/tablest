@@ -39,6 +39,7 @@ Método: texto y árbol de accesibilidad de cada pantalla, clics y campos con la
 | 28 | Cobro con terminal y propina del 15 % en inglés (Folio 5, $35.00) | PASS | "15%" da propina MX$5.25 y "Customer pays in total MX$40.25"; "Payment recorded · Receipt no. 5". |
 | 29 | Corte en modo `business` (propinas todas al negocio) con diferencia por forma de pago | PASS | La pantalla dice "This business does not split tips by employee: there is no need to mark who was present." y no hay lista de presentes. Contado: efectivo $200.00 (sin diferencia), terminal $40.00 (faltan $0.25 de $40.25), transferencia $0.00. Al cerrar: "Shift tips: MX$5.25 · No split by employee: tips stay with the business."; no se crean filas de reparto (0 en `shift_tip_shares` para ese turno). |
 | 30 | `conflict` real de cobro (mismo `request_id` con otro cuerpo) desde la pantalla | NO PROBADO | No hay forma de provocarlo desde el navegador sin modificar el código: la pantalla genera un `request_id` nuevo al cambiar el borrador. Lo cubren las pruebas de base de datos (`orders_pay`, `orders_refund`) y las de la capa TypeScript. |
+| 31 | Un negocio nuevo ("Negocio de prueba 3B", registrado en el momento) no ve nada de Mary Kekas | PASS | Catálogo de productos vacío ("No products yet"); `/settings/tips` sin áreas ni empleados de Mary Kekas ("There are no areas yet"); la URL de una promoción de Mary Kekas responde 404; el recibo, el cobro y las ventas de Mary Kekas por URL dicen "This computer has no linked branch or your session expired" (ese navegador no tenía caja vinculada para el negocio nuevo, así que no se vio ninguna venta de Mary Kekas). Como en el 3A, no se probó /caja con datos propios del negocio nuevo. |
 
 ## Hallazgos
 
@@ -57,4 +58,3 @@ Ninguno corregido (según lo pedido). Ninguno bloquea el cobro normal.
 - Cortesía del 100 % (cuenta de $0.00) y reembolso en terminal/transferencia: no se probaron en pantalla (cubiertos por las pruebas de base de datos).
 - Tres partes iguales con propina distinta en cada parte y "Exacto" en efectivo; el reparto `staff` con más de un empleado por área y con ausentes marcados a mano (solo se corrió con todos presentes).
 - Un gerente real autorizando con su sesión de correo (se usó siempre el PIN de autorización del gerente de prueba).
-- Un negocio nuevo que no ve nada de Mary Kekas: ver fila 31 (si no aparece, no se probó).
