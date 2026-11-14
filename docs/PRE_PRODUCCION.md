@@ -1,4 +1,4 @@
-# Requisitos previos a producción (Bloques 1, 2 y 3A)
+# Requisitos previos a producción (Bloques 1, 2, 3A y 3B)
 
 Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre paréntesis (informe de la tarea). Los informes originales viven en `.superpowers/` (no versionado).
 
@@ -73,7 +73,7 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 
 ## BLOQUE 3A (cuentas y turnos) — requisitos y pendientes
 
-- [ ] **Multi-sucursal (Fase 3):** las funciones de escritura (`close_shift`, `add_cash_movement`, `add_item`, `update_item`, `remove_item`, `send_to_kitchen`, `void_item`, `cancel_order`) reciben solo el negocio y no verifican la sucursal de la caja; los permisos son por negocio. Antes de usar más de una sucursal: añadir `p_branch` y comprobarlo contra `orders.branch_id` / `shifts.branch_id` (revisión de la Tarea 7).
+- [ ] **Multi-sucursal (Fase 3):** las funciones de escritura del 3A que solo reciben el negocio (`add_cash_movement`, `add_item`, `update_item`, `remove_item`, `send_to_kitchen`, `void_item`, `cancel_order`) no verifican la sucursal de la caja; los permisos son por negocio. Antes de usar más de una sucursal: añadir `p_branch` y comprobarlo contra `orders.branch_id` / `shifts.branch_id` (revisión de la Tarea 7). `close_shift` ya recibe `p_branch` desde la migración 0029.
 - [ ] Borrar una sucursal o a un empleado que abrió turnos falla (sin cascada, para no perder historial de efectivo): el personal se desactiva, no se borra; el negocio completo sí se puede borrar (Tarea 2).
 - [ ] El filtro de `readDevice` solo verifica la firma de la cookie de la caja: una caja desvinculada sigue operando hasta que la cookie venza (patrón existente del Bloque 1).
 - [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar). Sin pantalla de cocina ni cola de impresión todavía: "Enviar a cocina" solo registra la ronda.
@@ -85,3 +85,32 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] Orden de las opciones en `send_to_kitchen` sale del orden actual del catálogo (no hay posición guardada): si la impresión necesita estabilidad total, añadir columna de posición.
 - [ ] `close_shift`: el efectivo contado se limita a $1,000,000.00; un esperado mayor no se puede contar exacto (nota aceptada).
 - [ ] Una cuenta cancelada anula todas sus líneas (total $0.00); los reportes del 3B no necesitan filtrar importes de cuentas canceladas, pero sí su estado.
+
+## BLOQUE 3B (cobro, propinas y reembolsos) — requisitos y pendientes
+
+Despliegue y base de datos
+- [ ] **HTTPS obligatorio en la red local:** el POS se abre por `http://192.168.x.x`, donde `crypto.randomUUID()` no existe (contexto no seguro). `newRequestId` tiene un respaldo con `crypto.getRandomValues`, pero producción debe servirse por HTTPS (Tarea 8).
+- [ ] **Numeración de migraciones:** `0029` (corte por forma de pago) se aplicó en desarrollo DESPUÉS de `0030` a `0032` porque se escribió en otro orden; en una base ya migrada hay que usar `supabase db push --include-all`. En una base nueva el orden de archivos es el correcto. Las funciones redefinidas tras `0029` (`_consume_subject_authorization`, `consume_pin_authorization`, `pay_order`, `refund_order`) viven en `0030` a `0033`; no volver a redefinirlas en una migración con número menor (Tareas 2, 6 y 7).
+- [ ] **Validar `branches.timezone` como zona IANA:** hoy se escribe solo con service_role, pero una zona inválida rompería el recálculo de promociones (`_promotion_eval`) y el corte. Añadir un trigger o `check` contra `pg_timezone_names` antes de dar un editor de zona horaria (Tareas 1 y 4).
+- [ ] **Selección de negocio sin caja vinculada:** `/settings/tips` y la configuración que resuelve el negocio desde la caja responden `unauthenticated` si no hay caja vinculada y la persona pertenece a varios negocios; falta una pantalla para elegir el negocio (Tarea 9).
+- [ ] **Motivos de descuento y de promoción quitada sin check de control en la base:** `apply_discount`, `remove_promotion`, `order_adjustments.reason` y `pin_authorizations.subject_reason` (0024, 0025, 0026) aceptan caracteres de control; desde esta ronda los rechazan las acciones de servidor (`applyDiscountAction`, `removePromotionAction`) y la interfaz, igual que reembolso, referencia y nota del corte. Un cliente que llame a la base directo (service_role o RPC) aún puede guardarlos; si se quiere blindar, migración posterior a 0033 con `create or replace` de ambas funciones y `check` en las dos columnas.
+- [ ] **Alcance por sucursal:** las funciones del 3B (`pay_order`, `refund_order`, `apply_discount`, `remove_promotion`, `close_shift`) SÍ comprueban la sucursal (reciben `p_branch`, llaman a `_assert_branch_in_org` y filtran por `orders.branch_id` / `shifts.branch_id`). El hueco real son las funciones de escritura del 3A que solo reciben `p_org` (ver Bloque 3A). Además, en multi-sucursal `listTipMembers` y `close_shift` toman a todos los empleados activos del negocio (las membresías no tienen sucursal) y el corte los marca presentes por defecto.
+- [ ] **Folio por sucursal:** el folio se repite entre sucursales (`folio_counters` es uno por sucursal); un reporte del negocio debe identificar la venta por sucursal + folio, no solo por folio.
+- [ ] **Reparto de propinas sembrado con service_role:** `shift_tip_shares` se llena dentro de `close_shift`; si alguien inserta reparto con service_role en un turno abierto, el corte falla con 23505 (índice por turno y posición). No sembrar a mano (Tarea 7).
+- [ ] `service_role` puede avanzar `folio_counters`, cerrar una cuenta sin turno abierto o saltarse la versión; no se usa desde la aplicación, pero cualquier script de mantenimiento debe pasar por `pay_order`/`refund_order` (Tareas 5 y 7).
+
+Autorización de gerente
+- [ ] **`consume_pin_authorization` genérica:** devuelve nulo si el comprobante trae motivo, importe o versión (0030); no sirve para autorizar acciones con importe. Toda acción nueva con importe debe usar `_consume_subject_authorization` con sus nueve argumentos (Tarea 2).
+- [ ] **M1, el método del reembolso no está atado al comprobante:** el comprobante de un reembolso autoriza motivo e importe (más propina), pero no la forma de pago ni el reparto importe/propina; un cajero podría cambiarlos entre la autorización y el envío. Requiere una columna nueva en `pin_authorizations` y su uso en `refund_order` (Tarea 6).
+- [ ] **`remove_promotion` no ata CUÁL promoción** se quita: el comprobante cubre la cuenta y la versión (Tarea 4, spec).
+- [ ] **La repetición idéntica de un cobro o reembolso no vuelve a verificar la autorización:** con el mismo `request_id` y el mismo cuerpo devuelve el resultado guardado sin mirar el comprobante; con otro cuerpo responde `conflict` (Tareas 5 y 6).
+
+Cobro y reembolso
+- [ ] **Cobro atómico sin integración bancaria:** el cobro con tarjeta registra monto, propina y referencia que teclea el cajero; no hay conexión con la terminal ni conciliación. La confirmación de la terminal es de la persona (Tarea 5).
+- [ ] **Reembolso por monto:** no devuelve inventario y NO valida que haya efectivo suficiente en el cajón; el corte mostrará la diferencia (Tarea 6).
+- [ ] **Bloqueo del reembolso tras `failed`:** tras un resultado ambiguo la pantalla bloquea reenviar hasta recargar la venta; se libera con la PRIMERA recarga correcta. Con un reembolso ambiguo todavía en curso en el servidor podría duplicarse; reforzar con una consulta explícita del `request_id` (revisión T12).
+- [ ] **Precio promocionable:** `_recalc_order` usa el catálogo vigente en cada recálculo; una promoción editada o un precio cambiado afecta a las cuentas abiertas en su siguiente cambio (Tarea 4). `promotion_removed` es irreversible para esa cuenta.
+- [ ] **Presentes del reparto marcados a mano:** en modo `staff` quien hace el corte marca quién estuvo presente (todos marcados por defecto); no hay reloj checador ni asistencia automática (Tarea 13).
+- [ ] `set_tip_config` limpia el área de empleados cuyas áreas se desactivan en la misma transacción (0033); las áreas no se borran, solo se desactivan (el tope de 20 cuenta también las inactivas).
+- [ ] El texto "solo el dueño" de la pantalla de propinas debe seguir al permiso `settings.manage`, que es configurable (revisión T9).
+- [ ] Recorrido manual del Bloque 3B: ver `docs/RECORRIDO_BLOQUE_3B.md` (lo no probado y los hallazgos están ahí).

@@ -19,3 +19,13 @@ describe("enlaces por permiso", () => {
     expect(canSeeShiftLink(null as unknown as string[])).toBe(false);
   });
 });
+
+describe("enlace de propinas", () => {
+  it("Propinas solo con settings.manage", async () => {
+    const { canSeeTipsLink } = await import("@/lib/auth/nav-links");
+    expect(canSeeTipsLink(["settings.manage"])).toBe(true);
+    expect(canSeeTipsLink(["staff.manage", "shift.manage"])).toBe(false);
+    expect(canSeeTipsLink([])).toBe(false);
+    expect(canSeeTipsLink(undefined as unknown as string[])).toBe(false);
+  });
+});

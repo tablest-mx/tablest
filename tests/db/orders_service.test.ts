@@ -111,8 +111,11 @@ async function managerWithPin(org: OrgWithOwner): Promise<OrgMember & { pin: str
   return { ...m, pin };
 }
 
-/** Comprobante de gerente atado a `subject`, como lo crea el servidor en el flujo real. */
-async function receipt(requester: OrgMember, subject: string): Promise<string> {
+/**
+ * Comprobante de gerente atado a `subject` y al motivo `reason` (0024: la base lo compara con el
+ * de la anulación), como lo crea el servidor en el flujo real.
+ */
+async function receipt(requester: OrgMember, subject: string, reason = "Se cayó"): Promise<string> {
   const res = await attemptAuthorization(db(), {
     orgId: a.orgId,
     requesterId: requester.membershipId,
@@ -120,6 +123,7 @@ async function receipt(requester: OrgMember, subject: string): Promise<string> {
     pin: manager.pin,
     permissionKey: "sale.cancel",
     subjectId: subject,
+    subjectReason: reason,
   });
   if (res.status !== "ok") throw new Error(`comprobante: ${res.status}`);
   return res.authorizationId;
@@ -241,7 +245,7 @@ describe("servicio: flujo completo de un turno", () => {
     expect(sent.items[0].modifiers.map((m) => m.name).sort()).toEqual(["Crema", "Quesillo"]);
 
     // Cerrar con una cuenta abierta no se puede.
-    expect(await closeShift(cashierCtx, shift.shift_id, 51500, null)).toEqual({ ok: false, error: "open_orders" });
+    expect(await closeShift(cashierCtx, shift.shift_id, { cashCents: 51500, cardCents: 0, transferCents: 0 }, null, [])).toEqual({ ok: false, error: "open_orders" });
 
     // El cajero no puede anular lo enviado sin comprobante; con el del gerente (de ESA línea), sí.
     expect(
@@ -294,12 +298,22 @@ describe("servicio: flujo completo de un turno", () => {
     expect(data(await listOpenOrders(cashierCtx))).toEqual([]);
 
     // El efectivo esperado: fondo + entradas - salidas.
-    const closed = data(await closeShift(cashierCtx, shift.shift_id, 51500, "Todo bien"));
+    const closed = data(
+      await closeShift(cashierCtx, shift.shift_id, { cashCents: 51500, cardCents: 0, transferCents: 0 }, "Todo bien", []),
+    );
     expect(closed).toEqual({
       shift_id: shift.shift_id,
       expected_cash_cents: 51500,
       counted_cash_cents: 51500,
       difference_cents: 0,
+      expected_card_cents: 0,
+      counted_card_cents: 0,
+      difference_card_cents: 0,
+      expected_transfer_cents: 0,
+      counted_transfer_cents: 0,
+      difference_transfer_cents: 0,
+      tips_cents: 0,
+      tip_shares: [],
     });
     expect(data(await getOpenShift(cashierCtx))).toBeNull();
   });
@@ -510,7 +524,7 @@ describe("acciones", () => {
     sess.session = waiter.client;
     sess.device = { orgId: a.orgId, branchId: branch };
     expect(await openShiftAction(1000)).toEqual({ ok: false, error: "forbidden" });
-    expect(await closeShiftAction(crypto.randomUUID(), 1000, null)).toEqual({ ok: false, error: "forbidden" });
+    expect(await closeShiftAction({ shiftId: crypto.randomUUID(), counted: { cashCents: 1000, cardCents: 0, transferCents: 0 }, note: null, tipMembers: [] })).toEqual({ ok: false, error: "forbidden" });
     expect(await addCashMovementAction(crypto.randomUUID(), "in", 100, "x")).toEqual({ ok: false, error: "forbidden" });
     expect(await getOpenShiftAction()).toEqual({ ok: true, data: null });
     expect(await listTablesAction()).toEqual({ ok: true, data: [] });
@@ -585,11 +599,17 @@ describe("acciones", () => {
     expect(sh?.id).toBe(shift.shift_id);
 
     // Con una cuenta abierta no se cierra el turno; el dueño (sale.cancel) la cancela sin comprobante.
-    expect(await closeShiftAction(shift.shift_id, 30000, null)).toEqual({ ok: false, error: "open_orders" });
+    const closeInput = (cash: number, note: string | null) => ({
+      shiftId: shift.shift_id,
+      counted: { cashCents: cash, cardCents: 0, transferCents: 0 },
+      note,
+      tipMembers: [],
+    });
+    expect(await closeShiftAction(closeInput(30000, null))).toEqual({ ok: false, error: "open_orders" });
     const cancelled = await cancelOrderAction({ orderId: opened.order_id, expectedVersion: sent.version, reason: " Error de captura ", authorizationId: null });
     expect(cancelled).toMatchObject({ ok: true, data: { status: "cancelled", voided_items: 1 } });
     expect(await addCashMovementAction(shift.shift_id, "out", 1500, "Propina")).toMatchObject({ ok: true });
-    const closed = await closeShiftAction(shift.shift_id, 28500, "ok");
+    const closed = await closeShiftAction(closeInput(28500, "ok"));
     expect(closed).toMatchObject({ ok: true, data: { expected_cash_cents: 28500, difference_cents: 0 } });
     // Cerrado: ya no hay turno y las cuentas piden abrir uno.
     expect(await addCashMovementAction(shift.shift_id, "in", 100, "tarde")).toEqual({ ok: false, error: "no_open_shift" });
@@ -608,7 +628,7 @@ describe("acciones", () => {
       (await addItemAction({ orderId: o.order_id, expectedVersion: l1.version, productId: catA.bebida, qty: 1, note: null, modifierIds: [] })) as OrderResult<{ item_id: string; version: number }>,
     );
     const sent = data((await sendToKitchenAction(o.order_id, l2.version)) as OrderResult<{ version: number }>);
-    const wrong = await receipt(cashier, l2.item_id);
+    const wrong = await receipt(cashier, l2.item_id, "x");
     expect(
       await voidItemAction({ orderId: o.order_id, itemId: l1.item_id, expectedVersion: sent.version, reason: "x", authorizationId: wrong }),
     ).toEqual({ ok: false, error: "forbidden" });
@@ -652,6 +672,7 @@ describe("acciones", () => {
     const bad = { ok: false, error: "invalid" };
     const base = { orderId: id, itemId: id, expectedVersion: 1, productId: id, qty: 1, note: null, modifierIds: [] as string[], reason: "x", authorizationId: null };
     const big = "x".repeat(201);
+    const closeOk = { shiftId: id, counted: { cashCents: 100, cardCents: 0, transferCents: 0 }, note: null, tipMembers: [] as string[] };
 
     const calls: Promise<unknown>[] = [
       openShiftAction(10.5),
@@ -659,11 +680,23 @@ describe("acciones", () => {
       openShiftAction(-1),
       openShiftAction("100"),
       openShiftAction(undefined),
-      closeShiftAction("no-uuid", 100, null),
-      closeShiftAction(id, 2 ** 31, null),
-      closeShiftAction(id, 100_000_001, null),
-      closeShiftAction(id, 100, "x".repeat(501)),
-      closeShiftAction(id, 100, 5),
+      // closeShiftAction (Bloque 3B, 0029): un objeto con los tres contados, la nota y los presentes.
+      closeShiftAction({ ...closeOk, shiftId: "no-uuid" }),
+      closeShiftAction({ ...closeOk, counted: { ...closeOk.counted, cashCents: 2 ** 31 } }),
+      closeShiftAction({ ...closeOk, counted: { ...closeOk.counted, cashCents: 100_000_001 } }),
+      closeShiftAction({ ...closeOk, counted: { ...closeOk.counted, cardCents: 100_000_001 } }),
+      closeShiftAction({ ...closeOk, counted: { ...closeOk.counted, transferCents: 100_000_001 } }),
+      closeShiftAction({ ...closeOk, counted: { ...closeOk.counted, cardCents: -1 } }),
+      closeShiftAction({ ...closeOk, counted: { ...closeOk.counted, transferCents: 1.5 } }),
+      closeShiftAction({ ...closeOk, counted: { cashCents: 100, cardCents: 0 } }),
+      closeShiftAction({ ...closeOk, counted: undefined }),
+      closeShiftAction({ ...closeOk, note: "x".repeat(501) }),
+      closeShiftAction({ ...closeOk, note: 5 }),
+      closeShiftAction({ ...closeOk, tipMembers: undefined }),
+      closeShiftAction({ ...closeOk, tipMembers: ["no-uuid"] }),
+      closeShiftAction({ ...closeOk, tipMembers: [id, id] }),
+      closeShiftAction({ ...closeOk, tipMembers: Array.from({ length: 201 }, () => crypto.randomUUID()) }),
+      closeShiftAction("no es objeto"),
       addCashMovementAction(id, "x", 100, "r"),
       addCashMovementAction(id, "in", 0, "r"),
       addCashMovementAction(id, "in", 1.5, "r"),

@@ -101,6 +101,18 @@ export default function OrderLines({
       )}
 
       <dl className="flex flex-col gap-1 border-t border-foreground/30 pt-3 text-sm">
+        {order.discount_cents > 0 && (
+          <>
+            <div className="flex justify-between gap-3">
+              <dt>{t("gross")}</dt>
+              <dd>{formatCents(order.gross_cents, locale)}</dd>
+            </div>
+            <div className="flex justify-between gap-3">
+              <dt>{t("discounts")}</dt>
+              <dd data-testid="order-discount">−{formatCents(order.discount_cents, locale)}</dd>
+            </div>
+          </>
+        )}
         <div className="flex justify-between gap-3">
           <dt>{t("subtotal")}</dt>
           <dd>{formatCents(order.subtotal_cents, locale)}</dd>

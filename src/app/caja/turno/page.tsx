@@ -5,7 +5,8 @@ import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import { boardErrorKey } from "@/lib/orders/errors";
 import { requireOrderCtx } from "@/lib/orders/context";
-import { getOpenShift, listOpenOrders } from "@/lib/orders/service";
+import { getOpenShift, getShiftSummary, listOpenOrders } from "@/lib/orders/service";
+import { getTipConfig, listTipMembers } from "@/lib/orders/tips";
 import { createServerClient } from "@/lib/supabase/server";
 import { btn, btnPrimary, errorText } from "../_components/ui";
 import ShiftPanel from "./_components/ShiftPanel";
@@ -52,9 +53,21 @@ export default async function ShiftPage() {
         </p>
       );
     } else {
+      // Pre-corte y configuración de propinas solo para quien puede cerrar el turno; si alguna
+      // lectura falla, la pantalla lo avisa (el pre-corte se recarga con su botón). Si falla la
+      // configuración o la lista de empleados no se puede saber si hay reparto: se bloquea el cierre.
+      const manage = canShift.ok ? canShift.data : null;
+      const [summary, tipConfig, tipMembers] = await Promise.all([
+        manage && shift.data ? getShiftSummary(manage, shift.data.id) : null,
+        manage ? getTipConfig(manage) : null,
+        manage ? listTipMembers(manage) : null,
+      ]);
       body = (
         <ShiftPanel
           initial={{ shift: shift.data, openOrders: orders.data.length }}
+          initialSummary={summary?.ok ? summary.data : null}
+          tipConfig={tipConfig?.ok && tipMembers?.ok ? tipConfig.data : null}
+          members={tipConfig?.ok && tipMembers?.ok ? tipMembers.data : []}
           canManage={canShift.ok}
         />
       );

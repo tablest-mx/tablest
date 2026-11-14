@@ -34,10 +34,13 @@ const POLL_MS = 5000;
 export default function CajaBoard({
   initial,
   canManageShift,
+  canSeeSales,
   canLink,
 }: {
   initial: BoardData;
   canManageShift: boolean;
+  /** Tiene `payment.take`: ve las ventas del turno y sus recibos. */
+  canSeeSales: boolean;
   /** Dueño o gerente con correo: puede vincular esta computadora. */
   canLink: boolean;
 }) {
@@ -112,6 +115,11 @@ export default function CajaBoard({
         {canManageShift && (
           <Link href="/caja/turno" className={btn}>
             {tBoard("shiftLink")}
+          </Link>
+        )}
+        {canSeeSales && (
+          <Link href="/caja/ventas" className={btn}>
+            {tBoard("salesLink")}
           </Link>
         )}
         {canLink && errorKey === "no_device" && (

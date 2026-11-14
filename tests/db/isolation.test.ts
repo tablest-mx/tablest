@@ -275,13 +275,128 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      select $1, $2, m.id, 'Chorizo', 'Verde', 0 from public.modifiers m where m.org_id = $1 and m.name = 'Chorizo'`,
     [org.orgId, itemId],
   );
-  seeded.set(org.orgId, { productId, guisadoId, complementosId, rojaId, promotionId });
+  // Ajustes de cuenta (Bloque 3B, Tarea 3): solo los escriben las funciones (aquí, el
+  // administrador). El descuento manual de la cuenta sembrada; la promoción quitada queda
+  // libre a propósito para la fila de ataque (ver PROBE_ROWS).
+  await db.query(
+    `insert into public.order_adjustments (org_id, order_id, kind, amount_cents, percent_bps, reason, created_by)
+     values ($1, $2, 'discount', 400, 1000, 'Cliente frecuente', $3)`,
+    [org.orgId, orderId, org.membershipId],
+  );
+  // Pagos y folio (Bloque 3B, Tarea 5): solo los escribe `pay_order` (aquí, el
+  // administrador). Un pago de la cuenta sembrada (abierta: el disparador lo permite) y el
+  // contador de folio de la sucursal. Una segunda sucursal sin contador queda libre a
+  // propósito para la fila de ataque de folio_counters (ver PROBE_ROWS).
+  await db.query(
+    `insert into public.payments (org_id, branch_id, shift_id, order_id, position, method, amount_cents,
+                                  tip_cents, received_cents, change_cents, created_by)
+     values ($1, $2, $3, $4, 1, 'cash', 3600, 500, 5000, 900, $5)`,
+    [org.orgId, org.branchId, shiftId, orderId, org.membershipId],
+  );
+  await db.query("insert into public.folio_counters (org_id, branch_id, last_folio) values ($1, $2, 1)", [
+    org.orgId,
+    org.branchId,
+  ]);
+  const freeBranchId = await idOf(
+    "insert into public.branches (org_id, name) values ($1, 'Sucursal sin folio') returning id",
+    [org.orgId],
+  );
+  // Reembolsos (Bloque 3B, Tarea 6): solo sobre una venta cerrada, así que se cobra una
+  // cuenta para llevar de verdad (por la API, como el dueño: abrir, agregar, cobrar) y se le
+  // hace un reembolso parcial con `refund_order`. Queda margen para la fila de ataque
+  // (un segundo reembolso; ver PROBE_ROWS).
+  const rpc = async (fn: string, args: Record<string, unknown>) => {
+    const res = await org.client.rpc(fn, args);
+    if (res.error) throw new Error(`siembra ${fn}: ${res.error.message}`);
+    return res.data as Record<string, unknown>;
+  };
+  const sale = await rpc("open_order", {
+    p_org: org.orgId, p_branch: org.branchId, p_kind: "takeout", p_table: null, p_customer_name: null,
+  });
+  const saleOrderId = sale.order_id as string;
+  const chorizoId = await idOf("select id from public.modifiers where org_id = $1 and name = 'Chorizo'", [org.orgId]);
+  const added = await rpc("add_item", {
+    p_org: org.orgId, p_order: saleOrderId, p_expected_version: sale.version, p_product: productId,
+    p_qty: 1, p_note: null, p_modifier_ids: [chorizoId],
+  });
+  const saleTotal = (
+    await db.query<{ total: number }>("select total_cents as total from public.orders where id = $1", [saleOrderId])
+  ).rows[0].total;
+  await rpc("pay_order", {
+    p_org: org.orgId, p_branch: org.branchId, p_order: saleOrderId, p_expected_version: added.version,
+    p_payments: [{ method: "cash", amount_cents: saleTotal, tip_cents: 300, received_cents: saleTotal + 300, reference: null }],
+    p_request_id: randomUUID(),
+  });
+  await rpc("refund_order", {
+    p_org: org.orgId, p_branch: org.branchId, p_order: saleOrderId, p_amount_cents: 1000, p_tip_cents: 100,
+    p_method: "cash", p_reason: "Cliente inconforme", p_request_id: randomUUID(),
+  });
+  // Impuesto que llevaría la fila de ataque (un segundo reembolso de 500), según la base.
+  const probeRefundTax = (
+    await db.query<{ tax: number }>(
+      `select public._refund_tax(o.total_cents, o.tax_cents, r.amount_cents, r.tax_cents, 500) as tax
+         from public.orders o join public.refunds r on r.org_id = o.org_id and r.order_id = o.id
+        where o.id = $1`,
+      [saleOrderId],
+    )
+  ).rows[0].tax;
+  // Propinas (Bloque 3B, Tarea 1): modo "staff" con dos áreas; solo las escribe el
+  // servidor (aquí, el administrador). La configuración de propinas la usa también
+  // la membresía del dueño (su área). La zona horaria nace con la sucursal.
+  await db.query("insert into public.tip_settings (org_id, mode) values ($1, 'staff')", [org.orgId]);
+  await db.query(
+    `insert into public.tip_areas (org_id, name, share_bps, sort_order) values
+       ($1, 'Servicio', 7000, 1), ($1, 'Cocina', 3000, 2)`,
+    [org.orgId],
+  );
+  // Reparto de propinas (Bloque 3B, Tarea 7): solo lo escribe `close_shift` justo antes de
+  // cerrar (aquí, el administrador, con el turno sembrado aún abierto: el disparador lo
+  // permite). La parte del dueño en "Servicio"; "Cocina" queda libre a propósito para la
+  // fila de ataque (ver PROBE_ROWS).
+  const servicioId = await idOf(
+    "select id from public.tip_areas where org_id = $1 and name = 'Servicio'",
+    [org.orgId],
+  );
+  const cocinaId = await idOf("select id from public.tip_areas where org_id = $1 and name = 'Cocina'", [org.orgId]);
+  await db.query(
+    `insert into public.shift_tip_shares (org_id, branch_id, shift_id, position, area_id, area_name_snapshot,
+                                          share_bps, membership_id, amount_cents)
+     values ($1, $2, $3, 1, $4, 'Servicio', 7000, $5, 350)`,
+    [org.orgId, org.branchId, shiftId, servicioId, org.membershipId],
+  );
+  seeded.set(org.orgId, {
+    productId,
+    guisadoId,
+    complementosId,
+    rojaId,
+    promotionId,
+    orderId,
+    shiftId,
+    membershipId: org.membershipId,
+    freeBranchId,
+    saleOrderId,
+    probeRefundTax,
+    cocinaId,
+  });
 }
 
 /** Ids sembrados por negocio, para armar filas de ataque válidas (ver PROBE_ROWS). */
 const seeded = new Map<
   string,
-  { productId: string; guisadoId: string; complementosId: string; rojaId: string; promotionId: string }
+  {
+    productId: string;
+    guisadoId: string;
+    complementosId: string;
+    rojaId: string;
+    promotionId: string;
+    orderId: string;
+    shiftId: string;
+    membershipId: string;
+    freeBranchId: string;
+    saleOrderId: string;
+    probeRefundTax: number;
+    cocinaId: string;
+  }
 >();
 const seededOf = (orgId: string) => {
   const s = seeded.get(orgId);
@@ -473,6 +588,70 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     sort_order: 9,
     active: true,
   }),
+  // Área de propinas nueva (el nombre no choca con "Servicio" ni "Cocina" sembradas):
+  // si faltara la política/privilegio de inserción, esta fila entraría.
+  tip_areas: (orgId) => ({ org_id: orgId, name: "Área ataque", share_bps: 0, sort_order: 9, active: true }),
+  // Solo cabe un descuento por cuenta (índice único): clonar el sembrado chocaría. Esta
+  // fila es una promoción quitada a mano de la cuenta sembrada, que la siembra deja libre:
+  // si faltara la política o el privilegio de inserción, entraría.
+  order_adjustments: (orgId) => ({
+    org_id: orgId,
+    order_id: seededOf(orgId).orderId,
+    kind: "promotion_removed",
+    promotion_id: seededOf(orgId).promotionId,
+    name_snapshot: "3x2 en quesadillas",
+    amount_cents: 0,
+    reason: "Ataque",
+    created_by: seededOf(orgId).membershipId,
+  }),
+  // Un pago por posición en cada cobro (clave única): clonar el sembrado chocaría. Este es
+  // el segundo pago de la cuenta sembrada (abierta): si faltara la política, entraría.
+  payments: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    shift_id: seededOf(orgId).shiftId,
+    order_id: seededOf(orgId).orderId,
+    position: 2,
+    method: "card",
+    amount_cents: 400,
+    tip_cents: 0,
+    received_cents: null,
+    change_cents: 0,
+    reference: "Ataque",
+    created_by: seededOf(orgId).membershipId,
+  }),
+  // Un identificador por reembolso y una posición por venta (claves únicas): clonar el
+  // sembrado chocaría. Este es el segundo reembolso de la venta sembrada (ya reembolsados
+  // 1000): 500 con el impuesto proporcional que la base exige.
+  refunds: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    shift_id: seededOf(orgId).shiftId,
+    order_id: seededOf(orgId).saleOrderId,
+    position: 2,
+    method: "card",
+    amount_cents: 500,
+    tip_cents: 0,
+    tax_cents: seededOf(orgId).probeRefundTax,
+    reason: "Ataque",
+    request_id: randomUUID(),
+    created_by: seededOf(orgId).membershipId,
+  }),
+  // Una posición por turno y un empleado (o ninguno) por área (claves únicas): clonar la
+  // sembrada chocaría. Esta es la fila sin empleado de "Cocina" en el turno sembrado (abierto).
+  shift_tip_shares: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    shift_id: seededOf(orgId).shiftId,
+    position: 2,
+    area_id: seededOf(orgId).cocinaId,
+    area_name_snapshot: "Cocina",
+    share_bps: 3000,
+    membership_id: null,
+    amount_cents: 150,
+  }),
+  // Un contador por sucursal (llave primaria): este es el de la sucursal libre, que nace en 1.
+  folio_counters: (orgId) => ({ org_id: orgId, branch_id: seededOf(orgId).freeBranchId, last_folio: 1 }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
@@ -519,6 +698,9 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
  * la necesita, la prueba fallará con un 23xxx y habrá que agregarla.
  */
 const ORDER_LINES = ["order_item_modifiers", "order_items"];
+// Lo que cuelga de una cuenta: sus líneas, sus ajustes, sus pagos y sus reembolsos (que
+// apuntan además a membresías, turnos y sucursales).
+const ORDER_CHILDREN = [...ORDER_LINES, "order_adjustments", "payments", "refunds"];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
   // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
@@ -547,8 +729,8 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   modifiers: [...ORDER_LINES, "modifiers"],
   // delete de una sucursal o de una membresía que aparece en turnos, movimientos de
   // efectivo y cuentas del propio negocio (claves sin cascada: el historial no se pierde).
-  branches: [...ORDER_LINES, "orders", "cash_movements", "shifts"],
-  memberships: [...ORDER_LINES, "orders", "cash_movements", "shifts"],
+  branches: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts", "folio_counters"],
+  memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts"],
 };
 
 /**
@@ -557,7 +739,18 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
  * borrado, dentro de la transacción de la prueba. Se vuelve a `origin` antes de que
  * el atacante ejecute nada, así que la defensa que se prueba sigue intacta.
  */
-const IMMUTABLE_TABLES = ["order_item_modifiers", "order_items", "orders", "cash_movements", "shifts"];
+const IMMUTABLE_TABLES = [
+  "order_item_modifiers",
+  "order_items",
+  "order_adjustments",
+  "payments",
+  "refunds",
+  "orders",
+  "folio_counters",
+  "cash_movements",
+  "shift_tip_shares",
+  "shifts",
+];
 
 async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
   const tables = OWN_ROW_CLEANUP[t.name];

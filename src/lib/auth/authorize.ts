@@ -47,7 +47,8 @@ import { readDevice } from "./session";
  * Para las acciones sensibles de bloques futuros (ventas): el navegador NUNCA debe
  * decir "me autorizó tal gerente". `requestManagerAuthorization` deja en la base un
  * comprobante de un solo uso (2 minutos, atado a quien lo pidió, al permiso y, si se
- * indica, al objetivo y a la versión de la cuenta que el gerente vio) y la
+ * indica, al objetivo, a la versión de la cuenta, al motivo y al importe que el gerente
+ * vio) y la
  * acción sensible lo canjea en el servidor con `redeemManagerAuthorization`, que
  * devuelve el id de la membresía que autorizó para guardarlo como `authorized_by`.
  */
@@ -67,10 +68,25 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DUMMY_ORG = "00000000-0000-4000-8000-000000000000";
 const DUMMY_PIN = "0000";
 const INT32_MAX = 2_147_483_647;
+const MAX_SUBJECT_REASON = 200;
 
 /** Versión de una cuenta: entero de 1 a 2^31-1 (como `orders.version`). */
 const isSubjectVersion = (v: unknown): v is number =>
   typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= INT32_MAX;
+
+/** Importe que vio quien autoriza: centavos enteros de 0 a 2^31-1 (0 es un importe, no "sin importe"). */
+const isSubjectAmount = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= INT32_MAX;
+
+/**
+ * Motivo que vio quien autoriza, recortado igual que lo recortan las acciones de la
+ * operación (`reqText`): de 1 a 200 caracteres. `undefined` si no es texto o no cumple.
+ */
+function subjectReasonOf(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const t = v.trim();
+  return t.length >= 1 && t.length <= MAX_SUBJECT_REASON ? t : undefined;
+}
 
 /**
  * Un intento de autorización contra una membresía del negocio `orgId`, pedido por la
@@ -88,6 +104,14 @@ const isSubjectVersion = (v: unknown): v is number =>
  * versión vigente, de modo que si la cuenta cambió después de autorizar, el comprobante
  * ya no sirve. Una versión mal formada, o sin sujeto, responde `invalid` sin gastar
  * intentos.
+ *
+ * Con `subjectReason` y `subjectAmountCents` (solo junto a un sujeto) el comprobante queda
+ * atado además al motivo y al importe que el gerente vio: la operación que lo canjea debe
+ * traer exactamente ese motivo (recortado) y ese importe, o la base lo rechaza. Las
+ * operaciones de cuentas exigen el motivo; el importe solo las que mueven uno (descuento,
+ * promoción quitada, reembolso). Un motivo que no es texto, vacío o de más de 200
+ * caracteres, un importe que no es un entero de 0 en adelante, o cualquiera de los dos sin
+ * sujeto, responden `invalid` sin gastar intentos.
  */
 export async function attemptAuthorization(
   admin: SupabaseClient,
@@ -101,10 +125,17 @@ export async function attemptAuthorization(
     subjectId?: string | null;
     /** Versión de la cuenta que vio quien autoriza; opcional y solo con sujeto. */
     subjectVersion?: number | null;
+    /** Motivo que vio quien autoriza (se guarda recortado); opcional y solo con sujeto. */
+    subjectReason?: string | null;
+    /** Importe en centavos que vio quien autoriza; opcional y solo con sujeto. */
+    subjectAmountCents?: number | null;
   },
 ): Promise<AuthorizationAttempt> {
   const subject = input.subjectId ?? null;
   const subjectVersion = input.subjectVersion ?? null;
+  const rawReason = input.subjectReason ?? null;
+  const subjectReason = rawReason === null ? null : subjectReasonOf(rawReason);
+  const subjectAmount = input.subjectAmountCents ?? null;
   const wellFormed =
     typeof input.orgId === "string" &&
     UUID.test(input.orgId) &&
@@ -114,7 +145,9 @@ export async function attemptAuthorization(
     UUID.test(input.membershipId) &&
     isValidPin(input.pin) &&
     (subject === null || (typeof subject === "string" && UUID.test(subject))) &&
-    (subjectVersion === null || (subject !== null && isSubjectVersion(subjectVersion)));
+    (subjectVersion === null || (subject !== null && isSubjectVersion(subjectVersion))) &&
+    (subjectReason === null || (subject !== null && subjectReason !== undefined)) &&
+    (subjectAmount === null || (subject !== null && isSubjectAmount(subjectAmount)));
 
   const hash = await hashPin(
     wellFormed ? (input.orgId as string) : DUMMY_ORG,
@@ -131,6 +164,8 @@ export async function attemptAuthorization(
     p_permission: input.permissionKey,
     p_subject: subject,
     p_subject_version: subjectVersion,
+    p_subject_reason: subjectReason ?? null,
+    p_subject_amount_cents: subjectAmount,
   });
   if (error) throw new Error(`pin_authorize: ${error.message}`);
   const row = (Array.isArray(data) ? data[0] : data) as
@@ -158,8 +193,9 @@ async function currentContext(): Promise<SessionContext | null> {
  * Autoriza con el PIN de un gerente o dueño del negocio ACTUAL de la sesión y deja un
  * comprobante de un solo uso. No abre, cierra ni modifica ninguna sesión.
  * Cualquier fallo interno responde `invalid`: no se filtran detalles.
- * `subjectId` (opcional) ata el comprobante a un objetivo y `subjectVersion` (opcional)
- * a la versión de la cuenta que se vio; ver `attemptAuthorization`.
+ * `subjectId` (opcional) ata el comprobante a un objetivo; `subjectVersion`, `subjectReason`
+ * y `subjectAmountCents` (opcionales, solo con sujeto) a la versión de la cuenta, al motivo
+ * y al importe que se vieron; ver `attemptAuthorization`.
  */
 export async function requestManagerAuthorization(
   membershipId: string,
@@ -167,6 +203,8 @@ export async function requestManagerAuthorization(
   permissionKey: string,
   subjectId?: string | null,
   subjectVersion?: number | null,
+  subjectReason?: string | null,
+  subjectAmountCents?: number | null,
 ): Promise<AuthorizationGrant> {
   const ctx = await currentContext();
   try {
@@ -180,6 +218,10 @@ export async function requestManagerAuthorization(
       subjectId: typeof subjectId === "string" ? subjectId.slice(0, 64) : subjectId,
       // Igual con la versión: lo que no es un entero válido se rechaza como invalid.
       subjectVersion,
+      // El motivo y el importe llegan tal cual (sin recortar a un máximo: un motivo largo se
+      // rechaza, no se ata a otro texto) y se validan en `attemptAuthorization`.
+      subjectReason,
+      subjectAmountCents,
     });
     if (attempt.status !== "ok") return { ok: false, reason: attempt.status };
     return { ok: true, authorizedBy: attempt.authorizedBy, authorizationId: attempt.authorizationId };
@@ -196,14 +238,26 @@ export async function requestManagerAuthorization(
  * El resultado solo es de fiar DENTRO del servidor, en la misma acción que lo pidió.
  * Si el PIN se teclea en un diálogo y la acción sensible llega en otra petición, hay
  * que usar el comprobante (`requestManagerAuthorization` + `redeemManagerAuthorization`).
+ * `subjectReason` y `subjectAmountCents` (opcionales, solo con sujeto) quedan guardados en
+ * el comprobante; aquí no hay versión.
  */
 export async function authorizeWithManagerPin(
   membershipId: string,
   pin: string,
   permissionKey: string,
   subjectId?: string | null,
+  subjectReason?: string | null,
+  subjectAmountCents?: number | null,
 ): Promise<AuthorizeResult> {
-  const granted = await requestManagerAuthorization(membershipId, pin, permissionKey, subjectId);
+  const granted = await requestManagerAuthorization(
+    membershipId,
+    pin,
+    permissionKey,
+    subjectId,
+    undefined,
+    subjectReason,
+    subjectAmountCents,
+  );
   return granted.ok ? { ok: true, authorizedBy: granted.authorizedBy } : granted;
 }
 
@@ -214,9 +268,10 @@ export async function authorizeWithManagerPin(
  * operación (`authorized_by`). Un comprobante con sujeto solo se canjea para ese
  * sujeto (`subjectId`); uno sin sujeto, como siempre.
  *
- * Las operaciones de cuentas (anular una línea, cancelar una cuenta) NO pasan por
- * aquí: canjean el comprobante dentro de su propia transacción en la base, que además
- * compara la versión de la cuenta guardada en el comprobante.
+ * Las operaciones de cuentas (anular una línea, cancelar una cuenta, descuento, quitar
+ * una promoción, reembolso) NO pasan por aquí: canjean el comprobante dentro de su propia
+ * transacción en la base, que además compara la versión de la cuenta, el motivo y el
+ * importe guardados en el comprobante.
  */
 export async function redeemManagerAuthorization(
   authorizationId: string,

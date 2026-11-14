@@ -10,6 +10,7 @@ import {
   type OrgMember,
   type OrgWithOwner,
 } from "./helpers";
+import { closeShiftIn } from "./helpers/orders";
 
 /**
  * Bloque 3A, Tarea 3 (migración 0016): cuentas (`orders`, `order_items`,
@@ -114,8 +115,9 @@ function cancel(
   });
 }
 
+/** `close_shift` (firma del Bloque 3B, 0029) contando solo efectivo; ver `closeShiftIn`. */
 function closeShift(client: SupabaseClient, org: string, shift: string, counted: number | null, note: string | null = null) {
-  return client.rpc("close_shift", { p_org: org, p_shift: shift, p_counted_cash_cents: counted, p_note: note });
+  return closeShiftIn(client, org, shift, counted, note);
 }
 
 function move(client: SupabaseClient, org: string, shift: string, kind: string, amount: number) {
@@ -753,7 +755,8 @@ describe("close_shift", () => {
     const { branch, shift } = await fresh();
     expect((await closeShift(cashier.client, a.orgId, shift, 50000)).error).toBeNull();
     const again = await closeShift(cashier.client, a.orgId, shift, 50000);
-    expect(again.error?.message).toBe("no_open_shift");
+    // Bloque 3B (0029): cerrar un turno ya cerrado es `conflict` (antes `no_open_shift`).
+    expect(again.error?.message).toBe("conflict");
     expect((await db().from("shifts").update({ note: "otra" }).eq("id", shift)).error?.message).toBe("conflict");
     expect((await openOrder(cashier.client, a.orgId, branch, "takeout", null)).error?.message).toBe("no_open_shift");
     expect((await move(cashier.client, a.orgId, shift, "in", 100)).error?.message).toBe("no_open_shift");

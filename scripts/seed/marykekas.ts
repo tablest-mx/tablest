@@ -42,6 +42,9 @@ import {
   setPromotionTargets,
   type PromotionWithTargets,
 } from "../../src/lib/catalog/service-promotions";
+import { STAFF_EMAIL_DOMAIN } from "../../src/config/app";
+import { hashPin } from "../../src/lib/auth/pin";
+import { getTipConfig, listTipMembers, setMemberTipArea, setTipConfig } from "../../src/lib/orders/tips";
 import * as D from "./marykekas.data";
 
 // ---------------------------------------------------------------- guardia local
@@ -71,6 +74,9 @@ export interface SeedEnv {
   serviceRoleKey: string;
   ownerEmail: string;
   ownerPassword: string;
+  /** Gerente de prueba (cuenta con correo). Si falta, se deriva del correo del dueño. */
+  managerEmail?: string;
+  managerPassword?: string;
 }
 
 function readDotEnvLocal(): Record<string, string> {
@@ -101,6 +107,8 @@ export function loadSeedEnv(): SeedEnv {
     // Mismos valores de ejemplo que scripts/seed/seed.env.example (no son reales).
     ownerEmail: get("SEED_OWNER_EMAIL", "owner@marykekas.test"),
     ownerPassword: get("SEED_OWNER_PASSWORD", "marykekas-prueba-local-1"),
+    managerEmail: get("SEED_MANAGER_EMAIL", "manager@marykekas.test"),
+    managerPassword: get("SEED_MANAGER_PASSWORD", "marykekas-gerente-local-1"),
   };
 }
 
@@ -136,6 +144,11 @@ function must<T>(r: CatalogResult<T>, what: string): T {
   return r.data;
 }
 
+function tipMust<T>(r: { ok: true; data: T } | { ok: false; error: string }, what: string): T {
+  if (!r.ok) throw new Error(`${what}: ${r.error}`);
+  return r.data;
+}
+
 export interface SeedSummary {
   orgId: string;
   created: boolean;
@@ -144,6 +157,7 @@ export interface SeedSummary {
   groups: number;
   promotions: number;
   tables: number;
+  staff: number;
   imagesUploaded: number;
   imagesSkipped: number;
 }
@@ -153,6 +167,11 @@ export async function seedMaryKekas(
 ): Promise<SeedSummary> {
   const env = opts.env ?? loadSeedEnv();
   assertLocalSupabaseUrl(env.url);
+  // `hashPin` lee PIN_PEPPER del entorno; si no está definido se toma de .env.local.
+  if (!process.env.PIN_PEPPER) {
+    const pepper = readDotEnvLocal().PIN_PEPPER;
+    if (pepper) process.env.PIN_PEPPER = pepper;
+  }
   const fetchImage = opts.fetchImage ?? defaultFetchImage;
   const log = opts.log ?? ((m: string) => console.log(m));
   const noSession = { auth: { persistSession: false, autoRefreshToken: false } } as const;
@@ -358,6 +377,120 @@ export async function seedMaryKekas(
     must(await createTable(ctx, branch.id, { name }), `mesa ${name}`);
   }
 
+  // 9. Empleados de prueba, PIN de autorización y propinas (Bloque 3B). Todo por nombre: si ya
+  //    existe, no se toca (un PIN o una configuración editados a mano se conservan).
+  type Member = { id: string; role: string; display_name: string; pin_hash: string | null; user_id: string };
+  const members = await admin
+    .from("memberships")
+    .select("id, role, display_name, pin_hash, user_id")
+    .eq("org_id", org);
+  if (members.error) throw new Error(`leer empleados: ${members.error.message}`);
+  const memberRows = (members.data ?? []) as Member[];
+
+  for (const s of D.STAFF) {
+    if (memberRows.some((m) => m.role === s.role && m.display_name === s.displayName)) continue;
+    const u = await admin.auth.admin.createUser({
+      email: `${randomUUID()}@${STAFF_EMAIL_DOMAIN}`,
+      email_confirm: true,
+      app_metadata: { staff: true, org_id: org },
+    });
+    if (u.error || !u.data.user) throw new Error(`crear cuenta de ${s.displayName}: ${u.error?.message ?? "sin usuario"}`);
+    const ins = await admin
+      .from("memberships")
+      .insert({
+        org_id: org,
+        user_id: u.data.user.id,
+        role: s.role,
+        display_name: s.displayName,
+        pin_hash: await hashPin(org, s.pin),
+        pin_length: s.pin.length,
+      })
+      .select("id, role, display_name, pin_hash, user_id")
+      .single();
+    if (ins.error || !ins.data) {
+      await admin.auth.admin.deleteUser(u.data.user.id);
+      throw new Error(`crear empleado ${s.displayName}: ${ins.error?.message ?? "sin fila"}`);
+    }
+    memberRows.push(ins.data as Member);
+  }
+
+  // Gerente: cuenta con correo (mismo patrón que el dueño), membresía y PIN de autorización.
+  const managerEmail = env.managerEmail ?? `gerente.${env.ownerEmail}`;
+  const managerPassword = env.managerPassword ?? env.ownerPassword;
+  if (!memberRows.some((m) => m.role === "manager" && m.display_name === D.MANAGER_DISPLAY_NAME)) {
+    let managerId: string | undefined;
+    for (let page = 1; !managerId; page++) {
+      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
+      if (error) throw new Error(`listar usuarios: ${error.message}`);
+      managerId = data.users.find((u) => u.email?.toLowerCase() === managerEmail.toLowerCase())?.id;
+      if (data.users.length < 200) break;
+    }
+    if (!managerId) {
+      const c = await admin.auth.admin.createUser({
+        email: managerEmail,
+        password: managerPassword,
+        email_confirm: true,
+      });
+      if (c.error || !c.data.user) throw new Error(`crear gerente: ${c.error?.message ?? "sin usuario"}`);
+      managerId = c.data.user.id;
+    }
+    const ins = await admin
+      .from("memberships")
+      .insert({ org_id: org, user_id: managerId, role: "manager", display_name: D.MANAGER_DISPLAY_NAME })
+      .select("id, role, display_name, pin_hash, user_id")
+      .single();
+    if (ins.error || !ins.data) throw new Error(`crear gerente: ${ins.error?.message ?? "sin fila"}`);
+    memberRows.push(ins.data as Member);
+  }
+
+  // PIN de autorización (6 dígitos) del dueño y del gerente, solo si aún no lo tienen.
+  const ownerMember = memberRows.find((m) => m.user_id === ownerId && m.role === "owner");
+  const managerMember = memberRows.find((m) => m.role === "manager" && m.display_name === D.MANAGER_DISPLAY_NAME);
+  for (const [m, pin] of [
+    [ownerMember, D.OWNER_AUTH_PIN],
+    [managerMember, D.MANAGER_AUTH_PIN],
+  ] as const) {
+    if (!m || m.pin_hash) continue;
+    const r = await admin.rpc("set_member_pin", {
+      p_org: org,
+      p_membership: m.id,
+      p_pin_hash: await hashPin(org, pin),
+      p_pin_length: pin.length,
+      p_actor: m.id,
+      p_event: "pin_set",
+    });
+    if (r.error || r.data !== true) {
+      throw new Error(`PIN de autorización de ${m.display_name}: ${r.error?.message ?? "no aplicado"}`);
+    }
+  }
+
+  // Propinas: modo staff con Servicio 60 %, Cocina 30 %, Caja 10 % solo si el negocio no tiene
+  // áreas; después se asigna el área a cajero y mesero que no tengan una. Se escribe como el dueño
+  // (las funciones de propinas validan a la persona que llama, no al administrador).
+  const asOwner = createClient(env.url, env.anonKey, noSession);
+  const signed = await asOwner.auth.signInWithPassword({ email: env.ownerEmail, password: env.ownerPassword });
+  if (signed.error) throw new Error(`iniciar sesión del dueño de prueba: ${signed.error.message}`);
+  const tctx = { db: asOwner as SupabaseClient, orgId: org };
+  let areas = tipMust(await getTipConfig(tctx), "leer propinas").areas;
+  if (areas.length === 0) {
+    areas = tipMust(
+      await setTipConfig(
+        tctx,
+        D.TIP_MODE,
+        D.TIP_AREAS.map((a) => ({ id: null, name: a.name, shareBps: a.shareBps, active: true })),
+      ),
+      "configurar propinas",
+    ).areas;
+  }
+  const tipMembers = tipMust(await listTipMembers(tctx), "leer empleados de propinas");
+  for (const s of D.STAFF) {
+    const mem = memberRows.find((m) => m.role === s.role && m.display_name === s.displayName);
+    const area = areas.find((a) => a.name === s.tipArea);
+    const cur = tipMembers.find((t) => t.membership_id === mem?.id);
+    if (!mem || !area || !cur || cur.tip_area_id) continue;
+    tipMust(await setMemberTipArea(tctx, mem.id, area.id), `área de ${s.displayName}`);
+  }
+
   // Comprobación final de lectura (también confirma que el catálogo es legible).
   const sample = prodByName.get("Quesadilla");
   if (sample) must(await getProduct(ctx, sample.id), "leer Quesadilla");
@@ -370,6 +503,7 @@ export async function seedMaryKekas(
     groups: Object.keys(D.GROUPS).length,
     promotions: D.PROMOTIONS.length,
     tables: D.TABLE_NAMES.length,
+    staff: D.STAFF.length + 1,
     imagesUploaded,
     imagesSkipped,
   };
@@ -386,7 +520,7 @@ if (/marykekas\.ts$/.test(process.argv[1] ?? "")) {
           `Seed de Mary Kekas (datos al ${D.DATA_DATE}, fuente ${D.SOURCE_URL})`,
           `  negocio: ${r.orgId} (${r.created ? "creado" : "ya existía"})`,
           `  dueño: ${env.ownerEmail}`,
-          `  categorías: ${r.categories}, productos: ${r.products}, grupos: ${r.groups}, promociones: ${r.promotions}, mesas: ${r.tables}`,
+          `  categorías: ${r.categories}, productos: ${r.products}, grupos: ${r.groups}, promociones: ${r.promotions}, mesas: ${r.tables}, empleados de prueba: ${r.staff}`,
           `  fotos subidas en esta corrida: ${r.imagesUploaded}, omitidas: ${r.imagesSkipped}`,
         ].join("\n"),
       );

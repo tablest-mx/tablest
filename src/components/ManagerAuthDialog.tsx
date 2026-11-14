@@ -1,9 +1,10 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import { useEffect, useState, useTransition } from "react";
 import type { AuthorizeFailure, Authorizer } from "@/lib/auth/authorize";
+import { formatCents, hasCents } from "@/lib/catalog/money";
 import { authorizeAction, listAuthorizersAction } from "./manager-auth-actions";
 import { useDialogFocus } from "./useDialogFocus";
 
@@ -35,6 +36,16 @@ interface Props {
    */
   subjectVersion?: number;
   /**
+   * Motivo que escribió quien pide, tal como se le muestra al gerente (solo con `subjectId`).
+   * La base lo guarda en el comprobante y la operación debe mandar exactamente el mismo.
+   */
+  subjectReason?: string;
+  /**
+   * Importe en centavos que se autoriza (descuento, promoción quitada, reembolso; solo con
+   * `subjectId`). Se muestra aquí mismo y la base lo compara con el que la operación calcula.
+   */
+  subjectAmountCents?: number | null;
+  /**
    * Qué se va a autorizar (producto, importe, mesa…). Se muestra al gerente ANTES de que
    * teclee su PIN: el comprobante se ata al objetivo desde el cliente y quien lo firma debe
    * ver a qué lo está atando.
@@ -55,12 +66,15 @@ export default function ManagerAuthDialog({
   permissionKey,
   subjectId,
   subjectVersion,
+  subjectReason,
+  subjectAmountCents,
   details,
   onAuthorized,
   onCancel,
 }: Props) {
   const t = useTranslations("managerAuth");
   const tPerm = useTranslations("settings.permissions");
+  const locale = useLocale() === "en" ? "en" : "es";
   const [authorizers, setAuthorizers] = useState<Authorizer[] | null>(null);
   const [selected, setSelected] = useState<Authorizer | null>(null);
   const [pin, setPin] = useState("");
@@ -102,7 +116,15 @@ export default function ManagerAuthDialog({
     setPin("");
     startTransition(async () => {
       try {
-        const result = await authorizeAction(selected.id, candidate, permissionKey, subjectId, subjectVersion);
+        const result = await authorizeAction(
+          selected.id,
+          candidate,
+          permissionKey,
+          subjectId,
+          subjectVersion,
+          subjectReason,
+          subjectAmountCents,
+        );
         if (result.ok) {
           onAuthorized({ authorizedBy: result.authorizedBy, authorizationId: result.authorizationId });
         } else {
@@ -134,6 +156,16 @@ export default function ManagerAuthDialog({
         <p className="text-center text-sm opacity-80">{t("description", { permission: permissionName })}</p>
         {details && (
           <div className="w-full rounded border border-foreground/40 bg-foreground/5 p-3 text-sm">{details}</div>
+        )}
+        {subjectReason && (
+          <p className="w-full break-words rounded border border-foreground/40 bg-foreground/5 p-3 text-center text-sm">
+            {t("reason", { reason: subjectReason })}
+          </p>
+        )}
+        {hasCents(subjectAmountCents) && (
+          <p className="w-full break-words rounded border border-foreground/40 bg-foreground/5 p-3 text-center text-lg font-semibold">
+            {t("amount", { amount: formatCents(subjectAmountCents, locale) })}
+          </p>
         )}
 
         {authorizers === null ? (

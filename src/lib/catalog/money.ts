@@ -24,3 +24,8 @@ export function formatCents(cents: number, locale: "es" | "en"): string {
   const tag = locale === "es" ? "es-MX" : "en-US";
   return new Intl.NumberFormat(tag, { style: "currency", currency: "MXN" }).format(cents / 100);
 }
+
+/** Hay un importe que mostrar: 0 cuenta, `null` y `undefined` no (nunca llegan a `formatCents`). */
+export function hasCents(cents: number | null | undefined): cents is number {
+  return cents != null;
+}

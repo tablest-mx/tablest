@@ -1,22 +1,25 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { formatCents, parsePesosToCents } from "@/lib/catalog/money";
-import { boardErrorKey, type OrderErrorKey } from "@/lib/orders/errors";
-import type { OpenShift, ShiftClosed } from "@/lib/orders/service";
+import { boardErrorKey } from "@/lib/orders/errors";
+import type { OpenShift, ShiftClosed, ShiftSummary } from "@/lib/orders/service";
+import type { TipConfig, TipMember } from "@/lib/orders/tips";
 import { formatWhen } from "@/lib/orders/format-when";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
+import { makeLatestGuard } from "@/lib/orders/shift-view";
 import {
   addCashMovementAction,
-  closeShiftAction,
   getOpenShiftAction,
   listOpenOrdersAction,
 } from "../../orders-actions";
+import { getShiftSummaryAction } from "../../checkout-actions";
 import OpenShiftForm from "../../_components/OpenShiftForm";
-import { btn, btnPrimary, card, errorText, field } from "../../_components/ui";
+import { btn, card, errorText, field } from "../../_components/ui";
+import CloseShiftForm from "./CloseShiftForm";
+import { ShiftClosedView, ShiftSummaryView } from "./ShiftSummaryView";
 
 export type ShiftPanelData = { shift: OpenShift | null; openOrders: number };
 
@@ -49,14 +52,21 @@ function When({ iso, locale }: { iso: string; locale: "es" | "en" }) {
 }
 
 /**
- * Turno abierto: datos, movimientos de entrada/salida con motivo y corte con efectivo contado.
- * Muestra esperado y diferencia tras cerrar. Sondea para ver los movimientos de otros dispositivos.
+ * Turno abierto: datos, movimientos de entrada/salida con motivo, pre-corte por forma de pago y
+ * corte con lo contado de cada una. Sondea para ver los movimientos de otros dispositivos; el
+ * pre-corte se lee al entrar y con su botón (sin sondeo propio).
  */
 export default function ShiftPanel({
   initial,
+  initialSummary,
+  tipConfig,
+  members: initialMembers,
   canManage,
 }: {
   initial: ShiftPanelData;
+  initialSummary: ShiftSummary | null;
+  tipConfig: TipConfig | null;
+  members: TipMember[];
   canManage: boolean;
 }) {
   const t = useTranslations("caja.shift");
@@ -67,18 +77,21 @@ export default function ShiftPanel({
   const [data, setData] = useState<ShiftPanelData>(initial);
   const [refreshError, setRefreshError] = useState(false);
   const [closed, setClosed] = useState<ShiftClosed | null>(null);
+  // El turno se cerró por otro lado (o ya estaba cerrado) mientras se cerraba aquí.
+  const [closedElsewhere, setClosedElsewhere] = useState(false);
+
+  const [summary, setSummary] = useState<ShiftSummary | null>(initialSummary);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [summaryFailed, setSummaryFailed] = useState(false);
+  // Empleados activos más recientes (el corte los relee): sus nombres salen en el reparto.
+  const [members, setMembers] = useState<TipMember[]>(initialMembers);
+  // Solo la última lectura del pre-corte aplica su respuesta (las viejas se ignoran).
+  const [summaryGuard] = useState(makeLatestGuard);
 
   const [kind, setKind] = useState<"in" | "out">("in");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
   const [moveError, setMoveError] = useState<string | null>(null);
-
-  const [counted, setCounted] = useState("");
-  const [note, setNote] = useState("");
-  // Id del turno cuyo cierre se está confirmando: si el sondeo trae otro turno, la confirmación no vale.
-  const [confirmingFor, setConfirmingFor] = useState<string | null>(null);
-  const [closeErrorKey, setCloseErrorKey] = useState<OrderErrorKey | null>(null);
-  const [closeInvalid, setCloseInvalid] = useState(false);
 
   const [pending, startTransition] = useTransition();
 
@@ -91,12 +104,38 @@ export default function ShiftPanel({
     }
     setRefreshError(false);
     setData({ shift: shift.data, openOrders: orders.data.length });
+    if (shift.data) setClosedElsewhere(false);
   }, POLL_MS);
 
   const shift = data.shift;
-  const confirming = shift !== null && confirmingFor === shift.id;
-  const setConfirming = (on: boolean) => setConfirmingFor(on && shift ? shift.id : null);
+  const shiftId = shift?.id ?? null;
   const money = (cents: number) => formatCents(cents, locale);
+
+  const loadSummary = async (id: string) => {
+    const turn = summaryGuard.next();
+    setSummaryLoading(true);
+    const res = await getShiftSummaryAction(id);
+    if (!summaryGuard.isLatest(turn)) return;
+    setSummaryLoading(false);
+    if (res.ok) {
+      setSummary(res.data);
+      setSummaryFailed(false);
+    } else {
+      setSummaryFailed(true);
+    }
+  };
+
+  // Un turno nuevo (o uno que aún no se ha leído) trae su pre-corte al aparecer.
+  const loadedFor = useRef<string | null>(initialSummary?.shift_id ?? null);
+  useEffect(() => {
+    if (!canManage || !shiftId || loadedFor.current === shiftId) return;
+    loadedFor.current = shiftId;
+    void loadSummary(shiftId);
+    // loadSummary solo usa setters y la guarda de orden, estables entre renders.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [canManage, shiftId]);
+
+  const summaryForShift = summary && summary.shift_id === shiftId ? summary : null;
 
   const addMovement = (e: React.FormEvent) => {
     e.preventDefault();
@@ -116,6 +155,7 @@ export default function ShiftPanel({
       if (res.ok) {
         setAmount("");
         setReason("");
+        void loadSummary(shift.id);
       } else {
         setMoveError(tErr(boardErrorKey(res.error)));
       }
@@ -123,60 +163,18 @@ export default function ShiftPanel({
     });
   };
 
-  const askClose = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cents = parsePesosToCents(counted);
-    setCloseErrorKey(null);
-    if (cents === null) {
-      setCloseInvalid(true);
-      setConfirming(false);
-      return;
-    }
-    setCloseInvalid(false);
-    setConfirming(true);
-  };
-
-  const doClose = () => {
-    if (!shift) return;
-    const cents = parsePesosToCents(counted);
-    if (cents === null) return;
-    setCloseErrorKey(null);
-    startTransition(async () => {
-      const res = await closeShiftAction(shift.id, cents, note);
-      if (res.ok) {
-        setClosed(res.data);
-        setConfirming(false);
-      } else {
-        setCloseErrorKey(boardErrorKey(res.error));
-        setConfirming(false);
-      }
-      refreshNow();
-    });
-  };
-
   if (closed) {
-    const diff = closed.difference_cents;
-    return (
-      <section className={`${card} flex flex-col gap-2`} aria-labelledby="shift-closed">
-        <h2 id="shift-closed" className="text-xl font-semibold">
-          {t("closedTitle")}
-        </h2>
-        <p>{t("expected", { amount: money(closed.expected_cash_cents) })}</p>
-        <p>{t("countedResult", { amount: money(closed.counted_cash_cents) })}</p>
-        <p role="status" className="font-semibold">
-          {diff === 0
-            ? t("differenceZero")
-            : diff > 0
-              ? t("differenceOver", { amount: money(diff) })
-              : t("differenceShort", { amount: money(-diff) })}
-        </p>
-      </section>
-    );
+    return <ShiftClosedView closed={closed} members={members} locale={locale} />;
   }
 
   if (!shift) {
     return (
       <div className="flex flex-col gap-4">
+        {closedElsewhere && (
+          <p role="alert" className={errorText}>
+            {t("closeConflict")}
+          </p>
+        )}
         <p>{t("noShift")}</p>
         {canManage ? <OpenShiftForm onDone={refreshNow} /> : <p className="text-sm">{t("readOnly")}</p>}
       </div>
@@ -198,6 +196,16 @@ export default function ShiftPanel({
         <p>{t("openingAmount", { amount: money(shift.opening_cash_cents) })}</p>
         <p>{t("openOrdersCount", { count: data.openOrders })}</p>
       </section>
+
+      {canManage && (
+        <ShiftSummaryView
+          summary={summaryForShift}
+          locale={locale}
+          loading={summaryLoading}
+          failed={summaryFailed}
+          onReload={() => void loadSummary(shift.id)}
+        />
+      )}
 
       <section aria-labelledby="shift-movements" className="flex flex-col gap-3">
         <h2 id="shift-movements" className="text-xl font-semibold">
@@ -270,81 +278,30 @@ export default function ShiftPanel({
               </p>
             )}
             <button type="submit" disabled={pending} className={btn}>
-              {pending && !confirming ? t("adding") : t("addMovement")}
+              {pending ? t("adding") : t("addMovement")}
             </button>
           </form>
         )}
       </section>
 
       {canManage ? (
-        <section aria-labelledby="shift-close" className={`${card} flex flex-col gap-3`}>
-          <h2 id="shift-close" className="text-xl font-semibold">
-            {t("closeTitle")}
-          </h2>
-          <p className="text-sm opacity-80">{t("closeHint")}</p>
-          <form onSubmit={askClose} className="flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-sm">
-              {t("counted")}
-              <input
-                className={field}
-                inputMode="decimal"
-                autoComplete="off"
-                value={counted}
-                required
-                aria-invalid={closeInvalid}
-                onChange={(e) => {
-                  setCounted(e.target.value);
-                  setConfirming(false);
-                }}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-sm">
-              {t("note")}
-              <input
-                className={field}
-                value={note}
-                maxLength={500}
-                autoComplete="off"
-                onChange={(e) => setNote(e.target.value)}
-              />
-            </label>
-            {closeInvalid && (
-              <p role="alert" className={errorText}>
-                {t("invalidAmount")}
-              </p>
-            )}
-            {closeErrorKey && (
-              <div role="alert" className={`${errorText} flex flex-col gap-2`}>
-                <p>{tErr(closeErrorKey)}</p>
-                {closeErrorKey === "open_orders" && (
-                  <Link href="/caja" className={`${btn} self-start text-foreground`}>
-                    {t("seeOrders")}
-                  </Link>
-                )}
-              </div>
-            )}
-            {!confirming && (
-              <button type="submit" disabled={pending} className={btnPrimary}>
-                {t("close")}
-              </button>
-            )}
-          </form>
-          {confirming && (
-            <div className="flex flex-col gap-3" role="group" aria-label={t("close")}>
-              <p className="font-medium">
-                {t("confirmClose", { amount: money(parsePesosToCents(counted) ?? 0) })}
-              </p>
-              <div className="flex flex-wrap gap-3">
-                <button type="button" disabled={pending} className={btnPrimary} onClick={doClose}>
-                  {pending ? t("closing") : t("confirm")}
-                </button>
-                <button type="button" disabled={pending} className={btn} onClick={() => setConfirming(false)}>
-                  {t("cancel")}
-                </button>
-              </div>
-            </div>
-          )}
-        </section>
+        <CloseShiftForm
+          key={shift.id}
+          shiftId={shift.id}
+          tipConfig={tipConfig}
+          members={members}
+          locale={locale}
+          onSummary={(s) => {
+            // Una lectura del corte reemplaza a cualquier recarga anterior aún en vuelo.
+            summaryGuard.next();
+            setSummaryLoading(false);
+            setSummary(s);
+          }}
+          onMembers={setMembers}
+          onClosed={(c) => setClosed(c)}
+          onConflict={() => setClosedElsewhere(true)}
+          onChanged={refreshNow}
+        />
       ) : (
         <p className="text-sm">{t("readOnly")}</p>
       )}

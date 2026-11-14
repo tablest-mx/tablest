@@ -7,14 +7,19 @@ import ManagerAuthDialog from "@/components/ManagerAuthDialog";
 import { formatCents } from "@/lib/catalog/money";
 import {
   authChangedSince,
+  authGone,
+  authGoneSubject,
   authSnapshot,
   createBusyGuard,
+  discountScope,
   lineScope,
   orderScope,
   outcomeOf,
+  payState,
   pickOrder,
-  receiptUsable,
-  reconcileReceipt,
+  planAuthorized,
+  planReceiptUse,
+  promotionScope,
   sentLines,
   settleReceipt,
   thrownResult,
@@ -23,10 +28,17 @@ import {
   type Receipt,
 } from "@/lib/orders/account-state";
 import { modifierGroupNames, orderTotals, sortLineModifiers } from "@/lib/orders/configurator";
+import { bpsToPercent } from "@/lib/orders/tips";
 import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
 import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { usePolling } from "@/lib/orders/use-polling";
+import {
+  applyDiscountAction,
+  removeDiscountAction,
+  removePromotionAction,
+  setOrderCustomerAction,
+} from "../../../checkout-actions";
 import {
   addItemAction,
   cancelOrderAction,
@@ -38,8 +50,11 @@ import {
   voidItemAction,
 } from "../../../orders-actions";
 import { btn, btnPrimary, card, errorText } from "../../../_components/ui";
+import AdjustmentsPanel from "./AdjustmentsPanel";
 import CancelOrderPanel from "./CancelOrderPanel";
 import Configurator from "./Configurator";
+import CustomerField from "./CustomerField";
+import DiscountDialog from "./DiscountDialog";
 import NoticeView from "./NoticeView";
 import OrderLines from "./OrderLines";
 import ProductPicker from "./ProductPicker";
@@ -48,7 +63,6 @@ import type { ActionKind, NewLine, Notice } from "./types";
 const POLL_MS = 5000;
 // El menú cambia poco: se vuelve a pedir una de cada MENU_EVERY corridas del sondeo.
 const MENU_EVERY = 6;
-const PERMISSION = "sale.cancel";
 
 /**
  * Pantalla de una cuenta: productos, configurador, líneas y acciones. El estado arranca de lo
@@ -67,7 +81,9 @@ export default function AccountScreen({
   initialMenu,
   tableName,
   canVoid,
+  permissions,
   canLink,
+  shiftOpen,
 }: {
   initialOrder: OrderDetail;
   initialMenu: Menu;
@@ -75,8 +91,12 @@ export default function AccountScreen({
   tableName: string | null;
   /** Quien opera tiene `sale.cancel`: anula sin pedir a un gerente. */
   canVoid: boolean;
+  /** Permisos de quien opera que cambian lo que se ofrece (la base los exige de nuevo). */
+  permissions: string[];
   /** Dueño o gerente con correo: puede vincular esta computadora. */
   canLink: boolean;
+  /** El turno de la cuenta está abierto (leído al cargar; la base lo vuelve a exigir al cobrar). */
+  shiftOpen: boolean;
 }) {
   const t = useTranslations("caja.account");
   const tCaja = useTranslations("caja");
@@ -93,11 +113,20 @@ export default function AccountScreen({
   const [menuError, setMenuError] = useState(false);
   const [panel, setPanel] = useState<"menu" | "order">("menu");
   const [configuringId, setConfiguringId] = useState<string | null>(null);
-  const [auth, setAuth] = useState<AuthIntent | null>(null);
+  const [auth, setAuthState] = useState<AuthIntent | null>(null);
+  // Copia síncrona de `auth` para decidir al aplicar una cuenta nueva (ver `applyOrder`).
+  const authRef = useRef<AuthIntent | null>(null);
+  const setAuth = useCallback((next: AuthIntent | null) => {
+    authRef.current = next;
+    setAuthState(next);
+  }, []);
+  const [discountOpen, setDiscountOpen] = useState(false);
   const [busyKind, setBusyKind] = useState<ActionKind | null>(null);
   const [guard] = useState(createBusyGuard);
 
   const busy = busyKind !== null;
+  const canDiscount = permissions.includes("discount.apply");
+  const canRemovePromotion = permissions.includes("promotion.remove");
   const groupOf = useMemo(() => modifierGroupNames(menu.products), [menu.products]);
   const productOf = useMemo(() => {
     const byId = new Map(menu.products.map((p) => [p.id, p]));
@@ -108,7 +137,7 @@ export default function AccountScreen({
   const configuringRef = useRef<string | null>(null);
   const pollCount = useRef(0);
   // Comprobante de gerente obtenido para UNA cosa concreta (sujeto, versión, motivo y contenido
-  // que el gerente vio). Solo se reutiliza si todo sigue idéntico; ver `reconcileReceipt`.
+  // que el gerente vio). Solo se reutiliza si todo sigue idéntico; ver `planReceiptUse`.
   const receiptRef = useRef<Receipt | null>(null);
 
   const orderId = initialOrder.id;
@@ -118,6 +147,15 @@ export default function AccountScreen({
     if (winner === orderRef.current) return;
     orderRef.current = winner;
     setOrder(winner);
+    // Lo que se estaba autorizando dejó de existir (p. ej. el recálculo quitó la promoción): el
+    // diálogo del gerente se cierra con aviso y la intención se limpia (no reaparece sola).
+    if (authGone(authRef.current, winner)) {
+      const subject = authGoneSubject(authRef.current);
+      authRef.current = null;
+      setAuthState(null);
+      receiptRef.current = null;
+      setNotice(subject ? { kind: "authGone", subject } : { kind: "stale" });
+    }
   }, []);
 
   const openConfigurator = useCallback((id: string) => {
@@ -286,14 +324,16 @@ export default function AccountScreen({
 
   // Con comprobante, la versión que se manda es la que el gerente vio: si la cuenta cambió, la
   // base responde `stale` y el comprobante no sirve (ver `settleReceipt`). Además el comprobante
-  // lleva esa versión guardada en la base, que la compara al canjearlo (migración 0022).
+  // lleva esa versión guardada en la base, que la compara al canjearlo (migración 0022). Con
+  // comprobante, el motivo que se manda es también el del comprobante: el que el gerente leyó y
+  // el que la base guardó (migración 0024); con otro, la base responde `forbidden`.
   const doVoid = async (lineId: string, reason: string, receipt: Receipt | null): Promise<boolean> => {
     const res = await run("void", () =>
       voidItemAction({
         orderId,
         itemId: lineId,
         expectedVersion: receipt ? receipt.version : version(),
-        reason,
+        reason: receipt ? receipt.reason : reason,
         authorizationId: receipt ? receipt.id : null,
       }),
     );
@@ -304,17 +344,16 @@ export default function AccountScreen({
   const voidLine = async (line: OrderLine, reason: string): Promise<boolean> => {
     if (canVoid) return doVoid(line.id, reason, null);
     const live = orderRef.current;
-    const scope = lineScope(live, line.id, reason);
-    if (!scope) return false;
     // Un comprobante que ya no corresponde (otra versión, otro motivo, otra línea) se descarta.
-    const receipt = reconcileReceipt(receiptRef.current, scope);
-    receiptRef.current = receipt;
-    if (!receipt) {
+    const plan = planReceiptUse(receiptRef.current, lineScope(live, line.id, reason));
+    receiptRef.current = plan.retained;
+    if (plan.action === "unavailable") return false;
+    if (plan.action === "ask") {
       // Sin `sale.cancel`: un gerente debe autorizar esta línea (el diálogo le muestra cuál es).
       setAuth({ kind: "item", lineId: line.id, reason, openedVersion: live.version });
       return false;
     }
-    return doVoid(line.id, reason, receipt);
+    return doVoid(line.id, reason, plan.retained);
   };
 
   const doCancel = async (reason: string, receipt: Receipt | null): Promise<boolean> => {
@@ -322,7 +361,7 @@ export default function AccountScreen({
       cancelOrderAction({
         orderId,
         expectedVersion: receipt ? receipt.version : version(),
-        reason,
+        reason: receipt ? receipt.reason : reason,
         authorizationId: receipt ? receipt.id : null,
       }),
     );
@@ -334,16 +373,99 @@ export default function AccountScreen({
     const live = orderRef.current;
     // Con líneas enviadas hace falta un gerente (si quien opera no tiene `sale.cancel`).
     if (canVoid || sentLines(live).length === 0) return doCancel(reason, null);
-    const scope = orderScope(live, reason);
-    if (!scope) return false;
-    const receipt = reconcileReceipt(receiptRef.current, scope);
-    receiptRef.current = receipt;
-    if (!receipt) {
+    const plan = planReceiptUse(receiptRef.current, orderScope(live, reason));
+    receiptRef.current = plan.retained;
+    if (plan.action === "unavailable") return false;
+    if (plan.action === "ask") {
       setAuth({ kind: "order", reason, openedVersion: live.version });
       return false;
     }
-    return doCancel(reason, receipt);
+    return doCancel(reason, plan.retained);
   };
+
+  // Descuento y promoción quitada: con comprobante, la versión y el motivo que se mandan son los del
+  // comprobante (lo que el gerente vio); la base además compara el importe efectivo. Sin permiso
+  // ni comprobante se pide a un gerente, viendo el importe calculado con la cuenta vigente.
+  const doApplyDiscount = async (
+    kind: "percent" | "amount",
+    value: number,
+    reason: string,
+    receipt: Receipt | null,
+  ): Promise<boolean> => {
+    const res = await run(
+      "discount",
+      () =>
+        applyDiscountAction({
+          orderId,
+          expectedVersion: receipt ? receipt.version : version(),
+          kind,
+          value,
+          reason: receipt ? receipt.reason : reason,
+          authorizationId: receipt ? receipt.id : null,
+        }),
+      () => setDiscountOpen(false),
+    );
+    if (receipt) receiptRef.current = settleReceipt(receipt, res);
+    return res?.ok === true;
+  };
+
+  const applyDiscount = async (kind: "percent" | "amount", value: number, reason: string): Promise<boolean> => {
+    if (canDiscount) return doApplyDiscount(kind, value, reason, null);
+    const live = orderRef.current;
+    const scope = discountScope(live, kind, value, reason);
+    const plan = planReceiptUse(receiptRef.current, scope);
+    receiptRef.current = plan.retained;
+    if (plan.action === "unavailable" || !scope) {
+      setNotice({ kind: "error", key: "invalid" });
+      return false;
+    }
+    if (plan.action === "ask") {
+      setAuth({ kind: "discount", discountKind: kind, value, reason: scope.reason, openedVersion: live.version });
+      return false;
+    }
+    return doApplyDiscount(kind, value, scope.reason, plan.retained);
+  };
+
+  const removeDiscount = async (): Promise<boolean> =>
+    (await run("undiscount", () => removeDiscountAction({ orderId, expectedVersion: version() })))?.ok === true;
+
+  const doRemovePromotion = async (promotionId: string, reason: string, receipt: Receipt | null): Promise<boolean> => {
+    const res = await run("unpromo", () =>
+      removePromotionAction({
+        orderId,
+        expectedVersion: receipt ? receipt.version : version(),
+        promotionId,
+        reason: receipt ? receipt.reason : reason,
+        authorizationId: receipt ? receipt.id : null,
+      }),
+    );
+    if (receipt) receiptRef.current = settleReceipt(receipt, res);
+    return res?.ok === true;
+  };
+
+  const removePromotion = async (promotionId: string, reason: string): Promise<boolean> => {
+    if (canRemovePromotion) return doRemovePromotion(promotionId, reason, null);
+    const live = orderRef.current;
+    const scope = promotionScope(live, promotionId, reason);
+    const plan = planReceiptUse(receiptRef.current, scope);
+    receiptRef.current = plan.retained;
+    if (plan.action === "unavailable" || !scope) {
+      setNotice({ kind: "authGone", subject: "promotion" });
+      return false;
+    }
+    if (plan.action === "ask") {
+      setAuth({ kind: "promotion", promotionId, reason: scope.reason, openedVersion: live.version });
+      return false;
+    }
+    return doRemovePromotion(promotionId, scope.reason, plan.retained);
+  };
+
+  const saveCustomer = async (name: string | null): Promise<boolean> =>
+    (
+      await run("customer", () =>
+        setOrderCustomerAction({ orderId, expectedVersion: version(), customerName: name }),
+      )
+    )?.ok === true;
 
   /**
    * El gerente tecleó su PIN viendo `shown`. Solo se ejecuta si eso sigue siendo exactamente lo
@@ -351,23 +473,32 @@ export default function AccountScreen({
    * la cuenta vigente) vuelve a mostrar lo que se anula y el gerente debe autorizar de nuevo.
    */
   const onAuthorized = (shown: AuthSnapshot, authorizationId: string) => {
-    const receipt: Receipt = { ...shown.scope, id: authorizationId };
-    const live =
-      shown.kind === "item"
-        ? lineScope(orderRef.current, shown.line.id, shown.scope.reason)
-        : orderScope(orderRef.current, shown.scope.reason);
-    if (!receiptUsable(receipt, live)) {
+    const plan = planAuthorized(shown, authorizationId, orderRef.current);
+    if (plan.action !== "run") {
       receiptRef.current = null;
-      if (!live) {
+      if (plan.action === "gone") {
         setAuth(null);
-        setNotice({ kind: "stale" });
+        setNotice({ kind: "authGone", subject: shown.kind });
       }
       return;
     }
+    const receipt = plan.receipt;
     setAuth(null);
     receiptRef.current = receipt;
-    if (shown.kind === "item") void doVoid(shown.line.id, shown.scope.reason, receipt);
-    else void doCancel(shown.scope.reason, receipt);
+    switch (shown.kind) {
+      case "item":
+        void doVoid(shown.line.id, shown.scope.reason, receipt);
+        break;
+      case "order":
+        void doCancel(shown.scope.reason, receipt);
+        break;
+      case "discount":
+        void doApplyDiscount(shown.discountKind, shown.value, shown.scope.reason, receipt);
+        break;
+      case "promotion":
+        void doRemovePromotion(shown.promotion.promotion_id ?? "", shown.scope.reason, receipt);
+        break;
+    }
   };
 
   const isOpen = order.status === "open";
@@ -388,6 +519,12 @@ export default function AccountScreen({
   const configuring = configuringId ? (menu.products.find((p) => p.id === configuringId) ?? null) : null;
 
   const snapshot = authSnapshot(auth, order);
+  const authPermission =
+    snapshot?.kind === "discount"
+      ? "discount.apply"
+      : snapshot?.kind === "promotion"
+        ? "promotion.remove"
+        : "sale.cancel";
 
   const authDetails = (shown: AuthSnapshot, intent: AuthIntent) => {
     const changed = authChangedSince(intent, shown) ? (
@@ -413,7 +550,32 @@ export default function AccountScreen({
           )}
           <p>{tauth("amount", { amount: formatCents(l.line_total_cents, locale) })}</p>
           <p className="break-words">{tauth("where", { label })}</p>
-          <p className="break-words">{tauth("reason", { reason: shown.scope.reason })}</p>
+        </div>
+      );
+    }
+    if (shown.kind === "discount") {
+      return (
+        <div className="flex flex-col gap-1 text-left">
+          {changed}
+          <p className="font-semibold">{tauth("discountTitle")}</p>
+          <p className="break-words font-medium">
+            {shown.discountKind === "percent"
+              ? tauth("discountKindPercent", { percent: bpsToPercent(shown.value) })
+              : tauth("discountKindAmount")}
+          </p>
+          <p>{tauth("discountBase", { amount: formatCents(shown.baseCents, locale) })}</p>
+          <p className="break-words">{tauth("where", { label })}</p>
+        </div>
+      );
+    }
+    if (shown.kind === "promotion") {
+      return (
+        <div className="flex flex-col gap-1 text-left">
+          {changed}
+          <p className="font-semibold">{tauth("promotionTitle")}</p>
+          <p className="break-words font-medium">{shown.promotion.name ?? ""}</p>
+          <p>{tauth("amount", { amount: formatCents(shown.promotion.amount_cents, locale) })}</p>
+          <p className="break-words">{tauth("where", { label })}</p>
         </div>
       );
     }
@@ -438,7 +600,6 @@ export default function AccountScreen({
           ))}
         </ul>
         <p>{tauth("total", { amount: formatCents(shown.totalCents, locale) })}</p>
-        <p className="break-words">{tauth("reason", { reason: shown.scope.reason })}</p>
       </div>
     );
   };
@@ -446,6 +607,8 @@ export default function AccountScreen({
   const showMenuPanel = panel === "menu";
   const noticeView = <NoticeView notice={notice} canLink={canLink} onDismiss={() => setNotice(null)} />;
   const configuringNow = isOpen ? configuring : null;
+  const discountNow = isOpen && discountOpen;
+  const pay = payState(order, permissions, shiftOpen);
 
   return (
     <div className="flex w-full flex-col gap-4">
@@ -462,7 +625,7 @@ export default function AccountScreen({
       </div>
 
       {/* Con el configurador abierto el aviso se pinta dentro de él (su capa tapa la página). */}
-      {!configuringNow && noticeView}
+      {!configuringNow && !discountNow && noticeView}
       {pollError &&
         (pollError === "no_device" || pollError === "forbidden" || pollError === "not_found" ? (
           <div role="alert" className="flex flex-wrap items-center gap-3">
@@ -554,6 +717,44 @@ export default function AccountScreen({
             onRemove={removeLine}
             onVoid={voidLine}
           />
+          <AdjustmentsPanel
+            order={order}
+            busyKind={busyKind}
+            canRemovePromotion={canRemovePromotion}
+            onRemovePromotion={removePromotion}
+            onOpenDiscount={() => {
+              setNotice(null);
+              setDiscountOpen(true);
+            }}
+            onRemoveDiscount={removeDiscount}
+          />
+          {isOpen && <CustomerField saved={order.customer_name} busyKind={busyKind} onSave={saveCustomer} />}
+          {pay === "no_shift" && (
+            <div role="status" className="flex flex-col items-start gap-2">
+              <button type="button" className={btnPrimary} disabled>
+                {ta("payAmount", { amount: formatCents(order.total_cents, locale) })}
+              </button>
+              <p className="text-sm">{ta("payNoShift")}</p>
+              <Link href="/caja/turno" className={btn}>
+                {ta("goShift")}
+              </Link>
+            </div>
+          )}
+          {pay === "pay" && (
+            <div className="flex flex-col gap-2">
+              <Link
+                href={`/caja/cuenta/${orderId}/cobrar`}
+                aria-disabled={busy}
+                className={`${btnPrimary} ${busy ? "pointer-events-none opacity-50" : ""}`}
+                onClick={(e) => {
+                  if (busy) e.preventDefault();
+                }}
+              >
+                {ta("payAmount", { amount: formatCents(order.total_cents, locale) })}
+              </Link>
+              <p className="text-sm opacity-80">{ta("payHint")}</p>
+            </div>
+          )}
           {isOpen && (
             <div className="flex flex-col gap-3">
               <button
@@ -588,15 +789,33 @@ export default function AccountScreen({
         />
       )}
 
+      {discountNow && (
+        <DiscountDialog
+          order={order}
+          busyKind={busyKind}
+          needsManager={!canDiscount}
+          // Escape con el diálogo del gerente encima solo cancela al gerente (revisión T10 M2).
+          authPending={auth !== null}
+          notice={noticeView}
+          onApply={applyDiscount}
+          onClose={() => setDiscountOpen(false)}
+        />
+      )}
+
       {auth && snapshot && (
         <ManagerAuthDialog
-          // La llave incluye la versión: si la cuenta cambia, el diálogo se rehace con lo vigente
-          // y el gerente vuelve a ver (y a autorizar) lo que se anula ahora.
-          key={`${snapshot.scope.subject}:${snapshot.scope.version}`}
-          permissionKey={PERMISSION}
+          // La llave incluye la versión y el motivo: si la cuenta (o lo pedido) cambia, el diálogo
+          // se rehace con lo vigente y el gerente vuelve a ver (y a autorizar) lo que se anula ahora.
+          key={`${snapshot.scope.subject}:${snapshot.scope.version}:${snapshot.scope.reason}:${snapshot.scope.amountCents ?? ""}`}
+          permissionKey={authPermission}
           subjectId={snapshot.scope.subject}
           // La base ata el comprobante a esta versión (la que el gerente está viendo).
           subjectVersion={snapshot.scope.version}
+          // Y al motivo que el cajero escribió y el gerente está leyendo en `details`: es el
+          // mismo texto que después se manda a la operación (`receipt.reason`).
+          subjectReason={snapshot.scope.reason}
+          // El importe que el gerente ve (descuento, promoción quitada); la base lo compara.
+          subjectAmountCents={snapshot.scope.amountCents}
           details={authDetails(snapshot, auth)}
           onAuthorized={(a) => onAuthorized(snapshot, a.authorizationId)}
           onCancel={() => setAuth(null)}

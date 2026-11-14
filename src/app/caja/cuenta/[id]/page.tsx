@@ -11,6 +11,9 @@ import { createServerClient } from "@/lib/supabase/server";
 import { btn, btnPrimary, errorText } from "../../_components/ui";
 import AccountScreen from "./_components/AccountScreen";
 
+/** Permisos que cambian lo que la pantalla de la cuenta ofrece (la base los exige de nuevo). */
+const ACCOUNT_PERMISSIONS = ["sale.cancel", "discount.apply", "promotion.remove", "payment.take"] as const;
+
 /**
  * Cuenta de una mesa o para llevar: productos, configurador, líneas y envío a cocina. La carga
  * inicial se hace aquí (servidor); `AccountScreen` la mantiene al día. El id viene de la URL y
@@ -46,12 +49,15 @@ export default async function AccountPage({ params }: PageProps<"/caja/cuenta/[i
   } else if (!isUuid(id)) {
     body = problem("not_found");
   } else {
-    const [order, menu, canCancel] = await Promise.all([
+    // Solo deciden qué se ofrece y si se pide a un gerente; la base vuelve a exigir cada permiso.
+    const checkPermission = (key: string) =>
+      ctx.data.db.rpc("has_permission", { p_org: ctx.data.orgId, p_key: key });
+    const [order, menu, ...granted] = await Promise.all([
       getOrder(ctx.data, id),
       getMenu(ctx.data),
-      // Solo para decidir si se pide un gerente; la base vuelve a exigir el permiso al anular.
-      ctx.data.db.rpc("has_permission", { p_org: ctx.data.orgId, p_key: "sale.cancel" }),
+      ...ACCOUNT_PERMISSIONS.map(checkPermission),
     ]);
+    const permissions = ACCOUNT_PERMISSIONS.filter((_, i) => granted[i].data === true);
     if (!order.ok) {
       body = problem(boardErrorKey(order.error));
     } else if (!menu.ok) {
@@ -69,14 +75,25 @@ export default async function AccountPage({ params }: PageProps<"/caja/cuenta/[i
           .maybeSingle<{ name: string }>();
         tableName = table?.name ?? null;
       }
+      // Solo decide si se ofrece "Cobrar"; si la lectura falla se ofrece y la base lo exige de
+      // nuevo (`no_open_shift`).
+      const { data: shift, error: shiftError } = await ctx.data.db
+        .from("shifts")
+        .select("status")
+        .eq("org_id", ctx.data.orgId)
+        .eq("id", order.data.shift_id)
+        .maybeSingle<{ status: string }>();
+      const shiftOpen = shiftError ? true : shift?.status === "open";
       screen = true;
       body = (
         <AccountScreen
           initialOrder={order.data}
           initialMenu={menu.data}
           tableName={tableName}
-          canVoid={canCancel.data === true}
+          canVoid={permissions.includes("sale.cancel")}
+          permissions={permissions}
           canLink={!staff}
+          shiftOpen={shiftOpen}
         />
       );
     }

@@ -18,3 +18,11 @@ export function canSeeStaffLink(permissions: string[]): boolean {
 export function canSeeShiftLink(permissions: string[]): boolean {
   return has(permissions, SHIFT_PERMISSION);
 }
+
+/** Permiso para configurar el negocio (propinas, permisos por puesto). */
+export const SETTINGS_PERMISSION = "settings.manage";
+
+/** El enlace "Propinas" solo se muestra con `settings.manage`. */
+export function canSeeTipsLink(permissions: string[]): boolean {
+  return has(permissions, SETTINGS_PERMISSION);
+}

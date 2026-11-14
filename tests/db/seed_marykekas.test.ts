@@ -60,7 +60,10 @@ afterAll(async () => {
   const db = adminClient();
   const files = await db.storage.from("catalog").list(orgId);
   if (files.data?.length) await db.storage.from("catalog").remove(files.data.map((f) => `${orgId}/${f.name}`));
-  await cleanup(orgIds, userIds);
+  // Cuentas de empleados y gerente que creó el seed: se borran junto con las del dueño.
+  const mem = await db.from("memberships").select("user_id").in("org_id", orgIds);
+  const extra = (mem.data ?? []).map((m: { user_id: string }) => m.user_id).filter((u) => !userIds.includes(u));
+  await cleanup(orgIds, [...userIds, ...extra]);
 });
 
 describe("seed de Mary Kekas", () => {
@@ -145,6 +148,8 @@ describe("seed de Mary Kekas", () => {
       "promotions",
       "promotion_targets",
       "dining_tables",
+      "memberships",
+      "tip_areas",
     ];
     const before = await Promise.all(tables.map(count));
     const second = await seedMaryKekas({ env, fetchImage: async () => png, ...quiet });
@@ -154,6 +159,9 @@ describe("seed de Mary Kekas", () => {
     expect(await Promise.all(tables.map(count))).toEqual(before);
     expect(before.slice(0, 5)).toEqual([4, 9, 3, 8, 35]);
     expect(before[9]).toBe(7);
+    // dueño + cajero de prueba del test + Cajero Uno + Mesero Uno + Gerente Uno
+    expect(before[10]).toBe(5);
+    expect(before[11]).toBe(3);
   }, 120_000);
 
   it("crea las mesas Mesa 1 a Mesa 6 y Barra, en orden y activas", async () => {
@@ -164,6 +172,52 @@ describe("seed de Mary Kekas", () => {
       .order("sort_order");
     expect(data!.map((t) => t.name)).toEqual(["Mesa 1", "Mesa 2", "Mesa 3", "Mesa 4", "Mesa 5", "Mesa 6", "Barra"]);
     expect(data!.every((t) => t.active)).toBe(true);
+  });
+
+  it("crea cajero, mesero y gerente de prueba con su PIN y las propinas por defecto", async () => {
+    const db = adminClient();
+    const { data: members } = await db
+      .from("memberships")
+      .select("id, role, display_name, pin_hash, pin_length, tip_area_id")
+      .eq("org_id", orgId);
+    const byName = (n: string) => members!.find((m) => m.display_name === n)!;
+    const cajero = byName("Cajero Uno");
+    const mesero = byName("Mesero Uno");
+    const gerente = byName("Gerente Uno");
+    expect([cajero.role, cajero.pin_length, mesero.role, mesero.pin_length, gerente.role]).toEqual([
+      "cashier",
+      4,
+      "waiter",
+      4,
+      "manager",
+    ]);
+    expect(cajero.pin_hash).not.toBeNull();
+    expect(mesero.pin_hash).not.toBeNull();
+    // PIN de autorización de 6 dígitos para el gerente y para el dueño.
+    expect(gerente.pin_hash).not.toBeNull();
+    expect(gerente.pin_length).toBe(6);
+    const owner = members!.find((m) => m.role === "owner")!;
+    expect([owner.pin_hash === null, owner.pin_length]).toEqual([false, 6]);
+
+    const { data: cfg } = await db.from("tip_settings").select("mode").eq("org_id", orgId).single();
+    expect(cfg!.mode).toBe("staff");
+    const { data: areas } = await db
+      .from("tip_areas")
+      .select("id, name, share_bps, active")
+      .eq("org_id", orgId)
+      .order("sort_order");
+    expect(areas!.map((a) => [a.name, a.share_bps, a.active])).toEqual([
+      ["Servicio", 6000, true],
+      ["Cocina", 3000, true],
+      ["Caja", 1000, true],
+    ]);
+    expect(mesero.tip_area_id).toBe(areas!.find((a) => a.name === "Servicio")!.id);
+    expect(cajero.tip_area_id).toBe(areas!.find((a) => a.name === "Caja")!.id);
+  });
+
+  it("la sucursal usa la zona horaria America/Cancun", async () => {
+    const { data } = await adminClient().from("branches").select("timezone").eq("org_id", orgId);
+    expect(data!.map((b) => b.timezone)).toEqual(["America/Cancun"]);
   });
 
   it("la guardia rechaza URLs de Supabase que no son locales", () => {
