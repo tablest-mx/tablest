@@ -154,6 +154,9 @@ let spare: TestUser;
  * tabla nueva con `org_id`, la prueba "hay datos en ambos negocios" fallará hasta
  * que se agregue aquí una fila suya.
  */
+/** Lunes de la semana de horario sembrada (Tarea 4). */
+const SEEDED_WEEK_START = "2026-11-16";
+
 async function seedOrgData(org: OrgWithOwner): Promise<void> {
   await db.query(
     "insert into public.access_log (org_id, membership_id, event) values ($1, $2, 'login')",
@@ -394,6 +397,19 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     org.orgId,
     org.branchId,
   ]);
+  // Horario (Tarea 4): solo lo escriben las funciones (aquí, el administrador). Una semana
+  // con el turno del lunes de la persona sembrada; el martes queda libre a propósito para la
+  // fila de ataque de shift_schedule_slots (ver PROBE_ROWS).
+  const weekId = await idOf(
+    `insert into public.shift_schedule_weeks (org_id, branch_id, week_start)
+     values ($1, $2, $3) returning id`,
+    [org.orgId, org.branchId, SEEDED_WEEK_START],
+  );
+  await db.query(
+    `insert into public.shift_schedule_slots (org_id, branch_id, week_id, staff_id, work_date, starts_at, ends_at)
+     values ($1, $2, $3, $4, $5, '09:00', '17:00')`,
+    [org.orgId, org.branchId, weekId, staffId, SEEDED_WEEK_START],
+  );
   seeded.set(org.orgId, {
     productId,
     guisadoId,
@@ -408,6 +424,7 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     probeRefundTax,
     cocinaId,
     staffId,
+    weekId,
   });
 }
 
@@ -428,6 +445,7 @@ const seeded = new Map<
     probeRefundTax: number;
     cocinaId: string;
     staffId: string;
+    weekId: string;
   }
 >();
 const seededOf = (orgId: string) => {
@@ -707,6 +725,23 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     request_id: randomUUID(),
   }),
   attendance_settings: (orgId) => ({ org_id: orgId, branch_id: seededOf(orgId).freeBranchId }),
+  // Horario (Tarea 4): una semana por inicio y sin encimarse por sucursal, un turno por
+  // persona y día. Una semana en la sucursal libre y el turno del martes de la sembrada.
+  shift_schedule_weeks: (orgId) => ({
+    org_id: orgId,
+    branch_id: seededOf(orgId).freeBranchId,
+    week_start: SEEDED_WEEK_START,
+  }),
+  shift_schedule_slots: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    week_id: seededOf(orgId).weekId,
+    staff_id: seededOf(orgId).staffId,
+    work_date: "2026-11-17",
+    starts_at: "09:00:00",
+    ends_at: "17:00:00",
+    is_rest: false,
+  }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
@@ -756,8 +791,16 @@ const ORDER_LINES = ["order_item_modifiers", "order_items"];
 // Lo que cuelga de una cuenta: sus líneas, sus ajustes, sus pagos y sus reembolsos (que
 // apuntan además a membresías, turnos y sucursales).
 const ORDER_CHILDREN = [...ORDER_LINES, "order_adjustments", "payments", "refunds"];
-// Reloj checador (Bloque 4): las checadas antes que las personas a las que apuntan.
-const CLOCK_TABLES = ["time_entries", "staff_members", "attendance_settings", "clock_pin_failures"];
+// Reloj checador (Bloque 4): las checadas y los turnos antes que las personas a las que
+// apuntan; los turnos antes que sus semanas.
+const CLOCK_TABLES = [
+  "time_entries",
+  "shift_schedule_slots",
+  "shift_schedule_weeks",
+  "staff_members",
+  "attendance_settings",
+  "clock_pin_failures",
+];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
   // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
