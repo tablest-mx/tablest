@@ -5,7 +5,7 @@ import { useState, useTransition } from "react";
 import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { buildPriceGrid, gridToPayload, type GridPrice, type GridSection } from "@/lib/catalog/product-ui";
 import { setSectionPricesAction } from "../../actions";
-import { btn, errorText, field } from "./ui";
+import { btn, errorText, fieldFixed } from "./ui";
 
 /** Cuadrícula de precios de un grupo con secciones: una fila y una casilla por sección. */
 export default function PriceGrid({
@@ -72,7 +72,7 @@ export default function PriceGrid({
           <span className="min-w-0 flex-1 basis-32 break-words">{r.name}</span>
           <input
             id={`${gid}-${r.sectionId}`}
-            className={`${field} w-32`}
+            className={`${fieldFixed} w-32`}
             inputMode="decimal"
             placeholder={t("placeholder")}
             aria-label={t("cell", { section: r.name, group: groupName })}

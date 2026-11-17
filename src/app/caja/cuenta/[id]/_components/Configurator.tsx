@@ -100,10 +100,10 @@ export default function Configurator({
           aria-label={optionAriaLabel(m.name, priceText, off ? tc("unavailableOption") : null)}
           disabled={off || full || busy}
           onClick={() => setSelected((cur) => toggleOption(g, cur, m.id))}
-          className={`flex min-h-11 w-full min-w-0 flex-col items-start justify-center rounded-lg border-2 px-3 py-2 text-left disabled:opacity-50 ${
+          className={`flex min-h-11 w-full min-w-0 flex-col items-start justify-center rounded-lg border px-3 py-2 text-left disabled:opacity-50 ${
             isOn
-              ? "border-ink bg-accent text-on-accent"
-              : "border-line"
+              ? "border-accent bg-surface text-accent shadow-[inset_0_0_0_1px_var(--accent)]"
+              : "border-line bg-surface-2 text-ink"
           }`}
         >
           <span className="break-words font-medium">{m.name}</span>

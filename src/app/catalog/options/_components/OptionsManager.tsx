@@ -265,7 +265,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
                         }}
                       >
                         <input
-                          className={`${field} min-w-0 flex-1`}
+                          className={`${field} flex-1`}
                           aria-label={t("sectionNewName", { name: s.name })}
                           value={draft}
                           maxLength={120}
