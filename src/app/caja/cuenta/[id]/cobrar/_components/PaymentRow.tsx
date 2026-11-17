@@ -11,7 +11,7 @@ import { card, errorText, field, fieldBad } from "../../../../_components/ui";
 const METHODS: PaymentMethod[] = ["cash", "card", "transfer"];
 const TIP_PERCENTS = [10, 15, 20];
 const chip = "inline-flex min-h-11 items-center justify-center rounded-lg border px-3 py-2 text-base";
-const chipOn = "border-ink bg-accent text-on-accent";
+const chipOn = "border-accent bg-surface text-accent shadow-[inset_0_0_0_1px_var(--accent)]";
 const chipOff = "border-line";
 
 const toText = (cents: number) => (cents === 0 ? "" : (cents / 100).toFixed(2));

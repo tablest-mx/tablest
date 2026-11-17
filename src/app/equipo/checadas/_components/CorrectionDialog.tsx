@@ -255,7 +255,7 @@ export default function CorrectionDialog({
                       type="button"
                       aria-pressed={kind === k}
                       disabled={submitting}
-                      className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-md border px-3 py-2 text-base disabled:opacity-50 ${kind === k ? "border-ink bg-accent text-on-accent" : "border-line"}`}
+                      className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-md border px-3 py-2 text-base disabled:opacity-50 ${kind === k ? "border-accent bg-surface text-accent shadow-[inset_0_0_0_1px_var(--accent)]" : "border-line"}`}
                       onClick={() => edit(() => setKind(k))}
                     >
                       {kindName(k)}
