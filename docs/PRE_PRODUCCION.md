@@ -168,3 +168,10 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **Una lectura fallida del reloj cambia las marcas del corte (M4):** si al pulsar "Revisar corte" solo falla la lectura del reloj (`clocked: null`), la propuesta pasa de `clock` a `unread` y vuelve a marcar a quien no checó, deshaciendo los desmarcados de quien cierra. Se avisa y se pide revisar de nuevo, no toca dinero ni `close_shift`. Arreglo: conservar las marcas manuales cuando la nueva lectura falla (`shift-view.ts`).
 - [ ] **Cualquier miembro lee horarios y reglas (M7, decisión anotada):** `shift_schedule_*` y `attendance_settings` se leen con RLS por `auth_org_ids()` (un mesero o cajero ve ids de persona y horas, sin nombres), mientras `staff_members` y `time_entries` exigen `clock.view`. Aceptado para la Fase 1; si se quiere cerrar, exigir `clock.view` en esas políticas.
 - [ ] **Formato `H:MM` del CSV fijo en el código (M6):** es un formato numérico igual en es y en, no un texto; se deja en `csv.ts`.
+
+## BLOQUE 5 (sistema de diseño) — pendientes
+- Conectar `Keypad`/`quickAmounts` al cobro y aplicar `PageShell`, `ProductTile`, `TableTile`, `Tabs` en las pantallas reales (hoy solo en `/dev/ui`).
+- Revisión visual en claro/oscuro de login, PIN, checador, cobro, recibo y diálogos; medir 768 px y zoom 200 %.
+- Decidir con Mary si "Enviar a cocina" pasa a "Guardar" y probar la caja con el equipo.
+- Fotos reales de producto y logo/slogan (bloque de Personalización). `/dev/ui` solo existe en desarrollo.
+- Inter se descarga de Google Fonts en la compilación (next/font): revisar si se quiere autoalojar.
