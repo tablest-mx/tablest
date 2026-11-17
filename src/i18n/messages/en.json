@@ -252,6 +252,7 @@
       "unlink": "Unlink this computer",
       "unlinking": "Unlinking…",
       "openClock": "Open the time clock on this computer",
+      "openClockHint": "To use the time clock, you'll be signed out on this computer.",
       "noBranches": "You do not manage any branch. Only an owner or manager with an email account can link the register.",
       "staffAccount": "Only an owner or manager with an email session can link the register.",
       "errors": {
@@ -1208,6 +1209,11 @@
       "title": "This computer isn't linked",
       "body": "Link this computer to a branch to use the time clock.",
       "link": "Link this computer"
+    },
+    "signedIn": {
+      "title": "Someone is signed in on this computer",
+      "body": "The time clock is left unattended on the tablet: it can't be used with an open session, because anyone could go back and use it. Sign out to open the time clock.",
+      "submit": "Sign out and open the time clock"
     },
     "invalidLink": "This computer's link is no longer valid. Link it again.",
     "errors": {

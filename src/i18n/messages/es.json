@@ -252,6 +252,7 @@
       "unlink": "Desvincular esta computadora",
       "unlinking": "Desvinculando…",
       "openClock": "Abrir checador en esta computadora",
+      "openClockHint": "Para usar el checador se cerrará tu sesión en esta computadora.",
       "noBranches": "No administras ninguna sucursal. Solo un dueño o gerente con correo puede vincular la caja.",
       "staffAccount": "Solo un dueño o gerente con sesión de correo puede vincular la caja.",
       "errors": {
@@ -1208,6 +1209,11 @@
       "title": "Esta computadora no está vinculada",
       "body": "Vincula esta computadora a una sucursal para usar el checador.",
       "link": "Vincular esta computadora"
+    },
+    "signedIn": {
+      "title": "Hay una sesión abierta en esta computadora",
+      "body": "El checador se queda solo en la tableta: no puede usarse con una sesión abierta, porque cualquiera podría volver atrás y operar con ella. Ciérrala para abrir el checador.",
+      "submit": "Cerrar sesión y abrir el checador"
     },
     "invalidLink": "La vinculación de esta computadora ya no es válida. Vuélvela a vincular.",
     "errors": {

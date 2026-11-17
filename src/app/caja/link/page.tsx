@@ -78,9 +78,13 @@ export default async function LinkDevicePage() {
         </>
       )}
       {device && (
-        <Link href="/checador" className="inline-flex min-h-11 items-center text-sm underline">
-          {t("openClock")}
-        </Link>
+        <div className="flex max-w-sm flex-col items-center gap-1 text-center">
+          <Link href="/checador" className="inline-flex min-h-11 items-center text-sm underline">
+            {t("openClock")}
+          </Link>
+          {/* El checador no convive con una sesión: allí se pide cerrarla (I1). */}
+          <p className="text-xs opacity-80">{t("openClockHint")}</p>
+        </div>
       )}
       <Link href="/dashboard" className="text-sm underline">
         {tStaff("back")}
