@@ -21,8 +21,8 @@ export function teamTabs(permissions: string[]): TeamTab[] {
   return tabs;
 }
 
-/** Rutas ya construidas; las demás pestañas salen apagadas con "próximamente" (Task 10). */
-const READY_TABS: ReadonlySet<TeamTab> = new Set<TeamTab>(["presentes", "checadas", "horarios", "empleados"]);
+/** Rutas ya construidas; las que falten saldrían apagadas con "próximamente". */
+const READY_TABS: ReadonlySet<TeamTab> = new Set<TeamTab>(["presentes", "checadas", "horarios", "resumen", "empleados"]);
 
 export type TeamTabItem = { key: TeamTab; href: string; ready: boolean };
 

@@ -61,7 +61,9 @@ describe("teamTabItems", () => {
     expect(items.find((i) => i.key === "empleados")).toMatchObject({ href: "/equipo/empleados", ready: true });
     expect(items.find((i) => i.key === "checadas")).toMatchObject({ href: "/equipo/checadas", ready: true });
     expect(teamTabItems(["schedule.manage"]).find((i) => i.key === "horarios")).toMatchObject({ href: "/equipo/horarios", ready: true });
-    expect(items.find((i) => i.key === "resumen")?.ready).toBe(false);
+    expect(items.find((i) => i.key === "resumen")).toMatchObject({ href: "/equipo/resumen", ready: true });
+    // Con esto todas las pestañas están listas.
+    expect(teamTabItems(["clock.view", "schedule.manage", "staff.manage"]).every((i) => i.ready)).toBe(true);
   });
 });
 
