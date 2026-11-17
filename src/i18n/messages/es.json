@@ -63,7 +63,8 @@
     "permissionsLink": "Permisos por puesto",
     "tipsLink": "Propinas",
     "authPinLink": "Mi PIN de autorización",
-    "catalogLink": "Catálogo"
+    "catalogLink": "Catálogo",
+    "teamLink": "Equipo"
   },
   "staff": {
     "title": "Empleados",
@@ -695,6 +696,14 @@
         },
         "payment": {
           "take": "Cobrar cuentas"
+        },
+        "clock": {
+          "view": "Ver quién checó y las checadas",
+          "correct": "Corregir checadas y borrar fotos",
+          "export": "Exportar las checadas a CSV"
+        },
+        "schedule": {
+          "manage": "Armar horarios y reglas de asistencia"
         }
       },
       "errors": {
@@ -1173,7 +1182,10 @@
     "delete": "Borrar",
     "submit": "Checar",
     "submitting": "Checando…",
-    "kind": { "in": "entrada", "out": "salida" },
+    "kind": {
+      "in": "entrada",
+      "out": "salida"
+    },
     "confirm": {
       "in": "Hola {name}, entrada {time}",
       "in_late": "Hola {name}, entrada {time} (retardo {minutes} min)",
@@ -1206,6 +1218,72 @@
     }
   },
   "equipo": {
+    "title": "Equipo",
+    "back": "Volver al inicio",
+    "noAccess": "No tienes permiso para ver esta sección.",
+    "soon": "próximamente",
+    "nav": {
+      "label": "Secciones de Equipo",
+      "presentes": "Presentes",
+      "checadas": "Checadas",
+      "horarios": "Horarios",
+      "resumen": "Resumen",
+      "empleados": "Empleados"
+    },
+    "present": {
+      "title": "Presentes ahora",
+      "hint": "Quién tiene la entrada abierta en esta sucursal. Se actualiza solo cada 30 segundos.",
+      "empty": "Nadie ha checado entrada.",
+      "since": "Entró a las {time}",
+      "onTime": "A tiempo",
+      "noShift": "Sin turno",
+      "late": "Retardo: {min} min",
+      "shiftAt": "Turno {time}",
+      "inactive": "Desactivada",
+      "inactiveHint": "Está desactivada pero sigue dentro: cierra su entrada con una corrección.",
+      "refreshError": "No se pudo actualizar. Se reintentará solo.",
+      "refresh": "Actualizar",
+      "list": "Personas dentro"
+    },
+    "staff": {
+      "title": "Empleados que checan",
+      "hint": "Personas que checan entrada y salida en el checador con su PIN, tengan o no cuenta para entrar al sistema. Las cuentas se administran en Empleados del inicio.",
+      "empty": "Todavía no hay personas que checan.",
+      "add": {
+        "title": "Agregar persona",
+        "submit": "Agregar",
+        "adding": "Agregando…"
+      },
+      "name": "Nombre",
+      "roleTitle": "Puesto (opcional)",
+      "pin": "PIN de checada (4 a 6 dígitos)",
+      "pinHint": "Lo eliges tú y se lo das a la persona. Cada PIN debe ser distinto. Después de guardarlo no se vuelve a mostrar.",
+      "showPin": "Mostrar PIN",
+      "hidePin": "Ocultar PIN",
+      "account": "Cuenta del sistema (opcional)",
+      "noAccount": "Sin cuenta",
+      "linked": "Con cuenta enlazada",
+      "keepLink": "Conservar el enlace actual",
+      "unlink": "Quitar enlace",
+      "unlinked": "El enlace se quitará al guardar.",
+      "undoUnlink": "No quitar",
+      "edit": "Editar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "changePin": "Cambiar PIN",
+      "newPin": "PIN nuevo (4 a 6 dígitos)",
+      "savePin": "Guardar PIN",
+      "deactivate": "Dar de baja",
+      "reactivate": "Reactivar",
+      "inactiveTag": "Baja",
+      "saved": "Guardado.",
+      "pinSaved": "PIN guardado para {name}. No se vuelve a mostrar.",
+      "pinTaken": "Ese PIN ya lo usa otra persona.",
+      "nameError": "Escribe un nombre de hasta 80 caracteres.",
+      "pinError": "El PIN debe tener de 4 a 6 dígitos.",
+      "list": "Personas"
+    },
     "errors": {
       "unauthenticated": "Tu sesión terminó. Vuelve a entrar.",
       "no_device": "Tu negocio tiene varias sucursales: abre Equipo desde la caja vinculada a la sucursal que quieres ver.",

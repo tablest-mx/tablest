@@ -63,7 +63,8 @@
     "permissionsLink": "Permissions by role",
     "tipsLink": "Tips",
     "authPinLink": "My authorization PIN",
-    "catalogLink": "Catalog"
+    "catalogLink": "Catalog",
+    "teamLink": "Team"
   },
   "staff": {
     "title": "Employees",
@@ -695,6 +696,14 @@
         },
         "payment": {
           "take": "Take payments"
+        },
+        "clock": {
+          "view": "View who clocked in and the punches",
+          "correct": "Correct punches and delete photos",
+          "export": "Export punches to CSV"
+        },
+        "schedule": {
+          "manage": "Build schedules and attendance rules"
         }
       },
       "errors": {
@@ -1173,7 +1182,10 @@
     "delete": "Delete",
     "submit": "Clock",
     "submitting": "Clocking…",
-    "kind": { "in": "in", "out": "out" },
+    "kind": {
+      "in": "in",
+      "out": "out"
+    },
     "confirm": {
       "in": "Hi {name}, clocked in {time}",
       "in_late": "Hi {name}, clocked in {time} ({minutes} min late)",
@@ -1206,6 +1218,72 @@
     }
   },
   "equipo": {
+    "title": "Team",
+    "back": "Back to home",
+    "noAccess": "You don't have permission to view this section.",
+    "soon": "soon",
+    "nav": {
+      "label": "Team sections",
+      "presentes": "Present",
+      "checadas": "Punches",
+      "horarios": "Schedules",
+      "resumen": "Summary",
+      "empleados": "Employees"
+    },
+    "present": {
+      "title": "Present now",
+      "hint": "Who has an open clock-in at this branch. Refreshes by itself every 30 seconds.",
+      "empty": "Nobody has clocked in.",
+      "since": "In at {time}",
+      "onTime": "On time",
+      "noShift": "No shift",
+      "late": "Late: {min} min",
+      "shiftAt": "Shift {time}",
+      "inactive": "Deactivated",
+      "inactiveHint": "This person is deactivated but still clocked in: close their entry with a correction.",
+      "refreshError": "Couldn't refresh. It will retry by itself.",
+      "refresh": "Refresh",
+      "list": "People clocked in"
+    },
+    "staff": {
+      "title": "Employees who clock in",
+      "hint": "People who clock in and out at the clock with their PIN, whether or not they have an account to sign in. Accounts are managed under Employees on the home screen.",
+      "empty": "Nobody clocks in yet.",
+      "add": {
+        "title": "Add a person",
+        "submit": "Add",
+        "adding": "Adding…"
+      },
+      "name": "Name",
+      "roleTitle": "Job title (optional)",
+      "pin": "Clock PIN (4 to 6 digits)",
+      "pinHint": "You choose it and give it to the person. Each PIN must be different. After saving it is never shown again.",
+      "showPin": "Show PIN",
+      "hidePin": "Hide PIN",
+      "account": "System account (optional)",
+      "noAccount": "No account",
+      "linked": "Account linked",
+      "keepLink": "Keep the current link",
+      "unlink": "Remove link",
+      "unlinked": "The link will be removed when you save.",
+      "undoUnlink": "Don't remove",
+      "edit": "Edit",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "changePin": "Change PIN",
+      "newPin": "New PIN (4 to 6 digits)",
+      "savePin": "Save PIN",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "inactiveTag": "Inactive",
+      "saved": "Saved.",
+      "pinSaved": "PIN saved for {name}. It is never shown again.",
+      "pinTaken": "Someone else already uses that PIN.",
+      "nameError": "Enter a name of up to 80 characters.",
+      "pinError": "The PIN must have 4 to 6 digits.",
+      "list": "People"
+    },
     "errors": {
       "unauthenticated": "Your session ended. Sign in again.",
       "no_device": "Your business has several branches: open Team from the register linked to the branch you want to see.",
