@@ -1297,6 +1297,102 @@
       "not_found": "No encontramos eso: puede que ya no exista.",
       "conflict": "Eso choca con lo que ya está guardado (por ejemplo, un PIN que ya usa otra persona o una checada ya corregida).",
       "failed": "No se pudo completar. Inténtalo de nuevo."
+    },
+    "checadas": {
+      "title": "Checadas",
+      "hint": "Las checadas del día por persona, en la hora de la sucursal. Una corrección no borra nada: queda como otra fila, con quién la hizo y quién la autorizó.",
+      "day": "Día",
+      "prevDay": "Día anterior",
+      "nextDay": "Día siguiente",
+      "today": "Hoy",
+      "loading": "Cargando…",
+      "refresh": "Actualizar",
+      "loadError": "No se pudo cargar el día. Inténtalo de nuevo.",
+      "noStaff": "No hay personas que checan. Agrégalas en Empleados.",
+      "noEntries": "Sin checadas este día.",
+      "list": "Personas y sus checadas",
+      "entries": "Checadas de {name}",
+      "inactiveTag": "Baja",
+      "kind": {
+        "in": "Entrada",
+        "out": "Salida",
+        "void": "Anulación"
+      },
+      "source": {
+        "pin": "Checador",
+        "correction": "Corrección"
+      },
+      "superseded": "Sustituida",
+      "replacedBy": "Corregida por {name}",
+      "correctedBy": "Corrigió {name}",
+      "authorizedBy": "Autorizó {name}",
+      "reason": "Motivo: {reason}",
+      "summary": {
+        "worked": "Trabajó {hours}",
+        "late": "Retardo {min} min",
+        "overtime": "Extra {hours}",
+        "outside": "Fuera de turno {hours}"
+      },
+      "status": {
+        "complete": "Completo",
+        "incomplete": "Con entrada abierta",
+        "no_clock_out": "Sin salida",
+        "absent": "Falta",
+        "rest": "Descanso",
+        "upcoming": "Turno por venir"
+      },
+      "shift": "Turno {slot}",
+      "photo": {
+        "view": "Ver foto",
+        "hide": "Ocultar foto",
+        "loading": "Cargando foto…",
+        "alt": "Foto de la checada de {name}",
+        "forget": "Borrar foto",
+        "forgetAsk": "¿Borrar esta foto? No se puede deshacer; la checada se queda.",
+        "forgetYes": "Sí, borrar",
+        "forgetNo": "No borrar",
+        "forgetting": "Borrando…",
+        "forgotten": "Foto borrada.",
+        "none": "Sin foto",
+        "declined": "No quiso foto",
+        "failed": "La foto falló",
+        "error": "No se pudo mostrar la foto. Inténtalo de nuevo."
+      },
+      "add": "Agregar checada",
+      "edit": "Corregir hora",
+      "void": "Anular",
+      "dialog": {
+        "titleAdd": "Agregar checada a {name}",
+        "titleReplace": "Corregir la {kind} de {name}",
+        "titleVoid": "Anular la {kind} de {name}",
+        "original": "Checada original: {time}",
+        "kindLabel": "Tipo",
+        "dateLabel": "Fecha",
+        "timeLabel": "Hora",
+        "reasonLabel": "Motivo",
+        "reasonHint": "Obligatorio, hasta 200 caracteres. Lo verá quien autoriza.",
+        "continue": "Pedir autorización",
+        "submitting": "Guardando…",
+        "cancel": "Cancelar",
+        "close": "Cerrar",
+        "needsManager": "Un gerente o dueño debe autorizar con su PIN de autorización.",
+        "problems": {
+          "reason": "Escribe el motivo (hasta 200 caracteres, sin saltos de línea).",
+          "time": "Elige una fecha y una hora válidas.",
+          "future": "La hora no puede ser futura.",
+          "range": "La hora nueva debe estar a menos de 24 horas de la original."
+        },
+        "detailsStaff": "Persona: {name}",
+        "detailsKind": "Tipo: {kind}",
+        "detailsTime": "Hora: {time}",
+        "detailsEntry": "Checada original: {time}",
+        "detailsVoid": "Se anula la checada; no se borra.",
+        "done": "Listo: la corrección quedó registrada.",
+        "gone": "Esa checada ya cambió (alguien la corrigió o anuló). Cerramos la autorización; revisa el día y vuelve a empezar.",
+        "forbidden": "La autorización no sirvió. Pide otra al gerente.",
+        "conflictNote": "Ya estaba corregida. Actualizamos el día; revísalo.",
+        "failedNote": "No sabemos si se guardó. Revisa el día; si no aparece, vuelve a intentarlo con los mismos datos."
+      }
     }
   }
 }

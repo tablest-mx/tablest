@@ -1297,6 +1297,102 @@
       "not_found": "We couldn't find that: it may no longer exist.",
       "conflict": "That clashes with what's already saved (for example, a PIN someone else uses or a punch that was already corrected).",
       "failed": "Couldn't complete it. Try again."
+    },
+    "checadas": {
+      "title": "Time entries",
+      "hint": "Each person's clock entries for the day, in the branch's time. A correction deletes nothing: it is saved as another row, with who made it and who authorized it.",
+      "day": "Day",
+      "prevDay": "Previous day",
+      "nextDay": "Next day",
+      "today": "Today",
+      "loading": "Loading…",
+      "refresh": "Refresh",
+      "loadError": "Couldn't load the day. Try again.",
+      "noStaff": "Nobody clocks in yet. Add people under Employees.",
+      "noEntries": "No clock entries this day.",
+      "list": "People and their clock entries",
+      "entries": "{name}'s clock entries",
+      "inactiveTag": "Inactive",
+      "kind": {
+        "in": "Clock in",
+        "out": "Clock out",
+        "void": "Voided"
+      },
+      "source": {
+        "pin": "Clock",
+        "correction": "Correction"
+      },
+      "superseded": "Replaced",
+      "replacedBy": "Corrected by {name}",
+      "correctedBy": "Corrected by {name}",
+      "authorizedBy": "Authorized by {name}",
+      "reason": "Reason: {reason}",
+      "summary": {
+        "worked": "Worked {hours}",
+        "late": "Late {min} min",
+        "overtime": "Overtime {hours}",
+        "outside": "Outside shift {hours}"
+      },
+      "status": {
+        "complete": "Complete",
+        "incomplete": "Clocked in",
+        "no_clock_out": "No clock out",
+        "absent": "Absent",
+        "rest": "Day off",
+        "upcoming": "Shift ahead"
+      },
+      "shift": "Shift {slot}",
+      "photo": {
+        "view": "View photo",
+        "hide": "Hide photo",
+        "loading": "Loading photo…",
+        "alt": "Photo of {name}'s clock entry",
+        "forget": "Delete photo",
+        "forgetAsk": "Delete this photo? This can't be undone; the clock entry stays.",
+        "forgetYes": "Yes, delete",
+        "forgetNo": "Keep it",
+        "forgetting": "Deleting…",
+        "forgotten": "Photo deleted.",
+        "none": "No photo",
+        "declined": "Declined a photo",
+        "failed": "The photo failed",
+        "error": "Couldn't show the photo. Try again."
+      },
+      "add": "Add a clock entry",
+      "edit": "Correct time",
+      "void": "Void",
+      "dialog": {
+        "titleAdd": "Add a clock entry for {name}",
+        "titleReplace": "Correct {name}'s {kind}",
+        "titleVoid": "Void {name}'s {kind}",
+        "original": "Original entry: {time}",
+        "kindLabel": "Type",
+        "dateLabel": "Date",
+        "timeLabel": "Time",
+        "reasonLabel": "Reason",
+        "reasonHint": "Required, up to 200 characters. The person authorizing will see it.",
+        "continue": "Ask for authorization",
+        "submitting": "Saving…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "needsManager": "A manager or owner must authorize with their authorization PIN.",
+        "problems": {
+          "reason": "Write the reason (up to 200 characters, no line breaks).",
+          "time": "Pick a valid date and time.",
+          "future": "The time can't be in the future.",
+          "range": "The new time must be within 24 hours of the original."
+        },
+        "detailsStaff": "Person: {name}",
+        "detailsKind": "Type: {kind}",
+        "detailsTime": "Time: {time}",
+        "detailsEntry": "Original entry: {time}",
+        "detailsVoid": "The entry is voided, not deleted.",
+        "done": "Done: the correction was recorded.",
+        "gone": "That entry has changed (someone corrected or voided it). We closed the authorization; check the day and start over.",
+        "forbidden": "The authorization didn't work. Ask the manager for another one.",
+        "conflictNote": "It had already been corrected. We refreshed the day; check it.",
+        "failedNote": "We can't tell whether it was saved. Check the day; if it isn't there, try again with the same details."
+      }
     }
   }
 }
