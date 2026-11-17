@@ -11,12 +11,14 @@ export type TeamTab = "presentes" | "checadas" | "horarios" | "resumen" | "emple
 
 const has = (permissions: unknown, key: string): boolean => Array.isArray(permissions) && permissions.includes(key);
 
-/** Pestañas que ve quien tiene estos permisos (comodidad de la pantalla: las acciones los exigen). */
+/**
+ * Pestañas que ve quien tiene estos permisos (comodidad de la pantalla: las acciones los exigen).
+ * Cada pestaña sigue al permiso con que se abre su página: Horarios se abre con `clock.view` (en
+ * solo lectura si falta `schedule.manage`; editar lo exigen las acciones y la base).
+ */
 export function teamTabs(permissions: string[]): TeamTab[] {
   const tabs: TeamTab[] = [];
-  if (has(permissions, "clock.view")) tabs.push("presentes", "checadas");
-  if (has(permissions, "schedule.manage")) tabs.push("horarios");
-  if (has(permissions, "clock.view")) tabs.push("resumen");
+  if (has(permissions, "clock.view")) tabs.push("presentes", "checadas", "horarios", "resumen");
   if (has(permissions, "staff.manage")) tabs.push("empleados");
   return tabs;
 }

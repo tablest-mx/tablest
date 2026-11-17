@@ -41,8 +41,12 @@ describe("teamTabs", () => {
     expect(teamTabs(["clock.view", "schedule.manage"])).toEqual(["presentes", "checadas", "horarios", "resumen"]);
   });
 
-  it("sin clock.view tampoco hay presentes, checadas ni resumen", () => {
-    expect(teamTabs(["schedule.manage"])).toEqual(["horarios"]);
+  it("Horarios sigue al permiso de su página: se ve con clock.view (solo lectura sin schedule.manage)", () => {
+    expect(teamTabs(["clock.view"])).toEqual(["presentes", "checadas", "horarios", "resumen"]);
+  });
+
+  it("sin clock.view no hay presentes, checadas, horarios ni resumen (la página de Horarios pide clock.view)", () => {
+    expect(teamTabs(["schedule.manage"])).toEqual([]);
     expect(teamTabs(["staff.manage"])).toEqual(["empleados"]);
   });
 
@@ -56,11 +60,11 @@ describe("teamTabs", () => {
 describe("teamTabItems", () => {
   it("marca como listas solo las pantallas que ya existen", () => {
     const items = teamTabItems(["clock.view", "staff.manage"]);
-    expect(items.map((i) => i.key)).toEqual(["presentes", "checadas", "resumen", "empleados"]);
+    expect(items.map((i) => i.key)).toEqual(["presentes", "checadas", "horarios", "resumen", "empleados"]);
     expect(items.find((i) => i.key === "presentes")).toMatchObject({ href: "/equipo/presentes", ready: true });
     expect(items.find((i) => i.key === "empleados")).toMatchObject({ href: "/equipo/empleados", ready: true });
     expect(items.find((i) => i.key === "checadas")).toMatchObject({ href: "/equipo/checadas", ready: true });
-    expect(teamTabItems(["schedule.manage"]).find((i) => i.key === "horarios")).toMatchObject({ href: "/equipo/horarios", ready: true });
+    expect(teamTabItems(["clock.view"]).find((i) => i.key === "horarios")).toMatchObject({ href: "/equipo/horarios", ready: true });
     expect(items.find((i) => i.key === "resumen")).toMatchObject({ href: "/equipo/resumen", ready: true });
     // Con esto todas las pestañas están listas.
     expect(teamTabItems(["clock.view", "schedule.manage", "staff.manage"]).every((i) => i.ready)).toBe(true);
