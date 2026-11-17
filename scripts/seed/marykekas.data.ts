@@ -111,3 +111,14 @@ export const TIP_AREAS = [
   { name: "Cocina", shareBps: 3000 },
   { name: "Caja", shareBps: 1000 },
 ] as const;
+
+/**
+ * Personas que CHECAN en el reloj checador (Bloque 4). El PIN de checada es propio, distinto del
+ * PIN de caja (valores de ejemplo para el entorno local, no reales). Ana no tiene cuenta en el
+ * sistema; Cajero Uno se enlaza a su membresía. Turnos de lunes a viernes de la semana actual.
+ */
+export const CLOCK_STAFF = [
+  { name: "Ana", roleTitle: "Cocina", clockPin: "4321", linkedTo: null },
+  { name: "Cajero Uno", roleTitle: "Caja", clockPin: "5111", linkedTo: "Cajero Uno" },
+] as const;
+export const CLOCK_SHIFT = { startsAt: "09:00", endsAt: "17:00", days: 5 } as const;

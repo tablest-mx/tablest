@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { hashClockPin } from "@/lib/auth/pin";
 import { priceLine } from "@/lib/catalog/pricing";
 import { createCategory, listCategories } from "@/lib/catalog/service-core";
 import { listGroups } from "@/lib/catalog/service-options";
@@ -150,6 +151,8 @@ describe("seed de Mary Kekas", () => {
       "dining_tables",
       "memberships",
       "tip_areas",
+      "staff_members",
+      "shift_schedule_slots",
     ];
     const before = await Promise.all(tables.map(count));
     const second = await seedMaryKekas({ env, fetchImage: async () => png, ...quiet });
@@ -162,6 +165,9 @@ describe("seed de Mary Kekas", () => {
     // dueño + cajero de prueba del test + Cajero Uno + Mesero Uno + Gerente Uno
     expect(before[10]).toBe(5);
     expect(before[11]).toBe(3);
+    // Ana y Cajero Uno, con 5 turnos cada uno.
+    expect(before[12]).toBe(2);
+    expect(before[13]).toBe(10);
   }, 120_000);
 
   it("crea las mesas Mesa 1 a Mesa 6 y Barra, en orden y activas", async () => {
@@ -213,6 +219,39 @@ describe("seed de Mary Kekas", () => {
     ]);
     expect(mesero.tip_area_id).toBe(areas!.find((a) => a.name === "Servicio")!.id);
     expect(cajero.tip_area_id).toBe(areas!.find((a) => a.name === "Caja")!.id);
+  });
+
+  it("da de alta a Ana (sin cuenta) y a Cajero Uno (enlazado) con PIN de checada y turnos de lunes a viernes", async () => {
+    const db = adminClient();
+    const { data: staff } = await db
+      .from("staff_members")
+      .select("id, name, role_title, membership_id, active, clock_pin_hash")
+      .eq("org_id", orgId)
+      .order("name");
+    expect(staff!.map((p) => [p.name, p.role_title, p.active])).toEqual([
+      ["Ana", "Cocina", true],
+      ["Cajero Uno", "Caja", true],
+    ]);
+    const { data: cajero } = await db
+      .from("memberships")
+      .select("id")
+      .eq("org_id", orgId)
+      .eq("display_name", "Cajero Uno")
+      .single();
+    expect(staff![0].membership_id).toBeNull();
+    expect(staff![1].membership_id).toBe(cajero!.id);
+    expect(staff![0].clock_pin_hash).toBe(await hashClockPin(orgId, "4321"));
+    expect(staff![1].clock_pin_hash).toBe(await hashClockPin(orgId, "5111"));
+    const { data: slots } = await db
+      .from("shift_schedule_slots")
+      .select("work_date, starts_at, ends_at, is_rest")
+      .eq("org_id", orgId)
+      .eq("staff_id", staff![0].id)
+      .order("work_date");
+    expect(slots).toHaveLength(5);
+    expect(slots!.every((x) => x.starts_at.startsWith("09:00") && x.ends_at.startsWith("17:00") && !x.is_rest)).toBe(true);
+    const days = slots!.map((x) => new Date(`${x.work_date}T00:00:00Z`).getUTCDay());
+    expect(days).toEqual([1, 2, 3, 4, 5]);
   });
 
   it("la sucursal usa la zona horaria America/Cancun", async () => {
