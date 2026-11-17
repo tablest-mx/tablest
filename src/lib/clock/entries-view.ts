@@ -223,3 +223,21 @@ export function correctionFailurePlan(error: string): { reload: boolean; freshId
   if (error === "failed") return { reload: true, freshId: false };
   return { reload: false, freshId: false };
 }
+
+/** Minutos enteros a texto corto: 498 → "8 h 18 min", 60 → "1 h", 45 → "45 min". */
+export function formatDuration(min: number): string {
+  const m = Math.max(0, Math.floor(Number.isFinite(min) ? min : 0));
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  if (h === 0) return `${r} min`;
+  return r === 0 ? `${h} h` : `${h} h ${r} min`;
+}
+
+/** Turno del día para mostrar ("09:00–17:00"), o null si no hay turno o es descanso. */
+export function slotText(slot: { starts_at: string | null; ends_at: string | null; is_rest: boolean } | null): string | null {
+  if (!slot || slot.is_rest || !slot.starts_at || !slot.ends_at) return null;
+  return `${slot.starts_at.slice(0, 5)}–${slot.ends_at.slice(0, 5)}`;
+}
+
+/** Reloj del navegador, aislado para los manejadores de eventos (la pantalla no llama `Date.now` al pintar). */
+export const currentMs = (): number => Date.now();

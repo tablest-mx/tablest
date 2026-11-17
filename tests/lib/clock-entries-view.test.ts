@@ -297,3 +297,17 @@ describe("correctionFailurePlan", () => {
     expect(correctionFailurePlan("invalid")).toEqual({ reload: false, freshId: false });
   });
 });
+
+describe("formatDuration y slotText", () => {
+  it("formatea minutos", async () => {
+    const { formatDuration, slotText } = await import("@/lib/clock/entries-view");
+    expect(formatDuration(498)).toBe("8 h 18 min");
+    expect(formatDuration(60)).toBe("1 h");
+    expect(formatDuration(45)).toBe("45 min");
+    expect(formatDuration(0)).toBe("0 min");
+    expect(formatDuration(-5)).toBe("0 min");
+    expect(slotText({ starts_at: "09:00:00", ends_at: "17:00", is_rest: false })).toBe("09:00–17:00");
+    expect(slotText({ starts_at: null, ends_at: null, is_rest: true })).toBeNull();
+    expect(slotText(null)).toBeNull();
+  });
+});

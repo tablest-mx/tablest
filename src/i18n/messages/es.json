@@ -1391,7 +1391,8 @@
         "gone": "Esa checada ya cambió (alguien la corrigió o anuló). Cerramos la autorización; revisa el día y vuelve a empezar.",
         "forbidden": "La autorización no sirvió. Pide otra al gerente.",
         "conflictNote": "Ya estaba corregida. Actualizamos el día; revísalo.",
-        "failedNote": "No sabemos si se guardó. Revisa el día; si no aparece, vuelve a intentarlo con los mismos datos."
+        "failedNote": "No sabemos si se guardó. Revisa el día; si no aparece, vuelve a intentarlo con los mismos datos.",
+        "voidWarning": "Anular no se puede deshacer: la checada anulada se queda en el historial, pero para recuperar la hora hay que agregar otra checada."
       }
     }
   }

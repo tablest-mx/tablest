@@ -46,6 +46,11 @@ interface Props {
    */
   subjectAmountCents?: number | null;
   /**
+   * El número atado no es dinero (p. ej. el minuto de una checada): se manda a la base pero no
+   * se muestra como importe. Lo que ve quien autoriza va en `details`.
+   */
+  hideAmount?: boolean;
+  /**
    * Qué se va a autorizar (producto, importe, mesa…). Se muestra al gerente ANTES de que
    * teclee su PIN: el comprobante se ata al objetivo desde el cliente y quien lo firma debe
    * ver a qué lo está atando.
@@ -68,6 +73,7 @@ export default function ManagerAuthDialog({
   subjectVersion,
   subjectReason,
   subjectAmountCents,
+  hideAmount = false,
   details,
   onAuthorized,
   onCancel,
@@ -162,7 +168,7 @@ export default function ManagerAuthDialog({
             {t("reason", { reason: subjectReason })}
           </p>
         )}
-        {hasCents(subjectAmountCents) && (
+        {!hideAmount && hasCents(subjectAmountCents) && (
           <p className="w-full break-words rounded border border-foreground/40 bg-foreground/5 p-3 text-center text-lg font-semibold">
             {t("amount", { amount: formatCents(subjectAmountCents, locale) })}
           </p>

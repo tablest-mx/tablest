@@ -1391,7 +1391,8 @@
         "gone": "That entry has changed (someone corrected or voided it). We closed the authorization; check the day and start over.",
         "forbidden": "The authorization didn't work. Ask the manager for another one.",
         "conflictNote": "It had already been corrected. We refreshed the day; check it.",
-        "failedNote": "We can't tell whether it was saved. Check the day; if it isn't there, try again with the same details."
+        "failedNote": "We can't tell whether it was saved. Check the day; if it isn't there, try again with the same details.",
+        "voidWarning": "Voiding can't be undone: the voided entry stays in the history, but to get the time back you need to add another entry."
       }
     }
   }

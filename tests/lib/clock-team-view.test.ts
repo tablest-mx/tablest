@@ -59,7 +59,8 @@ describe("teamTabItems", () => {
     expect(items.map((i) => i.key)).toEqual(["presentes", "checadas", "resumen", "empleados"]);
     expect(items.find((i) => i.key === "presentes")).toMatchObject({ href: "/equipo/presentes", ready: true });
     expect(items.find((i) => i.key === "empleados")).toMatchObject({ href: "/equipo/empleados", ready: true });
-    expect(items.find((i) => i.key === "checadas")?.ready).toBe(false);
+    expect(items.find((i) => i.key === "checadas")).toMatchObject({ href: "/equipo/checadas", ready: true });
+    expect(items.find((i) => i.key === "resumen")?.ready).toBe(false);
   });
 });
 
