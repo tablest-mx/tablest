@@ -64,6 +64,24 @@ const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 /** PIN de checada: de 4 a 6 dígitos ASCII (igual que `isValidPin`, sin importar el módulo de servidor). */
 const PIN = /^[0-9]{4,6}$/;
 
+/**
+ * Atributos de los campos del PIN de checada (alta y cambio). Los navegadores ignoran
+ * `autoComplete="off"` en un `type="password"` y ofrecerían guardar el PIN de un empleado en la
+ * computadora del gerente (revisión final, M5): `new-password` no rellena nada guardado, el
+ * `name` no se parece a "password"/"pin" y se piden ignorar a los gestores de contraseñas.
+ */
+export function clockPinInputProps(name: "clock-code-new" | "clock-code-change") {
+  return {
+    name,
+    autoComplete: "new-password",
+    autoCorrect: "off",
+    spellCheck: false,
+    "data-1p-ignore": "true",
+    "data-lpignore": "true",
+    "data-bwignore": "true",
+  } as const;
+}
+
 export function newPinError(pin: string | null): "pin" | null {
   return typeof pin === "string" && PIN.test(pin) ? null : "pin";
 }

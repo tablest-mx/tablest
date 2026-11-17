@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { btn, btnPrimary, card, errorText, field } from "@/app/caja/_components/ui";
 import type { LinkableMember, StaffRow } from "@/lib/clock/service";
-import { newPinError, staffFormError, teamErrorKey } from "@/lib/clock/team-view";
+import { clockPinInputProps, newPinError, staffFormError, teamErrorKey } from "@/lib/clock/team-view";
 import { createBusyGuard } from "@/lib/orders/account-state";
 import {
   listLinkableMembersAction,
@@ -203,7 +203,7 @@ export default function StaffManager({
               className={field}
               type={showPin ? "text" : "password"}
               inputMode="numeric"
-              autoComplete="off"
+              {...clockPinInputProps("clock-code-new")}
               maxLength={6}
               value={pin}
               onChange={(e) => setPin(e.target.value)}
@@ -336,7 +336,7 @@ export default function StaffManager({
                         className={field}
                         type={showNewPin ? "text" : "password"}
                         inputMode="numeric"
-                        autoComplete="off"
+                        {...clockPinInputProps("clock-code-change")}
                         maxLength={6}
                         value={newPin}
                         onChange={(e) => setNewPin(e.target.value)}

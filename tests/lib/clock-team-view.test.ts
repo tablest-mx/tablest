@@ -7,6 +7,7 @@ import {
   teamErrorKey,
   teamTabItems,
   teamTabs,
+  clockPinInputProps,
 } from "@/lib/clock/team-view";
 import { canSeeTeamLink } from "@/lib/auth/nav-links";
 import type { PresentRow } from "@/lib/clock/service";
@@ -54,6 +55,19 @@ describe("teamTabs", () => {
     expect(teamTabs(["order.manage", "shift.manage"])).toEqual([]);
     expect(teamTabs([])).toEqual([]);
     expect(teamTabs(undefined as unknown as string[])).toEqual([]);
+  });
+});
+
+describe("clockPinInputProps", () => {
+  it("no usa autoComplete off (lo ignoran en contraseñas) ni un name reconocible", () => {
+    for (const name of ["clock-code-new", "clock-code-change"] as const) {
+      const p = clockPinInputProps(name);
+      expect(p.autoComplete).toBe("new-password");
+      expect(p.name).toBe(name);
+      expect(p.name).not.toMatch(/pass|pin|pwd/i);
+      expect(p["data-1p-ignore"]).toBe("true");
+      expect(p["data-lpignore"]).toBe("true");
+    }
   });
 });
 
