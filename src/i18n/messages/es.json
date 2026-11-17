@@ -1364,7 +1364,7 @@
         "forgetting": "Borrando…",
         "forgotten": "Foto borrada.",
         "none": "Sin foto",
-        "declined": "No quiso foto",
+        "declined": "Sin foto: cámara sin permiso",
         "failed": "La foto falló",
         "error": "No se pudo mostrar la foto. Inténtalo de nuevo."
       },

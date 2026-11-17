@@ -1364,7 +1364,7 @@
         "forgetting": "Deleting…",
         "forgotten": "Photo deleted.",
         "none": "No photo",
-        "declined": "Declined a photo",
+        "declined": "No photo: camera not allowed",
         "failed": "The photo failed",
         "error": "Couldn't show the photo. Try again."
       },
