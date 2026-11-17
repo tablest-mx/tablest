@@ -659,7 +659,7 @@ export default function AccountScreen({
       )}
 
       {isOpen && (
-        <div role="group" aria-label={t("title")} className="grid grid-cols-2 gap-2 md:hidden">
+        <div role="group" aria-label={t("title")} className="sticky top-0 z-20 -mx-1 grid grid-cols-2 gap-2 bg-surface px-1 py-2 md:hidden">
           <button
             type="button"
             aria-pressed={showMenuPanel}
