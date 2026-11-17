@@ -13,6 +13,7 @@ import {
 import {
   applyDiscount,
   findSaleByFolio,
+  getClockedMembers,
   getSale,
   getShiftSummary,
   listShiftSales,
@@ -21,6 +22,7 @@ import {
   removeDiscount,
   removePromotion,
   setOrderCustomer,
+  type ClockedMembers,
   type OrderCtx,
 } from "@/lib/orders/service";
 import { getTipConfig, listTipMembers, type TipConfig, type TipMember } from "@/lib/orders/tips";
@@ -262,14 +264,23 @@ export async function getShiftSummaryAction(shiftId: unknown) {
 }
 
 /**
- * Configuración de propinas y empleados activos, leídos de nuevo al revisar el corte para no
- * cerrar con una lista vieja. Si cualquiera de las dos lecturas falla, falla toda la acción.
+ * Configuración de propinas, empleados activos y quién checó en el turno, leídos de nuevo al
+ * revisar el corte para no cerrar con una lista vieja. Si falla la configuración o la lista de
+ * empleados, falla toda la acción; si falla solo el reloj checador, `clocked` va en `null` (el
+ * corte sigue con todos marcados y la pantalla lo avisa).
  */
-export async function getTipContextAction(): Promise<OrderResult<{ config: TipConfig; members: TipMember[] }>> {
+export async function getTipContextAction(
+  shiftId: unknown,
+): Promise<OrderResult<{ config: TipConfig; members: TipMember[]; clocked: ClockedMembers | null }>> {
+  if (!isUuid(shiftId)) return fail("invalid");
   return run("getTipContextAction", "shift.manage", async (c) => {
-    const [config, members] = await Promise.all([getTipConfig(c), listTipMembers(c)]);
+    const [config, members, clocked] = await Promise.all([
+      getTipConfig(c),
+      listTipMembers(c),
+      getClockedMembers(c, shiftId),
+    ]);
     if (!config.ok) return config;
     if (!members.ok) return members;
-    return ok({ config: config.data, members: members.data });
+    return ok({ config: config.data, members: members.data, clocked: clocked.ok ? clocked.data : null });
   });
 }

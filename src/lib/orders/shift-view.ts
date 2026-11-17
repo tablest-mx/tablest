@@ -1,6 +1,6 @@
 import { parsePesosToCents } from "@/lib/catalog/money";
 import type { PaymentMethod } from "./payments";
-import type { ShiftClosed, ShiftSummary } from "./service";
+import type { ClockedMembers, ShiftClosed, ShiftSummary } from "./service";
 import type { TipConfig, TipMember } from "./tips";
 import { hasControlChars } from "./text";
 
@@ -89,9 +89,49 @@ export function presentGroups(config: TipConfig, members: TipMember[]): PresentG
     }));
 }
 
-/** Presentes por defecto: vacío con `business`; con `staff`, todos los de un área activa. */
-export function defaultPresent(config: TipConfig, members: TipMember[]): string[] {
-  return presentGroups(config, members).flatMap((g) => g.members.map((m) => m.membership_id));
+/**
+ * De dónde sale la propuesta de presentes: `clock` (solo quien checó en el turno), `nobody`
+ * (la sucursal usa el reloj pero nadie con área checó: se marca a todos), `unread` (no se pudo
+ * leer el reloj: se marca a todos) u `off` (sin reloj en la sucursal, o modo `business`).
+ */
+export type ProposalSource = "clock" | "nobody" | "unread" | "off";
+
+export type PresentProposal = {
+  present: string[];
+  source: ProposalSource;
+  /** Con `clock`: quienes están en un área activa y no checaron (salen desmarcados). */
+  unclocked: string[];
+};
+
+/**
+ * Presentes propuestos al abrir el corte. Vacío con `business`. Con `staff`, todos los de un
+ * área activa, salvo que el reloj checador esté en uso y alguien de un área activa haya checado
+ * en el turno: entonces solo ellos. Sin lectura del reloj (`null`), sin reloj o sin nadie que
+ * haya checado se conserva el comportamiento de siempre (todos marcados); nunca bloquea el corte.
+ */
+export function proposePresent(config: TipConfig, members: TipMember[], clocked: ClockedMembers | null): PresentProposal {
+  if (config.mode !== "staff") return { present: [], source: "off", unclocked: [] };
+  const all = presentGroups(config, members).flatMap((g) => g.members.map((m) => m.membership_id));
+  if (clocked === null) return { present: all, source: "unread", unclocked: [] };
+  if (!clocked.uses_clock) return { present: all, source: "off", unclocked: [] };
+  const here = new Set(clocked.membership_ids);
+  const present = all.filter((id) => here.has(id));
+  if (present.length === 0) return { present: all, source: "nobody", unclocked: [] };
+  return { present, source: "clock", unclocked: all.filter((id) => !here.has(id)) };
+}
+
+/** Presentes por defecto (ver `proposePresent`). */
+export function defaultPresent(config: TipConfig, members: TipMember[], clocked: ClockedMembers | null): string[] {
+  return proposePresent(config, members, clocked).present;
+}
+
+/** Valida lo que devuelve `shift_clocked_members`; cualquier otra forma es una lectura fallida (null). */
+export function parseClockedMembers(raw: unknown): ClockedMembers | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.uses_clock !== "boolean" || !Array.isArray(r.membership_ids)) return null;
+  if (!r.membership_ids.every((x) => typeof x === "string")) return null;
+  return { uses_clock: r.uses_clock, membership_ids: r.membership_ids as string[] };
 }
 
 export function togglePresent(present: string[], id: string, on: boolean): string[] {
@@ -200,24 +240,36 @@ export function tipSignature(config: TipConfig, members: TipMember[]): string {
 }
 
 /**
- * Compara lo cargado con una lectura fresca: si el modo, las áreas o los empleados cambiaron,
- * devuelve los presentes reconstruidos (se conserva la marca de quien ya estaba; quien aparece
- * nuevo entra marcado, igual que al abrir la pantalla) para descartar la confirmación.
+ * Compara lo cargado con una lectura fresca: si el modo, las áreas, los empleados o la propuesta
+ * del reloj checador cambiaron, devuelve los presentes reconstruidos para descartar la
+ * confirmación. Se conserva la marca de quien ya estaba y cuya propuesta no cambió (el ajuste
+ * manual sigue siendo decisión de quien cierra); quien aparece nuevo o a quien el reloj acaba de
+ * mover entra con la propuesta fresca.
  */
 export function reconcileTipContext(
-  loaded: { config: TipConfig | null; members: TipMember[]; present: string[] },
-  fresh: { config: TipConfig; members: TipMember[] },
+  loaded: { config: TipConfig | null; members: TipMember[]; present: string[]; clocked: ClockedMembers | null },
+  fresh: { config: TipConfig; members: TipMember[]; clocked: ClockedMembers | null },
 ): { changed: boolean; present: string[] } {
+  const before = loaded.config ? proposePresent(loaded.config, loaded.members, loaded.clocked) : null;
+  const after = proposePresent(fresh.config, fresh.members, fresh.clocked);
   const same =
-    loaded.config !== null && tipSignature(loaded.config, loaded.members) === tipSignature(fresh.config, fresh.members);
+    loaded.config !== null &&
+    before !== null &&
+    tipSignature(loaded.config, loaded.members) === tipSignature(fresh.config, fresh.members) &&
+    before.source === after.source &&
+    [...before.present].sort().join("|") === [...after.present].sort().join("|");
   if (same) return { changed: false, present: loaded.present };
   const known = new Set(
     loaded.config
       ? presentGroups(loaded.config, loaded.members).flatMap((g) => g.members.map((m) => m.membership_id))
       : [],
   );
+  const wasProposed = new Set(before?.present ?? []);
+  const nowProposed = new Set(after.present);
   const marked = new Set(loaded.present);
-  const next = defaultPresent(fresh.config, fresh.members).filter((id) => !known.has(id) || marked.has(id));
+  const next = presentGroups(fresh.config, fresh.members)
+    .flatMap((g) => g.members.map((m) => m.membership_id))
+    .filter((id) => (known.has(id) && wasProposed.has(id) === nowProposed.has(id) ? marked.has(id) : nowProposed.has(id)));
   return { changed: true, present: next };
 }
 

@@ -6,6 +6,8 @@ import {
   buildCloseInput,
   countedAmounts,
   defaultPresent,
+  parseClockedMembers,
+  proposePresent,
   differences,
   makeLatestGuard,
   parseCounted,
@@ -107,10 +109,10 @@ describe("parseCounted y countedAmounts", () => {
 
 describe("defaultPresent", () => {
   it("vacío en business", () => {
-    expect(defaultPresent({ mode: "business", areas: config.areas }, members)).toEqual([]);
+    expect(defaultPresent({ mode: "business", areas: config.areas }, members, null)).toEqual([]);
   });
   it("en staff, solo quienes tienen área activa", () => {
-    expect(defaultPresent(config, members)).toEqual(["m1", "m2", "m3"]);
+    expect(defaultPresent(config, members, null)).toEqual(["m1", "m2", "m3"]);
   });
 });
 
@@ -168,7 +170,7 @@ describe("casos límite de sharesByArea y defaultPresent", () => {
     expect(sharesByArea(s, members)[0].people).toEqual([{ name: "—", amountCents: 5 }]);
   });
   it("staff sin miembros: nadie marcado", () => {
-    expect(defaultPresent(config, [])).toEqual([]);
+    expect(defaultPresent(config, [], null)).toEqual([]);
   });
 });
 
@@ -219,34 +221,34 @@ describe("validPresentIds y absentNames", () => {
 });
 
 describe("reconcileTipContext", () => {
-  const loaded = { config, members, present: ["m1", "m3"] };
+  const loaded = { config, members, present: ["m1", "m3"], clocked: null };
   it("sin cambios conserva los presentes", () => {
-    expect(reconcileTipContext(loaded, { config, members: [...members] })).toEqual({
+    expect(reconcileTipContext(loaded, { config, members: [...members], clocked: null })).toEqual({
       changed: false,
       present: ["m1", "m3"],
     });
   });
   it("de business a staff avisa y marca a todos", () => {
     const biz: TipConfig = { mode: "business", areas: config.areas };
-    const r = reconcileTipContext({ config: biz, members, present: [] }, { config, members });
+    const r = reconcileTipContext({ config: biz, members, present: [], clocked: null }, { config, members, clocked: null });
     expect(r).toEqual({ changed: true, present: ["m1", "m2", "m3"] });
   });
   it("de staff a business avisa y no deja presentes", () => {
-    const r = reconcileTipContext(loaded, { config: { mode: "business", areas: config.areas }, members });
+    const r = reconcileTipContext(loaded, { config: { mode: "business", areas: config.areas }, members, clocked: null });
     expect(r).toEqual({ changed: true, present: [] });
   });
   it("el desactivado sale, el nuevo entra marcado y el desmarcado sigue desmarcado", () => {
     const fresh = [member("m1", "Ana", "a1"), member("m3", "Carla", "a2"), member("m6", "Fer", "a2")];
-    const r = reconcileTipContext({ config, members, present: ["m1"] }, { config, members: fresh });
+    const r = reconcileTipContext({ config, members, present: ["m1"], clocked: null }, { config, members: fresh, clocked: null });
     expect(r).toEqual({ changed: true, present: ["m1", "m6"] });
   });
   it("un cambio de porcentaje de un área también cuenta", () => {
     const cfg2: TipConfig = { ...config, areas: [{ ...config.areas[0], share_bps: 5000 }, ...config.areas.slice(1)] };
     expect(tipSignature(cfg2, members)).not.toBe(tipSignature(config, members));
-    expect(reconcileTipContext(loaded, { config: cfg2, members }).changed).toBe(true);
+    expect(reconcileTipContext(loaded, { config: cfg2, members, clocked: null }).changed).toBe(true);
   });
   it("sin configuración cargada siempre es cambio", () => {
-    expect(reconcileTipContext({ config: null, members: [], present: [] }, { config, members }).changed).toBe(true);
+    expect(reconcileTipContext({ config: null, members: [], present: [], clocked: null }, { config, members, clocked: null }).changed).toBe(true);
   });
 });
 
@@ -257,5 +259,86 @@ describe("makeLatestGuard", () => {
     const b = g.next();
     expect(g.isLatest(a)).toBe(false);
     expect(g.isLatest(b)).toBe(true);
+  });
+});
+
+// ------------------------------------------------------------------ Bloque 4, Tarea 11
+
+describe("defaultPresent y proposePresent con el reloj checador", () => {
+  const clock = (ids: string[], uses = true) => ({ uses_clock: uses, membership_ids: ids });
+
+  it("sin checador (null o uses_clock falso) marca a todos con área, como antes", () => {
+    expect(defaultPresent(config, members, null)).toEqual(["m1", "m2", "m3"]);
+    expect(defaultPresent(config, members, clock([], false))).toEqual(["m1", "m2", "m3"]);
+    expect(proposePresent(config, members, null).source).toBe("unread");
+    expect(proposePresent(config, members, clock([], false)).source).toBe("off");
+  });
+  it("con checador marca solo a quien checó y sigue sin marcar a quien no tiene área", () => {
+    // m4 checó pero no tiene área; m5 está en un área inactiva; m9 ya no existe.
+    expect(defaultPresent(config, members, clock(["m1", "m3", "m4", "m5", "m9"]))).toEqual(["m1", "m3"]);
+    const p = proposePresent(config, members, clock(["m1", "m3"]));
+    expect(p).toEqual({ present: ["m1", "m3"], source: "clock", unclocked: ["m2"] });
+  });
+  it("si nadie con área checó, cae a todos marcados con aviso propio", () => {
+    const p = proposePresent(config, members, clock(["m4", "m5"]));
+    expect(p.present).toEqual(["m1", "m2", "m3"]);
+    expect(p.source).toBe("nobody");
+    expect(p.unclocked).toEqual([]);
+    expect(proposePresent(config, members, clock([])).source).toBe("nobody");
+  });
+  it("con modo business no propone a nadie, haya o no checadas", () => {
+    const biz: TipConfig = { mode: "business", areas: config.areas };
+    expect(defaultPresent(biz, members, clock(["m1"]))).toEqual([]);
+    expect(proposePresent(biz, members, clock(["m1"])).source).toBe("off");
+  });
+  it("sin empleados en áreas activas no hay nada que proponer", () => {
+    expect(proposePresent(config, [], clock(["m1"])).present).toEqual([]);
+  });
+});
+
+describe("parseClockedMembers", () => {
+  it("acepta la forma de la base y descarta lo demás", () => {
+    expect(parseClockedMembers({ uses_clock: true, membership_ids: ["a", "b"] })).toEqual({
+      uses_clock: true,
+      membership_ids: ["a", "b"],
+    });
+    expect(parseClockedMembers({ uses_clock: false, membership_ids: [] })).toEqual({ uses_clock: false, membership_ids: [] });
+    expect(parseClockedMembers(null)).toBeNull();
+    expect(parseClockedMembers("x")).toBeNull();
+    expect(parseClockedMembers({ uses_clock: "yes", membership_ids: [] })).toBeNull();
+    expect(parseClockedMembers({ uses_clock: true, membership_ids: [1] })).toBeNull();
+    expect(parseClockedMembers({ uses_clock: true })).toBeNull();
+  });
+});
+
+describe("reconcileTipContext con el reloj checador", () => {
+  const clock = (ids: string[]) => ({ uses_clock: true, membership_ids: ids });
+  it("detecta que alguien checó después de abrir la pantalla y lo marca", () => {
+    const loaded = { config, members, present: ["m1"], clocked: clock(["m1"]) };
+    const r = reconcileTipContext(loaded, { config, members, clocked: clock(["m1", "m3"]) });
+    expect(r).toEqual({ changed: true, present: ["m1", "m3"] });
+  });
+  it("conserva el ajuste manual de quien no cambió de propuesta", () => {
+    // Quien cierra marcó a Beto a mano (no checó) y luego Carla checó: Beto sigue marcado.
+    const loaded = { config, members, present: ["m1", "m2"], clocked: clock(["m1"]) };
+    const r = reconcileTipContext(loaded, { config, members, clocked: clock(["m1", "m3"]) });
+    expect(r).toEqual({ changed: true, present: ["m1", "m2", "m3"] });
+    // Y desmarcar a quien sí checó también se respeta si nada cambió para él.
+    const loaded2 = { config, members, present: ["m3"], clocked: clock(["m1", "m3"]) };
+    const r2 = reconcileTipContext(loaded2, { config, members, clocked: clock(["m1", "m2", "m3"]) });
+    expect(r2).toEqual({ changed: true, present: ["m2", "m3"] });
+  });
+  it("la lectura que falla (null) tras haber leído cuenta como cambio y cae a todos marcados", () => {
+    const loaded = { config, members, present: ["m1"], clocked: clock(["m1"]) };
+    const r = reconcileTipContext(loaded, { config, members, clocked: null });
+    expect(r.changed).toBe(true);
+    expect(r.present).toEqual(["m1", "m2", "m3"]);
+  });
+  it("el mismo reloj no cuenta como cambio aunque lleguen en otro orden", () => {
+    const loaded = { config, members, present: ["m1"], clocked: clock(["m1", "m3"]) };
+    expect(reconcileTipContext(loaded, { config, members, clocked: clock(["m3", "m1"]) })).toEqual({
+      changed: false,
+      present: ["m1"],
+    });
   });
 });
