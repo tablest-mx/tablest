@@ -26,7 +26,17 @@ export const field =
   "min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3";
 export const fieldBad =
   "min-h-11 w-full min-w-0 rounded-lg border border-danger bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3";
-/** Importes: cifras tabulares para que las columnas se alineen. */
+/**
+ * Campo de importe ligado a un teclado en pantalla (cobro): cifras tabulares, alineado a la derecha y
+ * grande. Clases completas (no `field` + utilidades: `text-base` y `text-xl` juntos pelearían). `On`
+ * marca el campo al que escribe el teclado (borde de acento) y `Bad` el texto que no es un importe.
+ */
+export const moneyField =
+  "tnum min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-surface px-3 py-2 text-right text-xl font-semibold text-ink placeholder:text-ink-3";
+export const moneyFieldOn =
+  "tnum min-h-11 w-full min-w-0 rounded-lg border border-accent bg-surface px-3 py-2 text-right text-xl font-semibold text-ink placeholder:text-ink-3 shadow-[inset_0_0_0_1px_var(--accent)]";
+export const moneyFieldBad =
+  "tnum min-h-11 w-full min-w-0 rounded-lg border border-danger bg-surface px-3 py-2 text-right text-xl font-semibold text-ink placeholder:text-ink-3";
 /** Campo sin `w-full`, para anchos fijos (`${fieldFixed} w-32`): evita utilidades de ancho en conflicto. */
 export const fieldFixed =
   "min-h-11 min-w-0 rounded-lg border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3";

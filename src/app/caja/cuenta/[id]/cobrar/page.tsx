@@ -84,7 +84,8 @@ export default async function CheckoutPage({ params }: PageProps<"/caja/cuenta/[
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4">
+    // Desde lg el cobro va en dos columnas (pagos | teclado y Confirmar): necesita más ancho.
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4 lg:max-w-6xl">
       <DeviceIdleLock />
       {body}
       {!screen && (

@@ -183,6 +183,7 @@
       "keypadBack": "Borrar",
       "keypadClear": "Limpiar",
       "keypadDot": "Punto decimal",
+      "keypadFor": "Teclado: {field}, pago {n}",
       "change": "Cambio: {amount}",
       "reference": "Referencia (opcional)",
       "removePayment": "Quitar pago {n}",

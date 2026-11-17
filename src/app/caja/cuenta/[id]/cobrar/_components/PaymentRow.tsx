@@ -2,11 +2,19 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import { formatCents, parsePesosToCents } from "@/lib/catalog/money";
 import { tipFromPercent, type DraftErrorCode, type PaymentInput, type PaymentMethod } from "@/lib/orders/payments";
+import {
+  fieldAfterChange,
+  keypadQuick,
+  resolveField,
+  type KeypadField,
+  type RowFieldsContext,
+} from "@/lib/orders/checkout-keypad";
 import { Keypad, type KeypadLabels } from "@/components/ui/Keypad";
-import { parseAmountText, quickAmounts } from "@/lib/design/keypad";
-import { card, errorText, field, fieldBad } from "../../../../_components/ui";
+import { parseAmountText } from "@/lib/design/keypad";
+import { card, errorText, field, moneyField, moneyFieldBad, moneyFieldOn } from "../../../../_components/ui";
 
 const METHODS: PaymentMethod[] = ["cash", "card", "transfer"];
 const TIP_PERCENTS = [10, 15, 20];
@@ -18,12 +26,29 @@ const toText = (cents: number) => (cents === 0 ? "" : (cents / 100).toFixed(2));
 /** Vacío es 0; texto que no es un importe es null (no se envía al borrador). */
 const parseText = (text: string) => parseAmountText(text, parsePesosToCents);
 
+/** El teclado en pantalla de la fila, cuando este campo es el activo. */
+type KeypadSpec = {
+  /** Nodo donde se monta (dentro de la fila o en la columna derecha); null mientras no existe. */
+  target: HTMLElement | null;
+  labels: KeypadLabels;
+  /** Nombre accesible del teclado: dice a qué campo escribe. */
+  legend: string;
+  quick: number[];
+  formatQuick: (n: number) => string;
+  /** Muestra arriba del teclado el campo y su valor (cuando el teclado queda lejos del campo). */
+  display: boolean;
+};
+
 /**
- * Campo de importe en pesos. Guarda lo que el cajero teclea mientras sea un importe válido y se
- * vuelve a poner con el valor del borrador cuando este cambia por otro lado (un cambio de modo,
- * "Exacto", un porcentaje de propina; `sync` cambia con cada uno de esos toques, aunque el valor
- * sea el mismo). Un texto que no es un importe NO entra al borrador: se avisa al padre
- * (`onValidity`) para bloquear Confirmar y se muestra el motivo.
+ * Campo de importe en pesos ligado al teclado en pantalla de la fila. Guarda lo que el cajero
+ * teclea mientras sea un importe válido y se vuelve a poner con el valor del borrador cuando este
+ * cambia por otro lado (un cambio de modo, "Exacto", un porcentaje de propina; `sync` cambia con
+ * cada uno de esos toques, aunque el valor sea el mismo). Un texto que no es un importe NO entra
+ * al borrador: se avisa al padre (`onValidity`) para bloquear Confirmar y se muestra el motivo.
+ *
+ * El campo no abre el teclado del dispositivo (`inputMode="none"`) pero acepta teclado físico.
+ * Al enfocarlo (`onActivate`) pasa a ser el campo activo; solo el activo monta el teclado
+ * (`keypad`), por portal, en el nodo que le da la fila: así hay UN solo teclado en pantalla.
  */
 function MoneyInput({
   label,
@@ -34,6 +59,8 @@ function MoneyInput({
   fieldKey,
   onValidity,
   invalidText,
+  active,
+  onActivate,
   keypad,
 }: {
   label: string;
@@ -44,16 +71,18 @@ function MoneyInput({
   fieldKey: string;
   onValidity: (key: string, bad: boolean) => void;
   invalidText: string;
-  /** Teclado numérico táctil bajo el campo (montos rápidos en pesos). El campo sigue aceptando teclado físico. */
-  keypad?: { labels: KeypadLabels; quick: number[]; formatQuick: (n: number) => string };
+  /** Es el campo al que escribe el teclado en pantalla. */
+  active: boolean;
+  onActivate: () => void;
+  keypad: KeypadSpec | null;
 }) {
   const id = useId();
   const errId = useId();
   const [text, setText] = useState(toText(value));
   const [seen, setSeen] = useState(value);
   const [seenSync, setSeenSync] = useState(sync);
-  // Con teclado propio, la primera tecla tras un valor puesto por la pantalla (el exacto de inicio,
-  // "Exacto", un cambio de modo) lo reemplaza: así el cajero teclea 100 sin borrar 35.00 antes.
+  // La primera tecla tras un valor puesto por la pantalla (el exacto de inicio, "Exacto", un
+  // porcentaje, un cambio de modo) lo reemplaza: así el cajero teclea 100 sin borrar 35.00 antes.
   const [replaceNext, setReplaceNext] = useState(true);
   if (value !== seen || sync !== seenSync) {
     setSeen(value);
@@ -86,21 +115,23 @@ function MoneyInput({
       <input
         id={id}
         type="text"
-        // Con teclado propio no se abre el del dispositivo (taparía el cobro); un teclado físico sigue sirviendo.
-        inputMode={keypad ? "none" : "decimal"}
+        // El teclado del dispositivo taparía el cobro: se usa el de pantalla; un teclado físico sigue sirviendo.
+        inputMode="none"
         autoComplete="off"
         placeholder="0.00"
         disabled={disabled}
         value={text}
         aria-invalid={bad}
         aria-describedby={bad ? errId : undefined}
-        className={`${bad ? fieldBad : field} ${keypad ? "tnum text-right text-xl font-semibold" : ""}`}
+        aria-current={active ? "true" : undefined}
+        className={bad ? moneyFieldBad : active ? moneyFieldOn : moneyField}
+        onFocus={onActivate}
         onChange={(e) => {
           let next = e.target.value;
-          // Con teclado propio y un valor puesto por la pantalla, el primer carácter del teclado físico
-          // lo reemplaza (igual que la primera tecla de pantalla): si solo se añadió al final, se queda
-          // con lo añadido. Borrar o editar a mitad del texto se respeta tal cual.
-          if (keypad && replaceNext && next.length > text.length && next.startsWith(text)) next = next.slice(text.length);
+          // Con un valor puesto por la pantalla, el primer carácter del teclado físico lo reemplaza
+          // (igual que la primera tecla de pantalla): si solo se añadió al final, se queda con lo
+          // añadido. Borrar o editar a mitad del texto se respeta tal cual.
+          if (replaceNext && next.length > text.length && next.startsWith(text)) next = next.slice(text.length);
           setReplaceNext(false);
           applyText(next);
         }}
@@ -110,28 +141,36 @@ function MoneyInput({
           {invalidText}
         </p>
       )}
-      {keypad && (
-        <fieldset disabled={disabled} className="m-0 min-w-0 border-0 p-0">
-          <legend className="sr-only">{label}</legend>
-          <Keypad
-            value={text}
-            replaceNext={replaceNext}
-            onChange={(next) => {
-              setReplaceNext(false);
-              applyText(next);
-            }}
-            maxLen={9}
-            labels={keypad.labels}
-            quick={keypad.quick}
-            formatQuick={keypad.formatQuick}
-            onQuick={(n) => {
-              // Un billete rápido pone el valor: la siguiente tecla lo vuelve a reemplazar.
-              setReplaceNext(true);
-              applyText(String(n));
-            }}
-          />
-        </fieldset>
-      )}
+      {keypad?.target &&
+        createPortal(
+          <fieldset disabled={disabled} className="m-0 flex min-w-0 flex-col gap-3 border-0 p-0">
+            <legend className="sr-only">{keypad.legend}</legend>
+            {keypad.display && (
+              <div aria-hidden="true" className="flex flex-col gap-1 rounded-xl bg-surface-2 px-4 py-3">
+                <span className="text-sm font-medium text-ink-2">{keypad.legend}</span>
+                <span className="tnum break-all text-right text-3xl font-semibold">{text === "" ? "0.00" : text}</span>
+              </div>
+            )}
+            <Keypad
+              value={text}
+              replaceNext={replaceNext}
+              onChange={(next) => {
+                setReplaceNext(false);
+                applyText(next);
+              }}
+              maxLen={9}
+              labels={keypad.labels}
+              quick={keypad.quick}
+              formatQuick={keypad.formatQuick}
+              onQuick={(n) => {
+                // Un billete rápido pone el valor: la siguiente tecla lo vuelve a reemplazar.
+                setReplaceNext(true);
+                applyText(String(n));
+              }}
+            />
+          </fieldset>,
+          keypad.target,
+        )}
     </div>
   );
 }
@@ -144,6 +183,11 @@ export default function PaymentRow({
   problems,
   tipWarned,
   disabled,
+  active,
+  highlight,
+  wide,
+  asideSlot,
+  onActivate,
   onChange,
   onRemove,
   onValidity,
@@ -155,6 +199,14 @@ export default function PaymentRow({
   problems: DraftErrorCode[];
   tipWarned: boolean;
   disabled: boolean;
+  /** Es la fila activa: la que tiene el teclado en pantalla. */
+  active: boolean;
+  /** Resalta la fila activa (solo tiene sentido con más de una fila). */
+  highlight: boolean;
+  /** Pantalla de dos columnas: el teclado va en `asideSlot`; si no, dentro de la fila. */
+  wide: boolean;
+  asideSlot: HTMLElement | null;
+  onActivate: () => void;
   onChange: (patch: Partial<PaymentInput>) => void;
   onRemove: () => void;
   /** Un campo de esta fila tiene (o deja de tener) texto que no es un importe. */
@@ -175,12 +227,51 @@ export default function PaymentRow({
   const [receivedSync, setReceivedSync] = useState(0);
   const invalidText = t("problems.text");
 
+  // Campo que el cajero eligió (null: ninguno aún). Se olvida si el modo cambia o si la forma de
+  // pago oculta el campo; `resolveField` da el que de verdad usa el teclado.
+  const ctx: RowFieldsContext = { amountEditable, isCash };
+  const [chosenField, setChosenField] = useState<KeypadField | null>(null);
+  const [prevCtx, setPrevCtx] = useState(ctx);
+  if (prevCtx.amountEditable !== ctx.amountEditable || prevCtx.isCash !== ctx.isCash) {
+    setPrevCtx(ctx);
+    setChosenField(fieldAfterChange(chosenField, prevCtx, ctx));
+  }
+  const activeField = resolveField(chosenField, ctx);
+  const activate = (f: KeypadField) => {
+    setChosenField(f);
+    onActivate();
+  };
+
+  // Nodo del teclado dentro de la fila (pantallas angostas). En estado para que el campo activo
+  // vuelva a pintarse cuando exista.
+  const [rowSlot, setRowSlot] = useState<HTMLDivElement | null>(null);
+  const target = wide ? asideSlot : rowSlot;
+  const labels: KeypadLabels = { back: t("keypadBack"), clear: t("keypadClear"), dot: t("keypadDot"), key: (k) => k };
+  const formatQuick = (v: number) => formatCents(Math.round(v * 100), locale);
+  const keypadFor = (f: KeypadField, label: string): KeypadSpec | null =>
+    active && activeField === f
+      ? {
+          target,
+          labels,
+          legend: t("keypadFor", { field: label, n }),
+          quick: keypadQuick(f, exact),
+          formatQuick,
+          display: wide,
+        }
+      : null;
+  const isOn = (f: KeypadField) => active && activeField === f;
+
   return (
-    <li className={`${card} flex min-w-0 flex-col gap-3`}>
+    <li
+      className={`${card} flex min-w-0 flex-col gap-3 border ${highlight && active ? "border-accent" : "border-transparent"}`}
+      // Tocar cualquier parte de la fila (o enfocar algo en ella) la hace la fila activa.
+      onFocus={onActivate}
+      onPointerDown={onActivate}
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="min-w-0 break-words text-lg font-semibold">
           {t("paymentTitle", { n })}
-          {!amountEditable && <span className="ml-2 font-normal">· {formatCents(payment.amountCents, locale)}</span>}
+          {!amountEditable && <span className="tnum ml-2 font-normal">· {formatCents(payment.amountCents, locale)}</span>}
         </h3>
         {canRemove && (
           <button
@@ -220,6 +311,9 @@ export default function PaymentRow({
             fieldKey={`${index}:amount`}
             onValidity={onValidity}
             invalidText={invalidText}
+            active={isOn("amount")}
+            onActivate={() => activate("amount")}
+            keypad={keypadFor("amount", t("amount"))}
           />
         )}
         <MoneyInput
@@ -231,6 +325,9 @@ export default function PaymentRow({
           fieldKey={`${index}:tip`}
           onValidity={onValidity}
           invalidText={invalidText}
+          active={isOn("tip")}
+          onActivate={() => activate("tip")}
+          keypad={keypadFor("tip", t("tip"))}
         />
       </div>
 
@@ -279,12 +376,9 @@ export default function PaymentRow({
             fieldKey={`${index}:received`}
             onValidity={onValidity}
             invalidText={invalidText}
-            keypad={{
-              labels: { back: t("keypadBack"), clear: t("keypadClear"), dot: t("keypadDot"), key: (k) => k },
-              // El monto exacto ya tiene su botón "Exacto": aquí solo los billetes siguientes.
-              quick: quickAmounts(exact / 100).slice(1),
-              formatQuick: (n) => formatCents(Math.round(n * 100), locale),
-            }}
+            active={isOn("received")}
+            onActivate={() => activate("received")}
+            keypad={keypadFor("received", t("received"))}
           />
           <div className="flex flex-wrap items-center gap-3">
             <button
@@ -299,7 +393,7 @@ export default function PaymentRow({
               {t("exact")}
             </button>
             {change !== null && change >= 0 && (
-              <p className="text-lg font-semibold" role="status">
+              <p className="tnum text-lg font-semibold" role="status">
                 {t("change", { amount: formatCents(change, locale) })}
               </p>
             )}
@@ -322,6 +416,9 @@ export default function PaymentRow({
           />
         </div>
       )}
+
+      {/* Un solo lugar fijo para el teclado dentro de la fila: no salta al cambiar de campo. */}
+      {active && !wide && <div ref={setRowSlot} className="min-w-0" />}
 
       {tipWarned && <p className="text-sm font-medium text-warn-ink">{t("tipWarn", { n })}</p>}
       {problems.map((code) => (

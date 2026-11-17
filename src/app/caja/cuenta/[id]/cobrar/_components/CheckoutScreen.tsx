@@ -29,7 +29,9 @@ import {
   type CheckoutDraft,
   type CheckoutMode,
 } from "@/lib/orders/checkout-state";
+import { clampRow, rowAfterRemove } from "@/lib/orders/checkout-keypad";
 import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
+import { useMediaQuery } from "@/lib/design/use-media-query";
 import {
   MAX_PAYMENTS,
   draftFingerprint,
@@ -135,6 +137,11 @@ function CheckoutForm({
   const [changedTotal, setChangedTotal] = useState<number | null>(null);
   const [pollError, setPollError] = useState<OrderErrorKey | null>(null);
   const [tipOkFor, setTipOkFor] = useState<string | null>(null);
+  // Fila con el teclado en pantalla (uno solo). Desde lg el teclado va en la columna derecha,
+  // montado por portal en `keypadSlot`; en pantallas menores, dentro de la fila activa.
+  const [activeRow, setActiveRow] = useState(0);
+  const wide = useMediaQuery("(min-width: 1024px)");
+  const [keypadSlot, setKeypadSlot] = useState<HTMLDivElement | null>(null);
 
   const total = order.total_cents;
   const isOpen = order.status === "open";
@@ -325,6 +332,39 @@ function CheckoutForm({
     commit(updatePayment(draft, i, patch));
   };
 
+  const row = clampRow(activeRow, draft.payments.length);
+  const onRemove = (i: number) => {
+    // La fila activa sigue en el mismo pago (o pasa a la que ocupa el lugar del quitado).
+    setActiveRow(rowAfterRemove(row, i, draft.payments.length));
+    commit(removePayment(draft, i));
+  };
+  const onAdd = () => {
+    // El pago nuevo queda activo: lo siguiente es teclear su importe.
+    if (draft.payments.length < MAX_PAYMENTS) setActiveRow(draft.payments.length);
+    commit(addPayment(draft, total));
+  };
+
+  const totalSection = (
+    <section aria-label={t("totalLabel")} className={`${card} flex flex-col gap-1`}>
+      {order.discount_cents > 0 && (
+        <>
+          <p className="flex justify-between gap-3">
+            <span>{t("grossLabel")}</span>
+            <span className={moneyText}>{money(order.gross_cents)}</span>
+          </p>
+          <p className="flex justify-between gap-3">
+            <span>{t("discountLabel")}</span>
+            <span className={moneyText}>-{money(order.discount_cents)}</span>
+          </p>
+        </>
+      )}
+      <p className="flex flex-col gap-1">
+        <span className="text-sm font-medium text-ink-2">{t("totalLabel")}</span>
+        <span className={`${moneyText} break-all text-4xl font-semibold leading-none lg:text-5xl`}>{money(total)}</span>
+      </p>
+    </section>
+  );
+
   return (
     <div className="flex w-full flex-col gap-4">
       {header}
@@ -335,189 +375,188 @@ function CheckoutForm({
         </p>
       )}
 
-      <section aria-label={t("totalLabel")} className={`${card} flex flex-col gap-1`}>
-        {order.discount_cents > 0 && (
-          <>
-            <p className="flex justify-between gap-3">
-              <span>{t("grossLabel")}</span>
-              <span className={moneyText}>{money(order.gross_cents)}</span>
-            </p>
-            <p className="flex justify-between gap-3">
-              <span>{t("discountLabel")}</span>
-              <span>-{money(order.discount_cents)}</span>
-            </p>
-          </>
-        )}
-        <p className="flex justify-between gap-3 text-4xl font-semibold">
-          <span>{t("totalLabel")}</span>
-          <span className={moneyText}>{money(total)}</span>
-        </p>
-      </section>
-
       {active.length === 0 ? (
-        <p role="alert" className={errorText}>
-          {t("empty")}
-        </p>
-      ) : (
         <>
-          {total > 0 && (
-            <div role="group" aria-label={t("modeLabel")} className="flex flex-wrap gap-2">
-              {MODES.map((m) => (
+          {totalSection}
+          <p role="alert" className={errorText}>
+            {t("empty")}
+          </p>
+        </>
+      ) : (
+        // Desde lg, dos columnas: resumen, modo y pagos | teclado de la fila activa y Confirmar
+        // (fija arriba). En pantallas menores, una columna en el mismo orden de siempre.
+        <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start lg:gap-6">
+          <div className="flex min-w-0 flex-col gap-4">
+            {totalSection}
+
+            {total > 0 && (
+              <div role="group" aria-label={t("modeLabel")} className="flex flex-wrap gap-2">
+                {MODES.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    disabled={locked || (m === "equal" && total < 2)}
+                    aria-pressed={draft.mode === m}
+                    className={`${chip} flex-1 disabled:opacity-50 ${draft.mode === m ? chipOn : chipOff}`}
+                    onClick={() => draft.mode !== m && onMode(m)}
+                  >
+                    {t(`modes.${m}`)}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {draft.mode === "equal" && total >= 2 && (
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-medium">{t("partsLabel")}</span>
                 <button
-                  key={m}
                   type="button"
-                  disabled={locked || (m === "equal" && total < 2)}
-                  aria-pressed={draft.mode === m}
-                  className={`${chip} flex-1 disabled:opacity-50 ${draft.mode === m ? chipOn : chipOff}`}
-                  onClick={() => draft.mode !== m && onMode(m)}
+                  aria-label={t("partsLess")}
+                  disabled={locked || draft.parts <= 2}
+                  className={`${chip} ${chipOff} min-w-11 disabled:opacity-50`}
+                  onClick={() => onParts(draft.parts - 1)}
                 >
-                  {t(`modes.${m}`)}
+                  −
                 </button>
+                <span role="status" className="min-w-16 text-center text-lg font-semibold">
+                  {t("partsValue", { count: draft.payments.length })}
+                </span>
+                <button
+                  type="button"
+                  aria-label={t("partsMore")}
+                  disabled={locked || draft.parts >= Math.min(MAX_PAYMENTS, total)}
+                  className={`${chip} ${chipOff} min-w-11 disabled:opacity-50`}
+                  onClick={() => onParts(draft.parts + 1)}
+                >
+                  +
+                </button>
+              </div>
+            )}
+
+            <ul className="flex flex-col gap-3">
+              {draft.payments.map((p, i) => (
+                <PaymentRow
+                  key={i}
+                  index={i}
+                  payment={p}
+                  amountEditable={byAmount}
+                  canRemove={byAmount && draft.payments.length > 1}
+                  problems={rowProblems(i)}
+                  tipWarned={warned.includes(i)}
+                  disabled={locked}
+                  active={i === row}
+                  highlight={draft.payments.length > 1}
+                  wide={wide}
+                  asideSlot={keypadSlot}
+                  onActivate={() => setActiveRow(i)}
+                  onValidity={markField}
+                  onChange={(patch) => onPatch(i, patch)}
+                  onRemove={() => onRemove(i)}
+                />
               ))}
-            </div>
-          )}
+            </ul>
 
-          {draft.mode === "equal" && total >= 2 && (
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-medium">{t("partsLabel")}</span>
+            {byAmount && (
               <button
                 type="button"
-                aria-label={t("partsLess")}
-                disabled={locked || draft.parts <= 2}
-                className={`${chip} ${chipOff} min-w-11 disabled:opacity-50`}
-                onClick={() => onParts(draft.parts - 1)}
+                disabled={locked || draft.payments.length >= MAX_PAYMENTS}
+                className={btn}
+                onClick={onAdd}
               >
-                −
+                {t("addPayment")}
               </button>
-              <span role="status" className="min-w-16 text-center text-lg font-semibold">
-                {t("partsValue", { count: draft.payments.length })}
-              </span>
-              <button
-                type="button"
-                aria-label={t("partsMore")}
-                disabled={locked || draft.parts >= Math.min(MAX_PAYMENTS, total)}
-                className={`${chip} ${chipOff} min-w-11 disabled:opacity-50`}
-                onClick={() => onParts(draft.parts + 1)}
-              >
-                +
-              </button>
-            </div>
-          )}
+            )}
 
-          <ul className="flex flex-col gap-3">
-            {draft.payments.map((p, i) => (
-              <PaymentRow
-                key={i}
-                index={i}
-                payment={p}
-                amountEditable={byAmount}
-                canRemove={byAmount && draft.payments.length > 1}
-                problems={rowProblems(i)}
-                tipWarned={warned.includes(i)}
-                disabled={locked}
-                onValidity={markField}
-                onChange={(patch) => onPatch(i, patch)}
-                onRemove={() => commit(removePayment(draft, i))}
-              />
-            ))}
-          </ul>
+            <section aria-label={t("summaryTitle")} className={`${card} flex flex-col gap-1`}>
+              <h2 className="text-lg font-semibold">{t("summaryTitle")}</h2>
+              <p className="flex justify-between gap-3">
+                <span>{t("summaryPaid")}</span>
+                <span className={moneyText}>{money(summary.paidCents)}</span>
+              </p>
+              {summary.remainingCents > 0 && (
+                <p className={`flex justify-between gap-3 ${errorText}`}>
+                  <span>{t("summaryMissing")}</span>
+                  <span className={moneyText}>{money(summary.remainingCents)}</span>
+                </p>
+              )}
+              <p className="flex justify-between gap-3">
+                <span>{t("summaryTips")}</span>
+                <span className={moneyText}>{money(summary.tipsCents)}</span>
+              </p>
+              <p className="flex justify-between gap-3">
+                <span>{t("summaryGrand")}</span>
+                <span className={moneyText}>{money(summary.grandCents)}</span>
+              </p>
+              <p className="flex justify-between gap-3 text-lg font-semibold">
+                <span>{t("summaryChange")}</span>
+                <span className={moneyText}>{money(summary.changeCents)}</span>
+              </p>
+              {summary.remainingCents > 0 && (
+                <p className={`${moneyText} ${errorText}`}>{t("sumShort", { amount: money(summary.remainingCents) })}</p>
+              )}
+              {summary.remainingCents < 0 && (
+                <p className={`${moneyText} ${errorText}`}>{t("sumOver", { amount: money(-summary.remainingCents) })}</p>
+              )}
+              {generalCount && <p className={errorText}>{t("problems.count")}</p>}
+            </section>
 
-          {byAmount && (
-            <button
-              type="button"
-              disabled={locked || draft.payments.length >= MAX_PAYMENTS}
-              className={btn}
-              onClick={() => commit(addPayment(draft, total))}
-            >
-              {t("addPayment")}
-            </button>
-          )}
-
-          <section aria-label={t("summaryTitle")} className={`${card} flex flex-col gap-1`}>
-            <h2 className="text-lg font-semibold">{t("summaryTitle")}</h2>
-            <p className="flex justify-between gap-3">
-              <span>{t("summaryPaid")}</span>
-              <span className={moneyText}>{money(summary.paidCents)}</span>
-            </p>
-            {summary.remainingCents > 0 && (
-              <p className={`flex justify-between gap-3 ${errorText}`}>
-                <span>{t("summaryMissing")}</span>
-                <span className={moneyText}>{money(summary.remainingCents)}</span>
+            {tipReview && (
+              <p role="status" className="text-sm font-medium text-warn-ink">
+                {t("tipReview")}
               </p>
             )}
-            <p className="flex justify-between gap-3">
-              <span>{t("summaryTips")}</span>
-              <span className={moneyText}>{money(summary.tipsCents)}</span>
-            </p>
-            <p className="flex justify-between gap-3">
-              <span>{t("summaryGrand")}</span>
-              <span className={moneyText}>{money(summary.grandCents)}</span>
-            </p>
-            <p className="flex justify-between gap-3 text-lg font-semibold">
-              <span>{t("summaryChange")}</span>
-              <span className={moneyText}>{money(summary.changeCents)}</span>
-            </p>
-            {summary.remainingCents > 0 && (
-              <p className={`${moneyText} ${errorText}`}>{t("sumShort", { amount: money(summary.remainingCents) })}</p>
+
+            {warned.length > 0 && (
+              <label className={`${card} flex min-h-11 items-center gap-3 text-base`}>
+                <input
+                  type="checkbox"
+                  className="size-6 shrink-0"
+                  checked={tipOkFor === fingerprint}
+                  disabled={locked}
+                  onChange={(e) => setTipOkFor(e.target.checked ? fingerprint : null)}
+                />
+                <span>{t("tipWarnConfirm")}</span>
+              </label>
             )}
-            {summary.remainingCents < 0 && (
-              <p className={`${moneyText} ${errorText}`}>{t("sumOver", { amount: money(-summary.remainingCents) })}</p>
+          </div>
+
+          <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-4">
+            {/* Lugar del único teclado en pantalla desde lg (lo monta por portal el campo activo). */}
+            {wide && <div ref={setKeypadSlot} className="min-w-0" />}
+
+            {submitError && (
+              <div role="alert" className="flex flex-col items-start gap-2">
+                <p className={errorText}>{t(`errors.${submitError}`)}</p>
+                {submitError === "failed" && <p className="text-sm">{t("retryNote")}</p>}
+                {submitError === "no_open_shift" && (
+                  <Link href="/caja/turno" className={btn}>
+                    {t("goShift")}
+                  </Link>
+                )}
+              </div>
             )}
-            {generalCount && <p className={errorText}>{t("problems.count")}</p>}
-          </section>
 
-          {tipReview && (
-            <p role="status" className="text-sm font-medium text-warn-ink">
-              {t("tipReview")}
-            </p>
-          )}
-
-          {warned.length > 0 && (
-            <label className={`${card} flex min-h-11 items-center gap-3 text-base`}>
-              <input
-                type="checkbox"
-                className="size-6 shrink-0"
-                checked={tipOkFor === fingerprint}
-                disabled={locked}
-                onChange={(e) => setTipOkFor(e.target.checked ? fingerprint : null)}
-              />
-              <span>{t("tipWarnConfirm")}</span>
-            </label>
-          )}
-
-          {submitError && (
-            <div role="alert" className="flex flex-col items-start gap-2">
-              <p className={errorText}>{t(`errors.${submitError}`)}</p>
-              {submitError === "failed" && <p className="text-sm">{t("retryNote")}</p>}
-              {submitError === "no_open_shift" && (
+            {block === "field" && (
+              <p role="alert" className={errorText}>
+                {t("fieldsInvalid")}
+              </p>
+            )}
+            {block === "no_shift" && (
+              <div role="alert" className="flex flex-col items-start gap-2">
+                <p className={errorText}>{t("noShift")}</p>
                 <Link href="/caja/turno" className={btn}>
                   {t("goShift")}
                 </Link>
-              )}
-            </div>
-          )}
+              </div>
+            )}
+            {block === "poll" && <p className="text-sm">{t("pollBlocked")}</p>}
 
-          {block === "field" && (
-            <p role="alert" className={errorText}>
-              {t("fieldsInvalid")}
-            </p>
-          )}
-          {block === "no_shift" && (
-            <div role="alert" className="flex flex-col items-start gap-2">
-              <p className={errorText}>{t("noShift")}</p>
-              <Link href="/caja/turno" className={btn}>
-                {t("goShift")}
-              </Link>
-            </div>
-          )}
-          {block === "poll" && <p className="text-sm">{t("pollBlocked")}</p>}
-
-          <button type="button" disabled={!canConfirm} className={btnPrimaryXl} onClick={confirm}>
-            {submitting ? t("confirming") : t("confirm")}
-          </button>
-        </>
+            <button type="button" disabled={!canConfirm} className={btnPrimaryXl} onClick={confirm}>
+              {submitting ? t("confirming") : t("confirm")}
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
 }
-

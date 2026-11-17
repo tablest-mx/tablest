@@ -183,6 +183,7 @@
       "keypadBack": "Delete",
       "keypadClear": "Clear",
       "keypadDot": "Decimal point",
+      "keypadFor": "Keypad: {field}, payment {n}",
       "change": "Change: {amount}",
       "reference": "Reference (optional)",
       "removePayment": "Remove payment {n}",
