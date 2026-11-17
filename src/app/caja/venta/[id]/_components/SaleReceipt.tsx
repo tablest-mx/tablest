@@ -13,7 +13,7 @@ import { takeoutLabel } from "@/lib/orders/tables-view";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
 import { getSaleAction } from "../../../checkout-actions";
-import { btn, btnPrimary, card, errorText } from "../../../_components/ui";
+import { btn, btnPrimary, card, errorText, moneyText } from "../../../_components/ui";
 import RefundDialog from "./RefundDialog";
 
 const POLL_MS = 10000;
@@ -130,7 +130,7 @@ export default function SaleReceipt({
               <li key={l.id} className="flex flex-col gap-0.5">
                 <p className={row}>
                   <span className="min-w-0 break-words">{t("lineQty", { qty: l.qty, name: l.name_snapshot })}</span>
-                  <span className="shrink-0">{money(l.line_total_cents)}</span>
+                  <span className={`${moneyText} shrink-0`}>{money(l.line_total_cents)}</span>
                 </p>
                 {l.modifiers.map((m) => (
                   <p key={m.id} className="break-words pl-4 text-sm opacity-80">
@@ -146,14 +146,14 @@ export default function SaleReceipt({
               {promotions.map((a) => (
                 <li key={a.promotion_id ?? a.id} className={row}>
                   <span className="min-w-0 break-words">{t("promotion", { name: a.name ?? "" })}</span>
-                  <span className="shrink-0">-{money(a.amount_cents)}</span>
+                  <span className={`${moneyText} shrink-0`}>-{money(a.amount_cents)}</span>
                 </li>
               ))}
               {manual && (
                 <li className="flex flex-col gap-0.5">
                   <p className={row}>
                     <span>{t("discountManual")}</span>
-                    <span className="shrink-0">-{money(manual.amount_cents)}</span>
+                    <span className={`${moneyText} shrink-0`}>-{money(manual.amount_cents)}</span>
                   </p>
                   {manual.reason && (
                     <p className="break-words pl-4 text-sm opacity-80">{t("discountReason", { reason: manual.reason })}</p>
@@ -169,35 +169,35 @@ export default function SaleReceipt({
             <>
               <p className={row}>
                 <span>{t("gross")}</span>
-                <span>{money(totals.grossCents)}</span>
+                <span className={moneyText}>{money(totals.grossCents)}</span>
               </p>
               <p className={row}>
                 <span>{t("discounts")}</span>
-                <span>-{money(totals.discountCents)}</span>
+                <span className={moneyText}>-{money(totals.discountCents)}</span>
               </p>
             </>
           )}
           <p className={row}>
             <span>{t("subtotal")}</span>
-            <span>{money(totals.subtotalCents)}</span>
+            <span className={moneyText}>{money(totals.subtotalCents)}</span>
           </p>
           <p className={row}>
             <span>{t("tax")}</span>
-            <span>{money(totals.taxCents)}</span>
+            <span className={moneyText}>{money(totals.taxCents)}</span>
           </p>
           <p className={`${row} text-xl font-semibold`}>
             <span>{t("total")}</span>
-            <span>{money(totals.totalCents)}</span>
+            <span className={moneyText}>{money(totals.totalCents)}</span>
           </p>
           {totals.tipCents > 0 && (
             <>
               <p className={row}>
                 <span>{t("tips")}</span>
-                <span>{money(totals.tipCents)}</span>
+                <span className={moneyText}>{money(totals.tipCents)}</span>
               </p>
               <p className={`${row} font-semibold`}>
                 <span>{t("grandTotal")}</span>
-                <span>{money(totals.totalCents + totals.tipCents)}</span>
+                <span className={moneyText}>{money(totals.totalCents + totals.tipCents)}</span>
               </p>
             </>
           )}
@@ -210,13 +210,13 @@ export default function SaleReceipt({
               <li key={p.id} className="flex flex-col gap-0.5">
                 <p className={row}>
                   <span>{t(`methods.${p.method}`)}</span>
-                  <span className="shrink-0">{money(p.amount_cents)}</span>
+                  <span className={`${moneyText} shrink-0`}>{money(p.amount_cents)}</span>
                 </p>
-                {p.tip_cents > 0 && <p className="pl-4 text-sm">{t("paymentTip", { amount: money(p.tip_cents) })}</p>}
+                {p.tip_cents > 0 && <p className={`${moneyText} pl-4 text-sm`}>{t("paymentTip", { amount: money(p.tip_cents) })}</p>}
                 {p.received_cents !== null && (
-                  <p className="pl-4 text-sm">{t("received", { amount: money(p.received_cents) })}</p>
+                  <p className={`${moneyText} pl-4 text-sm`}>{t("received", { amount: money(p.received_cents) })}</p>
                 )}
-                {p.change_cents > 0 && <p className="pl-4 text-sm">{t("change", { amount: money(p.change_cents) })}</p>}
+                {p.change_cents > 0 && <p className={`${moneyText} pl-4 text-sm`}>{t("change", { amount: money(p.change_cents) })}</p>}
                 {p.reference && (
                   <p className="break-words pl-4 text-sm opacity-80">{t("reference", { reference: p.reference })}</p>
                 )}
@@ -226,7 +226,7 @@ export default function SaleReceipt({
           {totals.changeCents > 0 && (
             <p className={`${row} font-semibold`}>
               <span>{t("changeTotal")}</span>
-              <span>{money(totals.changeCents)}</span>
+              <span className={moneyText}>{money(totals.changeCents)}</span>
             </p>
           )}
         </div>
@@ -238,16 +238,16 @@ export default function SaleReceipt({
               {sale.refunds.map((r) => (
                 <li key={r.id} className="flex flex-col gap-0.5">
                   <p className={row}>
-                    <span>{t("refundLine", { amount: money(r.amount_cents), method: t(`methods.${r.method}`) })}</span>
+                    <span className={moneyText}>{t("refundLine", { amount: money(r.amount_cents), method: t(`methods.${r.method}`) })}</span>
                     {mounted && <span className="shrink-0 text-sm opacity-80">{formatWhen(r.created_at, locale)}</span>}
                   </p>
-                  {r.tip_cents > 0 && <p className="pl-4 text-sm">{t("refundTip", { amount: money(r.tip_cents) })}</p>}
+                  {r.tip_cents > 0 && <p className={`${moneyText} pl-4 text-sm`}>{t("refundTip", { amount: money(r.tip_cents) })}</p>}
                   <p className="break-words pl-4 text-sm opacity-80">{t("refundReason", { reason: r.reason })}</p>
                 </li>
               ))}
             </ul>
-            <p className="font-semibold">{t("refundedTotal", { amount: money(sale.refunded_cents) })}</p>
-            {sale.refunded_tip_cents > 0 && <p>{t("refundedTip", { amount: money(sale.refunded_tip_cents) })}</p>}
+            <p className={`${moneyText} font-semibold`}>{t("refundedTotal", { amount: money(sale.refunded_cents) })}</p>
+            {sale.refunded_tip_cents > 0 && <p className={moneyText}>{t("refundedTip", { amount: money(sale.refunded_tip_cents) })}</p>}
           </div>
         )}
       </section>
@@ -255,7 +255,7 @@ export default function SaleReceipt({
       <div className="flex flex-col gap-2">
         {canRefund ? (
           <>
-            <p className="text-sm">{t("refundLeft", { amount: money(left.amountCents), tip: money(left.tipCents) })}</p>
+            <p className={`${moneyText} text-sm`}>{t("refundLeft", { amount: money(left.amountCents), tip: money(left.tipCents) })}</p>
             <button type="button" className={btnPrimary} onClick={() => setRefunding(true)}>
               {t("refund.open")}
             </button>

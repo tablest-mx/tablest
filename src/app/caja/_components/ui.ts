@@ -15,6 +15,8 @@ export const field =
   "min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3";
 export const fieldBad =
   "min-h-11 w-full min-w-0 rounded-lg border border-danger bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3";
+/** Importes: cifras tabulares para que las columnas se alineen. */
+export const moneyText = "tnum";
 export const errorText = "text-sm font-medium text-danger";
 export const card = "rounded-xl bg-surface-2 p-4";
 /** Chip/botón seleccionado (categoría, pestaña): borde y texto de acento sobre fondo claro. */

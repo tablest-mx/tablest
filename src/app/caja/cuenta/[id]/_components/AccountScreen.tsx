@@ -49,7 +49,7 @@ import {
   updateItemAction,
   voidItemAction,
 } from "../../../orders-actions";
-import { btn, btnOn, btnPrimary, card, errorText } from "../../../_components/ui";
+import { btn, btnOn, btnPrimary, card, errorText, moneyText } from "../../../_components/ui";
 import AdjustmentsPanel from "./AdjustmentsPanel";
 import CancelOrderPanel from "./CancelOrderPanel";
 import Configurator from "./Configurator";
@@ -551,7 +551,7 @@ export default function AccountScreen({
               ))}
             </ul>
           )}
-          <p>{tauth("amount", { amount: formatCents(l.line_total_cents, locale) })}</p>
+          <p className={moneyText}>{tauth("amount", { amount: formatCents(l.line_total_cents, locale) })}</p>
           <p className="break-words">{tauth("where", { label })}</p>
         </div>
       );
@@ -566,7 +566,7 @@ export default function AccountScreen({
               ? tauth("discountKindPercent", { percent: bpsToPercent(shown.value) })
               : tauth("discountKindAmount")}
           </p>
-          <p>{tauth("discountBase", { amount: formatCents(shown.baseCents, locale) })}</p>
+          <p className={moneyText}>{tauth("discountBase", { amount: formatCents(shown.baseCents, locale) })}</p>
           <p className="break-words">{tauth("where", { label })}</p>
         </div>
       );
@@ -577,7 +577,7 @@ export default function AccountScreen({
           {changed}
           <p className="font-semibold">{tauth("promotionTitle")}</p>
           <p className="break-words font-medium">{shown.promotion.name ?? ""}</p>
-          <p>{tauth("amount", { amount: formatCents(shown.promotion.amount_cents, locale) })}</p>
+          <p className={moneyText}>{tauth("amount", { amount: formatCents(shown.promotion.amount_cents, locale) })}</p>
           <p className="break-words">{tauth("where", { label })}</p>
         </div>
       );
@@ -602,7 +602,7 @@ export default function AccountScreen({
             </li>
           ))}
         </ul>
-        <p>{tauth("total", { amount: formatCents(shown.totalCents, locale) })}</p>
+        <p className={moneyText}>{tauth("total", { amount: formatCents(shown.totalCents, locale) })}</p>
       </div>
     );
   };
@@ -676,7 +676,7 @@ export default function AccountScreen({
           <button
             type="button"
             aria-pressed={!showMenuPanel}
-            className={`${!showMenuPanel ? btnOn : btn} min-w-0 break-words`}
+            className={`${!showMenuPanel ? btnOn : btn} ${moneyText} min-w-0 break-words`}
             onClick={() => setPanel("order")}
           >
             {t("tabOrder", {

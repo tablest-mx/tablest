@@ -5,7 +5,7 @@ import { formatCents } from "@/lib/catalog/money";
 import type { ShiftClosed, ShiftSummary } from "@/lib/orders/service";
 import { METHOD_ORDER, sharesByArea, summaryRows } from "@/lib/orders/shift-view";
 import type { TipMember } from "@/lib/orders/tips";
-import { btn, card, errorText } from "../../_components/ui";
+import { btn, card, errorText, moneyText } from "../../_components/ui";
 
 type Locale = "es" | "en";
 
@@ -59,38 +59,38 @@ export function ShiftSummaryView({
                   <>
                     <p className={row}>
                       <span>{t("fund")}</span>
-                      <span>{money(summary.opening_cash_cents)}</span>
+                      <span className={moneyText}>{money(summary.opening_cash_cents)}</span>
                     </p>
                     <p className={row}>
                       <span>{t("cashIn")}</span>
-                      <span>+{money(summary.cash_in_cents)}</span>
+                      <span className={moneyText}>+{money(summary.cash_in_cents)}</span>
                     </p>
                     <p className={row}>
                       <span>{t("cashOut")}</span>
-                      <span>−{money(summary.cash_out_cents)}</span>
+                      <span className={moneyText}>−{money(summary.cash_out_cents)}</span>
                     </p>
                   </>
                 )}
                 <p className={row}>
                   <span>{t("sales")}</span>
-                  <span>{money(r.salesCents)}</span>
+                  <span className={moneyText}>{money(r.salesCents)}</span>
                 </p>
                 <p className={row}>
                   <span>{t("tips")}</span>
-                  <span>{money(r.tipsCents)}</span>
+                  <span className={moneyText}>{money(r.tipsCents)}</span>
                 </p>
                 <p className={row}>
                   <span>{t("refunds")}</span>
-                  <span>−{money(r.refundsCents)}</span>
+                  <span className={moneyText}>−{money(r.refundsCents)}</span>
                 </p>
                 <p className={`${row} border-t border-line pt-1 font-semibold`}>
                   <span>{t("expectedLabel")}</span>
-                  <span>{money(r.expectedCents)}</span>
+                  <span className={moneyText}>{money(r.expectedCents)}</span>
                 </p>
               </div>
             ))}
           </div>
-          <p className="text-sm">{t("tipsTotal", { amount: money(summary.tips_cents) })}</p>
+          <p className={`${moneyText} text-sm`}>{t("tipsTotal", { amount: money(summary.tips_cents) })}</p>
         </>
       )}
     </section>
@@ -152,7 +152,7 @@ export function ShiftClosedView({
       </h2>
       {lines.map((l) => (
         <div key={l.method} className="flex flex-col gap-0.5">
-          <p className="text-sm opacity-80">
+          <p className={`${moneyText} text-sm opacity-80`}>
             {t("expectedCounted", { method: t(`methods.${l.method}`), expected: money(l.expected), counted: money(l.counted) })}
           </p>
           <DifferenceText method={l.method} cents={l.diff} locale={locale} />
@@ -160,7 +160,7 @@ export function ShiftClosedView({
       ))}
       <div className="flex flex-col gap-2 border-t border-line pt-3">
         <h3 className="font-semibold">{t("tipSharesTitle")}</h3>
-        <p>{t("tipsClosed", { amount: money(closed.tips_cents) })}</p>
+        <p className={moneyText}>{t("tipsClosed", { amount: money(closed.tips_cents) })}</p>
         {areas.length === 0 ? (
           <p className="text-sm opacity-80">{t("tipSharesNone")}</p>
         ) : (
@@ -171,13 +171,13 @@ export function ShiftClosedView({
                   <span className="min-w-0 break-words">
                     {t("tipShareArea", { area: a.areaName, percent: a.shareBps / 100 })}
                   </span>
-                  <span className="shrink-0">{money(a.totalCents)}</span>
+                  <span className={`${moneyText} shrink-0`}>{money(a.totalCents)}</span>
                 </p>
                 <ul className="mt-1 flex flex-col gap-1">
                   {a.people.map((p, i) => (
                     <li key={i} className={`${row} text-sm`}>
                       <span className="min-w-0 break-words">{p.name ?? t("tipShareNobody")}</span>
-                      <span className="shrink-0">{money(p.amountCents)}</span>
+                      <span className={`${moneyText} shrink-0`}>{money(p.amountCents)}</span>
                     </li>
                   ))}
                 </ul>

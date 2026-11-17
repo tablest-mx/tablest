@@ -17,7 +17,7 @@ import {
 } from "../../orders-actions";
 import { getShiftSummaryAction } from "../../checkout-actions";
 import OpenShiftForm from "../../_components/OpenShiftForm";
-import { btn, card, errorText, field } from "../../_components/ui";
+import { btn, card, errorText, field, moneyText } from "../../_components/ui";
 import CloseShiftForm from "./CloseShiftForm";
 import { ShiftClosedView, ShiftSummaryView } from "./ShiftSummaryView";
 
@@ -196,7 +196,7 @@ export default function ShiftPanel({
         <p className={mounted ? undefined : HIDDEN_UNTIL_MOUNTED}>
           {t("openedAt", { when: whenText(shift.opened_at, locale) })}
         </p>
-        <p>{t("openingAmount", { amount: money(shift.opening_cash_cents) })}</p>
+        <p className={moneyText}>{t("openingAmount", { amount: money(shift.opening_cash_cents) })}</p>
         <p>{t("openOrdersCount", { count: data.openOrders })}</p>
       </section>
 
@@ -226,7 +226,7 @@ export default function ShiftPanel({
                 <span className="min-w-0 break-words">
                   <span className="font-semibold">{t(m.kind)}</span> · {m.reason}
                 </span>
-                <span className="shrink-0">
+                <span className={`${moneyText} shrink-0`}>
                   {m.kind === "out" ? "−" : "+"}
                   {money(m.amount_cents)}
                 </span>

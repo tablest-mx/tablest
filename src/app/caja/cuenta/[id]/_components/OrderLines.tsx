@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
 import { orderTotals, sortLineModifiers } from "@/lib/orders/configurator";
 import type { MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
-import { btn, btnPrimary, card, errorText, field } from "../../../_components/ui";
+import { btn, btnPrimary, btnSquare, card, errorText, field, moneyText } from "../../../_components/ui";
 import type { ActionHandler, ActionKind } from "./types";
 
 const MAX_QTY = 99;
@@ -72,7 +72,7 @@ export default function OrderLines({
         <section aria-labelledby="lines-pending" className="flex flex-col gap-2">
           <h3 id="lines-pending" className="flex flex-wrap items-baseline justify-between gap-2 font-semibold">
             <span>{t("pending")}</span>
-            <span className="text-sm font-normal">
+            <span className={`${moneyText} text-sm font-normal`}>
               {t("pendingSubtotal", { amount: formatCents(pendingTotal, locale) })}
             </span>
           </h3>
@@ -105,25 +105,25 @@ export default function OrderLines({
           <>
             <div className="flex justify-between gap-3">
               <dt>{t("gross")}</dt>
-              <dd>{formatCents(order.gross_cents, locale)}</dd>
+              <dd className={moneyText}>{formatCents(order.gross_cents, locale)}</dd>
             </div>
             <div className="flex justify-between gap-3">
               <dt>{t("discounts")}</dt>
-              <dd data-testid="order-discount">−{formatCents(order.discount_cents, locale)}</dd>
+              <dd className={moneyText} data-testid="order-discount">−{formatCents(order.discount_cents, locale)}</dd>
             </div>
           </>
         )}
         <div className="flex justify-between gap-3">
           <dt>{t("subtotal")}</dt>
-          <dd>{formatCents(order.subtotal_cents, locale)}</dd>
+          <dd className={moneyText}>{formatCents(order.subtotal_cents, locale)}</dd>
         </div>
         <div className="flex justify-between gap-3">
           <dt>{t("tax")}</dt>
-          <dd>{formatCents(order.tax_cents, locale)}</dd>
+          <dd className={moneyText}>{formatCents(order.tax_cents, locale)}</dd>
         </div>
-        <div className="flex justify-between gap-3 text-xl font-semibold">
+        <div className="flex justify-between gap-3 text-2xl font-semibold">
           <dt>{t("total")}</dt>
-          <dd data-testid="order-total">{formatCents(order.total_cents, locale)}</dd>
+          <dd className={moneyText} data-testid="order-total">{formatCents(order.total_cents, locale)}</dd>
         </div>
       </dl>
     </div>
@@ -191,7 +191,7 @@ function LineRow({
           )}
           {line.note && <p className={`break-words text-sm italic ${struck}`}>{t("note", { note: line.note })}</p>}
         </div>
-        <p className={`shrink-0 font-semibold ${struck}`}>{formatCents(line.line_total_cents, locale)}</p>
+        <p className={`${moneyText} shrink-0 font-semibold ${struck}`}>{formatCents(line.line_total_cents, locale)}</p>
       </div>
 
       {mode === "void" && (
@@ -239,7 +239,7 @@ function LineRow({
           <div className="flex items-center gap-2">
             <button
               type="button"
-              className={`${btn} w-11 px-0`}
+              className={btnSquare}
               disabled={qty <= 1}
               aria-label={t("decrease")}
               onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -251,7 +251,7 @@ function LineRow({
             </output>
             <button
               type="button"
-              className={`${btn} w-11 px-0`}
+              className={btnSquare}
               disabled={qty >= MAX_QTY}
               aria-label={t("increase")}
               onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))}

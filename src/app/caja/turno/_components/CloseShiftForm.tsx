@@ -26,7 +26,7 @@ import {
 import type { TipConfig, TipMember } from "@/lib/orders/tips";
 import { closeShiftAction, listOpenOrdersAction } from "../../orders-actions";
 import { getShiftSummaryAction, getTipContextAction } from "../../checkout-actions";
-import { btn, btnPrimary, errorText, field, card } from "../../_components/ui";
+import { btn, btnPrimary, errorText, field, card, moneyText } from "../../_components/ui";
 import { DifferenceText } from "./ShiftSummaryView";
 
 type Locale = "es" | "en";
@@ -333,7 +333,7 @@ export default function CloseShiftForm({
                             {o.table_name ?? t("takeoutNumber", { number: o.takeout_number ?? 0 })}
                             {o.customer_name ? ` · ${o.customer_name}` : ""}
                           </span>
-                          <span className="shrink-0">{money(o.total_cents)}</span>
+                          <span className={`${moneyText} shrink-0`}>{money(o.total_cents)}</span>
                         </Link>
                       </li>
                     ))}
@@ -374,7 +374,7 @@ export default function CloseShiftForm({
           {staff && <p className="text-sm">{t("confirmPresent", { count: validPresent.length })}</p>}
           {staff && preview.length > 0 && (
             <div className="flex flex-col gap-0.5">
-              <p className="text-sm font-medium">{t("confirmSplit", { amount: money(confirm.summary.tips_cents) })}</p>
+              <p className={`${moneyText} text-sm font-medium`}>{t("confirmSplit", { amount: money(confirm.summary.tips_cents) })}</p>
               {preview.map((r) => (
                 <p key={r.areaId} className="text-sm break-words">
                   {r.presentCount > 0

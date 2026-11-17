@@ -44,7 +44,7 @@ import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
 import { getOrderAction } from "../../../../orders-actions";
 import { payOrderAction } from "../../../../checkout-actions";
-import { btn, btnPrimary, card, errorText } from "../../../../_components/ui";
+import { btn, btnPrimary, card, errorText, moneyText } from "../../../../_components/ui";
 import PaymentRow from "./PaymentRow";
 
 const POLL_MS = 5000;
@@ -246,10 +246,10 @@ function CheckoutForm({
         <section role="status" className={`${card} flex flex-col gap-2`}>
           <h1 className="text-3xl font-semibold">{t("successTitle")}</h1>
           <p className="text-xl font-medium">{t("successFolio", { folio: paid.folio })}</p>
-          <p>{t("successTotal", { amount: money(paid.total_cents) })}</p>
-          {paid.tip_cents > 0 && <p>{t("successTips", { amount: money(paid.tip_cents) })}</p>}
+          <p className={moneyText}>{t("successTotal", { amount: money(paid.total_cents) })}</p>
+          {paid.tip_cents > 0 && <p className={moneyText}>{t("successTips", { amount: money(paid.tip_cents) })}</p>}
           {paid.change_cents > 0 && (
-            <p className="text-2xl font-semibold">{t("successChange", { amount: money(paid.change_cents) })}</p>
+            <p className={`${moneyText} text-2xl font-semibold`}>{t("successChange", { amount: money(paid.change_cents) })}</p>
           )}
         </section>
         <Link href={`/caja/venta/${encodeURIComponent(paid.order_id)}`} className={btnPrimary}>
@@ -340,7 +340,7 @@ function CheckoutForm({
           <>
             <p className="flex justify-between gap-3">
               <span>{t("grossLabel")}</span>
-              <span>{money(order.gross_cents)}</span>
+              <span className={moneyText}>{money(order.gross_cents)}</span>
             </p>
             <p className="flex justify-between gap-3">
               <span>{t("discountLabel")}</span>
@@ -348,9 +348,9 @@ function CheckoutForm({
             </p>
           </>
         )}
-        <p className="flex justify-between gap-3 text-2xl font-semibold">
+        <p className="flex justify-between gap-3 text-4xl font-semibold">
           <span>{t("totalLabel")}</span>
-          <span>{money(total)}</span>
+          <span className={moneyText}>{money(total)}</span>
         </p>
       </section>
 
@@ -437,31 +437,31 @@ function CheckoutForm({
             <h2 className="text-lg font-semibold">{t("summaryTitle")}</h2>
             <p className="flex justify-between gap-3">
               <span>{t("summaryPaid")}</span>
-              <span>{money(summary.paidCents)}</span>
+              <span className={moneyText}>{money(summary.paidCents)}</span>
             </p>
             {summary.remainingCents > 0 && (
               <p className={`flex justify-between gap-3 ${errorText}`}>
                 <span>{t("summaryMissing")}</span>
-                <span>{money(summary.remainingCents)}</span>
+                <span className={moneyText}>{money(summary.remainingCents)}</span>
               </p>
             )}
             <p className="flex justify-between gap-3">
               <span>{t("summaryTips")}</span>
-              <span>{money(summary.tipsCents)}</span>
+              <span className={moneyText}>{money(summary.tipsCents)}</span>
             </p>
             <p className="flex justify-between gap-3">
               <span>{t("summaryGrand")}</span>
-              <span>{money(summary.grandCents)}</span>
+              <span className={moneyText}>{money(summary.grandCents)}</span>
             </p>
             <p className="flex justify-between gap-3 text-lg font-semibold">
               <span>{t("summaryChange")}</span>
-              <span>{money(summary.changeCents)}</span>
+              <span className={moneyText}>{money(summary.changeCents)}</span>
             </p>
             {summary.remainingCents > 0 && (
-              <p className={errorText}>{t("sumShort", { amount: money(summary.remainingCents) })}</p>
+              <p className={`${moneyText} ${errorText}`}>{t("sumShort", { amount: money(summary.remainingCents) })}</p>
             )}
             {summary.remainingCents < 0 && (
-              <p className={errorText}>{t("sumOver", { amount: money(-summary.remainingCents) })}</p>
+              <p className={`${moneyText} ${errorText}`}>{t("sumOver", { amount: money(-summary.remainingCents) })}</p>
             )}
             {generalCount && <p className={errorText}>{t("problems.count")}</p>}
           </section>

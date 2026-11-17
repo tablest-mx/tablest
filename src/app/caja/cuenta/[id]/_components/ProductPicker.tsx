@@ -6,7 +6,7 @@ import { formatCents } from "@/lib/catalog/money";
 import { catalogImageUrl } from "@/lib/catalog/image-url";
 import { blockedGroupIds, fromPriceCents } from "@/lib/orders/configurator";
 import type { Menu, MenuProduct } from "@/lib/orders/service";
-import { btn, btnOn } from "../../../_components/ui";
+import { btn, btnOn, moneyText } from "../../../_components/ui";
 
 /**
  * Categorías y productos activos. Tocar un producto sin opciones lo agrega de una vez; con
@@ -100,7 +100,7 @@ export default function ProductPicker({
                   )}
                   <span className="flex min-w-0 flex-col gap-1 p-2">
                     <span className="break-words font-semibold">{p.name}</span>
-                    <span className="text-sm">
+                    <span className={`${moneyText} text-sm font-semibold text-ink-2`}>
                       {from !== null
                         ? t("from", { amount: formatCents(from, locale) })
                         : formatCents(p.base_price_cents, locale)}

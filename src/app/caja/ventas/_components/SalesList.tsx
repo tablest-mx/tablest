@@ -12,7 +12,7 @@ import { takeoutLabel } from "@/lib/orders/tables-view";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
 import { findSaleByFolioAction, listShiftSalesAction } from "../../checkout-actions";
-import { btn, btnPrimary, card, errorText, field } from "../../_components/ui";
+import { btn, btnPrimary, card, errorText, field, moneyText } from "../../_components/ui";
 
 const POLL_MS = 10000;
 
@@ -90,15 +90,15 @@ export default function SalesList({ shiftId, initialSales }: { shiftId: string |
         <Link href={`/caja/venta/${encodeURIComponent(s.id)}`} className="flex min-h-11 w-full flex-col gap-1 rounded-md border border-line px-4 py-3 text-left text-base">
           <span className="flex items-baseline justify-between gap-3">
             <span className="text-lg font-semibold">{t("rowFolio", { folio: s.folio })}</span>
-            <span className="shrink-0 text-lg font-semibold">{money(s.total_cents)}</span>
+            <span className={`${moneyText} shrink-0 text-lg font-semibold`}>{money(s.total_cents)}</span>
           </span>
           <span className="break-words text-sm">{place}</span>
           <span className="flex flex-wrap justify-between gap-x-3 text-sm opacity-80">
             <span className="min-h-5">{mounted ? formatWhen(s.closed_at, locale) : ""}</span>
-            {s.tip_cents > 0 && <span>{t("rowTip", { amount: money(s.tip_cents) })}</span>}
+            {s.tip_cents > 0 && <span className={moneyText}>{t("rowTip", { amount: money(s.tip_cents) })}</span>}
           </span>
           {s.refunded_cents > 0 && (
-            <span className="text-sm font-medium">{t("rowRefunded", { amount: money(s.refunded_cents) })}</span>
+            <span className={`${moneyText} text-sm font-medium`}>{t("rowRefunded", { amount: money(s.refunded_cents) })}</span>
           )}
         </Link>
       </li>

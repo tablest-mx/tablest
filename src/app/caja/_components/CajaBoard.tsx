@@ -16,7 +16,7 @@ import {
   openOrderAction,
 } from "../orders-actions";
 import OpenShiftForm from "./OpenShiftForm";
-import { btn, btnPrimary, card, errorText, field } from "./ui";
+import { btn, btnPrimary, card, errorText, field, moneyText } from "./ui";
 
 export type BoardData = {
   tables: DiningTable[];
@@ -179,7 +179,7 @@ export default function CajaBoard({
                           className={`${tile} ${tone}`}
                         >
                           <span className="text-base font-semibold leading-tight">{table.name}</span>
-                          <span className="text-sm">
+                          <span className={`${moneyText} text-sm`}>
                             {tBoard("busy")} · {formatCents(order.total_cents, locale)}
                           </span>
                         </Link>
@@ -221,7 +221,7 @@ export default function CajaBoard({
                       className={`${btn} w-full justify-between gap-3 text-left break-words`}
                     >
                       <span className="min-w-0">{takeoutLabel(o, t("takeoutWord"))}</span>
-                      <span className="shrink-0 text-sm">{formatCents(o.total_cents, locale)}</span>
+                      <span className={`${moneyText} shrink-0 text-sm`}>{formatCents(o.total_cents, locale)}</span>
                     </Link>
                   </li>
                 ))}
@@ -275,7 +275,7 @@ export default function CajaBoard({
                       <span className="min-w-0 break-words">
                         {tBoard("account", { label: o.table_name ?? tBoard("hiddenTable") })}
                       </span>
-                      <span className="shrink-0 text-sm">{formatCents(o.total_cents, locale)}</span>
+                      <span className={`${moneyText} shrink-0 text-sm`}>{formatCents(o.total_cents, locale)}</span>
                     </Link>
                   </li>
                 ))}
