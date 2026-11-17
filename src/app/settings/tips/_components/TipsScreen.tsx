@@ -30,7 +30,7 @@ let rowCounter = 0;
 const nextKey = () => `row-${rowCounter++}`;
 
 const BUTTON =
-  "inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-line px-3 text-sm disabled:opacity-50";
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-line px-3 text-sm disabled:opacity-50";
 const FIELD =
   "min-h-11 w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink";
 
@@ -172,7 +172,7 @@ export default function TipsScreen({
         {(["business", "staff"] as const).map((m) => (
           <label
             key={m}
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded border border-line p-3"
+            className="flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border border-line p-3"
           >
             <input
               type="radio"
@@ -200,7 +200,7 @@ export default function TipsScreen({
           {rows.map((r, i) => (
             <li
               key={r.key}
-              className={`flex flex-col gap-3 rounded border border-line p-3 ${
+              className={`flex flex-col gap-3 rounded-xl border border-line p-3 ${
                 r.active ? "" : "opacity-70"
               }`}
             >
@@ -353,7 +353,7 @@ export default function TipsScreen({
           {members.map((m) => (
             <li
               key={m.membership_id}
-              className="flex flex-col gap-2 rounded border border-line p-3"
+              className="flex flex-col gap-2 rounded-xl border border-line p-3"
             >
               <p className="break-words font-medium">
                 {m.name}{" "}

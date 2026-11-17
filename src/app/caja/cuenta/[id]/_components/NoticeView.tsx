@@ -88,7 +88,7 @@ function NoticeBody({ notice, canLink, onDismiss }: Props) {
       );
     case "sent":
       return (
-        <p role="status" className="rounded-md border border-line p-3 font-medium">
+        <p role="status" className="rounded-xl border border-line p-3 font-medium">
           {t("sentOk", { round: notice.round })}
         </p>
       );

@@ -28,7 +28,7 @@ export function Segmented<T extends string>({
           onKeyDown={(e) => rovingKey(e, i, options.length, (n) => onChange(options[n].value))}
           onClick={() => onChange(o.value)}
           className={cn(
-            "min-h-11 min-w-0 flex-1 rounded-md px-3 text-sm font-medium",
+            "min-h-11 min-w-0 flex-1 rounded-lg px-3 text-sm font-medium",
             o.value === value ? "bg-surface font-semibold text-ink shadow-[inset_0_0_0_1px_var(--line)]" : "text-ink-2",
           )}
         >

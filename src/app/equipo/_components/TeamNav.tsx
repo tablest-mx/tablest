@@ -14,7 +14,7 @@ export default function TeamNav({ items }: { items: TeamTabItem[] }) {
       <ul className="flex flex-wrap gap-2">
         {items.map((tab) => {
           const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-          const base = "inline-flex min-h-11 items-center rounded-md border px-3 py-2 text-sm";
+          const base = "inline-flex min-h-11 items-center rounded-lg border px-3 py-2 text-sm";
           return (
             <li key={tab.key}>
               {tab.ready ? (

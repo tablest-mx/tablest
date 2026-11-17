@@ -113,7 +113,7 @@ export default function SaleReceipt({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-3xl font-semibold">{t("folio", { folio: sale.folio })}</h1>
             <span
-              className={`rounded-md border px-3 py-1 text-sm font-medium ${status === "paid" ? "border-line bg-surface-2 text-ink" : "border-warn bg-due-bg text-warn-ink"}`}
+              className={`rounded-lg border px-3 py-1 text-sm font-medium ${status === "paid" ? "border-line bg-surface-2 text-ink" : "border-warn bg-due-bg text-warn-ink"}`}
             >
               {t(`status.${status}`)}
             </span>

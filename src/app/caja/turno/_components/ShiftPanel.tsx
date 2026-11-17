@@ -221,7 +221,7 @@ export default function ShiftPanel({
             {shift.movements.map((m) => (
               <li
                 key={m.id}
-                className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-md border border-line p-3"
+                className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 rounded-xl border border-line p-3"
               >
                 <span className="min-w-0 break-words">
                   <span className="font-semibold">{t(m.kind)}</span> · {m.reason}

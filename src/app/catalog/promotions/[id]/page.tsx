@@ -45,7 +45,7 @@ export default async function PromotionPage({ params, searchParams }: PageProps<
         {t("promotions.back")}
       </Link>
       <h2 className="break-words text-xl font-semibold">{promo.name}</h2>
-      <p className="rounded-md border border-line p-3 text-sm">{t("promotions.registerNote")}</p>
+      <p className="rounded-xl border border-line p-3 text-sm">{t("promotions.registerNote")}</p>
       <PromotionForm
         key={`${org.id}-${promo.id}`}
         orgId={org.id}

@@ -207,7 +207,7 @@ export default function WeekSummary({
                     <h3 className="min-w-0 break-words text-lg font-medium">{staff.name}</h3>
                     {staff.role_title && <span className="min-w-0 break-words text-sm opacity-80">{staff.role_title}</span>}
                     {!staff.active && (
-                      <span className="rounded-md border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
+                      <span className="rounded-full border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
                     )}
                     {flagged > 0 && (
                       <span className="text-sm font-medium text-danger">{t("flagged", { count: flagged })}</span>

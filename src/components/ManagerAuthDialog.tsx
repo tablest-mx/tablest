@@ -16,7 +16,7 @@ const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 // Base sin tamaño de letra: cada tecla elige el suyo (en Tailwind 4 gana el que va después en el
 // CSS generado, no en `className`, así que no se pueden apilar dos `text-*`).
 const keyBase =
-  "rounded border border-line px-4 py-3 font-medium disabled:opacity-50 aria-disabled:opacity-50";
+  "rounded-lg border border-line px-4 py-3 font-medium disabled:opacity-50 aria-disabled:opacity-50";
 const keyClass = `${keyBase} text-xl`;
 const keyTextClass = `${keyBase} text-sm`;
 
@@ -196,22 +196,22 @@ export default function ManagerAuthDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="manager-auth-title"
-        className="flex max-h-[95dvh] w-full max-w-md flex-col items-center gap-4 overflow-y-auto rounded bg-surface p-6 text-ink shadow-lg outline-none"
+        className="flex max-h-[95dvh] w-full max-w-md flex-col items-center gap-4 overflow-y-auto rounded-xl bg-surface p-6 text-ink outline-none"
       >
         <h2 id="manager-auth-title" className="text-xl font-semibold">
           {t("title")}
         </h2>
         <p className="text-center text-sm opacity-80">{t("description", { permission: permissionName })}</p>
         {details && (
-          <div className="w-full rounded border border-line bg-surface-2 p-3 text-sm">{details}</div>
+          <div className="w-full rounded-xl border border-line bg-surface-2 p-3 text-sm">{details}</div>
         )}
         {subjectReason && (
-          <p className="w-full break-words rounded border border-line bg-surface-2 p-3 text-center text-sm">
+          <p className="w-full break-words rounded-xl border border-line bg-surface-2 p-3 text-center text-sm">
             {t("reason", { reason: subjectReason })}
           </p>
         )}
         {!hideAmount && hasCents(subjectAmountCents) && (
-          <p className="w-full break-words rounded border border-line bg-surface-2 p-3 text-center text-lg font-semibold">
+          <p className="w-full break-words rounded-xl border border-line bg-surface-2 p-3 text-center text-lg font-semibold">
             {t("amount", { amount: formatCents(subjectAmountCents, locale) })}
           </p>
         )}

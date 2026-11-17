@@ -125,7 +125,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
           {categories.map((c, i) => (
             <li
               key={c.id}
-              className={`flex flex-col gap-3 rounded-md border border-line p-3 ${c.active ? "" : "opacity-60"}`}
+              className={`flex flex-col gap-3 rounded-xl border border-line p-3 ${c.active ? "" : "opacity-60"}`}
             >
               <div className="flex flex-wrap items-center gap-2">
                 {editing === c.id ? (
@@ -156,7 +156,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
                   <>
                     <span className="min-w-0 flex-1 break-words font-medium">{c.name}</span>
                     {!c.active && (
-                      <span className="rounded border border-line px-2 py-0.5 text-xs">{t("hidden")}</span>
+                      <span className="rounded-full border border-line px-2 py-0.5 text-xs">{t("hidden")}</span>
                     )}
                     <button
                       type="button"
@@ -204,9 +204,9 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
               <div className="flex flex-wrap items-center gap-3">
                 {c.imageUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={c.imageUrl} alt={t("image.alt", { name: c.name })} className="h-16 w-16 rounded-md object-cover" />
+                  <img src={c.imageUrl} alt={t("image.alt", { name: c.name })} className="h-16 w-16 rounded-lg object-cover" />
                 ) : (
-                  <span className="flex h-16 w-16 items-center justify-center rounded-md border border-dashed border-line text-center text-xs opacity-70">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed border-line text-center text-xs opacity-70">
                     {t("image.none")}
                   </span>
                 )}

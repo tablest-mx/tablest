@@ -286,7 +286,7 @@ export default function CloseShiftForm({
               </p>
             )}
             {groups.map((g) => (
-              <div key={g.areaId} className="flex flex-col gap-1 rounded-md border border-line p-3">
+              <div key={g.areaId} className="flex flex-col gap-1 rounded-xl border border-line p-3">
                 <p className="font-medium">{t("tipShareArea", { area: g.areaName, percent: g.shareBps / 100 })}</p>
                 {g.members.length === 0 ? (
                   <p className="text-sm text-ink-2">{t("presentNone")}</p>

@@ -100,7 +100,7 @@ export default function Configurator({
           aria-label={optionAriaLabel(m.name, priceText, off ? tc("unavailableOption") : null)}
           disabled={off || full || busy}
           onClick={() => setSelected((cur) => toggleOption(g, cur, m.id))}
-          className={`flex min-h-11 w-full min-w-0 flex-col items-start justify-center rounded-md border-2 px-3 py-2 text-left disabled:opacity-50 ${
+          className={`flex min-h-11 w-full min-w-0 flex-col items-start justify-center rounded-lg border-2 px-3 py-2 text-left disabled:opacity-50 ${
             isOn
               ? "border-ink bg-accent text-on-accent"
               : "border-line"
@@ -149,7 +149,7 @@ export default function Configurator({
         role="dialog"
         aria-modal="true"
         aria-labelledby="config-title"
-        className="flex max-h-[95dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-lg bg-surface p-4 text-ink shadow-lg outline-none"
+        className="flex max-h-[95dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-xl bg-surface p-4 text-ink outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="config-title" className="min-w-0 break-words text-xl font-semibold">
@@ -171,7 +171,7 @@ export default function Configurator({
                 <span className="break-words">{g.name}</span>
                 {g.min_select >= 1 && (
                   <span
-                    className={`rounded px-1.5 py-0.5 text-xs ${
+                    className={`rounded-full px-1.5 py-0.5 text-xs ${
                       state ? "bg-surface-2 text-danger" : "bg-surface-2"
                     }`}
                   >

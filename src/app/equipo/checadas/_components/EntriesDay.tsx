@@ -184,7 +184,7 @@ export default function EntriesDay({
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h3 className="min-w-0 break-words text-lg font-medium">{staff.name}</h3>
                   {!staff.active && (
-                    <span className="rounded-md border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
+                    <span className="rounded-full border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
                   )}
                   {day && <span className="text-sm opacity-80">{t(`status.${day.status}`)}</span>}
                 </div>
@@ -215,7 +215,7 @@ export default function EntriesDay({
                       const photo = photos[e.id];
                       const correctable = canCorrectEntry(data, e.id);
                       return (
-                        <li key={e.id} className="flex min-w-0 flex-col gap-1 rounded-md border border-line p-3">
+                        <li key={e.id} className="flex min-w-0 flex-col gap-1 rounded-xl border border-line p-3">
                           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                             <span className={`font-medium ${e.superseded ? "line-through opacity-60" : ""}`}>
                               {t(`kind.${e.kind}`)} {time(e.occurred_at)}
@@ -272,7 +272,7 @@ export default function EntriesDay({
                                 <img
                                   src={photo.url}
                                   alt={t("photo.alt", { name: staff.name })}
-                                  className="h-auto max-h-80 w-full max-w-xs rounded-md border border-line object-contain"
+                                  className="h-auto max-h-80 w-full max-w-xs rounded-lg border border-line object-contain"
                                   onError={() => setPhotos((p) => ({ ...p, [e.id]: { state: "error" } }))}
                                 />
                               )}

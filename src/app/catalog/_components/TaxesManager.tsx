@@ -118,7 +118,7 @@ export default function TaxesManager({ orgId, taxes }: { orgId: string; taxes: T
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 rounded-md border border-line p-3">
+      <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
         <h3 className="font-semibold">{t("addTitle")}</h3>
         <TaxForm
           key={formKey}
@@ -146,7 +146,7 @@ export default function TaxesManager({ orgId, taxes }: { orgId: string; taxes: T
       ) : (
         <ul aria-label={t("list")} className="flex flex-col gap-3">
           {taxes.map((x) => (
-            <li key={x.id} className="rounded-md border border-line p-3">
+            <li key={x.id} className="rounded-xl border border-line p-3">
               {editing === x.id ? (
                 <TaxForm
                   idPrefix={`tax-${x.id}`}

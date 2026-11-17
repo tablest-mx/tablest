@@ -166,7 +166,7 @@ export function ShiftClosedView({
         ) : (
           <ul className="flex flex-col gap-2">
             {areas.map((a) => (
-              <li key={a.areaName} className="rounded-md border border-line p-3">
+              <li key={a.areaName} className="rounded-xl border border-line p-3">
                 <p className={`${row} font-semibold`}>
                   <span className="min-w-0 break-words">
                     {t("tipShareArea", { area: a.areaName, percent: a.shareBps / 100 })}

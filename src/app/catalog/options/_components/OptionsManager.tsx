@@ -85,7 +85,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
   const optionRow = (g: GroupRow, m: ModifierRow, bucket: ModifierRow[]) => {
     const i = bucket.indexOf(m);
     return (
-      <li key={m.id} className={`flex flex-col gap-2 rounded-md border border-line p-2 ${m.active ? "" : "opacity-60"}`}>
+      <li key={m.id} className={`flex flex-col gap-2 rounded-xl border border-line p-2 ${m.active ? "" : "opacity-60"}`}>
         {editing === `m:${m.id}` ? (
           <ModifierForm
             idPrefix={`m-${m.id}`}
@@ -191,7 +191,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 rounded-md border border-line p-3">
+      <div className="flex flex-col gap-2 rounded-xl border border-line p-3">
         <h3 className="font-semibold">{t("addGroupTitle")}</h3>
         <GroupForm
           key={formKey}
@@ -220,7 +220,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
       ) : (
         <ul aria-label={t("list")} className="flex flex-col gap-4">
           {groups.map((g) => (
-            <li key={g.id} className={`flex flex-col gap-3 rounded-md border border-line p-3 ${g.active ? "" : "opacity-60"}`}>
+            <li key={g.id} className={`flex flex-col gap-3 rounded-xl border border-line p-3 ${g.active ? "" : "opacity-60"}`}>
               {editing === `g:${g.id}` ? (
                 <GroupForm
                   idPrefix={`group-${g.id}`}
@@ -255,7 +255,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
                 <h4 className="text-sm font-semibold">{t("sectionsTitle")}</h4>
                 {g.sections.length === 0 && <p className="text-sm opacity-80">{t("noSections")}</p>}
                 {g.sections.map((s, i) => (
-                  <div key={s.id} className="flex flex-col gap-2 rounded-md border border-line p-2">
+                  <div key={s.id} className="flex flex-col gap-2 rounded-xl border border-line p-2">
                     {editing === `s:${s.id}` ? (
                       <form
                         className="flex flex-wrap items-center gap-2"

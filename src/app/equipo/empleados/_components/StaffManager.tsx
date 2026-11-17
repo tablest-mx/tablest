@@ -256,7 +256,7 @@ export default function StaffManager({
                 {p.role_title && <span className="min-w-0 break-words text-sm opacity-80">{p.role_title}</span>}
                 {p.membership_id && <span className="text-xs opacity-80">{t("linked")}</span>}
                 {!p.active && (
-                  <span className="rounded-md border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
+                  <span className="rounded-full border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
                 )}
               </div>
               <div className="flex flex-wrap gap-2">

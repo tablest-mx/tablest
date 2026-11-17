@@ -54,7 +54,7 @@ export default function PresentList({ initial }: { initial: PresentData }) {
                   <span className="min-w-0 break-words text-lg font-medium">{r.name}</span>
                   {r.role_title && <span className="min-w-0 break-words text-sm opacity-80">{r.role_title}</span>}
                   {r.inactive && (
-                    <span className="rounded-md border border-danger px-2 py-0.5 text-xs font-medium text-danger">
+                    <span className="rounded-full border border-danger px-2 py-0.5 text-xs font-medium text-danger">
                       {t("inactive")}
                     </span>
                   )}

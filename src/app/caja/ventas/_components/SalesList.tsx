@@ -87,7 +87,7 @@ export default function SalesList({ shiftId, initialSales }: { shiftId: string |
         : s.table_name || tTable("tableFallback");
     return (
       <li key={s.id}>
-        <Link href={`/caja/venta/${encodeURIComponent(s.id)}`} className="flex min-h-11 w-full flex-col gap-1 rounded-md border border-line px-4 py-3 text-left text-base">
+        <Link href={`/caja/venta/${encodeURIComponent(s.id)}`} className="flex min-h-11 w-full flex-col gap-1 rounded-xl border border-line px-4 py-3 text-left text-base">
           <span className="flex items-baseline justify-between gap-3">
             <span className="text-lg font-semibold">{t("rowFolio", { folio: s.folio })}</span>
             <span className={`${moneyText} shrink-0 text-lg font-semibold`}>{money(s.total_cents)}</span>

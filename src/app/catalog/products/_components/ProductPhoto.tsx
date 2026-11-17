@@ -50,9 +50,9 @@ export default function ProductPhoto({
     <div className="flex flex-wrap items-center gap-3">
       {imageUrl ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={imageUrl} alt={t("alt", { name })} className="h-24 w-24 rounded-md object-cover" />
+        <img src={imageUrl} alt={t("alt", { name })} className="h-24 w-24 rounded-lg object-cover" />
       ) : (
-        <span className="flex h-24 w-24 items-center justify-center rounded-md border border-dashed border-line text-center text-xs opacity-70">
+        <span className="flex h-24 w-24 items-center justify-center rounded-lg border border-dashed border-line text-center text-xs opacity-70">
           {t("none")}
         </span>
       )}

@@ -83,7 +83,7 @@ export default function DiscountDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="discount-title"
-        className="flex max-h-[95dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-lg bg-surface p-4 text-ink shadow-lg outline-none sm:rounded-lg"
+        className="flex max-h-[95dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-xl bg-surface p-4 text-ink outline-none sm:rounded-xl"
       >
         <h2 id="discount-title" className="text-xl font-semibold">
           {t("title")}

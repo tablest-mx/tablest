@@ -108,7 +108,7 @@ export default function TablesManager({
           {tables.map((row, i) => (
             <li
               key={row.id}
-              className={`flex flex-wrap items-center gap-2 rounded-md border border-line p-3 ${row.active ? "" : "opacity-60"}`}
+              className={`flex flex-wrap items-center gap-2 rounded-xl border border-line p-3 ${row.active ? "" : "opacity-60"}`}
             >
               {editing === row.id ? (
                 <form
@@ -138,7 +138,7 @@ export default function TablesManager({
                 <>
                   <span className="min-w-0 flex-1 break-words font-medium">{row.name}</span>
                   {!row.active && (
-                    <span className="rounded border border-line px-2 py-0.5 text-xs">{t("hidden")}</span>
+                    <span className="rounded-full border border-line px-2 py-0.5 text-xs">{t("hidden")}</span>
                   )}
                   <button
                     type="button"
