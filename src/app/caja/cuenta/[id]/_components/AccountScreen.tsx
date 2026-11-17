@@ -49,7 +49,7 @@ import {
   updateItemAction,
   voidItemAction,
 } from "../../../orders-actions";
-import { btn, btnPrimary, card, errorText } from "../../../_components/ui";
+import { btn, btnOn, btnPrimary, card, errorText } from "../../../_components/ui";
 import AdjustmentsPanel from "./AdjustmentsPanel";
 import CancelOrderPanel from "./CancelOrderPanel";
 import Configurator from "./Configurator";
@@ -663,7 +663,7 @@ export default function AccountScreen({
           <button
             type="button"
             aria-pressed={showMenuPanel}
-            className={`${btn} ${showMenuPanel ? "bg-accent text-on-accent" : ""}`}
+            className={showMenuPanel ? btnOn : btn}
             onClick={() => setPanel("menu")}
           >
             {t("tabMenu")}
@@ -671,7 +671,7 @@ export default function AccountScreen({
           <button
             type="button"
             aria-pressed={!showMenuPanel}
-            className={`${btn} min-w-0 break-words ${!showMenuPanel ? "bg-accent text-on-accent" : ""}`}
+            className={`${!showMenuPanel ? btnOn : btn} min-w-0 break-words`}
             onClick={() => setPanel("order")}
           >
             {t("tabOrder", {
@@ -694,7 +694,7 @@ export default function AccountScreen({
             aria-labelledby="account-menu"
             className={`${showMenuPanel ? "flex" : "hidden md:flex"} min-w-0 flex-col gap-3`}
           >
-            <h2 id="account-menu" className="text-xl font-semibold">
+            <h2 id="account-menu" className="text-lg font-semibold">
               {t("menu.title")}
             </h2>
             <ProductPicker menu={menu} busy={busy} onPick={pickProduct} />
@@ -705,7 +705,7 @@ export default function AccountScreen({
           aria-labelledby="account-lines"
           className={`${!isOpen || !showMenuPanel ? "flex" : "hidden md:flex"} min-w-0 flex-col gap-4`}
         >
-          <h2 id="account-lines" className="text-xl font-semibold">
+          <h2 id="account-lines" className="text-lg font-semibold">
             {tl("title")}
           </h2>
           <OrderLines

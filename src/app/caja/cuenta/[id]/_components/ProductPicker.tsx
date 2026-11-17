@@ -6,7 +6,7 @@ import { formatCents } from "@/lib/catalog/money";
 import { catalogImageUrl } from "@/lib/catalog/image-url";
 import { blockedGroupIds, fromPriceCents } from "@/lib/orders/configurator";
 import type { Menu, MenuProduct } from "@/lib/orders/service";
-import { btn } from "../../../_components/ui";
+import { btn, btnOn } from "../../../_components/ui";
 
 /**
  * Categorías y productos activos. Tocar un producto sin opciones lo agrega de una vez; con
@@ -58,9 +58,7 @@ export default function ProductPicker({
             type="button"
             aria-pressed={c.id === current?.id}
             onClick={() => setChosen(c.id)}
-            className={`${btn} max-w-full break-words ${
-              c.id === current?.id ? "bg-accent text-on-accent" : ""
-            }`}
+            className={`${c.id === current?.id ? btnOn : btn} max-w-full break-words`}
           >
             {c.name}
           </button>
@@ -82,7 +80,7 @@ export default function ProductPicker({
                   disabled={blocked}
                   aria-disabled={busy || undefined}
                   onClick={() => onPick(p)}
-                  className="flex min-h-11 w-full min-w-0 flex-col overflow-hidden rounded-lg border-2 border-line text-left disabled:opacity-50 aria-disabled:opacity-50"
+                  className="flex min-h-11 w-full min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface-2 text-left disabled:opacity-50 aria-disabled:opacity-50"
                 >
                   {url ? (
                     // eslint-disable-next-line @next/next/no-img-element
