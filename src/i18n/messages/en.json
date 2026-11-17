@@ -1480,6 +1480,94 @@
         "forbidden": "You do not have permission to change the rules.",
         "failed": "Could not save the rules. Try again."
       }
+    },
+    "resumen": {
+      "title": "Weekly summary",
+      "hint": "Hours, late arrivals, overtime and absences for each person this week, in the branch's local time. Incomplete days are flagged: no clock-out is ever guessed.",
+      "weekLabel": "Week",
+      "prevWeek": "Previous week",
+      "nextWeek": "Next week",
+      "thisWeek": "This week",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "loadError": "Couldn't load the week. Try again.",
+      "noStaff": "Nobody clocks in yet. Add people under Employees.",
+      "list": "Summary by person",
+      "inactiveTag": "Inactive",
+      "worked": "Hours",
+      "late": "Late",
+      "overtime": "Overtime",
+      "absences": "Absences",
+      "incomplete": "Incomplete",
+      "noLate": "None",
+      "lateValue": "{min} min on {days, plural, one {# day} other {# days}}",
+      "flagged": "{count, plural, one {# day to review} other {# days to review}}",
+      "showDays": "Show days",
+      "hideDays": "Hide days",
+      "daysOf": "{name}'s days",
+      "noDays": "No shifts or punches this week.",
+      "status": {
+        "complete": "Complete",
+        "incomplete": "Incomplete: open clock-in or clock-out without a clock-in",
+        "no_clock_out": "No clock-out: forgot to clock out",
+        "absent": "Absent",
+        "rest": "Day off",
+        "upcoming": "Shift ahead"
+      },
+      "day": {
+        "shift": "Shift {slot}",
+        "in": "In {time}",
+        "out": "out {time}",
+        "open": "no clock-out",
+        "worked": "Worked {hours}",
+        "late": "Late {min} min",
+        "overtime": "Overtime {hours}"
+      },
+      "warning": {
+        "title": "{count, plural, one {# day has no clock-out recorded} other {# days have no clock-out recorded}}. Fix them before exporting.",
+        "item": "{name}: {date}",
+        "link": "Go to Punches"
+      },
+      "export": {
+        "summary": "Export summary",
+        "entries": "Export punches",
+        "working": "Preparing the file…",
+        "done": "Downloaded: {name}",
+        "hint": "Downloads a CSV that Excel opens, in the branch's local time. It has no photos or PINs.",
+        "noPermission": "Exporting needs the export attendance permission."
+      },
+      "csv": {
+        "summary": {
+          "name": "Employee",
+          "role": "Role",
+          "week": "Week (start)",
+          "worked": "Hours worked (h:mm)",
+          "lateMin": "Minutes late",
+          "lateDays": "Days late",
+          "overtime": "Overtime (h:mm)",
+          "absences": "Absences",
+          "incomplete": "Incomplete or no clock-out days"
+        },
+        "entries": {
+          "datetime": "Date and time (local)",
+          "name": "Employee",
+          "role": "Role",
+          "kind": "Type",
+          "source": "Source",
+          "reason": "Reason",
+          "correctedBy": "Corrected by",
+          "authorizedBy": "Authorized by",
+          "state": "Status",
+          "kindIn": "Clock in",
+          "kindOut": "Clock out",
+          "kindVoid": "Void",
+          "sourcePin": "Clock pad",
+          "sourceCorrection": "Correction",
+          "stateActive": "Current",
+          "stateSuperseded": "Replaced",
+          "stateVoid": "Void"
+        }
+      }
     }
   }
 }

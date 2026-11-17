@@ -1480,6 +1480,94 @@
         "forbidden": "No tienes permiso para cambiar las reglas.",
         "failed": "No se pudieron guardar las reglas. Inténtalo de nuevo."
       }
+    },
+    "resumen": {
+      "title": "Resumen semanal",
+      "hint": "Horas, retardos, extras y faltas de cada persona en la semana, con la hora de la sucursal. Los días incompletos se marcan: no se adivina ninguna salida.",
+      "weekLabel": "Semana",
+      "prevWeek": "Semana anterior",
+      "nextWeek": "Semana siguiente",
+      "thisWeek": "Esta semana",
+      "refresh": "Actualizar",
+      "loading": "Cargando…",
+      "loadError": "No se pudo cargar la semana. Inténtalo de nuevo.",
+      "noStaff": "No hay personas que checan. Agrégalas en Empleados.",
+      "list": "Resumen por persona",
+      "inactiveTag": "Baja",
+      "worked": "Horas",
+      "late": "Retardos",
+      "overtime": "Extras",
+      "absences": "Faltas",
+      "incomplete": "Incompletos",
+      "noLate": "Ninguno",
+      "lateValue": "{min} min en {days, plural, one {# día} other {# días}}",
+      "flagged": "{count, plural, one {# día por revisar} other {# días por revisar}}",
+      "showDays": "Ver días",
+      "hideDays": "Ocultar días",
+      "daysOf": "Días de {name}",
+      "noDays": "Sin turnos ni checadas esta semana.",
+      "status": {
+        "complete": "Completo",
+        "incomplete": "Incompleto: entrada abierta o salida sin entrada",
+        "no_clock_out": "Sin salida: se olvidó checar",
+        "absent": "Falta",
+        "rest": "Descanso",
+        "upcoming": "Turno por venir"
+      },
+      "day": {
+        "shift": "Turno {slot}",
+        "in": "Entró {time}",
+        "out": "salió {time}",
+        "open": "sin salida",
+        "worked": "Trabajó {hours}",
+        "late": "Retardo {min} min",
+        "overtime": "Extra {hours}"
+      },
+      "warning": {
+        "title": "{count, plural, one {Hay # día sin salida registrada} other {Hay # días sin salida registrada}}. Corrígelos antes de exportar.",
+        "item": "{name}: {date}",
+        "link": "Ir a Checadas"
+      },
+      "export": {
+        "summary": "Exportar resumen",
+        "entries": "Exportar checadas",
+        "working": "Preparando el archivo…",
+        "done": "Descargado: {name}",
+        "hint": "Se descarga un CSV que abre Excel, con la hora de la sucursal. No incluye fotos ni PIN.",
+        "noPermission": "Exportar requiere el permiso de exportar asistencia."
+      },
+      "csv": {
+        "summary": {
+          "name": "Empleado",
+          "role": "Puesto",
+          "week": "Semana (inicio)",
+          "worked": "Horas trabajadas (h:mm)",
+          "lateMin": "Minutos de retardo",
+          "lateDays": "Días con retardo",
+          "overtime": "Horas extra (h:mm)",
+          "absences": "Faltas",
+          "incomplete": "Días incompletos o sin salida"
+        },
+        "entries": {
+          "datetime": "Fecha y hora (local)",
+          "name": "Empleado",
+          "role": "Puesto",
+          "kind": "Tipo",
+          "source": "Origen",
+          "reason": "Motivo",
+          "correctedBy": "Corrigió",
+          "authorizedBy": "Autorizó",
+          "state": "Estado",
+          "kindIn": "Entrada",
+          "kindOut": "Salida",
+          "kindVoid": "Anulación",
+          "sourcePin": "Checador",
+          "sourceCorrection": "Corrección",
+          "stateActive": "Vigente",
+          "stateSuperseded": "Sustituida",
+          "stateVoid": "Anulación"
+        }
+      }
     }
   }
 }
