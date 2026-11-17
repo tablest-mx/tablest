@@ -18,7 +18,7 @@ Fecha: 2026-11-17 · Rama `bloque-5-diseno` · Servidor local (`npm run dev`), b
 | `/dashboard`, `/catalog/*` (10), `/settings/*` (3), `/staff` | sí | sí | sí (tras el arreglo) |
 | `/equipo/*` (6), `/caja/turno`, `/caja/ventas` | sí | sí | sí |
 
-Suite completa en base limpia: 92 archivos, 3104 pruebas pasan, 108 omitidas; lint y build limpios.
+Suite completa en base limpia (tras el pulido con agentes): 95 archivos, 3149 pruebas pasan, 108 omitidas; lint, tipos y build limpios. Comprobado a mano en el navegador: foco atrapado en el diálogo de descuento, botones Guardar/Cobrar de 56 px, cobro con teclado ($100 sobre $70, cambio $30).
 
 ## NO probado / pendiente
 - Capturas de `/login`, `/caja/unlock`, `/checador`, cobro (`/caja/cuenta/[id]/cobrar`), recibo y diálogos de PIN en claro/oscuro: solo cubiertos por la migración de tokens, sin revisión visual.
