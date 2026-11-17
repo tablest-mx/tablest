@@ -10,13 +10,16 @@ import {
   canSubmit,
   CONFIRM_MS,
   confirmationKey,
+  expireRetry,
   formatClockTime,
+  isSameAttempt,
   newPad,
   photoStatusFor,
   pressDigit,
   punchOutcome,
   requestIdFor,
   MAX_PIN,
+  RETRY_MS,
 } from "@/lib/clock/pad-state";
 import type { PunchDone, PunchFailure, PunchResult } from "@/lib/clock/punch";
 import { punchAction } from "../actions";
@@ -53,6 +56,19 @@ export default function ClockPad({ timezone }: { timezone: string }) {
     return () => clearTimeout(timer);
   }, [done]);
 
+  // Tras un fallo pasajero se guarda el intento (PIN enviado y foto) para reintentarlo igual;
+  // pasada la ventana `RETRY_MS` se descarta, para no devolver horas después una checada vieja
+  // ni dejar el PIN en memoria. `requestIdFor` también lo comprueba al enviar.
+  useEffect(() => {
+    if (pending || pad.sentAt === null) return;
+    const wait = Math.max(0, pad.sentAt + RETRY_MS - Date.now()) + 1000;
+    const timer = setTimeout(() => {
+      attempt.current = null;
+      setPad((p) => expireRetry(p, Date.now(), newRequestId));
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [pending, pad.sentAt]);
+
   const press = (d: string) => {
     setFailure(null);
     setPad((p) => pressDigit(p, d));
@@ -63,8 +79,9 @@ export default function ClockPad({ timezone }: { timezone: string }) {
     setPending(true);
     setFailure(null);
     try {
-      const sameAttempt = pad.digits === pad.sentDigits && attempt.current !== null;
-      const sent = requestIdFor(pad, newRequestId);
+      const now = Date.now();
+      const sameAttempt = isSameAttempt(pad, now) && attempt.current !== null;
+      const sent = sameAttempt ? pad : requestIdFor({ ...pad, sentDigits: null }, newRequestId, now);
       if (!sameAttempt) {
         const state = camera.current?.state() ?? "off";
         const photo = state === "ready" ? await camera.current!.capture() : null;

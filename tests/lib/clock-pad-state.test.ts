@@ -5,12 +5,15 @@ import {
   canSubmit,
   CONFIRM_MS,
   confirmationKey,
+  expireRetry,
   formatClockTime,
+  isSameAttempt,
   newPad,
   photoStatusFor,
   pressDigit,
   punchOutcome,
   requestIdFor,
+  RETRY_MS,
 } from "@/lib/clock/pad-state";
 import type { PunchDone, PunchResult } from "@/lib/clock/punch";
 
@@ -81,8 +84,52 @@ describe("request_id del intento", () => {
     expect(retry.requestId).toBe(B);
     expect(requestIdFor(press(retry, "1234"), () => C).requestId).toBe(B);
     for (const o of ["done", "clear", "locked", "too_soon"] as const) {
-      expect(afterAttempt(sent, o, () => C)).toEqual({ digits: "", requestId: C, sentDigits: null });
+      expect(afterAttempt(sent, o, () => C)).toEqual({ digits: "", requestId: C, sentDigits: null, sentAt: null });
     }
+  });
+
+  it("el reintento caduca: pasado RETRY_MS los mismos dígitos son un intento NUEVO", () => {
+    const t0 = 1_000_000;
+    const sent = requestIdFor(press(newPad(A), "1234"), () => B, t0);
+    expect(sent.sentAt).toBe(t0);
+    const failed = afterAttempt(sent, "retry_same", () => C);
+    // Dentro de la ventana: mismo intento, mismo id.
+    const soon = press(failed, "1234");
+    expect(isSameAttempt(soon, t0 + RETRY_MS)).toBe(true);
+    expect(requestIdFor(soon, () => C, t0 + RETRY_MS).requestId).toBe(B);
+    // Pasada la ventana (p. ej. Ana vuelve horas después a checar salida): id nuevo.
+    expect(isSameAttempt(soon, t0 + RETRY_MS + 1)).toBe(false);
+    const late = requestIdFor(soon, () => D, t0 + 8 * 60 * 60 * 1000);
+    expect(late.requestId).toBe(D);
+    expect(late.sentAt).toBe(t0 + 8 * 60 * 60 * 1000);
+  });
+
+  it("la ventana de reintento es de unos pocos minutos", () => {
+    expect(RETRY_MS).toBeGreaterThanOrEqual(30_000);
+    expect(RETRY_MS).toBeLessThanOrEqual(2 * 60_000);
+  });
+
+  it("expireRetry: vence el intento guardado (borra el PIN de memoria) solo pasada la ventana", () => {
+    const t0 = 5_000;
+    const failed = afterAttempt(requestIdFor(press(newPad(A), "1234"), () => B, t0), "retry_same", () => C);
+    expect(expireRetry(failed, t0 + 1000, () => D)).toBe(failed);
+    expect(expireRetry(failed, t0 + RETRY_MS + 1, () => D)).toEqual({
+      digits: "",
+      requestId: D,
+      sentDigits: null,
+      sentAt: null,
+    });
+    // Conserva lo que se esté tecleando ahora.
+    expect(expireRetry(press(failed, "98"), t0 + RETRY_MS + 1, () => D).digits).toBe("98");
+    // Sin intento guardado no hay nada que vencer.
+    const fresh = newPad(A);
+    expect(expireRetry(fresh, t0 + 10 * RETRY_MS, () => D)).toBe(fresh);
+  });
+
+  it("isSameAttempt: dígitos distintos nunca son el mismo intento", () => {
+    const sent = requestIdFor(press(newPad(A), "1234"), () => B, 0);
+    expect(isSameAttempt({ ...sent, digits: "1235" }, 1)).toBe(false);
+    expect(isSameAttempt(newPad(A), 0)).toBe(false);
   });
 });
 

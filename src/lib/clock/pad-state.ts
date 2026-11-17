@@ -9,10 +9,27 @@ export const MAX_PIN = 6;
 /** Cuánto se muestra la confirmación antes de volver sola al teclado (tableta compartida). */
 export const CONFIRM_MS = 5000;
 
-export type PadState = { digits: string; requestId: string; sentDigits: string | null };
+/**
+ * Ventana del reintento: tras un fallo pasajero, teclear el mismo PIN dentro de este tiempo es
+ * el MISMO intento (mismo `request_id`, misma foto). Pasado este tiempo es un intento nuevo:
+ * si no, quien vuelve horas después a checar su salida recibiría la entrada que sí se guardó
+ * en el intento fallido y la salida no se registraría (revisión final, M1).
+ */
+export const RETRY_MS = 2 * 60_000;
+
+/**
+ * `sentDigits` y `sentAt`: dígitos y hora (ms) del último envío; solo sirven para reconocer un
+ * reintento del mismo intento dentro de `RETRY_MS`.
+ */
+export type PadState = {
+  digits: string;
+  requestId: string;
+  sentDigits: string | null;
+  sentAt: number | null;
+};
 
 export function newPad(requestId: string): PadState {
-  return { digits: "", requestId, sentDigits: null };
+  return { digits: "", requestId, sentDigits: null, sentAt: null };
 }
 
 export function pressDigit(s: PadState, d: string): PadState {
@@ -28,13 +45,33 @@ export function canSubmit(s: PadState): boolean {
   return s.digits.length >= MIN_PIN && s.digits.length <= MAX_PIN && /^[0-9]+$/.test(s.digits);
 }
 
+/** ¿Lo tecleado es el mismo intento que el último envío (mismos dígitos y dentro de la ventana)? */
+export function isSameAttempt(s: PadState, now: number): boolean {
+  return (
+    s.sentDigits !== null &&
+    s.sentAt !== null &&
+    s.digits === s.sentDigits &&
+    now - s.sentAt <= RETRY_MS
+  );
+}
+
 /**
- * Identificador del envío: nuevo si los dígitos no son los del último envío, el mismo si son
- * iguales (doble toque o reintento tras un fallo). Devuelve el estado con ese envío anotado.
+ * Identificador del envío: el mismo si es el mismo intento (doble toque o reintento tras un
+ * fallo dentro de `RETRY_MS`); nuevo en cualquier otro caso. Devuelve el estado con ese envío
+ * anotado. La hora del envío es la del PRIMER envío del intento: reintentar no alarga la ventana.
  */
-export function requestIdFor(s: PadState, fresh: () => string): PadState {
-  if (s.digits === s.sentDigits) return s;
-  return { ...s, requestId: fresh(), sentDigits: s.digits };
+export function requestIdFor(s: PadState, fresh: () => string, now: number = Date.now()): PadState {
+  if (isSameAttempt(s, now)) return s;
+  return { ...s, requestId: fresh(), sentDigits: s.digits, sentAt: now };
+}
+
+/**
+ * Vence el intento guardado tras un fallo cuando ya pasó la ventana: descarta el PIN enviado de
+ * la memoria y deja un identificador nuevo. Conserva lo que se esté tecleando.
+ */
+export function expireRetry(s: PadState, now: number, fresh: () => string): PadState {
+  if (s.sentAt === null || now - s.sentAt <= RETRY_MS) return s;
+  return { ...newPad(fresh()), digits: s.digits };
 }
 
 export type PunchOutcome = "done" | "retry_same" | "clear" | "locked" | "too_soon";
