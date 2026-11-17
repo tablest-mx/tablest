@@ -229,12 +229,12 @@ grant execute on function public._attendance_settings_json(public.attendance_set
 -- Horario (sesión; schedule.manage)
 -- ---------------------------------------------------------------------------
 
--- Pone, cambia o borra el turno de una persona activa de la sucursal en un día. Usa la
--- semana de la sucursal que contiene la fecha o la crea con el inicio de semana de las
--- reglas; si esa semana nueva se encimara con otra existente (p. ej. tras cambiar
--- `week_starts_on`): conflict. Descanso: horas nulas. Horas nulas sin descanso: borra el
--- turno. Inicio igual a fin, una sola hora, segundos o descanso con horas: invalid. Persona
--- de otra sucursal: not_found; inactiva: invalid.
+-- Pone, cambia o borra el turno de una persona de la sucursal en un día. Usa la semana de la
+-- sucursal que contiene la fecha o la crea con el inicio de semana de las reglas (que ya no
+-- cambia una vez creada una semana, ver `set_attendance_settings`, así que no se encima; la
+-- guardia lo sigue impidiendo con conflict). Descanso: horas nulas. Horas nulas sin
+-- descanso: borra el turno. Inicio igual a fin, una sola hora, segundos o descanso con
+-- horas: invalid. Persona de otra sucursal: not_found; inactiva: invalid salvo para borrar.
 -- Devuelve {week_id, week_start, slot} (`slot` nulo si se borró; semana nula si no había
 -- semana y no había nada que borrar).
 create function public.schedule_set_slot(
@@ -289,7 +289,8 @@ begin
   if not found then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
-  if not v_active then
+  -- Inactiva: solo se le puede borrar un turno (no poner ni cambiar).
+  if not v_active and not v_delete then
     raise exception 'invalid' using errcode = 'P0001';
   end if;
 
@@ -406,7 +407,9 @@ $$;
 
 -- Guarda las reglas de la sucursal. `p_settings` es un objeto con EXACTAMENTE las siete
 -- llaves; las seis numéricas son enteros JSON en sus rangos y `overtime_outside_shift` un
--- booleano JSON. Falta, sobra o fuera de rango: invalid. Devuelve la fila.
+-- booleano JSON. Falta, sobra o fuera de rango: invalid. Cambiar `week_starts_on` cuando la
+-- sucursal ya tiene semanas de horario: conflict (las semanas creadas empiezan en el día
+-- anterior y los días entre una regla y otra no tendrían semana posible). Devuelve la fila.
 create function public.set_attendance_settings(p_org uuid, p_branch uuid, p_settings jsonb)
 returns jsonb
 language plpgsql
@@ -451,6 +454,15 @@ begin
            end
   ) then
     raise exception 'invalid' using errcode = 'P0001';
+  end if;
+
+  -- Con el candado del horario: ninguna semana nace mientras se decide.
+  perform pg_advisory_xact_lock(hashtextextended('schedule:' || p_branch::text, 0));
+  if (p_settings ->> 'week_starts_on')::integer
+       <> (public._attendance_settings(p_org, p_branch)).week_starts_on
+     and exists (select 1 from public.shift_schedule_weeks w
+                  where w.org_id = p_org and w.branch_id = p_branch) then
+    raise exception 'conflict' using errcode = 'P0001';
   end if;
 
   insert into public.attendance_settings

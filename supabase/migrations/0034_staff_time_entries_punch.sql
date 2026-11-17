@@ -678,6 +678,10 @@ end;
 $$;
 
 -- Baja lógica o reactivación. Devuelve {id, name, role_title, membership_id, active}.
+-- La baja borra los turnos de la persona que aún no empiezan (descansos: los de días
+-- posteriores a hoy, en la zona de la sucursal), para que no salgan como faltas; los ya
+-- empezados y los pasados se quedan. Reactivar no los devuelve. `shift_schedule_slots` es de
+-- la 0036: plpgsql resuelve la tabla al ejecutar.
 create function public.staff_set_active(p_org uuid, p_branch uuid, p_staff uuid, p_active boolean)
 returns jsonb
 language plpgsql
@@ -685,7 +689,8 @@ security definer
 set search_path = ''
 as $$
 declare
-  v_row public.staff_members%rowtype;
+  v_row   public.staff_members%rowtype;
+  v_local timestamp;
 begin
   perform public._caller_membership(p_org);
   if not public.has_permission(p_org, 'staff.manage') then
@@ -702,6 +707,15 @@ begin
   returning * into v_row;
   if not found then
     raise exception 'not_found' using errcode = 'P0001';
+  end if;
+
+  if not p_active then
+    select clock_timestamp() at time zone b.timezone into v_local
+      from public.branches b where b.org_id = p_org and b.id = p_branch;
+    delete from public.shift_schedule_slots sl
+     where sl.org_id = p_org and sl.branch_id = p_branch and sl.staff_id = p_staff
+       and case when sl.is_rest then sl.work_date > v_local::date
+                else sl.work_date + sl.starts_at > v_local end;
   end if;
   return public._staff_json(v_row);
 end;

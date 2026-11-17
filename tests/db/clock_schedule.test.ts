@@ -2,7 +2,13 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { addDays, localDate } from "@/lib/clock/time";
+import {
+  computeAttendance,
+  type AttendanceSettings,
+  type ClockEntry,
+  type ScheduleSlot,
+} from "@/lib/clock/attendance";
+import { addDays, localDate, localTime, zonedToUtc } from "@/lib/clock/time";
 import { loadLocalEnv } from "./helpers/local-env";
 import {
   adminClient,
@@ -233,20 +239,88 @@ describe("schedule_set_slot", () => {
     expectError(await setSlot(mgr.client, br, randomUUID(), MON, "09:00", "17:00"), "not_found");
   });
 
-  it("cambiar week_starts_on a 7 y poner un turno en una semana encimada: conflict", async () => {
+  it("el turno de una persona inactiva se puede borrar, pero no poner ni cambiar", async () => {
+    const br = await freshBranch();
+    const beto = await seedStaff(br, { name: "Beto", pin: nextPin() });
+    const set = okOf<SetSlotResult>(await setSlot(mgr.client, br, beto, MON, "09:00", "17:00"));
+    okOf(await setSlot(mgr.client, br, beto, "2026-11-17", "09:00", "17:00"));
+    await pg.query("update public.staff_members set active = false where id = $1", [beto]);
+    expectError(await setSlot(mgr.client, br, beto, MON, "10:00", "18:00"), "invalid");
+    expectError(await setSlot(mgr.client, br, beto, "2026-11-18", null, null, true), "invalid");
+    const del = okOf<SetSlotResult>(await setSlot(mgr.client, br, beto, MON, null, null));
+    expect(del).toEqual({ week_id: set.week_id, week_start: MON, slot: null });
+    expect((await slotsOf(br)).map((s) => s.work_date)).toEqual(["2026-11-17"]);
+    // Sin semana ni turno que borrar tampoco falla.
+    expect(okOf<SetSlotResult>(await setSlot(mgr.client, br, beto, "2027-01-04", null, null)).slot).toBeNull();
+  });
+
+  it("dar de baja quita los turnos que aún no empiezan: el resumen no cuenta faltas falsas", async () => {
+    const br = await freshBranch();
+    const beto = await seedStaff(br, { name: "Beto", pin: nextPin() });
+    const nowIso = new Date().toISOString();
+    const today = localDate(nowIso, TZ);
+    // Turno ya empezado (hace 2 h) y uno pasado sin checadas (falta real).
+    const startedIso = new Date(Math.floor(Date.now() / 60_000) * 60_000 - 2 * 3_600_000).toISOString();
+    const started = localDate(startedIso, TZ);
+    okOf(await setSlot(mgr.client, br, beto, started, localTime(startedIso, TZ), localTime(new Date(Date.parse(startedIso) + 8 * 3_600_000).toISOString(), TZ)));
+    okOf(await setSlot(mgr.client, br, beto, addDays(today, -3), "09:00", "17:00"));
+    // Turnos que aún no empiezan: en dos días y un descanso en tres.
+    okOf(await setSlot(mgr.client, br, beto, addDays(today, 2), "09:00", "17:00"));
+    okOf(await setSlot(mgr.client, br, beto, addDays(today, 3), null, null, true));
+    await entryAt(br, beto, "in", hoursAgo(1.5));
+    // Carla: su turno empieza más tarde (dentro de 2 h); también se quita al darla de baja.
+    const carla = await seedStaff(br, { name: "Carla", pin: nextPin() });
+    const laterIso = new Date(Math.floor(Date.now() / 60_000) * 60_000 + 2 * 3_600_000).toISOString();
+    okOf(await setSlot(mgr.client, br, carla, localDate(laterIso, TZ), localTime(laterIso, TZ), localTime(new Date(Date.parse(laterIso) + 3_600_000).toISOString(), TZ)));
+
+    for (const staff of [beto, carla]) {
+      const off = await a.client.rpc("staff_set_active", { p_org: br.orgId, p_branch: br.branchId, p_staff: staff, p_active: false });
+      expect(off.error, off.error?.message).toBeNull();
+    }
+    expect((await slotsOf(br)).map((s) => [s.staff_id, s.work_date])).toEqual([
+      [beto, addDays(today, -3)],
+      [beto, started],
+    ]);
+
+    // Cuatro días después: solo la falta real del día −3.
+    const data = okOf<Between>(await between(mgr.client, br, addDays(today, -3), addDays(today, 3)));
+    const days = computeAttendance(
+      data.entries as unknown as ClockEntry[],
+      data.slots as unknown as ScheduleSlot[],
+      data.settings as unknown as AttendanceSettings,
+      TZ,
+      { from: addDays(today, -3), to: addDays(today, 3) },
+      new Date(Date.now() + 4 * 86_400_000),
+    );
+    expect(days.filter((d) => d.status === "absent").map((d) => d.date)).toEqual([addDays(today, -3)]);
+    // Reactivar no devuelve los turnos quitados.
+    okOf(await a.client.rpc("staff_set_active", { p_org: br.orgId, p_branch: br.branchId, p_staff: beto, p_active: true }));
+    expect(await slotsOf(br)).toHaveLength(2);
+  });
+
+  it("con semanas ya creadas, cambiar week_starts_on es conflict y ningún día queda sin poder asignarse", async () => {
     const br = await freshBranch();
     const ana = await seedStaff(br, { name: "Ana", pin: nextPin() });
     okOf(await setSlot(mgr.client, br, ana, MON, "09:00", "17:00"));
-    okOf(await setSettings(mgr.client, br, { ...DEFAULTS, week_starts_on: 7 }));
-    // El domingo 15 no está en la semana del lunes 16, y su semana (domingo 15 a sábado 21)
-    // se encimaría con ella.
-    expectError(await setSlot(mgr.client, br, ana, "2026-11-15", "09:00", "17:00"), "conflict");
-    // Un día dentro de la semana existente la sigue usando.
-    const wed = okOf<SetSlotResult>(await setSlot(mgr.client, br, ana, "2026-11-18", "09:00", "17:00"));
-    expect(wed.week_start).toBe(MON);
-    // El sábado 14 cae en la semana del domingo 8, que no se encima.
-    const sat = okOf<SetSlotResult>(await setSlot(mgr.client, br, ana, "2026-11-14", "09:00", "17:00"));
-    expect(sat.week_start).toBe("2026-11-08");
+    // Las semanas ya creadas empiezan en lunes: pasar a domingo dejaría días sin semana posible.
+    expectError(await setSettings(mgr.client, br, { ...DEFAULTS, week_starts_on: 7 }), "conflict");
+    const { rows } = await pg.query("select count(*)::int as n from public.attendance_settings where branch_id = $1", [br.branchId]);
+    expect(rows[0].n).toBe(0);
+    // Sin cambiar el inicio de semana, las demás reglas sí se guardan.
+    okOf(await setSettings(mgr.client, br, { ...DEFAULTS, late_tolerance_min: 5 }));
+    expectError(await setSettings(mgr.client, br, { ...DEFAULTS, late_tolerance_min: 5, week_starts_on: 2 }), "conflict");
+    // Todos los días alrededor siguen recibiendo turnos en semanas de lunes.
+    for (const [day, week] of [
+      ["2026-11-15", "2026-11-09"],
+      ["2026-11-22", MON],
+      ["2026-11-23", "2026-11-23"],
+      ["2026-11-28", "2026-11-23"],
+    ]) {
+      expect(okOf<SetSlotResult>(await setSlot(mgr.client, br, ana, day, "09:00", "17:00")).week_start, day).toBe(week);
+    }
+    // En una sucursal sin semanas el inicio de semana sí cambia.
+    const empty = await freshBranch();
+    okOf(await setSettings(mgr.client, empty, { ...DEFAULTS, week_starts_on: 7 }));
   });
 
   it("cajero sin schedule.manage: forbidden", async () => {
