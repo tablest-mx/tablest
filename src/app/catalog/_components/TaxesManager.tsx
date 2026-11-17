@@ -8,8 +8,8 @@ import { createTaxAction, updateTaxAction } from "../actions";
 
 export type TaxRow = { id: string; name: string; rateBps: number; kind: "rate" | "exempt" };
 
-const btn = "rounded-md border border-foreground/40 px-3 py-2 text-sm disabled:opacity-50";
-const field = "rounded-md border border-foreground/40 bg-background px-3 py-2 text-base";
+const btn = "rounded-md border border-line px-3 py-2 text-sm disabled:opacity-50";
+const field = "rounded-md border border-line bg-surface px-3 py-2 text-base";
 
 /** Formulario de un impuesto (nuevo o editado): nombre, tipo y tasa en porcentaje. */
 function TaxForm({
@@ -90,7 +90,7 @@ function TaxForm({
         </button>
       )}
       {rateError && (
-        <p id={`${idPrefix}-rate-error`} role="alert" className="basis-full text-sm font-medium text-red-700 dark:text-red-400">
+        <p id={`${idPrefix}-rate-error`} role="alert" className="basis-full text-sm font-medium text-danger">
           {t("invalidRate")}
         </p>
       )}
@@ -118,7 +118,7 @@ export default function TaxesManager({ orgId, taxes }: { orgId: string; taxes: T
 
   return (
     <section className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2 rounded-md border border-foreground/30 p-3">
+      <div className="flex flex-col gap-2 rounded-md border border-line p-3">
         <h3 className="font-semibold">{t("addTitle")}</h3>
         <TaxForm
           key={formKey}
@@ -136,7 +136,7 @@ export default function TaxesManager({ orgId, taxes }: { orgId: string; taxes: T
       </div>
 
       {error && (
-        <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}
@@ -146,7 +146,7 @@ export default function TaxesManager({ orgId, taxes }: { orgId: string; taxes: T
       ) : (
         <ul aria-label={t("list")} className="flex flex-col gap-3">
           {taxes.map((x) => (
-            <li key={x.id} className="rounded-md border border-foreground/30 p-3">
+            <li key={x.id} className="rounded-md border border-line p-3">
               {editing === x.id ? (
                 <TaxForm
                   idPrefix={`tax-${x.id}`}

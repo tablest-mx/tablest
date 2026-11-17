@@ -9,8 +9,8 @@ import { card, errorText, field } from "../../../../_components/ui";
 const METHODS: PaymentMethod[] = ["cash", "card", "transfer"];
 const TIP_PERCENTS = [10, 15, 20];
 const chip = "inline-flex min-h-11 items-center justify-center rounded-md border px-3 py-2 text-base";
-const chipOn = "border-foreground bg-foreground text-background";
-const chipOff = "border-foreground/40";
+const chipOn = "border-ink bg-accent text-on-accent";
+const chipOff = "border-line";
 
 const toText = (cents: number) => (cents === 0 ? "" : (cents / 100).toFixed(2));
 /** Vacío es 0; texto que no es un importe es null (no se envía al borrador). */
@@ -72,7 +72,7 @@ function MoneyInput({
         value={text}
         aria-invalid={bad}
         aria-describedby={bad ? errId : undefined}
-        className={`${field} ${bad ? "border-red-700 dark:border-red-400" : ""}`}
+        className={`${field} ${bad ? "border-danger" : ""}`}
         onChange={(e) => {
           const next = e.target.value;
           setText(next);
@@ -273,7 +273,7 @@ export default function PaymentRow({
         </div>
       )}
 
-      {tipWarned && <p className="text-sm font-medium text-amber-800 dark:text-amber-300">{t("tipWarn", { n })}</p>}
+      {tipWarned && <p className="text-sm font-medium text-warn-ink">{t("tipWarn", { n })}</p>}
       {problems.map((code) => (
         <p key={code} className={errorText}>
           {t("rowProblem", { n, message: t(`problems.${code}`) })}

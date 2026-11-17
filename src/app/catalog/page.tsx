@@ -38,7 +38,7 @@ export default async function CatalogHomePage({ searchParams }: PageProps<"/cata
       <OrgHeader orgs={orgs} org={org} path="/catalog" />
       <p className="text-sm opacity-80">{t("home.intro")}</p>
       {setupComplete(steps) && (
-        <section className="rounded-md border border-foreground/30 p-4">
+        <section className="rounded-md border border-line p-4">
           <h2 className="font-semibold">{t("home.readyTitle")}</h2>
           <p className="text-sm">{t("home.readyBody")}</p>
         </section>
@@ -51,7 +51,7 @@ export default async function CatalogHomePage({ searchParams }: PageProps<"/cata
           {steps.map((s) => (
             <li
               key={s.key}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-foreground/30 p-4"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line p-4"
             >
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
@@ -66,7 +66,7 @@ export default async function CatalogHomePage({ searchParams }: PageProps<"/cata
               {s.ready ? (
                 <Link
                   href={`${s.href}${q}`}
-                  className="rounded-md border border-foreground/40 px-3 py-2 text-sm underline"
+                  className="rounded-md border border-line px-3 py-2 text-sm underline"
                 >
                   {t("home.open")}
                 </Link>

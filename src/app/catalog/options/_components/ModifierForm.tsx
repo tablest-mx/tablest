@@ -100,7 +100,7 @@ export default function ModifierForm({
         </button>
       )}
       {priceError && (
-        <p id={`${idPrefix}-price-error`} role="alert" className="basis-full text-sm font-medium text-red-700 dark:text-red-400">
+        <p id={`${idPrefix}-price-error`} role="alert" className="basis-full text-sm font-medium text-danger">
           {t("invalidPrice")}
         </p>
       )}

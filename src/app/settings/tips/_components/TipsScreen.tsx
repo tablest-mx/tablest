@@ -30,9 +30,9 @@ let rowCounter = 0;
 const nextKey = () => `row-${rowCounter++}`;
 
 const BUTTON =
-  "inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-foreground/30 px-3 text-sm disabled:opacity-50";
+  "inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-line px-3 text-sm disabled:opacity-50";
 const FIELD =
-  "min-h-11 w-full rounded border border-foreground/30 bg-background px-3 py-2 text-foreground";
+  "min-h-11 w-full rounded border border-line bg-surface px-3 py-2 text-ink";
 
 const toRows = (areas: TipConfig["areas"], nextKey: () => string): Row[] =>
   areas.map((a) => ({
@@ -172,7 +172,7 @@ export default function TipsScreen({
         {(["business", "staff"] as const).map((m) => (
           <label
             key={m}
-            className="flex min-h-11 cursor-pointer items-start gap-3 rounded border border-foreground/30 p-3"
+            className="flex min-h-11 cursor-pointer items-start gap-3 rounded border border-line p-3"
           >
             <input
               type="radio"
@@ -200,7 +200,7 @@ export default function TipsScreen({
           {rows.map((r, i) => (
             <li
               key={r.key}
-              className={`flex flex-col gap-3 rounded border border-foreground/30 p-3 ${
+              className={`flex flex-col gap-3 rounded border border-line p-3 ${
                 r.active ? "" : "opacity-70"
               }`}
             >
@@ -304,17 +304,17 @@ export default function TipsScreen({
             : t("areas.total", { total: bpsToPercent(total) })}
         </p>
         {inputs === null && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {t("areas.badPercent")}
           </p>
         )}
         {problem && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {t(`areas.problems.${problem}`)}
           </p>
         )}
         {error && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-danger">
             {t(`errors.${error}`)}
           </p>
         )}
@@ -332,7 +332,7 @@ export default function TipsScreen({
           type="button"
           onClick={save}
           disabled={!canSave}
-          className="min-h-11 rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+          className="min-h-11 rounded bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
         >
           {pending && memberBusy === null ? t("areas.saving") : t("areas.save")}
         </button>
@@ -353,7 +353,7 @@ export default function TipsScreen({
           {members.map((m) => (
             <li
               key={m.membership_id}
-              className="flex flex-col gap-2 rounded border border-foreground/30 p-3"
+              className="flex flex-col gap-2 rounded border border-line p-3"
             >
               <p className="break-words font-medium">
                 {m.name}{" "}
@@ -391,7 +391,7 @@ export default function TipsScreen({
                 </p>
               )}
               {memberError?.id === m.membership_id && (
-                <p role="alert" className="text-sm text-red-600">
+                <p role="alert" className="text-sm text-danger">
                   {t(`errors.${memberError.error}`)}
                 </p>
               )}

@@ -102,8 +102,8 @@ export default function Configurator({
           onClick={() => setSelected((cur) => toggleOption(g, cur, m.id))}
           className={`flex min-h-11 w-full min-w-0 flex-col items-start justify-center rounded-md border-2 px-3 py-2 text-left disabled:opacity-50 ${
             isOn
-              ? "border-foreground bg-foreground text-background"
-              : "border-foreground/40"
+              ? "border-ink bg-accent text-on-accent"
+              : "border-line"
           }`}
         >
           <span className="break-words font-medium">{m.name}</span>
@@ -149,7 +149,7 @@ export default function Configurator({
         role="dialog"
         aria-modal="true"
         aria-labelledby="config-title"
-        className="flex max-h-[95dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-lg bg-background p-4 text-foreground shadow-lg outline-none"
+        className="flex max-h-[95dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-lg bg-surface p-4 text-ink shadow-lg outline-none"
       >
         <div className="flex items-start justify-between gap-3">
           <h2 id="config-title" className="min-w-0 break-words text-xl font-semibold">
@@ -172,7 +172,7 @@ export default function Configurator({
                 {g.min_select >= 1 && (
                   <span
                     className={`rounded px-1.5 py-0.5 text-xs ${
-                      state ? "bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200" : "bg-foreground/10"
+                      state ? "bg-surface-2 text-danger" : "bg-surface-2"
                     }`}
                   >
                     {tc("required")}
@@ -181,7 +181,7 @@ export default function Configurator({
                 <span className="text-sm font-normal opacity-80">{t(`hint.${hint.key}`, hint.values)}</span>
               </legend>
               {blocked.has(g.id) ? (
-                <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+                <p role="alert" className="text-sm font-medium text-danger">
                   {tc("groupBlocked")}
                 </p>
               ) : (
@@ -238,12 +238,12 @@ export default function Configurator({
             </p>
           )}
           {tooMany.length > 0 && (
-            <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+            <p role="alert" className="text-sm font-medium text-danger">
               {tc("tooMany", { groups: tooMany.join(", ") })}
             </p>
           )}
           {price === null && (
-            <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+            <p role="alert" className="text-sm font-medium text-danger">
               {tc("priceUnavailable")}
             </p>
           )}

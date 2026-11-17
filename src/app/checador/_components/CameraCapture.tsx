@@ -97,7 +97,7 @@ export default function CameraCapture({ handleRef }: { handleRef: RefObject<Came
         muted
         playsInline
         aria-label={t("preview")}
-        className={`h-20 w-28 rounded border border-foreground/30 bg-foreground/10 object-cover [transform:scaleX(-1)] ${
+        className={`h-20 w-28 rounded border border-line bg-surface-2 object-cover [transform:scaleX(-1)] ${
           phase === "ready" ? "" : "hidden"
         }`}
       />

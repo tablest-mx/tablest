@@ -64,7 +64,7 @@ export default function GroupForm({
         </button>
       )}
       {bad && (
-        <p id={`${idPrefix}-err`} role="alert" className="basis-full text-sm font-medium text-red-700 dark:text-red-400">
+        <p id={`${idPrefix}-err`} role="alert" className="basis-full text-sm font-medium text-danger">
           {t("invalidNumbers")}
         </p>
       )}

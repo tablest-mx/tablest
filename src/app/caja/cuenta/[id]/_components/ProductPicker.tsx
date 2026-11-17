@@ -46,7 +46,7 @@ export default function ProductPicker({
   const products = current ? (byCategory.get(current.id) ?? []) : [];
 
   if (categories.length === 0) {
-    return <p className="rounded-lg border border-foreground/30 p-4 text-sm">{t("empty")}</p>;
+    return <p className="rounded-lg border border-line p-4 text-sm">{t("empty")}</p>;
   }
 
   return (
@@ -59,7 +59,7 @@ export default function ProductPicker({
             aria-pressed={c.id === current?.id}
             onClick={() => setChosen(c.id)}
             className={`${btn} max-w-full break-words ${
-              c.id === current?.id ? "bg-foreground text-background" : ""
+              c.id === current?.id ? "bg-accent text-on-accent" : ""
             }`}
           >
             {c.name}
@@ -82,7 +82,7 @@ export default function ProductPicker({
                   disabled={blocked}
                   aria-disabled={busy || undefined}
                   onClick={() => onPick(p)}
-                  className="flex min-h-11 w-full min-w-0 flex-col overflow-hidden rounded-lg border-2 border-foreground/40 text-left disabled:opacity-50 aria-disabled:opacity-50"
+                  className="flex min-h-11 w-full min-w-0 flex-col overflow-hidden rounded-lg border-2 border-line text-left disabled:opacity-50 aria-disabled:opacity-50"
                 >
                   {url ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -95,7 +95,7 @@ export default function ProductPicker({
                   ) : (
                     <span
                       aria-hidden="true"
-                      className="flex h-24 w-full items-center justify-center bg-foreground/10 text-3xl font-semibold"
+                      className="flex h-24 w-full items-center justify-center bg-surface-2 text-3xl font-semibold"
                     >
                       {p.name.trim().charAt(0).toUpperCase()}
                     </span>
@@ -108,7 +108,7 @@ export default function ProductPicker({
                         : formatCents(p.base_price_cents, locale)}
                     </span>
                     {blocked && (
-                      <span className="text-xs font-medium text-red-700 dark:text-red-400">
+                      <span className="text-xs font-medium text-danger">
                         {t("unavailable")} · {t("unavailableHint")}
                       </span>
                     )}

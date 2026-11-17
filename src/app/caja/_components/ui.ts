@@ -1,10 +1,11 @@
-// Clases compartidas de las pantallas de caja: táctiles (44 px mínimo) y con tema claro/oscuro.
+// Clases compartidas de las pantallas (caja, catálogo, equipo): táctiles (44 px mínimo), estilo D
+// (docs/design/GUIA_DISENO.md) con tema claro/oscuro por tokens.
 
 export const btn =
-  "inline-flex min-h-11 items-center justify-center rounded-md border border-foreground/40 px-4 py-2 text-base disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50";
 export const btnPrimary =
-  "inline-flex min-h-11 items-center justify-center rounded-md bg-foreground px-4 py-2 text-base text-background disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50";
 export const field =
-  "min-h-11 w-full min-w-0 rounded-md border border-foreground/40 bg-background px-3 py-2 text-base";
-export const errorText = "text-sm font-medium text-red-700 dark:text-red-400";
-export const card = "rounded-lg border border-foreground/30 p-4";
+  "min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3";
+export const errorText = "text-sm font-medium text-danger";
+export const card = "rounded-xl bg-surface-2 p-4";

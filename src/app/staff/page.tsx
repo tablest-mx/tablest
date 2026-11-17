@@ -99,7 +99,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
                         const editable = m.role !== "owner" || isOwner;
                         const entersWithPin = m.role === "cashier" || m.role === "waiter";
                         return (
-                          <tr key={m.id} className="border-t border-foreground/20 align-top">
+                          <tr key={m.id} className="border-t border-line align-top">
                             <td className="py-2">{m.display_name}</td>
                             <td className="py-2">{tRoles(m.role)}</td>
                             <td className="py-2">{m.active ? t("list.active") : t("list.inactive")}</td>

@@ -313,7 +313,7 @@ export default function PromotionForm({
               const product = byId.get(row.productId);
               const name = product?.name ?? t("unknownProduct");
               return (
-                <li key={`${row.productId}-${row.sectionId ?? ""}-${i}`} className="flex flex-wrap items-end gap-3 rounded-md border border-foreground/30 p-3">
+                <li key={`${row.productId}-${row.sectionId ?? ""}-${i}`} className="flex flex-wrap items-end gap-3 rounded-md border border-line p-3">
                   <span className="min-w-0 flex-1 basis-40 break-words font-medium">{name}</span>
                   <label htmlFor={`pr-sec-${i}`} className="flex min-w-0 flex-1 basis-48 flex-col gap-1 text-sm">
                     {t("targets.section", { name })}

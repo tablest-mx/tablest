@@ -21,7 +21,7 @@ import CorrectionDialog, { type CorrectionTarget } from "./CorrectionDialog";
 type PhotoState = { state: "loading" } | { state: "shown"; url: string } | { state: "error" };
 
 const small =
-  "inline-flex min-h-11 items-center justify-center rounded-md border border-foreground/40 px-3 py-2 text-sm disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center rounded-md border border-line px-3 py-2 text-sm disabled:opacity-50";
 
 /**
  * Checadas de un día (en la zona de la sucursal). Lo corregido se muestra tachado, nunca se
@@ -184,7 +184,7 @@ export default function EntriesDay({
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <h3 className="min-w-0 break-words text-lg font-medium">{staff.name}</h3>
                   {!staff.active && (
-                    <span className="rounded-md border border-foreground/40 px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
+                    <span className="rounded-md border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
                   )}
                   {day && <span className="text-sm opacity-80">{t(`status.${day.status}`)}</span>}
                 </div>
@@ -193,7 +193,7 @@ export default function EntriesDay({
                     {slot && <span className="opacity-80">{t("shift", { slot })} · </span>}
                     {day.workedMin > 0 && <span>{t("summary.worked", { hours: formatDuration(day.workedMin, units) })}</span>}
                     {day.lateMin > 0 && (
-                      <span className="font-medium text-red-700 dark:text-red-400">
+                      <span className="font-medium text-danger">
                         {" · "}
                         {t("summary.late", { min: day.lateMin })}
                       </span>
@@ -215,7 +215,7 @@ export default function EntriesDay({
                       const photo = photos[e.id];
                       const correctable = canCorrectEntry(data, e.id);
                       return (
-                        <li key={e.id} className="flex min-w-0 flex-col gap-1 rounded-md border border-foreground/20 p-3">
+                        <li key={e.id} className="flex min-w-0 flex-col gap-1 rounded-md border border-line p-3">
                           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                             <span className={`font-medium ${e.superseded ? "line-through opacity-60" : ""}`}>
                               {t(`kind.${e.kind}`)} {time(e.occurred_at)}
@@ -272,7 +272,7 @@ export default function EntriesDay({
                                 <img
                                   src={photo.url}
                                   alt={t("photo.alt", { name: staff.name })}
-                                  className="h-auto max-h-80 w-full max-w-xs rounded-md border border-foreground/30 object-contain"
+                                  className="h-auto max-h-80 w-full max-w-xs rounded-md border border-line object-contain"
                                   onError={() => setPhotos((p) => ({ ...p, [e.id]: { state: "error" } }))}
                                 />
                               )}

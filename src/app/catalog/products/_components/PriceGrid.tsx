@@ -63,7 +63,7 @@ export default function PriceGrid({
   const invalidNames = rows.filter((r) => invalid.includes(r.sectionId)).map((r) => r.name);
 
   return (
-    <form onSubmit={save} aria-labelledby={`${gid}-title`} className="flex flex-col gap-2 rounded-md border border-foreground/30 p-3">
+    <form onSubmit={save} aria-labelledby={`${gid}-title`} className="flex flex-col gap-2 rounded-md border border-line p-3">
       <h4 id={`${gid}-title`} className="font-medium">
         {t("title", { group: groupName })}
       </h4>

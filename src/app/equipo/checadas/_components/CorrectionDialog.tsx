@@ -220,7 +220,7 @@ export default function CorrectionDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="correction-title"
-        className="flex max-h-[95dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-lg bg-background p-4 text-foreground shadow-lg outline-none sm:rounded-lg"
+        className="flex max-h-[95dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-lg bg-surface p-4 text-ink shadow-lg outline-none sm:rounded-lg"
       >
         <h2 id="correction-title" className="break-words text-xl font-semibold">
           {title}
@@ -255,7 +255,7 @@ export default function CorrectionDialog({
                       type="button"
                       aria-pressed={kind === k}
                       disabled={submitting}
-                      className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-md border px-3 py-2 text-base disabled:opacity-50 ${kind === k ? "border-foreground bg-foreground text-background" : "border-foreground/40"}`}
+                      className={`inline-flex min-h-11 flex-1 items-center justify-center rounded-md border px-3 py-2 text-base disabled:opacity-50 ${kind === k ? "border-ink bg-accent text-on-accent" : "border-line"}`}
                       onClick={() => edit(() => setKind(k))}
                     >
                       {kindName(k)}

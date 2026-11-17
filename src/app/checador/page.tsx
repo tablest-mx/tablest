@@ -51,7 +51,7 @@ export default async function ClockPage() {
           <form action={closeSessionForClockAction} className="w-full">
             <button
               type="submit"
-              className="min-h-12 w-full rounded-lg bg-foreground px-4 py-3 font-medium text-background"
+              className="min-h-12 w-full rounded-lg bg-accent px-4 py-3 font-medium text-on-accent"
             >
               {t("signedIn.submit")}
             </button>
@@ -63,7 +63,7 @@ export default async function ClockPage() {
           <p className="text-sm opacity-80">{t("noDevice.body")}</p>
           <Link
             href="/caja/link"
-            className="inline-flex min-h-11 items-center rounded-lg border border-foreground/30 px-4 py-2 underline"
+            className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 py-2 underline"
           >
             {t("noDevice.link")}
           </Link>
@@ -73,7 +73,7 @@ export default async function ClockPage() {
           <p role="alert">{t("invalidLink")}</p>
           <Link
             href="/caja/link"
-            className="inline-flex min-h-11 items-center rounded-lg border border-foreground/30 px-4 py-2 underline"
+            className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 py-2 underline"
           >
             {t("noDevice.link")}
           </Link>

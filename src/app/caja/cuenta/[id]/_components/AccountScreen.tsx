@@ -616,7 +616,7 @@ export default function AccountScreen({
         <Link href="/caja" className={btn}>
           {t("back")}
         </Link>
-        <p className="rounded-full border border-foreground/40 px-3 py-1 text-sm font-medium">{statusText}</p>
+        <p className="rounded-full border border-line px-3 py-1 text-sm font-medium">{statusText}</p>
       </div>
 
       <div className="min-w-0">
@@ -663,7 +663,7 @@ export default function AccountScreen({
           <button
             type="button"
             aria-pressed={showMenuPanel}
-            className={`${btn} ${showMenuPanel ? "bg-foreground text-background" : ""}`}
+            className={`${btn} ${showMenuPanel ? "bg-accent text-on-accent" : ""}`}
             onClick={() => setPanel("menu")}
           >
             {t("tabMenu")}
@@ -671,7 +671,7 @@ export default function AccountScreen({
           <button
             type="button"
             aria-pressed={!showMenuPanel}
-            className={`${btn} min-w-0 break-words ${!showMenuPanel ? "bg-foreground text-background" : ""}`}
+            className={`${btn} min-w-0 break-words ${!showMenuPanel ? "bg-accent text-on-accent" : ""}`}
             onClick={() => setPanel("order")}
           >
             {t("tabOrder", {

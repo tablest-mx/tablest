@@ -103,13 +103,13 @@ export default function ProductsList({
               {items.map((p) => (
                 <li
                   key={p.id}
-                  className={`flex flex-wrap items-center gap-3 rounded-md border border-foreground/30 p-3 ${p.active ? "" : "opacity-60"}`}
+                  className={`flex flex-wrap items-center gap-3 rounded-md border border-line p-3 ${p.active ? "" : "opacity-60"}`}
                 >
                   {p.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={p.imageUrl} alt={t("photo.alt", { name: p.name })} className="h-12 w-12 rounded-md object-cover" />
                   ) : (
-                    <span className="flex h-12 w-12 items-center justify-center rounded-md border border-dashed border-foreground/30 text-center text-[10px] opacity-70">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-md border border-dashed border-line text-center text-[10px] opacity-70">
                       {t("photo.none")}
                     </span>
                   )}

@@ -213,7 +213,7 @@ export default function RefundDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="refund-title"
-        className="flex max-h-[95dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-lg bg-background p-4 text-foreground shadow-lg outline-none sm:rounded-lg"
+        className="flex max-h-[95dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-lg bg-surface p-4 text-ink shadow-lg outline-none sm:rounded-lg"
       >
         <h2 id="refund-title" className="break-words text-xl font-semibold">
           {t("title", { folio: sale.folio })}
@@ -301,7 +301,7 @@ export default function RefundDialog({
                     type="button"
                     aria-pressed={method === m}
                     disabled={submitting}
-                    className={`${chip} flex-1 disabled:opacity-50 ${method === m ? "border-foreground bg-foreground text-background" : "border-foreground/40"}`}
+                    className={`${chip} flex-1 disabled:opacity-50 ${method === m ? "border-ink bg-accent text-on-accent" : "border-line"}`}
                     onClick={() => edit(() => setMethod(m))}
                   >
                     {tm(m)}

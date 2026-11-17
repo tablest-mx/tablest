@@ -176,8 +176,8 @@ export default function WeekSummary({
       )}
 
       {summary && summary.noClockOut.length > 0 && (
-        <div role="alert" className={`${card} flex min-w-0 flex-col gap-2 border-red-700 dark:border-red-400`}>
-          <p className="font-medium text-red-700 dark:text-red-400">
+        <div role="alert" className={`${card} flex min-w-0 flex-col gap-2 border-danger`}>
+          <p className="font-medium text-danger">
             {t("warning.title", { count: summary.noClockOut.length })}
           </p>
           <ul className="flex flex-col gap-1 text-sm">
@@ -207,10 +207,10 @@ export default function WeekSummary({
                     <h3 className="min-w-0 break-words text-lg font-medium">{staff.name}</h3>
                     {staff.role_title && <span className="min-w-0 break-words text-sm opacity-80">{staff.role_title}</span>}
                     {!staff.active && (
-                      <span className="rounded-md border border-foreground/40 px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
+                      <span className="rounded-md border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
                     )}
                     {flagged > 0 && (
-                      <span className="text-sm font-medium text-red-700 dark:text-red-400">{t("flagged", { count: flagged })}</span>
+                      <span className="text-sm font-medium text-danger">{t("flagged", { count: flagged })}</span>
                     )}
                   </div>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-5">
@@ -242,11 +242,11 @@ export default function WeekSummary({
                             const slot = slotText(d.slot);
                             const bad = d.status === "incomplete" || d.status === "no_clock_out" || d.status === "absent";
                             return (
-                              <li key={d.date} className="min-w-0 border-t border-foreground/20 pt-2 text-sm">
+                              <li key={d.date} className="min-w-0 border-t border-line pt-2 text-sm">
                                 <p className="font-medium">
                                   {dayLabel(d.date, locale)}
                                   {": "}
-                                  <span className={bad ? "text-red-700 dark:text-red-400" : undefined}>
+                                  <span className={bad ? "text-danger" : undefined}>
                                     {t(`status.${d.status}`)}
                                   </span>
                                 </p>
@@ -277,7 +277,7 @@ export default function WeekSummary({
           </ul>
         ))}
 
-      <div className="flex flex-col gap-2 border-t border-foreground/20 pt-4">
+      <div className="flex flex-col gap-2 border-t border-line pt-4">
         {canExport ? (
           <>
             <p className="text-sm opacity-80">{t("export.hint")}</p>

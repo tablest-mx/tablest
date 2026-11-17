@@ -10,7 +10,7 @@ const MAX_PIN = 6;
 const MIN_PIN = 4;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const keyClass =
-  "rounded border border-foreground/30 px-4 py-3 text-xl font-medium disabled:opacity-50";
+  "rounded border border-line px-4 py-3 text-xl font-medium disabled:opacity-50";
 
 /** Lista de nombres y teclado de PIN. El PIN solo viaja al servidor; aquí no se verifica nada. */
 export default function PinPad({ staff }: { staff: PinStaff[] }) {
@@ -83,7 +83,7 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
             setError(null);
           }}
           aria-describedby="pin-digits"
-          className="w-full rounded border border-foreground/30 bg-background px-3 py-2 text-center text-2xl tracking-widest text-foreground"
+          className="w-full rounded border border-line bg-surface px-3 py-2 text-center text-2xl tracking-widest text-ink"
         />
       </label>
       <p id="pin-digits" className="text-xs opacity-70">
@@ -128,14 +128,14 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-center text-sm text-red-600">
+        <p role="alert" className="text-center text-sm text-danger">
           {t(`errors.${error}`)}
         </p>
       )}
       <button
         type="submit"
         disabled={pending || pin.length < MIN_PIN}
-        className="w-full rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+        className="w-full rounded bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
       >
         {pending ? t("submitting") : t("submit")}
       </button>

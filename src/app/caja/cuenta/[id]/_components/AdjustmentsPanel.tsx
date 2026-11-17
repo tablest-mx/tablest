@@ -66,7 +66,7 @@ export default function AdjustmentsPanel({
       )}
 
       {manual && (
-        <div className="flex flex-col gap-1 border-t border-foreground/20 pt-2">
+        <div className="flex flex-col gap-1 border-t border-line pt-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <p className="min-w-0 break-words font-medium">
               {manual.percent_bps !== null

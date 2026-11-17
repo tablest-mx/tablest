@@ -27,7 +27,7 @@ import CameraCapture, { type CameraHandle } from "./CameraCapture";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const keyClass =
-  "min-h-16 rounded-lg border border-foreground/30 px-4 py-3 text-2xl font-medium disabled:opacity-50";
+  "min-h-16 rounded-lg border border-line px-4 py-3 text-2xl font-medium disabled:opacity-50";
 
 type Failure = { error: PunchFailure; kind?: "in" | "out"; at?: string; retryAt?: string };
 type Attempt = { photo: Blob | null; declined: boolean };
@@ -133,7 +133,7 @@ export default function ClockPad({ timezone }: { timezone: string }) {
         <button
           type="button"
           onClick={() => setDone(null)}
-          className="min-h-12 w-full rounded-lg border border-foreground/30 px-4 py-3"
+          className="min-h-12 w-full rounded-lg border border-line px-4 py-3"
         >
           {t("confirm.done")}
         </button>
@@ -171,7 +171,7 @@ export default function ClockPad({ timezone }: { timezone: string }) {
       <p className="text-center">{t("enterPin")}</p>
       <div
         aria-label={t("pin")}
-        className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-foreground/30 px-3 py-2 text-3xl"
+        className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-line px-3 py-2 text-3xl"
       >
         {pad.digits.length === 0 ? (
           <span aria-hidden className="opacity-30">
@@ -222,14 +222,14 @@ export default function ClockPad({ timezone }: { timezone: string }) {
         <span aria-hidden />
       </div>
       {failureText && (
-        <p role="alert" className="text-center text-sm text-red-700 dark:text-red-400">
+        <p role="alert" className="text-center text-sm text-danger">
           {failureText}
         </p>
       )}
       <button
         type="submit"
         disabled={pending || !canSubmit(pad)}
-        className="min-h-16 w-full rounded-lg bg-foreground px-4 py-3 text-xl font-medium text-background disabled:opacity-50"
+        className="min-h-16 w-full rounded-lg bg-accent px-4 py-3 text-xl font-medium text-on-accent disabled:opacity-50"
       >
         {pending ? t("submitting") : t("submit")}
       </button>

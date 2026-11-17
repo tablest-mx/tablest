@@ -83,7 +83,7 @@ export default function DiscountDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="discount-title"
-        className="flex max-h-[95dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-lg bg-background p-4 text-foreground shadow-lg outline-none sm:rounded-lg"
+        className="flex max-h-[95dvh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-t-lg bg-surface p-4 text-ink shadow-lg outline-none sm:rounded-lg"
       >
         <h2 id="discount-title" className="text-xl font-semibold">
           {t("title")}
@@ -96,7 +96,7 @@ export default function DiscountDialog({
               type="button"
               aria-pressed={kind === k}
               disabled={busy}
-              className={`${btn} ${kind === k ? "bg-foreground text-background" : ""}`}
+              className={`${btn} ${kind === k ? "bg-accent text-on-accent" : ""}`}
               onClick={() => {
                 setKind(k);
                 setText("");

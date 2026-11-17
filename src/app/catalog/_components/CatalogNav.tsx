@@ -26,12 +26,12 @@ export default function CatalogNav() {
                 <Link
                   href={`${tab.href}${suffix}`}
                   aria-current={active ? "page" : undefined}
-                  className={`${base} ${active ? "border-foreground bg-foreground text-background" : "border-foreground/30"}`}
+                  className={`${base} ${active ? "border-ink bg-accent text-on-accent" : "border-line"}`}
                 >
                   {t(tab.key)}
                 </Link>
               ) : (
-                <span aria-disabled="true" className={`${base} border-dashed border-foreground/30 opacity-60`}>
+                <span aria-disabled="true" className={`${base} border-dashed border-line opacity-60`}>
                   {t(tab.key)} <span className="text-xs">({t("soon")})</span>
                 </span>
               )}

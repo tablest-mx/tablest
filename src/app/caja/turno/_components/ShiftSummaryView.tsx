@@ -83,7 +83,7 @@ export function ShiftSummaryView({
                   <span>{t("refunds")}</span>
                   <span>−{money(r.refundsCents)}</span>
                 </p>
-                <p className={`${row} border-t border-foreground/30 pt-1 font-semibold`}>
+                <p className={`${row} border-t border-line pt-1 font-semibold`}>
                   <span>{t("expectedLabel")}</span>
                   <span>{money(r.expectedCents)}</span>
                 </p>
@@ -116,7 +116,7 @@ export function DifferenceText({
         ? t("diffOver", { method: label, amount: formatCents(cents, locale) })
         : t("diffShort", { method: label, amount: formatCents(-cents, locale) });
   return (
-    <p role="status" className={cents < 0 ? "font-semibold text-red-700 dark:text-red-400" : "font-semibold"}>
+    <p role="status" className={cents < 0 ? "font-semibold text-danger" : "font-semibold"}>
       {text}
     </p>
   );
@@ -158,7 +158,7 @@ export function ShiftClosedView({
           <DifferenceText method={l.method} cents={l.diff} locale={locale} />
         </div>
       ))}
-      <div className="flex flex-col gap-2 border-t border-foreground/30 pt-3">
+      <div className="flex flex-col gap-2 border-t border-line pt-3">
         <h3 className="font-semibold">{t("tipSharesTitle")}</h3>
         <p>{t("tipsClosed", { amount: money(closed.tips_cents) })}</p>
         {areas.length === 0 ? (
@@ -166,7 +166,7 @@ export function ShiftClosedView({
         ) : (
           <ul className="flex flex-col gap-2">
             {areas.map((a) => (
-              <li key={a.areaName} className="rounded-md border border-foreground/30 p-3">
+              <li key={a.areaName} className="rounded-md border border-line p-3">
                 <p className={`${row} font-semibold`}>
                   <span className="min-w-0 break-words">
                     {t("tipShareArea", { area: a.areaName, percent: a.shareBps / 100 })}

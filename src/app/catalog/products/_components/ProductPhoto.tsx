@@ -52,7 +52,7 @@ export default function ProductPhoto({
         // eslint-disable-next-line @next/next/no-img-element
         <img src={imageUrl} alt={t("alt", { name })} className="h-24 w-24 rounded-md object-cover" />
       ) : (
-        <span className="flex h-24 w-24 items-center justify-center rounded-md border border-dashed border-foreground/30 text-center text-xs opacity-70">
+        <span className="flex h-24 w-24 items-center justify-center rounded-md border border-dashed border-line text-center text-xs opacity-70">
           {t("none")}
         </span>
       )}

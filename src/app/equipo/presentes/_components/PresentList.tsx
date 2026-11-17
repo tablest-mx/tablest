@@ -54,7 +54,7 @@ export default function PresentList({ initial }: { initial: PresentData }) {
                   <span className="min-w-0 break-words text-lg font-medium">{r.name}</span>
                   {r.role_title && <span className="min-w-0 break-words text-sm opacity-80">{r.role_title}</span>}
                   {r.inactive && (
-                    <span className="rounded-md border border-red-700 px-2 py-0.5 text-xs font-medium text-red-700 dark:border-red-400 dark:text-red-400">
+                    <span className="rounded-md border border-danger px-2 py-0.5 text-xs font-medium text-danger">
                       {t("inactive")}
                     </span>
                   )}
@@ -67,7 +67,7 @@ export default function PresentList({ initial }: { initial: PresentData }) {
                     <>
                       {r.starts_at && <span className="opacity-80">{t("shiftAt", { time: r.starts_at })} · </span>}
                       {late > 0 ? (
-                        <span className="font-medium text-red-700 dark:text-red-400">{t("late", { min: late })}</span>
+                        <span className="font-medium text-danger">{t("late", { min: late })}</span>
                       ) : (
                         t("onTime")
                       )}

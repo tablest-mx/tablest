@@ -13,7 +13,7 @@ const MAX_PIN = 6;
 const MIN_PIN = 6;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 const keyClass =
-  "rounded border border-foreground/30 px-4 py-3 text-xl font-medium disabled:opacity-50";
+  "rounded border border-line px-4 py-3 text-xl font-medium disabled:opacity-50";
 
 export interface ManagerAuthorization {
   /** Membresía del gerente o dueño que autorizó (solo informativo en el navegador). */
@@ -154,22 +154,22 @@ export default function ManagerAuthDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="manager-auth-title"
-        className="flex max-h-[95dvh] w-full max-w-md flex-col items-center gap-4 overflow-y-auto rounded bg-background p-6 text-foreground shadow-lg outline-none"
+        className="flex max-h-[95dvh] w-full max-w-md flex-col items-center gap-4 overflow-y-auto rounded bg-surface p-6 text-ink shadow-lg outline-none"
       >
         <h2 id="manager-auth-title" className="text-xl font-semibold">
           {t("title")}
         </h2>
         <p className="text-center text-sm opacity-80">{t("description", { permission: permissionName })}</p>
         {details && (
-          <div className="w-full rounded border border-foreground/40 bg-foreground/5 p-3 text-sm">{details}</div>
+          <div className="w-full rounded border border-line bg-surface-2 p-3 text-sm">{details}</div>
         )}
         {subjectReason && (
-          <p className="w-full break-words rounded border border-foreground/40 bg-foreground/5 p-3 text-center text-sm">
+          <p className="w-full break-words rounded border border-line bg-surface-2 p-3 text-center text-sm">
             {t("reason", { reason: subjectReason })}
           </p>
         )}
         {!hideAmount && hasCents(subjectAmountCents) && (
-          <p className="w-full break-words rounded border border-foreground/40 bg-foreground/5 p-3 text-center text-lg font-semibold">
+          <p className="w-full break-words rounded border border-line bg-surface-2 p-3 text-center text-lg font-semibold">
             {t("amount", { amount: formatCents(subjectAmountCents, locale) })}
           </p>
         )}
@@ -217,7 +217,7 @@ export default function ManagerAuthDialog({
                   setError(null);
                 }}
                 aria-describedby="manager-auth-digits"
-                className="w-full rounded border border-foreground/30 bg-background px-3 py-2 text-center text-2xl tracking-widest text-foreground"
+                className="w-full rounded border border-line bg-surface px-3 py-2 text-center text-2xl tracking-widest text-ink"
               />
             </label>
             <p id="manager-auth-digits" className="text-xs opacity-70">
@@ -267,14 +267,14 @@ export default function ManagerAuthDialog({
               </button>
             </div>
             {error && (
-              <p role="alert" className="text-center text-sm text-red-600">
+              <p role="alert" className="text-center text-sm text-danger">
                 {t(`errors.${error}`)}
               </p>
             )}
             <button
               type="submit"
               disabled={pending || pin.length < MIN_PIN}
-              className="min-h-11 w-full rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+              className="min-h-11 w-full rounded bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
             >
               {pending ? t("submitting") : t("submit")}
             </button>

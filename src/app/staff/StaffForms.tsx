@@ -13,8 +13,8 @@ const initial: StaffFormState = {};
 // Solo puestos que entran con PIN; gerentes y dueños usan cuenta con correo.
 const STAFF_ROLE_OPTIONS = ["cashier", "waiter"] as const;
 const inputClass =
-  "w-full rounded border border-foreground/30 bg-background px-3 py-2 text-foreground";
-const buttonClass = "rounded bg-foreground px-3 py-2 text-sm text-background disabled:opacity-50";
+  "w-full rounded border border-line bg-surface px-3 py-2 text-ink";
+const buttonClass = "rounded bg-accent px-3 py-2 text-sm text-on-accent disabled:opacity-50";
 
 const PIN_PROPS = {
   name: "pin",
@@ -33,7 +33,7 @@ function Feedback({ state, done }: { state: StaffFormState; done: string }) {
   const t = useTranslations("staff");
   if (state.error) {
     return (
-      <p role="alert" className="text-sm text-red-600">
+      <p role="alert" className="text-sm text-danger">
         {t(`errors.${state.error}`)}
       </p>
     );

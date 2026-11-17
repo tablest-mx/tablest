@@ -21,12 +21,12 @@ export default function TeamNav({ items }: { items: TeamTabItem[] }) {
                 <Link
                   href={tab.href}
                   aria-current={active ? "page" : undefined}
-                  className={`${base} ${active ? "border-foreground bg-foreground text-background" : "border-foreground/30"}`}
+                  className={`${base} ${active ? "border-ink bg-accent text-on-accent" : "border-line"}`}
                 >
                   {t(`nav.${tab.key}`)}
                 </Link>
               ) : (
-                <span aria-disabled="true" className={`${base} border-dashed border-foreground/30 opacity-60`}>
+                <span aria-disabled="true" className={`${base} border-dashed border-line opacity-60`}>
                   {t(`nav.${tab.key}`)} <span className="ml-1 text-xs">({t("soon")})</span>
                 </span>
               )}

@@ -74,7 +74,7 @@ export default function PromotionsList({
           {promotions.map((p) => (
             <li
               key={p.id}
-              className={`flex flex-wrap items-center gap-3 rounded-md border border-foreground/30 p-3 ${p.active ? "" : "opacity-60"}`}
+              className={`flex flex-wrap items-center gap-3 rounded-md border border-line p-3 ${p.active ? "" : "opacity-60"}`}
             >
               <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
                 <Link href={`/catalog/promotions/${p.id}${suffix}`} className="break-words font-medium underline">

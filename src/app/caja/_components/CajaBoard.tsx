@@ -145,14 +145,14 @@ export default function CajaBoard({
           <OpenShiftForm onDone={refreshNow} />
         ) : (
           <section className={card}>
-            <h2 className="text-xl font-semibold">{t("shift.openTitle")}</h2>
+            <h2 className="text-lg font-semibold">{t("shift.openTitle")}</h2>
             <p className="mt-2">{tBoard("noShiftWaiter")}</p>
           </section>
         )
       ) : (
         <>
           <section aria-labelledby="board-tables" className="flex flex-col gap-3">
-            <h2 id="board-tables" className="text-xl font-semibold">
+            <h2 id="board-tables" className="text-lg font-semibold">
               {tBoard("tables")}
             </h2>
             {board.tables.length === 0 ? (
@@ -165,11 +165,11 @@ export default function CajaBoard({
                     status: tBoard(status),
                   });
                   const tile =
-                    "flex min-h-24 w-full min-w-0 flex-col items-start justify-between gap-1 rounded-lg border-2 p-3 text-left break-words";
+                    "flex min-h-24 w-full min-w-0 flex-col items-start justify-between gap-1 rounded-xl border p-3 text-left break-words";
                   const tone =
                     status === "busy"
-                      ? "border-amber-700 bg-amber-100 text-amber-950 dark:border-amber-400 dark:bg-amber-950 dark:text-amber-100"
-                      : "border-foreground/40";
+                      ? "border-warn bg-due-bg text-ink"
+                      : "border-line bg-surface-2 text-ink";
                   return (
                     <li key={table.id} className="min-w-0">
                       {order ? (
@@ -178,7 +178,7 @@ export default function CajaBoard({
                           aria-label={label}
                           className={`${tile} ${tone}`}
                         >
-                          <span className="text-lg font-semibold">{table.name}</span>
+                          <span className="text-base font-semibold leading-tight">{table.name}</span>
                           <span className="text-sm">
                             {tBoard("busy")} · {formatCents(order.total_cents, locale)}
                           </span>
@@ -195,7 +195,7 @@ export default function CajaBoard({
                             open({ kind: "dine_in", tableId: table.id });
                           }}
                         >
-                          <span className="text-lg font-semibold">{table.name}</span>
+                          <span className="text-base font-semibold leading-tight">{table.name}</span>
                           <span className="text-sm">{tBoard("free")}</span>
                         </button>
                       )}
@@ -207,7 +207,7 @@ export default function CajaBoard({
           </section>
 
           <section aria-labelledby="board-takeouts" className="flex flex-col gap-3">
-            <h2 id="board-takeouts" className="text-xl font-semibold">
+            <h2 id="board-takeouts" className="text-lg font-semibold">
               {tBoard("takeouts")}
             </h2>
             {board.takeouts.length === 0 ? (
@@ -265,7 +265,7 @@ export default function CajaBoard({
 
           {board.orphans.length > 0 && (
             <section aria-labelledby="board-orphans" className="flex flex-col gap-3">
-              <h2 id="board-orphans" className="text-xl font-semibold">
+              <h2 id="board-orphans" className="text-lg font-semibold">
                 {tBoard("orphans")}
               </h2>
               <ul className="flex flex-col gap-2">

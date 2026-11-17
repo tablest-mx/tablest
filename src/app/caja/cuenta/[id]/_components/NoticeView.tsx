@@ -43,7 +43,7 @@ function NoticeBody({ notice, canLink, onDismiss }: Props) {
       return (
         <div
           role="alert"
-          className={`${card} flex flex-wrap items-center justify-between gap-3 border-amber-700 dark:border-amber-400`}
+          className={`${card} flex flex-wrap items-center justify-between gap-3 border-warn`}
         >
           <p className="min-w-0 flex-1 font-medium">{t("staleNotice")}</p>
           <button type="button" className={btn} onClick={onDismiss}>
@@ -55,7 +55,7 @@ function NoticeBody({ notice, canLink, onDismiss }: Props) {
       return (
         <div
           role="alert"
-          className={`${card} flex flex-wrap items-center justify-between gap-3 border-amber-700 dark:border-amber-400`}
+          className={`${card} flex flex-wrap items-center justify-between gap-3 border-warn`}
         >
           <p className="min-w-0 flex-1 font-medium">{t(`authGone.${notice.subject}`)}</p>
           <button type="button" className={btn} onClick={onDismiss}>
@@ -88,7 +88,7 @@ function NoticeBody({ notice, canLink, onDismiss }: Props) {
       );
     case "sent":
       return (
-        <p role="status" className="rounded-md border border-foreground/40 p-3 font-medium">
+        <p role="status" className="rounded-md border border-line p-3 font-medium">
           {t("sentOk", { round: notice.round })}
         </p>
       );

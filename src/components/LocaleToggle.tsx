@@ -23,7 +23,7 @@ export default function LocaleToggle() {
           router.refresh();
         })
       }
-      className="min-h-11 rounded border border-foreground/30 bg-background px-2 py-1 text-sm text-foreground"
+      className="min-h-11 rounded border border-line bg-surface px-2 py-1 text-sm text-ink"
     >
       {locales.map((l) => (
         <option key={l} value={l}>

@@ -6,7 +6,7 @@ import { registerAction, type RegisterState } from "./actions";
 
 const initial: RegisterState = {};
 const inputClass =
-  "w-full rounded border border-foreground/30 bg-background px-3 py-2 text-foreground";
+  "w-full rounded border border-line bg-surface px-3 py-2 text-ink";
 
 export default function RegisterForm({ orgOnly = false }: { orgOnly?: boolean }) {
   const t = useTranslations("register");
@@ -38,14 +38,14 @@ export default function RegisterForm({ orgOnly = false }: { orgOnly?: boolean })
         </p>
       )}
       {state.error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {t(`errors.${state.error}`)}
         </p>
       )}
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-foreground px-4 py-2 text-background disabled:opacity-50"
+        className="rounded bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
       >
         {pending ? t("submitting") : t("submit")}
       </button>

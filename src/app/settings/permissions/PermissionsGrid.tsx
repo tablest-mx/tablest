@@ -66,7 +66,7 @@ export default function PermissionsGrid({ orgId, permissions, granted }: Props) 
         </thead>
         <tbody>
           {permissions.map((key) => (
-            <tr key={key} className="border-t border-foreground/20">
+            <tr key={key} className="border-t border-line">
               <th scope="row" className="py-2 font-normal">
                 {name(key)}
               </th>
@@ -88,7 +88,7 @@ export default function PermissionsGrid({ orgId, permissions, granted }: Props) 
       </table>
       <p className="text-sm opacity-80">{t("ownerFixed")}</p>
       {error ? (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {t(`errors.${error}`)}
         </p>
       ) : (

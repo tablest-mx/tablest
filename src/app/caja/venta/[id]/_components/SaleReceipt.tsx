@@ -113,7 +113,7 @@ export default function SaleReceipt({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h1 className="text-3xl font-semibold">{t("folio", { folio: sale.folio })}</h1>
             <span
-              className={`rounded-md border px-3 py-1 text-sm font-medium ${status === "paid" ? "border-foreground/40" : "border-foreground bg-foreground text-background"}`}
+              className={`rounded-md border px-3 py-1 text-sm font-medium ${status === "paid" ? "border-line" : "border-ink bg-accent text-on-accent"}`}
             >
               {t(`status.${status}`)}
             </span>
@@ -123,7 +123,7 @@ export default function SaleReceipt({
           {sale.customer_name && !isTakeout && <p className="break-words">{t("customer", { name: sale.customer_name })}</p>}
         </header>
 
-        <div className="flex flex-col gap-2 border-t border-foreground/30 pt-3">
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
           <h2 className="text-lg font-semibold">{t("linesTitle")}</h2>
           <ul className="flex flex-col gap-2">
             {lines.map((l) => (
@@ -142,7 +142,7 @@ export default function SaleReceipt({
             ))}
           </ul>
           {(promotions.length > 0 || manual) && (
-            <ul className="flex flex-col gap-1 border-t border-foreground/20 pt-2">
+            <ul className="flex flex-col gap-1 border-t border-line pt-2">
               {promotions.map((a) => (
                 <li key={a.promotion_id ?? a.id} className={row}>
                   <span className="min-w-0 break-words">{t("promotion", { name: a.name ?? "" })}</span>
@@ -164,7 +164,7 @@ export default function SaleReceipt({
           )}
         </div>
 
-        <div className="flex flex-col gap-1 border-t border-foreground/30 pt-3">
+        <div className="flex flex-col gap-1 border-t border-line pt-3">
           {totals.discountCents > 0 && (
             <>
               <p className={row}>
@@ -203,7 +203,7 @@ export default function SaleReceipt({
           )}
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-foreground/30 pt-3">
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
           <h2 className="text-lg font-semibold">{t("paymentsTitle")}</h2>
           <ul className="flex flex-col gap-2">
             {sale.payments.map((p) => (
@@ -232,7 +232,7 @@ export default function SaleReceipt({
         </div>
 
         {sale.refunds.length > 0 && (
-          <div className="flex flex-col gap-2 border-t border-foreground/30 pt-3">
+          <div className="flex flex-col gap-2 border-t border-line pt-3">
             <h2 className="text-lg font-semibold">{t("refundsTitle")}</h2>
             <ul className="flex flex-col gap-2">
               {sale.refunds.map((r) => (

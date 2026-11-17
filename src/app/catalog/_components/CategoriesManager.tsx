@@ -19,8 +19,8 @@ export type CategoryRow = {
 };
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const btn = "rounded-md border border-foreground/40 px-3 py-2 text-sm disabled:opacity-50";
-const input = "rounded-md border border-foreground/40 bg-background px-3 py-2 text-base";
+const btn = "rounded-md border border-line px-3 py-2 text-sm disabled:opacity-50";
+const input = "rounded-md border border-line bg-surface px-3 py-2 text-base";
 
 /** Lista editable de categorías. Los datos vienen del servidor; cada acción revalida la página. */
 export default function CategoriesManager({ orgId, categories }: { orgId: string; categories: CategoryRow[] }) {
@@ -113,7 +113,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
       </form>
 
       {error && (
-        <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}
@@ -125,7 +125,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
           {categories.map((c, i) => (
             <li
               key={c.id}
-              className={`flex flex-col gap-3 rounded-md border border-foreground/30 p-3 ${c.active ? "" : "opacity-60"}`}
+              className={`flex flex-col gap-3 rounded-md border border-line p-3 ${c.active ? "" : "opacity-60"}`}
             >
               <div className="flex flex-wrap items-center gap-2">
                 {editing === c.id ? (
@@ -156,7 +156,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
                   <>
                     <span className="min-w-0 flex-1 break-words font-medium">{c.name}</span>
                     {!c.active && (
-                      <span className="rounded border border-foreground/40 px-2 py-0.5 text-xs">{t("hidden")}</span>
+                      <span className="rounded border border-line px-2 py-0.5 text-xs">{t("hidden")}</span>
                     )}
                     <button
                       type="button"
@@ -206,7 +206,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={c.imageUrl} alt={t("image.alt", { name: c.name })} className="h-16 w-16 rounded-md object-cover" />
                 ) : (
-                  <span className="flex h-16 w-16 items-center justify-center rounded-md border border-dashed border-foreground/30 text-center text-xs opacity-70">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-md border border-dashed border-line text-center text-xs opacity-70">
                     {t("image.none")}
                   </span>
                 )}

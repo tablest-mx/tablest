@@ -286,7 +286,7 @@ export default function CloseShiftForm({
               </p>
             )}
             {groups.map((g) => (
-              <div key={g.areaId} className="flex flex-col gap-1 rounded-md border border-foreground/30 p-3">
+              <div key={g.areaId} className="flex flex-col gap-1 rounded-md border border-line p-3">
                 <p className="font-medium">{t("tipShareArea", { area: g.areaName, percent: g.shareBps / 100 })}</p>
                 {g.members.length === 0 ? (
                   <p className="text-sm opacity-80">{t("presentNone")}</p>
@@ -327,7 +327,7 @@ export default function CloseShiftForm({
                       <li key={o.id}>
                         <Link
                           href={`/caja/cuenta/${encodeURIComponent(o.id)}`}
-                          className={`${btn} w-full justify-between gap-3 text-foreground`}
+                          className={`${btn} w-full justify-between gap-3 text-ink`}
                         >
                           <span className="min-w-0 break-words">
                             {o.table_name ?? t("takeoutNumber", { number: o.takeout_number ?? 0 })}
@@ -339,7 +339,7 @@ export default function CloseShiftForm({
                     ))}
                   </ul>
                 )}
-                <Link href="/caja" className={`${btn} self-start text-foreground`}>
+                <Link href="/caja" className={`${btn} self-start text-ink`}>
                   {t("seeOrders")}
                 </Link>
               </>

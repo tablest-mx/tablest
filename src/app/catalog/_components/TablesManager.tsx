@@ -12,10 +12,10 @@ import {
 
 export type TableRow = { id: string; name: string; active: boolean };
 
-const btn = "min-h-11 rounded-md border border-foreground/40 px-3 py-2 text-sm disabled:opacity-50";
+const btn = "min-h-11 rounded-md border border-line px-3 py-2 text-sm disabled:opacity-50";
 // Las flechas de orden son solo un símbolo: sin `min-w-11` quedan angostas para un dedo.
 const arrowBtn = `${btn} min-w-11`;
-const input = "min-h-11 rounded-md border border-foreground/40 bg-background px-3 py-2 text-base";
+const input = "min-h-11 rounded-md border border-line bg-surface px-3 py-2 text-base";
 
 /**
  * Mesas de una sucursal: crear, renombrar, ordenar y activar/desactivar. Nunca se borran (las
@@ -95,7 +95,7 @@ export default function TablesManager({
       </form>
 
       {error && (
-        <p role="alert" className="text-sm font-medium text-red-700 dark:text-red-400">
+        <p role="alert" className="text-sm font-medium text-danger">
           {error}
         </p>
       )}
@@ -107,7 +107,7 @@ export default function TablesManager({
           {tables.map((row, i) => (
             <li
               key={row.id}
-              className={`flex flex-wrap items-center gap-2 rounded-md border border-foreground/30 p-3 ${row.active ? "" : "opacity-60"}`}
+              className={`flex flex-wrap items-center gap-2 rounded-md border border-line p-3 ${row.active ? "" : "opacity-60"}`}
             >
               {editing === row.id ? (
                 <form
@@ -137,7 +137,7 @@ export default function TablesManager({
                 <>
                   <span className="min-w-0 flex-1 break-words font-medium">{row.name}</span>
                   {!row.active && (
-                    <span className="rounded border border-foreground/40 px-2 py-0.5 text-xs">{t("hidden")}</span>
+                    <span className="rounded border border-line px-2 py-0.5 text-xs">{t("hidden")}</span>
                   )}
                   <button
                     type="button"

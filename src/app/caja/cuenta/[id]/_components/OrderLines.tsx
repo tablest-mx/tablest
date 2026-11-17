@@ -100,7 +100,7 @@ export default function OrderLines({
         </section>
       )}
 
-      <dl className="flex flex-col gap-1 border-t border-foreground/30 pt-3 text-sm">
+      <dl className="flex flex-col gap-1 border-t border-line pt-3 text-sm">
         {order.discount_cents > 0 && (
           <>
             <div className="flex justify-between gap-3">
