@@ -170,8 +170,10 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **Formato `H:MM` del CSV fijo en el código (M6):** es un formato numérico igual en es y en, no un texto; se deja en `csv.ts`.
 
 ## BLOQUE 5 (sistema de diseño) — pendientes
-- Conectar `Keypad`/`quickAmounts` al cobro y aplicar `PageShell`, `ProductTile`, `TableTile`, `Tabs` en las pantallas reales (hoy solo en `/dev/ui`).
-- Revisión visual en claro/oscuro de login, PIN, checador, cobro, recibo y diálogos; medir 768 px y zoom 200 %.
-- Decidir con Mary si "Enviar a cocina" pasa a "Guardar" y probar la caja con el equipo.
+- Hecho: `Keypad`/`quickAmounts` en "Recibido" del cobro en efectivo; pie Guardar/Cobrar en la cuenta; mediciones a 768/512/320 px en la cuenta.
+- Pendiente: teclado propio en propina e importe por monto (siguen con teclado nativo).
+- Pendiente: `Modal`, `PageShell`, `Tabs`, `Segmented`, `Button`, `Card`, `Field`, `Notice`, `Badge`, `ProductTile` y `TableTile` no se usan fuera de `/dev/ui` (las pantallas usan las clases de `ui.ts`); pantallas PIN, login y cobro en una columna, sin la maqueta; radios `rounded`/`rounded-md` fuera de la escala.
+- Pendiente: revisión visual en claro/oscuro de login, PIN, checador, cobro, recibo y diálogos (el de PIN de gerente y el de reembolso sin captura propia).
+- Validar con Mary el botón de cocina: el pie ya tiene Guardar (secundario) y Cobrar (primario) pero el texto sigue siendo "Enviar a cocina"; probar la caja con el equipo.
 - Fotos reales de producto y logo/slogan (bloque de Personalización). `/dev/ui` solo existe en desarrollo.
 - Inter se descarga de Google Fonts en la compilación (next/font): revisar si se quiere autoalojar.

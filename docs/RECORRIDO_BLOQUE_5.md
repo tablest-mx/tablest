@@ -14,7 +14,7 @@ Fecha: 2026-11-17 · Rama `bloque-5-diseno` · Servidor local (`npm run dev`), b
 |---|---|---|---|
 | `/dev/ui` | sí | sí | sí |
 | `/caja` (mesas, abrir turno) | sí | no medido en oscuro | sí |
-| `/caja/cuenta/[id]` + configurador | sí (1024 visto en captura) | no | no medido |
+| `/caja/cuenta/[id]` + configurador | sí; también medido a 768, 512 y 320 px | no | sí (≥ 44 px a 768/512/320) |
 | `/dashboard`, `/catalog/*` (10), `/settings/*` (3), `/staff` | sí | sí | sí (tras el arreglo) |
 | `/equipo/*` (6), `/caja/turno`, `/caja/ventas` | sí | sí | sí |
 
@@ -22,10 +22,10 @@ Suite completa en base limpia: 92 archivos, 3104 pruebas pasan, 108 omitidas; li
 
 ## NO probado / pendiente
 - Capturas de `/login`, `/caja/unlock`, `/checador`, cobro (`/caja/cuenta/[id]/cobrar`), recibo y diálogos de PIN en claro/oscuro: solo cubiertos por la migración de tokens, sin revisión visual.
-- 768 px, 512 px (≈ zoom 200 % en tableta) y 320 px (≈ zoom 200 % en teléfono): medidos en la cuenta, sin desborde ni controles bajo 44 px. Foco con teclado: regla global de `outline` agregada, no recorrida pantalla por pantalla.
-- **Teclado numérico en el cobro (tarea 6): hecho para "Recibido" en efectivo** (billetes rápidos + `Keypad`, la primera tecla reemplaza el valor puesto por la pantalla, el campo sigue aceptando teclado físico). Propina e importe por monto siguen con teclado nativo; el valor que llega a la acción es el mismo (prueba `parseAmountText`). Cobro de prueba: recibido $100 sobre $35 dio cambio $65.00.
-- **Componentes base sin conectar:** fuera de `/dev/ui`, la app solo usa los íconos y el `Keypad`. Button, Card, Field, Notice, Badge, Segmented, Modal, ProductTile, TableTile, Tabs y PageShell existen y están probados en parte, pero las pantallas siguen con las clases compartidas (`ui.ts`) re-vestidas. **Cuenta:** ya tiene dos columnas desde 768 px y un pie pegado al borde inferior con "Enviar a cocina" y "Cobrar" lado a lado; en teléfono la pestaña "Cuenta (n) · total" queda pegada arriba mientras se eligen productos (el total ya se ve en las líneas).
-- Botón "Enviar a cocina" conserva su texto (la maqueta decía "Guardar"): decisión a validar con Mary.
+- 768 px, 512 px (≈ zoom 200 % en tableta) y 320 px (≈ zoom 200 % en teléfono): medidos solo en la cuenta, sin desborde ni controles bajo 44 px; las demás pantallas no. Foco con teclado: regla global de `outline` y trampa de foco compartida en los diálogos (Escape durante la verificación y pérdidas de foco corregidos), no recorrida pantalla por pantalla.
+- **Teclado numérico en el cobro (tarea 6): hecho para "Recibido" en efectivo** (billetes rápidos + `Keypad`; la regla pura `nextText` hace que la primera tecla reemplace el valor puesto por la pantalla, con "borrar" quitando solo el último carácter; tras un billete rápido vuelve a reemplazar; con teclado físico el primer carácter nuevo tampoco se concatena; la tecla "." y el grupo de teclas tienen nombre accesible). **Pendiente:** propina e importe por monto siguen con teclado nativo; el valor que llega a la acción es el mismo (prueba `parseAmountText`). Cobro de prueba: recibido $100 sobre $35 dio cambio $65.00.
+- **Componentes base sin conectar:** fuera de `/dev/ui`, la app solo usa los íconos y el `Keypad`. Button, Card, Field, Notice, Badge, Segmented, Modal, ProductTile, TableTile, Tabs y PageShell existen y están probados en parte, pero las pantallas siguen con las clases compartidas (`ui.ts`) re-vestidas. Tampoco hay radios unificados (quedan `rounded`/`rounded-md` fuera de la escala) y las pantallas PIN, login y cobro siguen en una columna sin la maqueta. **Cuenta:** ya tiene dos columnas desde 768 px y un pie pegado al borde inferior con Guardar (secundario) y Cobrar (primario, más ancho desde `sm`, 56 px); el cobro tiene Confirmar de 64 px; en teléfono la pestaña "Cuenta (n) · total" queda pegada arriba mientras se eligen productos (el total ya se ve en las líneas).
+- Botón de cocina: ocupa el lugar de "Guardar" de la maqueta pero conserva el texto "Enviar a cocina": **por validar con Mary**.
 - Fotos reales de producto (ya salen en el catálogo del script de Mary); logo/slogan: bloque de Personalización.
 
 ## Revisión independiente (Opus) — corregido
