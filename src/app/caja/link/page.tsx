@@ -77,6 +77,11 @@ export default async function LinkDevicePage() {
           )}
         </>
       )}
+      {device && (
+        <Link href="/checador" className="inline-flex min-h-11 items-center text-sm underline">
+          {t("openClock")}
+        </Link>
+      )}
       <Link href="/dashboard" className="text-sm underline">
         {tStaff("back")}
       </Link>
