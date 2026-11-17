@@ -4,7 +4,14 @@ import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { APP_NAME } from "@/config/app";
 import { isStaffAccount } from "@/lib/auth/accounts";
-import { canSeeStaffLink, canSeeTipsLink, SETTINGS_PERMISSION, STAFF_PERMISSION } from "@/lib/auth/nav-links";
+import {
+  canSeeStaffLink,
+  canSeeTeamLink,
+  canSeeTipsLink,
+  CLOCK_VIEW_PERMISSION,
+  SETTINGS_PERMISSION,
+  STAFF_PERMISSION,
+} from "@/lib/auth/nav-links";
 import { canSeeCatalog, CATALOG_PERMISSION } from "@/lib/catalog/access";
 import { createServerClient } from "@/lib/supabase/server";
 import { logoutAction } from "../login/actions";
@@ -42,6 +49,12 @@ export default async function DashboardPage() {
     canSeeTipsLink(r.data === true ? [SETTINGS_PERMISSION] : []),
   );
 
+  // Y con Equipo (presentes y checadas): solo con `clock.view` (las pantallas y la base lo exigen de nuevo).
+  const clockPerms = await Promise.all(
+    (orgs ?? []).map((o) => supabase.rpc("has_permission", { p_org: o.id, p_key: CLOCK_VIEW_PERMISSION })),
+  );
+  const showTeam = clockPerms.some((r) => canSeeTeamLink(r.data === true ? [CLOCK_VIEW_PERMISSION] : []));
+
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
       <DeviceIdleLock />
@@ -62,6 +75,11 @@ export default async function DashboardPage() {
           {staffOrg && (
             <Link href={`/staff?org=${staffOrg.id}`} className="underline">
               {t("staffLink")}
+            </Link>
+          )}
+          {showTeam && (
+            <Link href="/equipo" className="underline">
+              {t("teamLink")}
             </Link>
           )}
           <Link href="/caja" className="underline">

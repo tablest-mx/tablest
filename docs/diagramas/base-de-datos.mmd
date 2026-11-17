@@ -46,6 +46,15 @@ erDiagram
     tip_areas ||--o{ shift_tip_shares : "area"
     memberships ||--o{ shift_tip_shares : "recibe"
 
+    branches ||--o{ staff_members : "personas que checan"
+    memberships |o--o| staff_members : "cuenta enlazada (opcional)"
+    staff_members ||--o{ time_entries : "checadas"
+    time_entries |o--o| time_entries : "corrige / anula"
+    branches ||--o| attendance_settings : "reglas de asistencia"
+    branches ||--o{ clock_pin_failures : "PIN de checada fallidos"
+    branches ||--o{ shift_schedule_weeks : "semanas de horario"
+    shift_schedule_weeks ||--o{ shift_schedule_slots : "turnos por día"
+    staff_members ||--o{ shift_schedule_slots : "turno de la persona"
     orgs {
         uuid id PK
         text name
@@ -317,4 +326,64 @@ erDiagram
         int share_bps
         uuid membership_id FK "empleado presente"
         int amount_cents
+    }
+    staff_members {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        text name
+        text role_title
+        text clock_pin_hash "único por negocio; sin lectura para clientes"
+        uuid membership_id FK "null = sin cuenta"
+        bool active "nunca se borran"
+    }
+    time_entries {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid staff_id FK
+        text kind "in, out, void"
+        timestamptz occurred_at
+        text photo_path "null si se borró"
+        text photo_status "taken, none, declined, failed"
+        text source "pin, correction"
+        uuid corrects_entry_id FK "corrección o anulación"
+        text reason
+        uuid corrected_by FK
+        uuid authorized_by FK
+        uuid request_id "idempotencia"
+    }
+    attendance_settings {
+        uuid org_id PK
+        uuid branch_id PK
+        int late_tolerance_min
+        int daily_hours_limit
+        int weekly_hours_limit
+        int early_clock_in_min
+        int stale_open_hours
+        int week_starts_on
+        bool overtime_outside_shift
+    }
+    clock_pin_failures {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        timestamptz created_at
+    }
+    shift_schedule_weeks {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        date week_start
+    }
+    shift_schedule_slots {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid week_id FK
+        uuid staff_id FK
+        date work_date
+        time starts_at
+        time ends_at "menor o igual = día siguiente"
+        bool is_rest
     }

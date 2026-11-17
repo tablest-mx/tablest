@@ -63,7 +63,8 @@
     "permissionsLink": "Permisos por puesto",
     "tipsLink": "Propinas",
     "authPinLink": "Mi PIN de autorización",
-    "catalogLink": "Catálogo"
+    "catalogLink": "Catálogo",
+    "teamLink": "Equipo"
   },
   "staff": {
     "title": "Empleados",
@@ -250,6 +251,8 @@
       "currentOther": "Esta computadora ya está vinculada a un negocio que no administras.",
       "unlink": "Desvincular esta computadora",
       "unlinking": "Desvinculando…",
+      "openClock": "Abrir checador en esta computadora",
+      "openClockHint": "Para usar el checador se cerrará tu sesión en esta computadora.",
       "noBranches": "No administras ninguna sucursal. Solo un dueño o gerente con correo puede vincular la caja.",
       "staffAccount": "Solo un dueño o gerente con sesión de correo puede vincular la caja.",
       "errors": {
@@ -338,6 +341,10 @@
       "presentTitle": "¿Quién estuvo presente?",
       "presentHint": "Las propinas de cada área se reparten a partes iguales entre los marcados. Si en un área no marcas a nadie, su parte queda sin asignar.",
       "presentNone": "Esta área no tiene empleados asignados.",
+      "clockedHint": "Propuestos por el reloj checador; puedes ajustar.",
+      "clockedMissing": "Sin checada en este turno",
+      "clockedNobody": "Nadie checó en este turno, así que marcamos a todos. Ajusta quién estuvo presente.",
+      "clockedUnavailable": "No pudimos leer el reloj checador, así que marcamos a todos. Ajusta quién estuvo presente.",
       "tipsBusiness": "Las propinas de este negocio no se reparten por empleado: no hace falta marcar presentes.",
       "tipsUnavailable": "No pudimos leer la configuración de propinas. Recarga la pantalla para cerrar el turno.",
       "tipsChanged": "La configuración de propinas o el personal cambiaron mientras revisabas. Ya actualizamos la lista de presentes: revísala y vuelve a pulsar Revisar corte.",
@@ -694,6 +701,14 @@
         },
         "payment": {
           "take": "Cobrar cuentas"
+        },
+        "clock": {
+          "view": "Ver quién checó y las checadas",
+          "correct": "Corregir checadas y borrar fotos",
+          "export": "Exportar las checadas a CSV"
+        },
+        "schedule": {
+          "manage": "Armar horarios y reglas de asistencia"
         }
       },
       "errors": {
@@ -1162,6 +1177,411 @@
       "cancel": "Cancelar",
       "newName": "Nuevo nombre de {name}",
       "list": "Lista de mesas"
+    }
+  },
+  "checador": {
+    "title": "Checador",
+    "enterPin": "Teclea tu PIN para checar",
+    "pin": "PIN",
+    "digits": "{count} de 6 dígitos",
+    "delete": "Borrar",
+    "submit": "Checar",
+    "submitting": "Checando…",
+    "kind": {
+      "in": "entrada",
+      "out": "salida"
+    },
+    "confirm": {
+      "in": "Hola {name}, entrada {time}",
+      "in_late": "Hola {name}, entrada {time} (retardo {minutes} min)",
+      "out": "Hola {name}, salida {time}",
+      "photoFailed": "Tu checada quedó registrada, pero no se pudo guardar la foto.",
+      "done": "Listo"
+    },
+    "camera": {
+      "starting": "Activando la cámara…",
+      "ready": "Se tomará una foto al checar.",
+      "denied": "Sin permiso de cámara: checarás sin foto.",
+      "error": "La cámara no está disponible: checarás sin foto.",
+      "preview": "Vista previa de la cámara"
+    },
+    "noDevice": {
+      "title": "Esta computadora no está vinculada",
+      "body": "Vincula esta computadora a una sucursal para usar el checador.",
+      "link": "Vincular esta computadora"
+    },
+    "signedIn": {
+      "title": "Hay una sesión abierta en esta computadora",
+      "body": "El checador se queda solo en la tableta: no puede usarse con una sesión abierta, porque cualquiera podría volver atrás y operar con ella. Ciérrala para abrir el checador.",
+      "submit": "Cerrar sesión y abrir el checador"
+    },
+    "invalidLink": "La vinculación de esta computadora ya no es válida. Vuélvela a vincular.",
+    "errors": {
+      "invalid_pin": "PIN incorrecto. Inténtalo de nuevo.",
+      "locked": "Demasiados intentos con PIN incorrecto. El checador se desbloquea a las {time}.",
+      "inactive": "Tu registro está dado de baja. Habla con tu gerente.",
+      "too_soon": "Ya checaste tu {kind} a las {time}. Espera un minuto para volver a checar.",
+      "forbidden": "Ese PIN es de otra sucursal: checa en la tuya.",
+      "invalid": "No se pudo leer la checada. Vuelve a teclear tu PIN.",
+      "no_device": "Esta computadora no está vinculada a una sucursal. Vincúlala para usar el checador.",
+      "failed": "No se pudo registrar la checada. Inténtalo de nuevo."
+    }
+  },
+  "equipo": {
+    "title": "Equipo",
+    "back": "Volver al inicio",
+    "units": {
+      "h": "h",
+      "min": "min"
+    },
+    "noAccess": "No tienes permiso para ver esta sección.",
+    "soon": "próximamente",
+    "nav": {
+      "label": "Secciones de Equipo",
+      "presentes": "Presentes",
+      "checadas": "Checadas",
+      "horarios": "Horarios",
+      "resumen": "Resumen",
+      "empleados": "Empleados"
+    },
+    "present": {
+      "title": "Presentes ahora",
+      "hint": "Quién tiene la entrada abierta en esta sucursal. Se actualiza solo cada 30 segundos.",
+      "empty": "Nadie ha checado entrada.",
+      "since": "Entró a las {time}",
+      "onTime": "A tiempo",
+      "noShift": "Sin turno",
+      "late": "Retardo: {min} min",
+      "shiftAt": "Turno {time}",
+      "inactive": "Desactivada",
+      "inactiveHint": "Está desactivada pero sigue dentro: cierra su entrada con una corrección.",
+      "refreshError": "No se pudo actualizar. Se reintentará solo.",
+      "refresh": "Actualizar",
+      "list": "Personas dentro"
+    },
+    "staff": {
+      "title": "Empleados que checan",
+      "hint": "Personas que checan entrada y salida en el checador con su PIN, tengan o no cuenta para entrar al sistema. Las cuentas se administran en Empleados del inicio.",
+      "empty": "Todavía no hay personas que checan.",
+      "add": {
+        "title": "Agregar persona",
+        "submit": "Agregar",
+        "adding": "Agregando…"
+      },
+      "name": "Nombre",
+      "roleTitle": "Puesto (opcional)",
+      "pin": "PIN de checada (4 a 6 dígitos)",
+      "pinHint": "Lo eliges tú y se lo das a la persona. Cada PIN debe ser distinto. Después de guardarlo no se vuelve a mostrar.",
+      "showPin": "Mostrar PIN",
+      "hidePin": "Ocultar PIN",
+      "account": "Cuenta del sistema (opcional)",
+      "noAccount": "Sin cuenta",
+      "linked": "Con cuenta enlazada",
+      "keepLink": "Conservar el enlace actual",
+      "unlink": "Quitar enlace",
+      "unlinked": "El enlace se quitará al guardar.",
+      "undoUnlink": "No quitar",
+      "edit": "Editar",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "cancel": "Cancelar",
+      "changePin": "Cambiar PIN",
+      "newPin": "PIN nuevo (4 a 6 dígitos)",
+      "savePin": "Guardar PIN",
+      "deactivate": "Dar de baja",
+      "reactivate": "Reactivar",
+      "inactiveTag": "Baja",
+      "saved": "Guardado.",
+      "pinSaved": "PIN guardado para {name}. No se vuelve a mostrar.",
+      "pinTaken": "Ese PIN ya lo usa otra persona.",
+      "nameError": "Escribe un nombre de hasta 80 caracteres.",
+      "pinError": "El PIN debe tener de 4 a 6 dígitos.",
+      "list": "Personas"
+    },
+    "linkComputer": "Vincular esta computadora como caja",
+    "errors": {
+      "unauthenticated": "Tu sesión terminó. Vuelve a entrar.",
+      "no_device": "Tu negocio tiene varias sucursales: abre Equipo desde la caja vinculada a la sucursal que quieres ver.",
+      "forbidden": "No tienes permiso para esto.",
+      "stale": "La información cambió. Recargamos para que veas lo último.",
+      "no_open_shift": "No hay un turno de caja abierto.",
+      "shift_already_open": "Ya hay un turno abierto en esta sucursal.",
+      "open_orders": "Hay cuentas abiertas en esta sucursal.",
+      "invalid": "Revisa los datos e inténtalo de nuevo.",
+      "not_found": "No encontramos eso: puede que ya no exista.",
+      "conflict": "Eso choca con lo que ya está guardado (por ejemplo, un PIN que ya usa otra persona o una checada ya corregida).",
+      "failed": "No se pudo completar. Inténtalo de nuevo."
+    },
+    "checadas": {
+      "title": "Checadas",
+      "hint": "Las checadas del día por persona, en la hora de la sucursal. Una corrección no borra nada: queda como otra fila, con quién la hizo y quién la autorizó.",
+      "day": "Día",
+      "prevDay": "Día anterior",
+      "nextDay": "Día siguiente",
+      "today": "Hoy",
+      "loading": "Cargando…",
+      "refresh": "Actualizar",
+      "loadError": "No se pudo cargar el día. Inténtalo de nuevo.",
+      "noStaff": "No hay personas que checan. Agrégalas en Empleados.",
+      "noEntries": "Sin checadas este día.",
+      "list": "Personas y sus checadas",
+      "entries": "Checadas de {name}",
+      "inactiveTag": "Baja",
+      "kind": {
+        "in": "Entrada",
+        "out": "Salida",
+        "void": "Anulación"
+      },
+      "source": {
+        "pin": "Checador",
+        "correction": "Corrección"
+      },
+      "superseded": "Sustituida",
+      "replacedBy": "Corregida por {name}",
+      "correctedBy": "Corrigió {name}",
+      "authorizedBy": "Autorizó {name}",
+      "reason": "Motivo: {reason}",
+      "summary": {
+        "worked": "Trabajó {hours}",
+        "late": "Retardo {min} min",
+        "overtime": "Extra {hours}",
+        "outside": "Fuera de turno {hours}"
+      },
+      "status": {
+        "complete": "Completo",
+        "incomplete": "Con entrada abierta",
+        "no_clock_out": "Sin salida",
+        "absent": "Falta",
+        "rest": "Descanso",
+        "upcoming": "Turno por venir"
+      },
+      "shift": "Turno {slot}",
+      "photo": {
+        "view": "Ver foto",
+        "hide": "Ocultar foto",
+        "loading": "Cargando foto…",
+        "alt": "Foto de la checada de {name}",
+        "forget": "Borrar foto",
+        "forgetAsk": "¿Borrar esta foto? No se puede deshacer; la checada se queda.",
+        "forgetYes": "Sí, borrar",
+        "forgetNo": "No borrar",
+        "forgetting": "Borrando…",
+        "forgotten": "Foto borrada.",
+        "none": "Sin foto",
+        "declined": "Sin foto: cámara sin permiso",
+        "failed": "La foto falló",
+        "error": "No se pudo mostrar la foto. Inténtalo de nuevo."
+      },
+      "add": "Agregar checada",
+      "edit": "Corregir hora",
+      "void": "Anular",
+      "dialog": {
+        "titleAdd": "Agregar checada a {name}",
+        "titleReplace": "Corregir la {kind} de {name}",
+        "titleVoid": "Anular la {kind} de {name}",
+        "original": "Checada original: {time}",
+        "kindLabel": "Tipo",
+        "dateLabel": "Fecha",
+        "timeLabel": "Hora",
+        "reasonLabel": "Motivo",
+        "reasonHint": "Obligatorio, hasta 200 caracteres. Lo verá quien autoriza.",
+        "continue": "Pedir autorización",
+        "submitting": "Guardando…",
+        "cancel": "Cancelar",
+        "close": "Cerrar",
+        "needsManager": "Un gerente o dueño debe autorizar con su PIN de autorización.",
+        "problems": {
+          "reason": "Escribe el motivo (hasta 200 caracteres, sin saltos de línea).",
+          "time": "Elige una fecha y una hora válidas.",
+          "future": "La hora no puede ser futura.",
+          "range": "La hora nueva debe estar a menos de 24 horas de la original."
+        },
+        "detailsStaff": "Persona: {name}",
+        "detailsKind": "Tipo: {kind}",
+        "detailsTime": "Hora: {time}",
+        "detailsEntry": "Checada original: {time}",
+        "detailsVoid": "Se anula la checada; no se borra.",
+        "done": "Listo: la corrección quedó registrada.",
+        "gone": "Esa checada ya cambió (alguien la corrigió o anuló). Cerramos la autorización; revisa el día y vuelve a empezar.",
+        "forbidden": "La autorización no sirvió. Pide otra al gerente.",
+        "conflictNote": "Ya estaba corregida. Actualizamos el día; revísalo.",
+        "failedNote": "No sabemos si se guardó. Revisa el día; si no aparece, vuelve a intentarlo con los mismos datos.",
+        "voidWarning": "Anular no se puede deshacer: la checada anulada se queda en el historial, pero para recuperar la hora hay que agregar otra checada."
+      }
+    },
+    "horarios": {
+      "title": "Horarios",
+      "hint": "El turno de cada persona por día. Escribe el horario en la casilla y se guarda al salir de ella.",
+      "formatHint": "Formato: 9:00-17:00. Si termina después de medianoche, 22:00-6:00 (acaba al día siguiente). Escribe «descanso» para un día libre y deja vacío para quitar el turno.",
+      "restWord": "descanso",
+      "nextDayTag": "termina al día siguiente",
+      "week": "Semana",
+      "prevWeek": "Semana anterior",
+      "nextWeek": "Semana siguiente",
+      "thisWeek": "Esta semana",
+      "refresh": "Actualizar",
+      "loading": "Cargando…",
+      "loadError": "No se pudo cargar la semana. Inténtalo de nuevo.",
+      "noStaff": "No hay personas activas que checan. Agrégalas en Empleados.",
+      "readOnly": "Solo puedes ver el horario: para cambiarlo necesitas el permiso de administrar horarios.",
+      "grid": "Horario de la semana",
+      "dayCell": "{name}, {day}",
+      "inactiveTag": "Baja (solo lectura)",
+      "saving": "Guardando…",
+      "cellInvalid": "No se entiende el horario. Usa 9:00-17:00, «descanso» o déjalo vacío; inicio y fin no pueden ser iguales.",
+      "cellErrors": {
+        "forbidden": "No tienes permiso para cambiar horarios.",
+        "invalid": "La base rechazó ese horario. Revisa que la persona siga activa y que inicio y fin sean distintos.",
+        "conflict": "Esa fecha cae en una semana ya creada con otro inicio. Actualiza la pantalla.",
+        "not_found": "Esa persona ya no existe en esta sucursal. Actualiza la pantalla.",
+        "failed": "No se pudo guardar. Inténtalo de nuevo."
+      },
+      "copy": {
+        "button": "Copiar semana anterior",
+        "busy": "Copiando…",
+        "done": "Listo: se copiaron {count} turnos. Las personas dadas de baja no se copian.",
+        "noSource": "La semana anterior no tiene turnos que copiar.",
+        "targetFull": "Esta semana ya tiene turnos: no se puede copiar encima. Quítalos o edítalos a mano.",
+        "conflict": "Esta semana ya tiene turnos (alguien los puso hace un momento). Actualizamos la pantalla.",
+        "notFound": "La semana anterior no existe todavía. Actualizamos la pantalla.",
+        "failed": "No se pudo copiar. Inténtalo de nuevo."
+      },
+      "rules": {
+        "title": "Reglas de asistencia",
+        "hint": "Valen para toda esta sucursal. Cambian cómo se calculan retardos, extras y faltas en Checadas y en el Resumen.",
+        "accountantNote": "Valida con tu contador las reglas de horas extra antes de usarlas para nómina.",
+        "fields": {
+          "late_tolerance_min": {
+            "label": "Tolerancia de retardo (min)",
+            "hint": "De 0 a 120. Hasta aquí no se marca retardo."
+          },
+          "daily_hours_limit": {
+            "label": "Horas por día antes de extra",
+            "hint": "De 1 a 24."
+          },
+          "weekly_hours_limit": {
+            "label": "Horas por semana antes de extra",
+            "hint": "De 1 a 168."
+          },
+          "early_clock_in_min": {
+            "label": "Entrada anticipada (min)",
+            "hint": "De 0 a 240. Cuánto antes del turno una entrada cuenta para ese turno."
+          },
+          "stale_open_hours": {
+            "label": "Entrada abierta se da por olvidada (h)",
+            "hint": "De 1 a 48. Pasado este tiempo sin salida, el día queda «sin salida»."
+          },
+          "week_starts_on": {
+            "label": "La semana empieza en",
+            "hint": "Solo se puede cambiar mientras la sucursal no tenga horarios guardados."
+          }
+        },
+        "overtime": "Contar como extra el tiempo trabajado fuera del turno",
+        "weekDays": {
+          "1": "Lunes",
+          "2": "Martes",
+          "3": "Miércoles",
+          "4": "Jueves",
+          "5": "Viernes",
+          "6": "Sábado",
+          "7": "Domingo"
+        },
+        "save": "Guardar reglas",
+        "saving": "Guardando…",
+        "saved": "Listo: reglas guardadas.",
+        "invalid": "Revisa los campos marcados: deben ser números enteros dentro del rango.",
+        "weekLocked": "No se puede cambiar el primer día de la semana: esta sucursal ya tiene semanas de horario guardadas. Las demás reglas sí se pueden cambiar; deja la semana como estaba y guarda de nuevo.",
+        "forbidden": "No tienes permiso para cambiar las reglas.",
+        "failed": "No se pudieron guardar las reglas. Inténtalo de nuevo."
+      }
+    },
+    "resumen": {
+      "title": "Resumen semanal",
+      "hint": "Horas, retardos, extras y faltas de cada persona en la semana, con la hora de la sucursal. Los días incompletos se marcan: no se adivina ninguna salida.",
+      "weekLabel": "Semana",
+      "prevWeek": "Semana anterior",
+      "nextWeek": "Semana siguiente",
+      "thisWeek": "Esta semana",
+      "refresh": "Actualizar",
+      "loading": "Cargando…",
+      "loadError": "No se pudo cargar la semana. Inténtalo de nuevo.",
+      "noStaff": "No hay personas que checan. Agrégalas en Empleados.",
+      "list": "Resumen por persona",
+      "inactiveTag": "Baja",
+      "worked": "Horas",
+      "late": "Retardos",
+      "overtime": "Extras",
+      "absences": "Faltas",
+      "incomplete": "Incompletos",
+      "noLate": "Ninguno",
+      "lateValue": "{min} min en {days, plural, one {# día} other {# días}}",
+      "flagged": "{count, plural, one {# día por revisar} other {# días por revisar}}",
+      "showDays": "Ver días",
+      "hideDays": "Ocultar días",
+      "daysOf": "Días de {name}",
+      "noDays": "Sin turnos ni checadas esta semana.",
+      "status": {
+        "complete": "Completo",
+        "incomplete": "Incompleto: entrada abierta o salida sin entrada",
+        "no_clock_out": "Sin salida: se olvidó checar",
+        "absent": "Falta",
+        "rest": "Descanso",
+        "upcoming": "Turno por venir"
+      },
+      "day": {
+        "shift": "Turno {slot}",
+        "in": "Entró {time}",
+        "out": "salió {time}",
+        "open": "sin salida",
+        "worked": "Trabajó {hours}",
+        "late": "Retardo {min} min",
+        "overtime": "Extra {hours}"
+      },
+      "warning": {
+        "title": "{count, plural, one {Hay # día sin salida registrada} other {Hay # días sin salida registrada}}. Corrígelos antes de exportar.",
+        "item": "{name}: {date}",
+        "link": "Ir a Checadas"
+      },
+      "export": {
+        "summary": "Exportar resumen",
+        "entries": "Exportar checadas",
+        "working": "Preparando el archivo…",
+        "done": "Descargado: {name}",
+        "hint": "Se descarga un CSV que abre Excel, con la hora de la sucursal. No incluye fotos ni PIN.",
+        "noPermission": "Exportar requiere el permiso de exportar asistencia."
+      },
+      "csv": {
+        "summary": {
+          "name": "Empleado",
+          "role": "Puesto",
+          "week": "Semana (inicio)",
+          "worked": "Horas trabajadas (h:mm)",
+          "lateMin": "Minutos de retardo",
+          "lateDays": "Días con retardo",
+          "overtime": "Horas extra (h:mm)",
+          "absences": "Faltas",
+          "incomplete": "Días incompletos o sin salida"
+        },
+        "entries": {
+          "datetime": "Fecha y hora (local)",
+          "name": "Empleado",
+          "role": "Puesto",
+          "kind": "Tipo",
+          "source": "Origen",
+          "reason": "Motivo",
+          "correctedBy": "Corrigió",
+          "authorizedBy": "Autorizó",
+          "state": "Estado",
+          "kindIn": "Entrada",
+          "kindOut": "Salida",
+          "kindVoid": "Anulación",
+          "sourcePin": "Checador",
+          "sourceCorrection": "Corrección",
+          "stateActive": "Vigente",
+          "stateSuperseded": "Sustituida",
+          "stateVoid": "Anulación"
+        }
+      }
     }
   }
 }

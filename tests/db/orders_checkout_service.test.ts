@@ -9,6 +9,7 @@ import {
   type OrgWithOwner,
 } from "./helpers";
 import { ins, receipt, seedKitchenCatalog, type KitchenCatalog } from "./helpers/orders";
+import { punch, seedStaff } from "./helpers/clock";
 
 /**
  * Capa de aplicación del cobro (Bloque 3B, Tarea 8) contra Supabase local con sesiones reales:
@@ -35,6 +36,7 @@ import {
   closeShift,
   findSaleByFolio,
   getOrder,
+  getClockedMembers,
   getSale,
   getShiftSummary,
   listShiftSales,
@@ -53,6 +55,7 @@ import {
   findSaleByFolioAction,
   getSaleAction,
   getShiftSummaryAction,
+  getTipContextAction,
   listShiftSalesAction,
   payOrderAction,
   refundOrderAction,
@@ -502,5 +505,63 @@ describe("listShiftSales: paginación", () => {
         ]),
       );
     }
+  });
+});
+
+describe("presentes del corte desde las checadas (Bloque 4, Tarea 11)", () => {
+  const pin = () => String(1000 + Math.floor(Math.random() * 9000));
+
+  it("getTipContextAction de un cajero trae clocked con Ana tras checar", async () => {
+    const s = await setup();
+    const br = { orgId: a.orgId, branchId: s.branch };
+    asCashier(s.branch);
+    // Sin personas enlazadas: la sucursal no usa el reloj y se conserva el comportamiento de 3B.
+    const before = data(await getTipContextAction(s.shiftId));
+    expect(before.clocked).toEqual({ uses_clock: false, membership_ids: [] });
+    expect(before.config.mode).toBe("business");
+
+    const anaPin = pin();
+    await seedStaff(br, { name: "Ana", pin: anaPin, membershipId: cashier.membershipId });
+    const noOne = data(await getTipContextAction(s.shiftId));
+    expect(noOne.clocked).toEqual({ uses_clock: true, membership_ids: [] });
+
+    const res = await punch(br, anaPin);
+    expect(res.error).toBeNull();
+    const after = data(await getTipContextAction(s.shiftId));
+    expect(after.clocked).toEqual({ uses_clock: true, membership_ids: [cashier.membershipId] });
+    expect(after.members.some((m) => m.membership_id === cashier.membershipId)).toBe(true);
+    expect(data(await getClockedMembers(s.ctx, s.shiftId)).membership_ids).toEqual([cashier.membershipId]);
+  });
+
+  it("una persona sin cuenta que checa no entra a la lista de membresías", async () => {
+    const s = await setup();
+    const br = { orgId: a.orgId, branchId: s.branch };
+    const p = pin();
+    await seedStaff(br, { name: "Sin cuenta", pin: p });
+    await punch(br, p);
+    asCashier(s.branch);
+    // Hay personas, pero ninguna enlazada a una cuenta: no usa el reloj para el reparto.
+    expect(data(await getTipContextAction(s.shiftId)).clocked).toEqual({ uses_clock: false, membership_ids: [] });
+  });
+
+  it("mesero: forbidden; turno de otra sucursal o id mal formado: not_found e invalid", async () => {
+    const s = await setup();
+    const other = await setup();
+    asCashier(s.branch);
+    expect(await getTipContextAction("no-es-uuid")).toEqual({ ok: false, error: "invalid" });
+    expect(await getClockedMembers(s.ctx, other.shiftId)).toEqual({ ok: false, error: "not_found" });
+    expect(await getClockedMembers(ctxFor(waiter.client, s.branch), s.shiftId)).toEqual({ ok: false, error: "forbidden" });
+    sess.session = waiter.client;
+    sess.device = { orgId: a.orgId, branchId: s.branch };
+    expect(await getTipContextAction(s.shiftId)).toEqual({ ok: false, error: "forbidden" });
+  });
+
+  it("si solo falla la lectura del reloj, la acción devuelve clocked nulo y el resto intacto", async () => {
+    const s = await setup();
+    asCashier(s.branch);
+    // Un turno que no es de esta sucursal hace fallar solo `shift_clocked_members`.
+    const r = data(await getTipContextAction(crypto.randomUUID()));
+    expect(r.clocked).toBeNull();
+    expect(r.config.mode).toBe("business");
   });
 });

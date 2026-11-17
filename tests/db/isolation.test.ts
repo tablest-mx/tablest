@@ -154,6 +154,9 @@ let spare: TestUser;
  * tabla nueva con `org_id`, la prueba "hay datos en ambos negocios" fallará hasta
  * que se agregue aquí una fila suya.
  */
+/** Lunes de la semana de horario sembrada (Tarea 4). */
+const SEEDED_WEEK_START = "2026-11-16";
+
 async function seedOrgData(org: OrgWithOwner): Promise<void> {
   await db.query(
     "insert into public.access_log (org_id, membership_id, event) values ($1, $2, 'login')",
@@ -364,6 +367,49 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      values ($1, $2, $3, 1, $4, 'Servicio', 7000, $5, 350)`,
     [org.orgId, org.branchId, shiftId, servicioId, org.membershipId],
   );
+  // Reloj checador (Bloque 4, Tarea 1): solo lo escriben las funciones (aquí, el
+  // administrador). Una persona enlazada a la cuenta del dueño, su entrada, las reglas de
+  // la sucursal y un fallo de PIN de checada. La sucursal libre queda sin reglas a
+  // propósito para la fila de ataque de attendance_settings (ver PROBE_ROWS).
+  const staffId = await idOf(
+    `insert into public.staff_members (org_id, branch_id, name, role_title, clock_pin_hash, membership_id, created_by)
+     values ($1, $2, 'Ana', 'Mesera', $3, $4, $4) returning id`,
+    [org.orgId, org.branchId, `hash-de-checada-${randomUUID()}`, org.membershipId],
+  );
+  const entryId = await idOf(
+    `insert into public.time_entries (org_id, branch_id, staff_id, kind, occurred_at, photo_status, source, request_id)
+     values ($1, $2, $3, 'in', now(), 'none', 'pin', $4) returning id`,
+    [org.orgId, org.branchId, staffId, randomUUID()],
+  );
+  // Y su corrección (Tarea 2): otra fila que apunta a la original, con quien corrigió y quien
+  // autorizó.
+  await db.query(
+    `insert into public.time_entries (org_id, branch_id, staff_id, kind, occurred_at, photo_status, source,
+                                      corrects_entry_id, reason, corrected_by, authorized_by, request_id)
+     values ($1, $2, $3, 'in', now() - interval '5 minutes', 'none', 'correction', $4, 'Hora real', $5, $5, $6)`,
+    [org.orgId, org.branchId, staffId, entryId, org.membershipId, randomUUID()],
+  );
+  await db.query("insert into public.attendance_settings (org_id, branch_id) values ($1, $2)", [
+    org.orgId,
+    org.branchId,
+  ]);
+  await db.query("insert into public.clock_pin_failures (org_id, branch_id) values ($1, $2)", [
+    org.orgId,
+    org.branchId,
+  ]);
+  // Horario (Tarea 4): solo lo escriben las funciones (aquí, el administrador). Una semana
+  // con el turno del lunes de la persona sembrada; el martes queda libre a propósito para la
+  // fila de ataque de shift_schedule_slots (ver PROBE_ROWS).
+  const weekId = await idOf(
+    `insert into public.shift_schedule_weeks (org_id, branch_id, week_start)
+     values ($1, $2, $3) returning id`,
+    [org.orgId, org.branchId, SEEDED_WEEK_START],
+  );
+  await db.query(
+    `insert into public.shift_schedule_slots (org_id, branch_id, week_id, staff_id, work_date, starts_at, ends_at)
+     values ($1, $2, $3, $4, $5, '09:00', '17:00')`,
+    [org.orgId, org.branchId, weekId, staffId, SEEDED_WEEK_START],
+  );
   seeded.set(org.orgId, {
     productId,
     guisadoId,
@@ -377,6 +423,8 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     saleOrderId,
     probeRefundTax,
     cocinaId,
+    staffId,
+    weekId,
   });
 }
 
@@ -396,6 +444,8 @@ const seeded = new Map<
     saleOrderId: string;
     probeRefundTax: number;
     cocinaId: string;
+    staffId: string;
+    weekId: string;
   }
 >();
 const seededOf = (orgId: string) => {
@@ -652,6 +702,46 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
   }),
   // Un contador por sucursal (llave primaria): este es el de la sucursal libre, que nace en 1.
   folio_counters: (orgId) => ({ org_id: orgId, branch_id: seededOf(orgId).freeBranchId, last_folio: 1 }),
+  // Reloj checador (Bloque 4): el PIN de checada y el `request_id` son únicos por negocio y
+  // las reglas, una fila por sucursal; clonar las sembradas chocaría. Persona nueva sin
+  // cuenta, otra entrada de la persona sembrada y las reglas de la sucursal libre.
+  staff_members: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    name: "Persona ataque",
+    role_title: null,
+    clock_pin_hash: `hash-de-ataque-${randomUUID()}`,
+    membership_id: null,
+    active: true,
+  }),
+  time_entries: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    staff_id: seededOf(orgId).staffId,
+    kind: "out",
+    occurred_at: new Date().toISOString(),
+    photo_status: "none",
+    source: "pin",
+    request_id: randomUUID(),
+  }),
+  attendance_settings: (orgId) => ({ org_id: orgId, branch_id: seededOf(orgId).freeBranchId }),
+  // Horario (Tarea 4): una semana por inicio y sin encimarse por sucursal, un turno por
+  // persona y día. Una semana en la sucursal libre y el turno del martes de la sembrada.
+  shift_schedule_weeks: (orgId) => ({
+    org_id: orgId,
+    branch_id: seededOf(orgId).freeBranchId,
+    week_start: SEEDED_WEEK_START,
+  }),
+  shift_schedule_slots: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    week_id: seededOf(orgId).weekId,
+    staff_id: seededOf(orgId).staffId,
+    work_date: "2026-11-17",
+    starts_at: "09:00:00",
+    ends_at: "17:00:00",
+    is_rest: false,
+  }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
@@ -701,6 +791,16 @@ const ORDER_LINES = ["order_item_modifiers", "order_items"];
 // Lo que cuelga de una cuenta: sus líneas, sus ajustes, sus pagos y sus reembolsos (que
 // apuntan además a membresías, turnos y sucursales).
 const ORDER_CHILDREN = [...ORDER_LINES, "order_adjustments", "payments", "refunds"];
+// Reloj checador (Bloque 4): las checadas y los turnos antes que las personas a las que
+// apuntan; los turnos antes que sus semanas.
+const CLOCK_TABLES = [
+  "time_entries",
+  "shift_schedule_slots",
+  "shift_schedule_weeks",
+  "staff_members",
+  "attendance_settings",
+  "clock_pin_failures",
+];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
   // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
@@ -729,8 +829,18 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   modifiers: [...ORDER_LINES, "modifiers"],
   // delete de una sucursal o de una membresía que aparece en turnos, movimientos de
   // efectivo y cuentas del propio negocio (claves sin cascada: el historial no se pierde).
-  branches: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts", "folio_counters"],
-  memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts"],
+  // Desde el Bloque 4 también personas que checan, sus checadas, reglas y fallos de PIN.
+  branches: [
+    ...ORDER_CHILDREN,
+    "orders",
+    "cash_movements",
+    "shift_tip_shares",
+    "shifts",
+    "folio_counters",
+    ...CLOCK_TABLES,
+  ],
+  // Las correcciones de checadas (Tarea 2) guardan quién corrigió y quién autorizó.
+  memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts", "time_entries"],
 };
 
 /**
@@ -750,6 +860,7 @@ const IMMUTABLE_TABLES = [
   "cash_movements",
   "shift_tip_shares",
   "shifts",
+  ...CLOCK_TABLES,
 ];
 
 async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
@@ -859,7 +970,16 @@ const ATTACKERS: Attacker[] = [
  * grupos de opciones, secciones, opciones, ligaduras y precios por sección) es
  * legible por cualquier miembro activo: la caja lo necesita para vender.
  */
-const NOT_READABLE_BY_PLAIN_MEMBER = new Set(["access_log", "pin_authorizations", "pin_authorize_failures"]);
+// Reloj checador (Bloque 4): personas, checadas y fallos de PIN de checada solo con
+// `clock.view` (o `staff.manage` para personas); las reglas de asistencia las lee cualquier miembro.
+const NOT_READABLE_BY_PLAIN_MEMBER = new Set([
+  "access_log",
+  "pin_authorizations",
+  "pin_authorize_failures",
+  "staff_members",
+  "time_entries",
+  "clock_pin_failures",
+]);
 
 describe("descubrimiento y datos de prueba", () => {
   it("el catálogo descubre las tablas por negocio, incluidas las del núcleo", () => {

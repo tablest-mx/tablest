@@ -30,7 +30,7 @@ export default function ThemeToggle() {
       onClick={toggle}
       aria-pressed={dark}
       aria-label={t("themeToggle")}
-      className="rounded border border-foreground/30 px-3 py-1 text-sm text-foreground"
+      className="inline-flex min-h-11 items-center rounded border border-foreground/30 px-3 py-1 text-sm text-foreground"
     >
       {t("theme")}: {dark ? "🌙" : "☀️"}
     </button>

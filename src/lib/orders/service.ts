@@ -2,6 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fetchAllPages } from "@/lib/catalog/paging";
 import { fail, mapRpcError, ok, type OrderResult } from "./errors";
 import type { PaymentInput, PaymentMethod } from "./payments";
+import { parseClockedMembers } from "./shift-view";
 
 // Sin imports de servidor: un script o una prueba pueden usar estas funciones con cualquier
 // cliente. Las escrituras llaman SOLO a las funciones de la base (los clientes no tienen
@@ -595,6 +596,21 @@ export const getShiftSummary = (ctx: OrderCtx, shiftId: string) =>
     p_branch: ctx.branchId,
     p_shift: shiftId,
   });
+
+/** Quién checó dentro del turno de caja (Bloque 4): base de los presentes propuestos del corte. */
+export type ClockedMembers = { uses_clock: boolean; membership_ids: string[] };
+
+/** Membresías con checada en el turno; una forma inesperada de la respuesta es `failed`. */
+export async function getClockedMembers(ctx: OrderCtx, shiftId: string): Promise<OrderResult<ClockedMembers>> {
+  const r = await rpc<unknown>(ctx, "shift_clocked_members", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_shift: shiftId,
+  });
+  if (!r.ok) return r;
+  const parsed = parseClockedMembers(r.data);
+  return parsed ? ok(parsed) : fail("failed");
+}
 
 // ------------------------------------------------------------------ lecturas
 

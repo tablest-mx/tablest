@@ -55,3 +55,21 @@ describe("pantalla de propinas", () => {
     }
   });
 });
+
+describe("reloj checador y equipo (Bloque 4)", () => {
+  it("cada error de punchAction tiene texto en es y en", async () => {
+    const { PUNCH_FAILURES } = await import("@/lib/clock/punch");
+    for (const m of [es, en] as Record<string, unknown>[]) {
+      const errors = (m.checador as { errors: Record<string, string> }).errors;
+      for (const key of PUNCH_FAILURES) expect(typeof errors[key], key).toBe("string");
+    }
+  });
+
+  it("cada error de las acciones de /equipo tiene texto en es y en", async () => {
+    const { ORDER_ERROR_KEYS } = await import("@/lib/orders/errors");
+    for (const m of [es, en] as Record<string, unknown>[]) {
+      const errors = (m.equipo as { errors: Record<string, string> }).errors;
+      for (const key of ORDER_ERROR_KEYS) expect(typeof errors[key], key).toBe("string");
+    }
+  });
+});

@@ -26,3 +26,11 @@ export const SETTINGS_PERMISSION = "settings.manage";
 export function canSeeTipsLink(permissions: string[]): boolean {
   return has(permissions, SETTINGS_PERMISSION);
 }
+
+/** Permiso que abre la sección Equipo (presentes, checadas, resumen). */
+export const CLOCK_VIEW_PERMISSION = "clock.view";
+
+/** El enlace "Equipo" solo se muestra con `clock.view`. */
+export function canSeeTeamLink(permissions: string[]): boolean {
+  return has(permissions, CLOCK_VIEW_PERMISSION);
+}

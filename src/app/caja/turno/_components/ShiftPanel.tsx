@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { formatCents, parsePesosToCents } from "@/lib/catalog/money";
 import { boardErrorKey } from "@/lib/orders/errors";
-import type { OpenShift, ShiftClosed, ShiftSummary } from "@/lib/orders/service";
+import type { ClockedMembers, OpenShift, ShiftClosed, ShiftSummary } from "@/lib/orders/service";
 import type { TipConfig, TipMember } from "@/lib/orders/tips";
 import { formatWhen } from "@/lib/orders/format-when";
 import { useMounted } from "@/lib/orders/use-mounted";
@@ -61,12 +61,15 @@ export default function ShiftPanel({
   initialSummary,
   tipConfig,
   members: initialMembers,
+  clocked,
   canManage,
 }: {
   initial: ShiftPanelData;
   initialSummary: ShiftSummary | null;
   tipConfig: TipConfig | null;
   members: TipMember[];
+  /** Quién checó en el turno al cargar; null si no se pudo leer. */
+  clocked: ClockedMembers | null;
   canManage: boolean;
 }) {
   const t = useTranslations("caja.shift");
@@ -290,6 +293,7 @@ export default function ShiftPanel({
           shiftId={shift.id}
           tipConfig={tipConfig}
           members={members}
+          clocked={clocked}
           locale={locale}
           onSummary={(s) => {
             // Una lectura del corte reemplaza a cualquier recarga anterior aún en vuelo.

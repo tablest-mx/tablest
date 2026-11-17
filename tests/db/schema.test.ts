@@ -17,12 +17,16 @@ const CORE_TABLES = [
 
 const SEEDED_PERMISSIONS = [
   "catalog.manage",
+  "clock.correct",
+  "clock.export",
+  "clock.view",
   "discount.apply",
   "order.manage",
   "payment.take",
   "promotion.remove",
   "sale.cancel",
   "sale.refund",
+  "schedule.manage",
   "settings.manage",
   "shift.manage",
   "staff.manage",
@@ -299,8 +303,8 @@ describe("políticas (humo, transacción revertida)", () => {
     );
     expect(rows).toEqual([
       { role: "cashier", n: 3 },
-      { role: "manager", n: 9 },
-      { role: "owner", n: 10 },
+      { role: "manager", n: 13 },
+      { role: "owner", n: 14 },
       { role: "waiter", n: 1 },
     ]);
   });

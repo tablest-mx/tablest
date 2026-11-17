@@ -63,7 +63,8 @@
     "permissionsLink": "Permissions by role",
     "tipsLink": "Tips",
     "authPinLink": "My authorization PIN",
-    "catalogLink": "Catalog"
+    "catalogLink": "Catalog",
+    "teamLink": "Team"
   },
   "staff": {
     "title": "Employees",
@@ -250,6 +251,8 @@
       "currentOther": "This computer is already linked to a business you do not manage.",
       "unlink": "Unlink this computer",
       "unlinking": "Unlinking…",
+      "openClock": "Open the time clock on this computer",
+      "openClockHint": "To use the time clock, you'll be signed out on this computer.",
       "noBranches": "You do not manage any branch. Only an owner or manager with an email account can link the register.",
       "staffAccount": "Only an owner or manager with an email session can link the register.",
       "errors": {
@@ -338,6 +341,10 @@
       "presentTitle": "Who was present?",
       "presentHint": "Each area's tips are split equally among those checked. If nobody is checked in an area, its share stays unassigned.",
       "presentNone": "This area has no employees assigned.",
+      "clockedHint": "Proposed by the time clock; you can adjust.",
+      "clockedMissing": "No clock-in this shift",
+      "clockedNobody": "Nobody clocked in this shift, so everyone is checked. Adjust who was present.",
+      "clockedUnavailable": "We could not read the time clock, so everyone is checked. Adjust who was present.",
       "tipsBusiness": "This business does not split tips by employee: there is no need to mark who was present.",
       "tipsUnavailable": "We could not read the tip settings. Reload the screen to close the shift.",
       "tipsChanged": "The tip settings or the staff changed while you were reviewing. We updated the list of people present: check it and tap Review close again.",
@@ -694,6 +701,14 @@
         },
         "payment": {
           "take": "Take payments"
+        },
+        "clock": {
+          "view": "View who clocked in and the punches",
+          "correct": "Correct punches and delete photos",
+          "export": "Export punches to CSV"
+        },
+        "schedule": {
+          "manage": "Build schedules and attendance rules"
         }
       },
       "errors": {
@@ -1162,6 +1177,411 @@
       "cancel": "Cancel",
       "newName": "New name for {name}",
       "list": "Table list"
+    }
+  },
+  "checador": {
+    "title": "Time clock",
+    "enterPin": "Enter your PIN to clock in or out",
+    "pin": "PIN",
+    "digits": "{count} of 6 digits",
+    "delete": "Delete",
+    "submit": "Clock",
+    "submitting": "Clocking…",
+    "kind": {
+      "in": "in",
+      "out": "out"
+    },
+    "confirm": {
+      "in": "Hi {name}, clocked in {time}",
+      "in_late": "Hi {name}, clocked in {time} ({minutes} min late)",
+      "out": "Hi {name}, clocked out {time}",
+      "photoFailed": "Your punch was recorded, but the photo couldn't be saved.",
+      "done": "Done"
+    },
+    "camera": {
+      "starting": "Starting the camera…",
+      "ready": "A photo will be taken when you clock.",
+      "denied": "No camera permission: you'll clock without a photo.",
+      "error": "The camera isn't available: you'll clock without a photo.",
+      "preview": "Camera preview"
+    },
+    "noDevice": {
+      "title": "This computer isn't linked",
+      "body": "Link this computer to a branch to use the time clock.",
+      "link": "Link this computer"
+    },
+    "signedIn": {
+      "title": "Someone is signed in on this computer",
+      "body": "The time clock is left unattended on the tablet: it can't be used with an open session, because anyone could go back and use it. Sign out to open the time clock.",
+      "submit": "Sign out and open the time clock"
+    },
+    "invalidLink": "This computer's link is no longer valid. Link it again.",
+    "errors": {
+      "invalid_pin": "Wrong PIN. Try again.",
+      "locked": "Too many wrong PIN attempts. The time clock unlocks at {time}.",
+      "inactive": "Your record is deactivated. Talk to your manager.",
+      "too_soon": "You already clocked {kind} at {time}. Wait a minute before clocking again.",
+      "forbidden": "That PIN belongs to another branch: clock in at yours.",
+      "invalid": "We couldn't read that punch. Enter your PIN again.",
+      "no_device": "This computer isn't linked to a branch. Link it to use the time clock.",
+      "failed": "We couldn't record the punch. Try again."
+    }
+  },
+  "equipo": {
+    "title": "Team",
+    "back": "Back to home",
+    "units": {
+      "h": "h",
+      "min": "min"
+    },
+    "noAccess": "You don't have permission to view this section.",
+    "soon": "soon",
+    "nav": {
+      "label": "Team sections",
+      "presentes": "Present",
+      "checadas": "Punches",
+      "horarios": "Schedules",
+      "resumen": "Summary",
+      "empleados": "Employees"
+    },
+    "present": {
+      "title": "Present now",
+      "hint": "Who has an open clock-in at this branch. Refreshes by itself every 30 seconds.",
+      "empty": "Nobody has clocked in.",
+      "since": "In at {time}",
+      "onTime": "On time",
+      "noShift": "No shift",
+      "late": "Late: {min} min",
+      "shiftAt": "Shift {time}",
+      "inactive": "Deactivated",
+      "inactiveHint": "This person is deactivated but still clocked in: close their entry with a correction.",
+      "refreshError": "Couldn't refresh. It will retry by itself.",
+      "refresh": "Refresh",
+      "list": "People clocked in"
+    },
+    "staff": {
+      "title": "Employees who clock in",
+      "hint": "People who clock in and out at the clock with their PIN, whether or not they have an account to sign in. Accounts are managed under Employees on the home screen.",
+      "empty": "Nobody clocks in yet.",
+      "add": {
+        "title": "Add a person",
+        "submit": "Add",
+        "adding": "Adding…"
+      },
+      "name": "Name",
+      "roleTitle": "Job title (optional)",
+      "pin": "Clock PIN (4 to 6 digits)",
+      "pinHint": "You choose it and give it to the person. Each PIN must be different. After saving it is never shown again.",
+      "showPin": "Show PIN",
+      "hidePin": "Hide PIN",
+      "account": "System account (optional)",
+      "noAccount": "No account",
+      "linked": "Account linked",
+      "keepLink": "Keep the current link",
+      "unlink": "Remove link",
+      "unlinked": "The link will be removed when you save.",
+      "undoUnlink": "Don't remove",
+      "edit": "Edit",
+      "save": "Save",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "changePin": "Change PIN",
+      "newPin": "New PIN (4 to 6 digits)",
+      "savePin": "Save PIN",
+      "deactivate": "Deactivate",
+      "reactivate": "Reactivate",
+      "inactiveTag": "Inactive",
+      "saved": "Saved.",
+      "pinSaved": "PIN saved for {name}. It is never shown again.",
+      "pinTaken": "Someone else already uses that PIN.",
+      "nameError": "Enter a name of up to 80 characters.",
+      "pinError": "The PIN must have 4 to 6 digits.",
+      "list": "People"
+    },
+    "linkComputer": "Link this computer as a register",
+    "errors": {
+      "unauthenticated": "Your session ended. Sign in again.",
+      "no_device": "Your business has several branches: open Team from the register linked to the branch you want to see.",
+      "forbidden": "You don't have permission to do this.",
+      "stale": "The information changed. We reloaded so you see the latest.",
+      "no_open_shift": "There is no open register shift.",
+      "shift_already_open": "There is already an open shift at this branch.",
+      "open_orders": "There are open tickets at this branch.",
+      "invalid": "Check the details and try again.",
+      "not_found": "We couldn't find that: it may no longer exist.",
+      "conflict": "That clashes with what's already saved (for example, a PIN someone else uses or a punch that was already corrected).",
+      "failed": "Couldn't complete it. Try again."
+    },
+    "checadas": {
+      "title": "Time entries",
+      "hint": "Each person's clock entries for the day, in the branch's time. A correction deletes nothing: it is saved as another row, with who made it and who authorized it.",
+      "day": "Day",
+      "prevDay": "Previous day",
+      "nextDay": "Next day",
+      "today": "Today",
+      "loading": "Loading…",
+      "refresh": "Refresh",
+      "loadError": "Couldn't load the day. Try again.",
+      "noStaff": "Nobody clocks in yet. Add people under Employees.",
+      "noEntries": "No clock entries this day.",
+      "list": "People and their clock entries",
+      "entries": "{name}'s clock entries",
+      "inactiveTag": "Inactive",
+      "kind": {
+        "in": "Clock in",
+        "out": "Clock out",
+        "void": "Voided"
+      },
+      "source": {
+        "pin": "Clock",
+        "correction": "Correction"
+      },
+      "superseded": "Replaced",
+      "replacedBy": "Corrected by {name}",
+      "correctedBy": "Corrected by {name}",
+      "authorizedBy": "Authorized by {name}",
+      "reason": "Reason: {reason}",
+      "summary": {
+        "worked": "Worked {hours}",
+        "late": "Late {min} min",
+        "overtime": "Overtime {hours}",
+        "outside": "Outside shift {hours}"
+      },
+      "status": {
+        "complete": "Complete",
+        "incomplete": "Clocked in",
+        "no_clock_out": "No clock out",
+        "absent": "Absent",
+        "rest": "Day off",
+        "upcoming": "Shift ahead"
+      },
+      "shift": "Shift {slot}",
+      "photo": {
+        "view": "View photo",
+        "hide": "Hide photo",
+        "loading": "Loading photo…",
+        "alt": "Photo of {name}'s clock entry",
+        "forget": "Delete photo",
+        "forgetAsk": "Delete this photo? This can't be undone; the clock entry stays.",
+        "forgetYes": "Yes, delete",
+        "forgetNo": "Keep it",
+        "forgetting": "Deleting…",
+        "forgotten": "Photo deleted.",
+        "none": "No photo",
+        "declined": "No photo: camera not allowed",
+        "failed": "The photo failed",
+        "error": "Couldn't show the photo. Try again."
+      },
+      "add": "Add a clock entry",
+      "edit": "Correct time",
+      "void": "Void",
+      "dialog": {
+        "titleAdd": "Add a clock entry for {name}",
+        "titleReplace": "Correct {name}'s {kind}",
+        "titleVoid": "Void {name}'s {kind}",
+        "original": "Original entry: {time}",
+        "kindLabel": "Type",
+        "dateLabel": "Date",
+        "timeLabel": "Time",
+        "reasonLabel": "Reason",
+        "reasonHint": "Required, up to 200 characters. The person authorizing will see it.",
+        "continue": "Ask for authorization",
+        "submitting": "Saving…",
+        "cancel": "Cancel",
+        "close": "Close",
+        "needsManager": "A manager or owner must authorize with their authorization PIN.",
+        "problems": {
+          "reason": "Write the reason (up to 200 characters, no line breaks).",
+          "time": "Pick a valid date and time.",
+          "future": "The time can't be in the future.",
+          "range": "The new time must be within 24 hours of the original."
+        },
+        "detailsStaff": "Person: {name}",
+        "detailsKind": "Type: {kind}",
+        "detailsTime": "Time: {time}",
+        "detailsEntry": "Original entry: {time}",
+        "detailsVoid": "The entry is voided, not deleted.",
+        "done": "Done: the correction was recorded.",
+        "gone": "That entry has changed (someone corrected or voided it). We closed the authorization; check the day and start over.",
+        "forbidden": "The authorization didn't work. Ask the manager for another one.",
+        "conflictNote": "It had already been corrected. We refreshed the day; check it.",
+        "failedNote": "We can't tell whether it was saved. Check the day; if it isn't there, try again with the same details.",
+        "voidWarning": "Voiding can't be undone: the voided entry stays in the history, but to get the time back you need to add another entry."
+      }
+    },
+    "horarios": {
+      "title": "Schedules",
+      "hint": "Each person's shift per day. Type the hours in the box and it saves when you leave it.",
+      "formatHint": "Format: 9:00-17:00. If it ends after midnight, use 22:00-6:00 (it ends the next day). Type \"rest\" for a day off and leave it empty to remove the shift.",
+      "restWord": "rest",
+      "nextDayTag": "ends the next day",
+      "week": "Week",
+      "prevWeek": "Previous week",
+      "nextWeek": "Next week",
+      "thisWeek": "This week",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "loadError": "Could not load the week. Try again.",
+      "noStaff": "There are no active people who clock in. Add them under Employees.",
+      "readOnly": "You can only view the schedule: changing it needs the permission to manage schedules.",
+      "grid": "Schedule for the week",
+      "dayCell": "{name}, {day}",
+      "inactiveTag": "Inactive (read only)",
+      "saving": "Saving…",
+      "cellInvalid": "That schedule is not understood. Use 9:00-17:00, \"rest\" or leave it empty; start and end cannot be the same.",
+      "cellErrors": {
+        "forbidden": "You do not have permission to change schedules.",
+        "invalid": "The database rejected that schedule. Check that the person is still active and that start and end differ.",
+        "conflict": "That date falls in a week already created with a different start. Refresh the screen.",
+        "not_found": "That person no longer exists in this branch. Refresh the screen.",
+        "failed": "Could not save. Try again."
+      },
+      "copy": {
+        "button": "Copy previous week",
+        "busy": "Copying…",
+        "done": "Done: {count} shifts copied. Inactive people are not copied.",
+        "noSource": "The previous week has no shifts to copy.",
+        "targetFull": "This week already has shifts: they cannot be copied over. Remove or edit them by hand.",
+        "conflict": "This week already has shifts (someone added them a moment ago). We refreshed the screen.",
+        "notFound": "The previous week does not exist yet. We refreshed the screen.",
+        "failed": "Could not copy. Try again."
+      },
+      "rules": {
+        "title": "Attendance rules",
+        "hint": "They apply to this whole branch. They change how late arrivals, overtime and absences are computed in Clock-ins and in the Summary.",
+        "accountantNote": "Check the overtime rules with your accountant before using them for payroll.",
+        "fields": {
+          "late_tolerance_min": {
+            "label": "Late tolerance (min)",
+            "hint": "From 0 to 120. Up to this, no late mark."
+          },
+          "daily_hours_limit": {
+            "label": "Hours per day before overtime",
+            "hint": "From 1 to 24."
+          },
+          "weekly_hours_limit": {
+            "label": "Hours per week before overtime",
+            "hint": "From 1 to 168."
+          },
+          "early_clock_in_min": {
+            "label": "Early clock-in (min)",
+            "hint": "From 0 to 240. How long before the shift a clock-in counts for that shift."
+          },
+          "stale_open_hours": {
+            "label": "Open clock-in counts as forgotten (h)",
+            "hint": "From 1 to 48. After this long with no clock-out, the day is \"no clock-out\"."
+          },
+          "week_starts_on": {
+            "label": "The week starts on",
+            "hint": "Can only be changed while the branch has no saved schedules."
+          }
+        },
+        "overtime": "Count time worked outside the shift as overtime",
+        "weekDays": {
+          "1": "Monday",
+          "2": "Tuesday",
+          "3": "Wednesday",
+          "4": "Thursday",
+          "5": "Friday",
+          "6": "Saturday",
+          "7": "Sunday"
+        },
+        "save": "Save rules",
+        "saving": "Saving…",
+        "saved": "Done: rules saved.",
+        "invalid": "Check the marked fields: they must be whole numbers within the range.",
+        "weekLocked": "The first day of the week cannot be changed: this branch already has saved schedule weeks. The other rules can be changed; leave the week as it was and save again.",
+        "forbidden": "You do not have permission to change the rules.",
+        "failed": "Could not save the rules. Try again."
+      }
+    },
+    "resumen": {
+      "title": "Weekly summary",
+      "hint": "Hours, late arrivals, overtime and absences for each person this week, in the branch's local time. Incomplete days are flagged: no clock-out is ever guessed.",
+      "weekLabel": "Week",
+      "prevWeek": "Previous week",
+      "nextWeek": "Next week",
+      "thisWeek": "This week",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "loadError": "Couldn't load the week. Try again.",
+      "noStaff": "Nobody clocks in yet. Add people under Employees.",
+      "list": "Summary by person",
+      "inactiveTag": "Inactive",
+      "worked": "Hours",
+      "late": "Late",
+      "overtime": "Overtime",
+      "absences": "Absences",
+      "incomplete": "Incomplete",
+      "noLate": "None",
+      "lateValue": "{min} min on {days, plural, one {# day} other {# days}}",
+      "flagged": "{count, plural, one {# day to review} other {# days to review}}",
+      "showDays": "Show days",
+      "hideDays": "Hide days",
+      "daysOf": "{name}'s days",
+      "noDays": "No shifts or punches this week.",
+      "status": {
+        "complete": "Complete",
+        "incomplete": "Incomplete: open clock-in or clock-out without a clock-in",
+        "no_clock_out": "No clock-out: forgot to clock out",
+        "absent": "Absent",
+        "rest": "Day off",
+        "upcoming": "Shift ahead"
+      },
+      "day": {
+        "shift": "Shift {slot}",
+        "in": "In {time}",
+        "out": "out {time}",
+        "open": "no clock-out",
+        "worked": "Worked {hours}",
+        "late": "Late {min} min",
+        "overtime": "Overtime {hours}"
+      },
+      "warning": {
+        "title": "{count, plural, one {# day has no clock-out recorded} other {# days have no clock-out recorded}}. Fix them before exporting.",
+        "item": "{name}: {date}",
+        "link": "Go to Punches"
+      },
+      "export": {
+        "summary": "Export summary",
+        "entries": "Export punches",
+        "working": "Preparing the file…",
+        "done": "Downloaded: {name}",
+        "hint": "Downloads a CSV that Excel opens, in the branch's local time. It has no photos or PINs.",
+        "noPermission": "Exporting needs the export attendance permission."
+      },
+      "csv": {
+        "summary": {
+          "name": "Employee",
+          "role": "Role",
+          "week": "Week (start)",
+          "worked": "Hours worked (h:mm)",
+          "lateMin": "Minutes late",
+          "lateDays": "Days late",
+          "overtime": "Overtime (h:mm)",
+          "absences": "Absences",
+          "incomplete": "Incomplete or no clock-out days"
+        },
+        "entries": {
+          "datetime": "Date and time (local)",
+          "name": "Employee",
+          "role": "Role",
+          "kind": "Type",
+          "source": "Source",
+          "reason": "Reason",
+          "correctedBy": "Corrected by",
+          "authorizedBy": "Authorized by",
+          "state": "Status",
+          "kindIn": "Clock in",
+          "kindOut": "Clock out",
+          "kindVoid": "Void",
+          "sourcePin": "Clock pad",
+          "sourceCorrection": "Correction",
+          "stateActive": "Current",
+          "stateSuperseded": "Replaced",
+          "stateVoid": "Void"
+        }
+      }
     }
   }
 }

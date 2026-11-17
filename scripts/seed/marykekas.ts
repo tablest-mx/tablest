@@ -44,6 +44,9 @@ import {
 } from "../../src/lib/catalog/service-promotions";
 import { STAFF_EMAIL_DOMAIN } from "../../src/config/app";
 import { hashPin } from "../../src/lib/auth/pin";
+import type { ClockCtx } from "../../src/lib/clock/context";
+import { listStaff, setSlot, upsertStaff } from "../../src/lib/clock/service";
+import { addDays, localDate, weekStartOf } from "../../src/lib/clock/time";
 import { getTipConfig, listTipMembers, setMemberTipArea, setTipConfig } from "../../src/lib/orders/tips";
 import * as D from "./marykekas.data";
 
@@ -158,6 +161,7 @@ export interface SeedSummary {
   promotions: number;
   tables: number;
   staff: number;
+  clockStaff: number;
   imagesUploaded: number;
   imagesSkipped: number;
 }
@@ -491,6 +495,57 @@ export async function seedMaryKekas(
     tipMust(await setMemberTipArea(tctx, mem.id, area.id), `área de ${s.displayName}`);
   }
 
+  // Reloj checador (Bloque 4): personas con PIN de checada y turnos lunes a viernes de la semana
+  // actual. Por nombre: quien ya existe no se toca (su PIN y su enlace editados a mano se conservan);
+  // los turnos se reescriben solo si el día aún no tiene turno. Se escribe como el dueño.
+  const br = await admin.from("branches").select("timezone").eq("id", branch.id).single();
+  if (br.error || !br.data) throw new Error("leer zona horaria de la sucursal");
+  const cctx: ClockCtx = { db: asOwner as SupabaseClient, orgId: org, branchId: branch.id, timezone: br.data.timezone as string };
+  const clockMust = <T>(r: { ok: true; data: T } | { ok: false; error: string }, what: string): T => {
+    if (!r.ok) throw new Error(`${what}: ${r.error}`);
+    return r.data;
+  };
+  const staffNow = clockMust(await listStaff(cctx), "leer personas que checan");
+  const weekStart = weekStartOf(localDate(new Date().toISOString(), cctx.timezone), 1);
+  for (const c of D.CLOCK_STAFF) {
+    let person = staffNow.find((p) => p.name === c.name);
+    if (!person) {
+      const member = c.linkedTo ? memberRows.find((m) => m.display_name === c.linkedTo) : undefined;
+      if (c.linkedTo && !member) throw new Error(`no existe la membresía ${c.linkedTo}`);
+      person = clockMust(
+        await upsertStaff(cctx, {
+          id: null,
+          name: c.name,
+          roleTitle: c.roleTitle,
+          membershipId: member?.id ?? null,
+          pin: c.clockPin,
+        }),
+        `alta de ${c.name} en el checador`,
+      );
+    }
+    for (let i = 0; i < D.CLOCK_SHIFT.days; i++) {
+      const workDate = addDays(weekStart, i);
+      const exists = await admin
+        .from("shift_schedule_slots")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", org)
+        .eq("staff_id", person.id)
+        .eq("work_date", workDate);
+      if (exists.error) throw new Error(`leer turnos de ${c.name}: ${exists.error.message}`);
+      if ((exists.count ?? 0) > 0) continue;
+      clockMust(
+        await setSlot(cctx, {
+          staffId: person.id,
+          workDate,
+          startsAt: D.CLOCK_SHIFT.startsAt,
+          endsAt: D.CLOCK_SHIFT.endsAt,
+          isRest: false,
+        }),
+        `turno de ${c.name}`,
+      );
+    }
+  }
+
   // Comprobación final de lectura (también confirma que el catálogo es legible).
   const sample = prodByName.get("Quesadilla");
   if (sample) must(await getProduct(ctx, sample.id), "leer Quesadilla");
@@ -504,6 +559,7 @@ export async function seedMaryKekas(
     promotions: D.PROMOTIONS.length,
     tables: D.TABLE_NAMES.length,
     staff: D.STAFF.length + 1,
+    clockStaff: D.CLOCK_STAFF.length,
     imagesUploaded,
     imagesSkipped,
   };
@@ -520,7 +576,7 @@ if (/marykekas\.ts$/.test(process.argv[1] ?? "")) {
           `Seed de Mary Kekas (datos al ${D.DATA_DATE}, fuente ${D.SOURCE_URL})`,
           `  negocio: ${r.orgId} (${r.created ? "creado" : "ya existía"})`,
           `  dueño: ${env.ownerEmail}`,
-          `  categorías: ${r.categories}, productos: ${r.products}, grupos: ${r.groups}, promociones: ${r.promotions}, mesas: ${r.tables}, empleados de prueba: ${r.staff}`,
+          `  categorías: ${r.categories}, productos: ${r.products}, grupos: ${r.groups}, promociones: ${r.promotions}, mesas: ${r.tables}, empleados de prueba: ${r.staff}, personas que checan: ${r.clockStaff}`,
           `  fotos subidas en esta corrida: ${r.imagesUploaded}, omitidas: ${r.imagesSkipped}`,
         ].join("\n"),
       );

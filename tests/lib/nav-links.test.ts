@@ -29,3 +29,14 @@ describe("enlace de propinas", () => {
     expect(canSeeTipsLink(undefined as unknown as string[])).toBe(false);
   });
 });
+
+describe("enlace de Equipo", () => {
+  it("Equipo solo con clock.view", async () => {
+    const { canSeeTeamLink, CLOCK_VIEW_PERMISSION } = await import("@/lib/auth/nav-links");
+    expect(CLOCK_VIEW_PERMISSION).toBe("clock.view");
+    expect(canSeeTeamLink(["clock.view"])).toBe(true);
+    expect(canSeeTeamLink(["staff.manage", "schedule.manage", "clock.correct"])).toBe(false);
+    expect(canSeeTeamLink([])).toBe(false);
+    expect(canSeeTeamLink(undefined as unknown as string[])).toBe(false);
+  });
+});
