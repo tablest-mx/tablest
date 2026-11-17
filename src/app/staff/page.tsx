@@ -109,7 +109,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
                                   {entersWithPin ? (
                                     <ResetPinForm orgId={org.id} membershipId={m.id} />
                                   ) : (
-                                    <p className="text-xs opacity-70">{t("list.ownPinOnly")}</p>
+                                    <p className="text-xs text-ink-3">{t("list.ownPinOnly")}</p>
                                   )}
                                   <ToggleActiveForm orgId={org.id} membershipId={m.id} active={m.active} />
                                 </div>

@@ -32,7 +32,7 @@ export default async function SchedulesPage() {
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <h2 className="text-xl font-semibold">{t("title")}</h2>
-        <p className="text-sm opacity-80">{t("hint")}</p>
+        <p className="text-sm text-ink-2">{t("hint")}</p>
         {!canEdit && (
           <p role="alert" className="text-sm font-medium">
             {t("readOnly")}

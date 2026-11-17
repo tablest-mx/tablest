@@ -210,9 +210,9 @@ export default function WeekGrid({
             <button type="button" className={btn} disabled={!ready || !plan.canCopy || copying} onClick={() => void copy()}>
               {copying ? t("copy.busy") : t("copy.button")}
             </button>
-            {ready && plan.targetCount > 0 && <p className="text-sm opacity-80">{t("copy.targetFull")}</p>}
+            {ready && plan.targetCount > 0 && <p className="text-sm text-ink-2">{t("copy.targetFull")}</p>}
             {ready && plan.targetCount === 0 && plan.sourceCount === 0 && (
-              <p className="text-sm opacity-80">{t("copy.noSource")}</p>
+              <p className="text-sm text-ink-2">{t("copy.noSource")}</p>
             )}
           </div>
         )}
@@ -235,7 +235,7 @@ export default function WeekGrid({
             {notice.text}
           </p>
         )}
-        {canEdit && <p className="text-sm opacity-80">{t("formatHint")}</p>}
+        {canEdit && <p className="text-sm text-ink-2">{t("formatHint")}</p>}
 
         {ready &&
           (grid.rows.length === 0 ? (
@@ -263,7 +263,7 @@ export default function WeekGrid({
                   >
                     <div className="min-w-0">
                       <h3 className="min-w-0 break-words text-lg font-medium lg:text-base">{row.staff.name}</h3>
-                      {!row.staff.active && <span className="text-xs opacity-80">{t("inactiveTag")}</span>}
+                      {!row.staff.active && <span className="text-xs text-ink-2">{t("inactiveTag")}</span>}
                     </div>
                     <div className="grid min-w-0 grid-cols-1 gap-2 lg:grid-cols-7 lg:gap-1.5">
                       {row.cells.map((cell) => {
@@ -299,7 +299,7 @@ export default function WeekGrid({
                               />
                             </label>
                             {state?.state === "saving" && (
-                              <p role="status" className="text-xs opacity-80">
+                              <p role="status" className="text-xs text-ink-2">
                                 {t("saving")}
                               </p>
                             )}
@@ -309,7 +309,7 @@ export default function WeekGrid({
                               </p>
                             )}
                             {drafts[key] === undefined && crossesMidnight(cell.slot) && (
-                              <p className="text-xs opacity-70">{t("nextDayTag")}</p>
+                              <p className="text-xs text-ink-3">{t("nextDayTag")}</p>
                             )}
                           </div>
                         );

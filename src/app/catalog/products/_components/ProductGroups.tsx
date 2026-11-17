@@ -92,7 +92,7 @@ export default function ProductGroups({
           <input type="checkbox" checked={i !== null} disabled={pending} onChange={(e) => toggle(id, e.target.checked)} />
           <span className="break-words">
             {g.name}
-            {!g.active && <span className="opacity-70"> ({t("hidden")})</span>}
+            {!g.active && <span className="text-ink-3"> ({t("hidden")})</span>}
           </span>
         </label>
         {i !== null && (
@@ -118,7 +118,7 @@ export default function ProductGroups({
   return (
     <div ref={root} className="flex flex-col gap-3">
       {groups.length === 0 ? (
-        <p className="text-sm opacity-80">{t("none")}</p>
+        <p className="text-sm text-ink-2">{t("none")}</p>
       ) : (
         <ul aria-label={t("title")} className="flex flex-col gap-2">
           {attached.map((id, i) => row(id, i))}

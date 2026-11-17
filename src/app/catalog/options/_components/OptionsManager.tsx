@@ -146,7 +146,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
     return (
       <div className="flex flex-col gap-2">
         {bucket.length === 0 ? (
-          <p className="text-sm opacity-80">{t("noOptions")}</p>
+          <p className="text-sm text-ink-2">{t("noOptions")}</p>
         ) : (
           <ul className="flex flex-col gap-2">{bucket.map((m) => optionRow(g, m, bucket))}</ul>
         )}
@@ -216,7 +216,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
       )}
 
       {groups.length === 0 ? (
-        <p className="text-sm opacity-80">{t("empty")}</p>
+        <p className="text-sm text-ink-2">{t("empty")}</p>
       ) : (
         <ul aria-label={t("list")} className="flex flex-col gap-4">
           {groups.map((g) => (
@@ -253,7 +253,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
 
               <div className="flex flex-col gap-3">
                 <h4 className="text-sm font-semibold">{t("sectionsTitle")}</h4>
-                {g.sections.length === 0 && <p className="text-sm opacity-80">{t("noSections")}</p>}
+                {g.sections.length === 0 && <p className="text-sm text-ink-2">{t("noSections")}</p>}
                 {g.sections.map((s, i) => (
                   <div key={s.id} className="flex flex-col gap-2 rounded-xl border border-line p-2">
                     {editing === `s:${s.id}` ? (
@@ -294,7 +294,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
                         </button>
                       </div>
                     )}
-                    <p className="text-xs opacity-70">{t("priceNote")}</p>
+                    <p className="text-xs text-ink-3">{t("priceNote")}</p>
                     {optionsBlock(g, s)}
                   </div>
                 ))}
@@ -332,7 +332,7 @@ export default function OptionsManager({ orgId, groups }: { orgId: string; group
 
               <div className="flex flex-col gap-2">
                 <h4 className="text-sm font-semibold">{t("optionsTitle")}</h4>
-                <p className="text-xs opacity-70">{t("withoutSection")}</p>
+                <p className="text-xs text-ink-3">{t("withoutSection")}</p>
                 {optionsBlock(g, null)}
               </div>
             </li>

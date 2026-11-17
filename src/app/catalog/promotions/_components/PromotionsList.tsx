@@ -68,7 +68,7 @@ export default function PromotionsList({
       )}
 
       {promotions.length === 0 ? (
-        <p className="text-sm opacity-80">{t("empty")}</p>
+        <p className="text-sm text-ink-2">{t("empty")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {promotions.map((p) => (
@@ -81,7 +81,7 @@ export default function PromotionsList({
                   {p.name}
                 </Link>
                 <span className="text-sm">{describePromotion(p, locale)}</span>
-                <span className="break-words text-xs opacity-80">{targetsOf(p)}</span>
+                <span className="break-words text-xs text-ink-2">{targetsOf(p)}</span>
               </div>
               {!p.active && <span className={badge}>{t("inactive")}</span>}
               <button

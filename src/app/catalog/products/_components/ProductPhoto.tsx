@@ -52,7 +52,7 @@ export default function ProductPhoto({
         // eslint-disable-next-line @next/next/no-img-element
         <img src={imageUrl} alt={t("alt", { name })} className="h-24 w-24 rounded-lg object-cover" />
       ) : (
-        <span className="flex h-24 w-24 items-center justify-center rounded-lg border border-dashed border-line text-center text-xs opacity-70">
+        <span className="flex h-24 w-24 items-center justify-center rounded-lg border border-dashed border-line text-center text-xs text-ink-3">
           {t("none")}
         </span>
       )}
@@ -66,7 +66,7 @@ export default function ProductPhoto({
           className="max-w-full text-sm"
           onChange={(e) => upload(e.target.files?.[0])}
         />
-        <span className="text-xs opacity-70" role={pending ? "status" : undefined}>
+        <span className="text-xs text-ink-3" role={pending ? "status" : undefined}>
           {pending ? t("uploading") : t("hint")}
         </span>
       </div>

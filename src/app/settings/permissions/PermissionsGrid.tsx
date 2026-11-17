@@ -86,7 +86,7 @@ export default function PermissionsGrid({ orgId, permissions, granted }: Props) 
           ))}
         </tbody>
       </table>
-      <p className="text-sm opacity-80">{t("ownerFixed")}</p>
+      <p className="text-sm text-ink-2">{t("ownerFixed")}</p>
       {error ? (
         <p role="alert" className="text-sm text-danger">
           {t(`errors.${error}`)}

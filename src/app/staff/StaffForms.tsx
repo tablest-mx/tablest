@@ -53,7 +53,7 @@ export function AddStaffForm({ orgId }: { orgId: string }) {
   return (
     <form action={action} className="flex w-full max-w-sm flex-col gap-3">
       <h2 className="text-xl font-semibold">{t("title")}</h2>
-      <p className="text-sm opacity-80">{t("hint")}</p>
+      <p className="text-sm text-ink-2">{t("hint")}</p>
       <input type="hidden" name="orgId" value={orgId} />
       <label className="flex flex-col gap-1 text-sm">
         {t("name")}

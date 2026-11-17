@@ -98,7 +98,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
 
       <section aria-labelledby="sec-groups" className="flex flex-col gap-3">
         <h3 id="sec-groups" className="font-semibold">{t("products.groups.title")}</h3>
-        <p className="text-sm opacity-80">{t("products.groups.hint")}</p>
+        <p className="text-sm text-ink-2">{t("products.groups.hint")}</p>
         <ProductGroups
           key={`${org.id}-${p.id}`}
           orgId={org.id}

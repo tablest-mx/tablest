@@ -101,7 +101,7 @@ export default function CameraCapture({ handleRef }: { handleRef: RefObject<Came
           phase === "ready" ? "" : "hidden"
         }`}
       />
-      {message && <p className="text-xs opacity-80">{message}</p>}
+      {message && <p className="text-xs text-ink-2">{message}</p>}
     </div>
   );
 }

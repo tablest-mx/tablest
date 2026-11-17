@@ -184,7 +184,7 @@ export default function TipsScreen({
             />
             <span className="flex min-w-0 flex-col">
               <span className="font-medium">{t(`mode.${m}`)}</span>
-              <span className="text-sm opacity-80">{t(`mode.${m}Hint`)}</span>
+              <span className="text-sm text-ink-2">{t(`mode.${m}Hint`)}</span>
             </span>
           </label>
         ))}
@@ -194,7 +194,7 @@ export default function TipsScreen({
         <h2 id="tips-areas" className="text-lg font-semibold">
           {t("areas.title")}
         </h2>
-        <p className="text-sm opacity-80">{t("areas.hint")}</p>
+        <p className="text-sm text-ink-2">{t("areas.hint")}</p>
         {rows.length === 0 && <p className="text-sm">{t("areas.empty")}</p>}
         <ul className="flex flex-col gap-3">
           {rows.map((r, i) => (
@@ -324,7 +324,7 @@ export default function TipsScreen({
           </p>
         )}
         {dirty && !error && !problem && inputs !== null && (
-          <p role="status" className="text-sm opacity-80">
+          <p role="status" className="text-sm text-ink-2">
             {t("areas.unsaved")}
           </p>
         )}
@@ -342,7 +342,7 @@ export default function TipsScreen({
         <h2 id="tips-members" className="text-lg font-semibold">
           {t("members.title")}
         </h2>
-        <p className="text-sm opacity-80">{t("members.hint")}</p>
+        <p className="text-sm text-ink-2">{t("members.hint")}</p>
         {assignable.length === 0 && (
           <p className="text-sm">{t("members.noAreas")}</p>
         )}
@@ -357,7 +357,7 @@ export default function TipsScreen({
             >
               <p className="break-words font-medium">
                 {m.name}{" "}
-                <span className="text-sm font-normal opacity-80">
+                <span className="text-sm font-normal text-ink-2">
                   · {roleLabel(m.role)}
                 </span>
               </p>
@@ -381,7 +381,7 @@ export default function TipsScreen({
                 ))}
               </select>
               {memberBusy === m.membership_id && (
-                <p role="status" className="text-sm opacity-80">
+                <p role="status" className="text-sm text-ink-2">
                   {t("members.saving")}
                 </p>
               )}

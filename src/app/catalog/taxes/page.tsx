@@ -23,7 +23,7 @@ export default async function TaxesPage({ searchParams }: PageProps<"/catalog/ta
     <>
       {header}
       <h2 className="text-xl font-semibold">{t("taxes.title")}</h2>
-      <p className="text-sm opacity-80">{t("taxes.hint")}</p>
+      <p className="text-sm text-ink-2">{t("taxes.hint")}</p>
       {res.ok ? (
         <TaxesManager
           key={org.id}

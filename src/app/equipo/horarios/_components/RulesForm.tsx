@@ -85,7 +85,7 @@ export default function RulesForm({
         <h3 id={`${uid}-title`} className="text-lg font-medium">
           {t("title")}
         </h3>
-        <p className="text-sm opacity-80">{t("hint")}</p>
+        <p className="text-sm text-ink-2">{t("hint")}</p>
       </div>
 
       <div className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2">
@@ -126,7 +126,7 @@ export default function RulesForm({
                   onChange={(e) => set(k, e.target.value)}
                 />
               )}
-              <p id={`${id}-hint`} className={`text-xs ${invalid ? errorText : "opacity-80"}`}>
+              <p id={`${id}-hint`} className={`text-xs ${invalid ? errorText : "text-ink-2"}`}>
                 {t(`fields.${k}.hint`)}
               </p>
             </div>

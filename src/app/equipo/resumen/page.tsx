@@ -30,7 +30,7 @@ export default async function SummaryPage() {
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-xl font-semibold">{t("title")}</h2>
-      <p className="text-sm opacity-80">{t("hint")}</p>
+      <p className="text-sm text-ink-2">{t("hint")}</p>
       <WeekSummary initial={res.data} initialWeekStart={weekStart} canExport={exp.data === true} />
     </section>
   );

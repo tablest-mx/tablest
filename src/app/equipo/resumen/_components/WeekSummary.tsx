@@ -205,7 +205,7 @@ export default function WeekSummary({
                 <li key={staff.id} className={`${card} flex min-w-0 flex-col gap-3`}>
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <h3 className="min-w-0 break-words text-lg font-medium">{staff.name}</h3>
-                    {staff.role_title && <span className="min-w-0 break-words text-sm opacity-80">{staff.role_title}</span>}
+                    {staff.role_title && <span className="min-w-0 break-words text-sm text-ink-2">{staff.role_title}</span>}
                     {!staff.active && (
                       <span className="rounded-full border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
                     )}
@@ -280,7 +280,7 @@ export default function WeekSummary({
       <div className="flex flex-col gap-2 border-t border-line pt-4">
         {canExport ? (
           <>
-            <p className="text-sm opacity-80">{t("export.hint")}</p>
+            <p className="text-sm text-ink-2">{t("export.hint")}</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className={btn} disabled={!ready || exporting !== null} onClick={() => void doExport("summary")}>
                 {t("export.summary")}
@@ -291,7 +291,7 @@ export default function WeekSummary({
             </div>
           </>
         ) : (
-          <p className="text-sm opacity-80">{t("export.noPermission")}</p>
+          <p className="text-sm text-ink-2">{t("export.noPermission")}</p>
         )}
         {exporting && (
           <p role="status" className="text-sm">
@@ -314,7 +314,7 @@ export default function WeekSummary({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0">
-      <dt className="text-xs opacity-70">{label}</dt>
+      <dt className="text-xs text-ink-3">{label}</dt>
       <dd className="min-w-0 break-words font-medium">{value}</dd>
     </div>
   );

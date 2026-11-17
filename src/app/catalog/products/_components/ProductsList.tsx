@@ -90,9 +90,9 @@ export default function ProductsList({
       )}
 
       {products.length === 0 ? (
-        <p className="text-sm opacity-80">{t("empty")}</p>
+        <p className="text-sm text-ink-2">{t("empty")}</p>
       ) : groups.length === 0 ? (
-        <p className="text-sm opacity-80">{t("noResults")}</p>
+        <p className="text-sm text-ink-2">{t("noResults")}</p>
       ) : (
         groups.map(({ category, products: items }) => (
           <section key={category.id} aria-labelledby={`cat-${category.id}`} className="flex flex-col gap-2">
@@ -109,7 +109,7 @@ export default function ProductsList({
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={p.imageUrl} alt={t("photo.alt", { name: p.name })} className="h-12 w-12 rounded-lg object-cover" />
                   ) : (
-                    <span className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-line text-center text-[10px] opacity-70">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-lg border border-dashed border-line text-center text-[10px] text-ink-3">
                       {t("photo.none")}
                     </span>
                   )}

@@ -24,7 +24,7 @@ export default async function CategoriesPage({ searchParams }: PageProps<"/catal
     <>
       {header}
       <h2 className="text-xl font-semibold">{t("categories.title")}</h2>
-      <p className="text-sm opacity-80">{t("categories.hint")}</p>
+      <p className="text-sm text-ink-2">{t("categories.hint")}</p>
       {res.ok ? (
         // `key`: al cambiar de negocio se reinicia el estado del formulario.
         <CategoriesManager

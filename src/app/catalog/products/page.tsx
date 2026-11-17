@@ -69,7 +69,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/catalog
     <>
       {header}
       <h2 className="text-xl font-semibold">{t("products.title")}</h2>
-      <p className="text-sm opacity-80">{t("products.hint")}</p>
+      <p className="text-sm text-ink-2">{t("products.hint")}</p>
       <ProductsList
         key={org.id}
         orgId={org.id}

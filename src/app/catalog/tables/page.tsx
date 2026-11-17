@@ -41,7 +41,7 @@ export default async function TablesPage({ searchParams }: PageProps<"/catalog/t
     <>
       {header}
       <h2 className="text-xl font-semibold">{t("tables.title")}</h2>
-      <p className="text-sm opacity-80">{t("tables.hint")}</p>
+      <p className="text-sm text-ink-2">{t("tables.hint")}</p>
       {!branch || !res ? (
         <p className="text-sm">{t("tables.noBranches")}</p>
       ) : (

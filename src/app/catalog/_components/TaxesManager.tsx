@@ -142,7 +142,7 @@ export default function TaxesManager({ orgId, taxes }: { orgId: string; taxes: T
       )}
 
       {taxes.length === 0 ? (
-        <p className="text-sm opacity-80">{t("empty")}</p>
+        <p className="text-sm text-ink-2">{t("empty")}</p>
       ) : (
         <ul aria-label={t("list")} className="flex flex-col gap-3">
           {taxes.map((x) => (

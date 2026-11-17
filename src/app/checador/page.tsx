@@ -47,7 +47,7 @@ export default async function ClockPage() {
           <p role="alert" className="font-medium">
             {t("signedIn.title")}
           </p>
-          <p className="text-sm opacity-80">{t("signedIn.body")}</p>
+          <p className="text-sm text-ink-2">{t("signedIn.body")}</p>
           <form action={closeSessionForClockAction} className="w-full">
             <button
               type="submit"
@@ -60,7 +60,7 @@ export default async function ClockPage() {
       ) : screen === "no_device" ? (
         <div className="flex max-w-sm flex-col items-center gap-3 text-center">
           <p className="font-medium">{t("noDevice.title")}</p>
-          <p className="text-sm opacity-80">{t("noDevice.body")}</p>
+          <p className="text-sm text-ink-2">{t("noDevice.body")}</p>
           <Link
             href="/caja/link"
             className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 py-2 underline"

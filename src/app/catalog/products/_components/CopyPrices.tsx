@@ -23,7 +23,7 @@ export default function CopyPrices({
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  if (others.length === 0) return <p className="text-sm opacity-80">{t("none")}</p>;
+  if (others.length === 0) return <p className="text-sm text-ink-2">{t("none")}</p>;
 
   return (
     <div className="flex flex-col gap-2">

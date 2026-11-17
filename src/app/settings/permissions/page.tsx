@@ -49,7 +49,7 @@ export default async function PermissionsPage({ searchParams }: PageProps<"/sett
             <p role="alert">{t("noAccess")}</p>
           ) : (
             <>
-              <p className="max-w-3xl text-sm opacity-80">{t("hint")}</p>
+              <p className="max-w-3xl text-sm text-ink-2">{t("hint")}</p>
               {/* `key`: al cambiar de negocio las casillas se vuelven a crear con sus datos. */}
               <PermissionsGrid
                 key={org.id}

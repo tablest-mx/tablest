@@ -86,7 +86,7 @@ export default function PriceGrid({
           />
         </label>
       ))}
-      <p className="text-xs opacity-70">{t("hint")}</p>
+      <p className="text-xs text-ink-3">{t("hint")}</p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending} className={btn}>
           {pending ? t("saving") : t("save")}

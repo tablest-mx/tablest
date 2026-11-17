@@ -36,7 +36,7 @@ export default async function CatalogHomePage({ searchParams }: PageProps<"/cata
   return (
     <>
       <OrgHeader orgs={orgs} org={org} path="/catalog" />
-      <p className="text-sm opacity-80">{t("home.intro")}</p>
+      <p className="text-sm text-ink-2">{t("home.intro")}</p>
       {setupComplete(steps) && (
         <section className="rounded-xl border border-line p-4">
           <h2 className="font-semibold">{t("home.readyTitle")}</h2>
@@ -56,11 +56,11 @@ export default async function CatalogHomePage({ searchParams }: PageProps<"/cata
               <div className="min-w-0 flex-1">
                 <p className="font-medium">
                   {t(`home.steps.${s.key}.title`)}
-                  {s.optional && <span className="ml-2 text-xs opacity-70">({t("home.optional")})</span>}
+                  {s.optional && <span className="ml-2 text-xs text-ink-3">({t("home.optional")})</span>}
                 </p>
-                <p className="text-sm opacity-80">{t(`home.steps.${s.key}.hint`)}</p>
+                <p className="text-sm text-ink-2">{t(`home.steps.${s.key}.hint`)}</p>
               </div>
-              <span className={`text-sm ${s.done ? "font-semibold" : "opacity-70"}`}>
+              <span className={`text-sm ${s.done ? "font-semibold" : "text-ink-3"}`}>
                 {s.done ? `✓ ${t("home.done")}` : t("home.pending")}
               </span>
               {s.ready ? (
@@ -81,7 +81,7 @@ export default async function CatalogHomePage({ searchParams }: PageProps<"/cata
       </section>
       <section className="text-sm">
         <h2 className="font-semibold">{t("home.taxesTitle")}</h2>
-        <p className="opacity-80">{t("home.taxesHint")}</p>
+        <p className="text-ink-2">{t("home.taxesHint")}</p>
         <Link href={`/catalog/taxes${q}`} className="inline-flex min-h-11 items-center underline">
           {t("nav.taxes")}
         </Link>

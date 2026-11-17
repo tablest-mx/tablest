@@ -89,7 +89,7 @@ export default function ModifierForm({
           />
         </label>
       ) : (
-        <p className="basis-full text-xs opacity-70">{t("priceNote")}</p>
+        <p className="basis-full text-xs text-ink-3">{t("priceNote")}</p>
       )}
       <button type="submit" disabled={pending} className={btn}>
         {pending ? pendingLabel : submitLabel}

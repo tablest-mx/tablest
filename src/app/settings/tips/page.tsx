@@ -39,7 +39,7 @@ export default async function TipsPage() {
         </p>
       ) : (
         <>
-          <p className="max-w-2xl text-sm opacity-80">{t("hint")}</p>
+          <p className="max-w-2xl text-sm text-ink-2">{t("hint")}</p>
           <TipsScreen
             initialConfig={config.data}
             initialMembers={members.data}

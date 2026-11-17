@@ -18,7 +18,7 @@ export default async function LoginPage() {
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
       <h1 className="text-3xl font-semibold">{t("title", { appName: APP_NAME })}</h1>
-      <p className="max-w-sm text-center text-sm opacity-80">{t("hint")}</p>
+      <p className="max-w-sm text-center text-sm text-ink-2">{t("hint")}</p>
       <LoginForm />
       <p className="text-sm">
         {t("noAccount")}{" "}

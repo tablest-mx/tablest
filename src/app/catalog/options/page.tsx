@@ -23,7 +23,7 @@ export default async function OptionsPage({ searchParams }: PageProps<"/catalog/
     <>
       {header}
       <h2 className="text-xl font-semibold">{t("options.title")}</h2>
-      <p className="text-sm opacity-80">{t("options.hint")}</p>
+      <p className="text-sm text-ink-2">{t("options.hint")}</p>
       {res.ok ? (
         <OptionsManager
           key={org.id}

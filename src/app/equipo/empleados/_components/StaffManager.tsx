@@ -212,7 +212,7 @@ export default function StaffManager({
               {showPin ? t("hidePin") : t("showPin")}
             </button>
           </div>
-          <span className="opacity-80">{t("pinHint")}</span>
+          <span className="text-ink-2">{t("pinHint")}</span>
         </div>
         {members.length > 0 && (
           <label className="flex flex-col gap-1 text-sm">
@@ -253,8 +253,8 @@ export default function StaffManager({
             <li key={p.id} className={`${card} flex min-w-0 flex-col gap-3 ${p.active ? "" : "opacity-70"}`}>
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="min-w-0 break-words text-lg font-medium">{p.name}</span>
-                {p.role_title && <span className="min-w-0 break-words text-sm opacity-80">{p.role_title}</span>}
-                {p.membership_id && <span className="text-xs opacity-80">{t("linked")}</span>}
+                {p.role_title && <span className="min-w-0 break-words text-sm text-ink-2">{p.role_title}</span>}
+                {p.membership_id && <span className="text-xs text-ink-2">{t("linked")}</span>}
                 {!p.active && (
                   <span className="rounded-full border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
                 )}

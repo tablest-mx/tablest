@@ -201,7 +201,7 @@ export default function ManagerAuthDialog({
         <h2 id="manager-auth-title" className="text-xl font-semibold">
           {t("title")}
         </h2>
-        <p className="text-center text-sm opacity-80">{t("description", { permission: permissionName })}</p>
+        <p className="text-center text-sm text-ink-2">{t("description", { permission: permissionName })}</p>
         {details && (
           <div className="w-full rounded-xl border border-line bg-surface-2 p-3 text-sm">{details}</div>
         )}
@@ -263,7 +263,7 @@ export default function ManagerAuthDialog({
                 className="w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-center text-2xl tracking-widest text-ink"
               />
             </label>
-            <p id="manager-auth-digits" className="text-xs opacity-70">
+            <p id="manager-auth-digits" className="text-xs text-ink-3">
               {t("digits", { count: pin.length })}
             </p>
             <div className="grid grid-cols-3 gap-2">

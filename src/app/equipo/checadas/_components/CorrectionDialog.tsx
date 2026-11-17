@@ -193,7 +193,7 @@ export default function CorrectionDialog({
       <p className="font-medium">{td("detailsStaff", { name: staff.name })}</p>
       <p>{td("detailsKind", { kind: kindName(kind) })}</p>
       {kind === "void" ? <p>{td("detailsVoid")}</p> : atIso && <p>{td("detailsTime", { time: clock(atIso) })}</p>}
-      {entry && <p className="opacity-80">{td("detailsEntry", { time: clock(entry.occurred_at) })}</p>}
+      {entry && <p className="text-ink-2">{td("detailsEntry", { time: clock(entry.occurred_at) })}</p>}
     </div>
   );
 
@@ -307,7 +307,7 @@ export default function CorrectionDialog({
                 aria-invalid={note?.kind === "problem" && note.problem === "reason"}
                 onChange={(e) => edit(() => setReason(e.target.value))}
               />
-              <span className="text-xs opacity-70">{td("reasonHint")}</span>
+              <span className="text-xs text-ink-3">{td("reasonHint")}</span>
             </label>
 
             {mode === "void" && <p className="text-sm font-medium">{td("voidWarning")}</p>}

@@ -172,7 +172,7 @@ export default function PromotionForm({
           <option value="n_for_price">{t("kinds.n_for_price")}</option>
         </select>
       </label>
-      {promotionId && <p className="text-xs opacity-70">{t("kindChangeHint")}</p>}
+      {promotionId && <p className="text-xs text-ink-3">{t("kindChangeHint")}</p>}
 
       {v.kind === "x_for_y" ? (
         <div className="flex flex-wrap gap-3">
@@ -197,7 +197,7 @@ export default function PromotionForm({
           </label>
         </div>
       )}
-      <p className="text-xs opacity-70">{t(v.kind === "x_for_y" ? "xHint" : "nHint")}</p>
+      <p className="text-xs text-ink-3">{t(v.kind === "x_for_y" ? "xHint" : "nHint")}</p>
       {msg("kind_fields")}
       {msg("kind")}
 
@@ -225,7 +225,7 @@ export default function PromotionForm({
             {t("noDays")}
           </button>
         </div>
-        <p className="text-xs opacity-70">{t("daysHint")}</p>
+        <p className="text-xs text-ink-3">{t("daysHint")}</p>
       </fieldset>
       {msg("days")}
 
@@ -241,7 +241,7 @@ export default function PromotionForm({
             <input id="pr-tto" type="time" max="23:59" className={field} value={v.timeTo} aria-invalid={has("time_window")} aria-describedby={has("time_window") ? "promo-err-time_window" : undefined} onChange={text("timeTo")} />
           </label>
         </div>
-        <p className="text-xs opacity-70">{t("timeHint")}</p>
+        <p className="text-xs text-ink-3">{t("timeHint")}</p>
       </fieldset>
       {msg("time_window")}
 
@@ -257,7 +257,7 @@ export default function PromotionForm({
             <input id="pr-vto" type="date" className={field} value={v.validTo} aria-invalid={has("validity")} aria-describedby={has("validity") ? "promo-err-validity" : undefined} onChange={text("validTo")} />
           </label>
         </div>
-        <p className="text-xs opacity-70">{t("datesHint")}</p>
+        <p className="text-xs text-ink-3">{t("datesHint")}</p>
       </fieldset>
       {msg("validity")}
 
@@ -271,22 +271,22 @@ export default function PromotionForm({
           {t("combinable")}
         </label>
       </div>
-      <p className="text-xs opacity-70">{t("priorityHint")}</p>
+      <p className="text-xs text-ink-3">{t("priorityHint")}</p>
       {msg("priority")}
 
       <section aria-labelledby="pr-targets" className="flex flex-col gap-3">
         <h3 id="pr-targets" className="font-semibold">
           {t("targets.title")}
         </h3>
-        <p className="text-xs opacity-70">{t("targets.hint")}</p>
+        <p className="text-xs text-ink-3">{t("targets.hint")}</p>
         <label htmlFor="pr-search" className="flex flex-col gap-1 text-sm">
           {t("targets.search")}
           <input id="pr-search" type="search" className={field} value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         {products.length === 0 ? (
-          <p className="text-sm opacity-80">{t("targets.noProducts")}</p>
+          <p className="text-sm text-ink-2">{t("targets.noProducts")}</p>
         ) : matches.length === 0 ? (
-          <p className="text-sm opacity-80">{t("targets.noResults")}</p>
+          <p className="text-sm text-ink-2">{t("targets.noResults")}</p>
         ) : (
           <ul className="flex flex-wrap gap-2" aria-label={t("targets.results")}>
             {matches.map((p) => (
@@ -306,7 +306,7 @@ export default function PromotionForm({
         )}
 
         {targets.length === 0 ? (
-          <p className="text-sm opacity-80">{t("targets.none")}</p>
+          <p className="text-sm text-ink-2">{t("targets.none")}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {targets.map((row, i) => {

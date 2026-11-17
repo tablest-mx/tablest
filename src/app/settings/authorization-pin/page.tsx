@@ -60,7 +60,7 @@ export default async function AuthorizationPinPage({
               ))}
             </nav>
           )}
-          <p className="max-w-sm text-center text-sm opacity-80">{t("hint")}</p>
+          <p className="max-w-sm text-center text-sm text-ink-2">{t("hint")}</p>
           <AuthPinForm key={org.id} orgId={org.id} />
         </>
       )}

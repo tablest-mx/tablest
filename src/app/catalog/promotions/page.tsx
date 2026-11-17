@@ -39,7 +39,7 @@ export default async function PromotionsPage({ searchParams }: PageProps<"/catal
     <>
       {header}
       <h2 className="text-xl font-semibold">{t("promotions.title")}</h2>
-      <p className="text-sm opacity-80">{t("promotions.hint")}</p>
+      <p className="text-sm text-ink-2">{t("promotions.hint")}</p>
       <p className="rounded-xl border border-line p-3 text-sm">{t("promotions.registerNote")}</p>
       <PromotionsList
         key={org.id}

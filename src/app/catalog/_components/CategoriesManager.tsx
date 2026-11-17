@@ -119,7 +119,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
       )}
 
       {categories.length === 0 ? (
-        <p className="text-sm opacity-80">{t("empty")}</p>
+        <p className="text-sm text-ink-2">{t("empty")}</p>
       ) : (
         <ul aria-label={t("list")} className="flex flex-col gap-3">
           {categories.map((c, i) => (
@@ -206,7 +206,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={c.imageUrl} alt={t("image.alt", { name: c.name })} className="h-16 w-16 rounded-lg object-cover" />
                 ) : (
-                  <span className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed border-line text-center text-xs opacity-70">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-lg border border-dashed border-line text-center text-xs text-ink-3">
                     {t("image.none")}
                   </span>
                 )}
@@ -222,7 +222,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
                     className="max-w-full text-sm"
                     onChange={(e) => upload(c, e.target.files?.[0])}
                   />
-                  <span className="text-xs opacity-70" role={pending ? "status" : undefined}>
+                  <span className="text-xs text-ink-3" role={pending ? "status" : undefined}>
                     {pending ? t("image.uploading") : t("image.hint")}
                   </span>
                 </div>

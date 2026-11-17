@@ -52,7 +52,7 @@ export default function PresentList({ initial }: { initial: PresentData }) {
               <li key={r.entry_id} className={`${card} flex min-w-0 flex-col gap-1`}>
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                   <span className="min-w-0 break-words text-lg font-medium">{r.name}</span>
-                  {r.role_title && <span className="min-w-0 break-words text-sm opacity-80">{r.role_title}</span>}
+                  {r.role_title && <span className="min-w-0 break-words text-sm text-ink-2">{r.role_title}</span>}
                   {r.inactive && (
                     <span className="rounded-full border border-danger px-2 py-0.5 text-xs font-medium text-danger">
                       {t("inactive")}
@@ -65,7 +65,7 @@ export default function PresentList({ initial }: { initial: PresentData }) {
                     t("noShift")
                   ) : (
                     <>
-                      {r.starts_at && <span className="opacity-80">{t("shiftAt", { time: r.starts_at })} · </span>}
+                      {r.starts_at && <span className="text-ink-2">{t("shiftAt", { time: r.starts_at })} · </span>}
                       {late > 0 ? (
                         <span className="font-medium text-danger">{t("late", { min: late })}</span>
                       ) : (

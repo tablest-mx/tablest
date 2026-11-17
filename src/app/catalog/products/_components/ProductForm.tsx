@@ -138,7 +138,7 @@ export default function ProductForm({
           }}
         />
       </label>
-      <p id="p-price-hint" className="text-xs opacity-70">
+      <p id="p-price-hint" className="text-xs text-ink-3">
         {t("priceHint")}
       </p>
       {priceError && (
@@ -156,14 +156,14 @@ export default function ProductForm({
           <input id="p-sat-unit" className={field} maxLength={20} value={v.satUnitKey} onChange={set("satUnitKey")} />
         </label>
       </div>
-      <p className="text-xs opacity-70">{t("satHint")}</p>
+      <p className="text-xs text-ink-3">{t("satHint")}</p>
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending || noOptions} className={btn}>
           {pending ? t(productId ? "saving" : "creating") : t(productId ? "save" : "create")}
         </button>
         {saved && <span role="status" className="text-sm">{t("saved")}</span>}
       </div>
-      {noOptions && <p className="text-sm opacity-80">{t("needSetup")}</p>}
+      {noOptions && <p className="text-sm text-ink-2">{t("needSetup")}</p>}
       {error && (
         <p role="alert" className={errorText}>
           {error}

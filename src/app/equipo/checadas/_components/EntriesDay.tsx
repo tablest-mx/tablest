@@ -186,11 +186,11 @@ export default function EntriesDay({
                   {!staff.active && (
                     <span className="rounded-full border border-line px-2 py-0.5 text-xs">{t("inactiveTag")}</span>
                   )}
-                  {day && <span className="text-sm opacity-80">{t(`status.${day.status}`)}</span>}
+                  {day && <span className="text-sm text-ink-2">{t(`status.${day.status}`)}</span>}
                 </div>
                 {day && (
                   <p className="min-w-0 break-words text-sm">
-                    {slot && <span className="opacity-80">{t("shift", { slot })} · </span>}
+                    {slot && <span className="text-ink-2">{t("shift", { slot })} · </span>}
                     {day.workedMin > 0 && <span>{t("summary.worked", { hours: formatDuration(day.workedMin, units) })}</span>}
                     {day.lateMin > 0 && (
                       <span className="font-medium text-danger">
@@ -208,7 +208,7 @@ export default function EntriesDay({
                 )}
 
                 {entries.length === 0 ? (
-                  <p className="text-sm opacity-80">{t("noEntries")}</p>
+                  <p className="text-sm text-ink-2">{t("noEntries")}</p>
                 ) : (
                   <ul aria-label={t("entries", { name: staff.name })} className="flex flex-col gap-2">
                     {entries.map((e) => {
@@ -220,7 +220,7 @@ export default function EntriesDay({
                             <span className={`font-medium ${e.superseded ? "line-through opacity-60" : ""}`}>
                               {t(`kind.${e.kind}`)} {time(e.occurred_at)}
                             </span>
-                            <span className="text-xs opacity-70">{t(`source.${e.source}`)}</span>
+                            <span className="text-xs text-ink-3">{t(`source.${e.source}`)}</span>
                             {e.superseded && (
                               <span className="text-xs font-medium">
                                 {e.correctedBy ? t("replacedBy", { name: e.correctedBy }) : t("superseded")}
@@ -303,7 +303,7 @@ export default function EntriesDay({
                           ) : (
                             e.source === "pin" &&
                             (e.photo_status === "declined" || e.photo_status === "failed") && (
-                              <p className="text-xs opacity-70">{t(`photo.${e.photo_status}`)}</p>
+                              <p className="text-xs text-ink-3">{t(`photo.${e.photo_status}`)}</p>
                             )
                           )}
 
