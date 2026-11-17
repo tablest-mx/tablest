@@ -187,7 +187,7 @@ export default function ShiftPanel({
   return (
     <div className="flex flex-col gap-5">
       {refreshError && (
-        <p role="status" className="text-sm opacity-80">
+        <p role="status" className="text-sm text-ink-2">
           {t("refreshFailed")}
         </p>
       )}
@@ -215,7 +215,7 @@ export default function ShiftPanel({
           {t("movements")}
         </h2>
         {shift.movements.length === 0 ? (
-          <p className="text-sm opacity-80">{t("noMovements")}</p>
+          <p className="text-sm text-ink-2">{t("noMovements")}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {shift.movements.map((m) => (
@@ -230,7 +230,7 @@ export default function ShiftPanel({
                   {m.kind === "out" ? "−" : "+"}
                   {money(m.amount_cents)}
                 </span>
-                <span className="basis-full text-xs opacity-70">
+                <span className="basis-full text-xs text-ink-3">
                   <When iso={m.created_at} locale={locale} />
                 </span>
               </li>

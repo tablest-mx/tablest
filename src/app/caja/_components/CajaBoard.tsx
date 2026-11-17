@@ -135,7 +135,7 @@ export default function CajaBoard({
         </p>
       )}
       {refreshError && !errorKey && (
-        <p role="status" className="text-sm opacity-80">
+        <p role="status" className="text-sm text-ink-2">
           {tBoard("refreshFailed")}
         </p>
       )}
@@ -156,7 +156,7 @@ export default function CajaBoard({
               {tBoard("tables")}
             </h2>
             {board.tables.length === 0 ? (
-              <p className="text-sm opacity-80">{tBoard("noTables")}</p>
+              <p className="text-sm text-ink-2">{tBoard("noTables")}</p>
             ) : (
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
                 {board.tables.map(({ table, status, order }) => {
@@ -211,7 +211,7 @@ export default function CajaBoard({
               {tBoard("takeouts")}
             </h2>
             {board.takeouts.length === 0 ? (
-              <p className="text-sm opacity-80">{tBoard("noTakeouts")}</p>
+              <p className="text-sm text-ink-2">{tBoard("noTakeouts")}</p>
             ) : (
               <ul className="flex flex-col gap-2">
                 {board.takeouts.map((o) => (

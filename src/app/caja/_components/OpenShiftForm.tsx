@@ -41,7 +41,7 @@ export default function OpenShiftForm({ onDone }: { onDone: () => void }) {
       <h2 id="open-shift-title" className="text-xl font-semibold">
         {t("openTitle")}
       </h2>
-      <p className="text-sm opacity-80">{t("openHint")}</p>
+      <p className="text-sm text-ink-2">{t("openHint")}</p>
       <label className="flex flex-col gap-1 text-sm">
         {t("openingCash")}
         <input

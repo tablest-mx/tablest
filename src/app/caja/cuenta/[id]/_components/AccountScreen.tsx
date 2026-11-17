@@ -543,7 +543,7 @@ export default function AccountScreen({
           <p className="font-semibold">{tauth("voidTitle")}</p>
           <p className="break-words font-medium">{tl("qtyName", { qty: l.qty, name: l.name_snapshot })}</p>
           {l.modifiers.length > 0 && (
-            <ul className="opacity-80">
+            <ul className="text-ink-2">
               {sortLineModifiers(l.modifiers, productOf(l.product_id)).map((m) => (
                 <li key={m.id} className="break-words">
                   {m.section_name_snapshot ? `${m.section_name_snapshot}: ${m.name_snapshot}` : m.name_snapshot}
@@ -593,7 +593,7 @@ export default function AccountScreen({
             <li key={l.id} className="break-words">
               <span className="font-medium">{tl("qtyName", { qty: l.qty, name: l.name_snapshot })}</span>
               {l.modifiers.length > 0 && (
-                <span className="opacity-80">
+                <span className="text-ink-2">
                   {" "}
                   ({sortLineModifiers(l.modifiers, productOf(l.product_id)).map((m) => m.name_snapshot).join(", ")})
                 </span>
@@ -625,7 +625,7 @@ export default function AccountScreen({
       </div>
 
       <div className="min-w-0">
-        <p className="text-sm opacity-80">{t("title")}</p>
+        <p className="text-sm text-ink-2">{t("title")}</p>
         <h1 className="break-words text-3xl font-semibold">{label}</h1>
       </div>
 
@@ -642,12 +642,12 @@ export default function AccountScreen({
             )}
           </div>
         ) : (
-          <p role="status" className="text-sm opacity-80">
+          <p role="status" className="text-sm text-ink-2">
             {t("refreshFailed")}
           </p>
         ))}
       {menuError && (
-        <p role="status" className="text-sm opacity-80">
+        <p role="status" className="text-sm text-ink-2">
           {t("menuFailed")}
         </p>
       )}
@@ -782,9 +782,9 @@ export default function AccountScreen({
                   </Link>
                 )}
               </div>
-              {pay === "pay" && <p className="text-sm opacity-80">{ta("payHint")}</p>}
+              {pay === "pay" && <p className="text-sm text-ink-2">{ta("payHint")}</p>}
               {isOpen && pending.length === 0 && order.lines.length > 0 && (
-                <p className="text-sm opacity-80">{ta("nothingToSend")}</p>
+                <p className="text-sm text-ink-2">{ta("nothingToSend")}</p>
               )}
             </div>
           )}

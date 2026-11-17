@@ -106,7 +106,7 @@ export default async function CajaPage() {
       </header>
       {body}
       {device && (
-        <p className="text-sm opacity-70">
+        <p className="text-sm text-ink-3">
           {t("idleNotice", { minutes: Math.round(IDLE_LOCK_MS / 60_000) })}
         </p>
       )}

@@ -40,7 +40,7 @@ export function ShiftSummaryView({
           {loading ? t("reloading") : t("reload")}
         </button>
       </div>
-      <p className="text-sm opacity-80">{t("preHint")}</p>
+      <p className="text-sm text-ink-2">{t("preHint")}</p>
       {failed && (
         <p role="alert" className={errorText}>
           {t("summaryFailed")}
@@ -152,7 +152,7 @@ export function ShiftClosedView({
       </h2>
       {lines.map((l) => (
         <div key={l.method} className="flex flex-col gap-0.5">
-          <p className={`${moneyText} text-sm opacity-80`}>
+          <p className={`${moneyText} text-sm text-ink-2`}>
             {t("expectedCounted", { method: t(`methods.${l.method}`), expected: money(l.expected), counted: money(l.counted) })}
           </p>
           <DifferenceText method={l.method} cents={l.diff} locale={locale} />
@@ -162,7 +162,7 @@ export function ShiftClosedView({
         <h3 className="font-semibold">{t("tipSharesTitle")}</h3>
         <p className={moneyText}>{t("tipsClosed", { amount: money(closed.tips_cents) })}</p>
         {areas.length === 0 ? (
-          <p className="text-sm opacity-80">{t("tipSharesNone")}</p>
+          <p className="text-sm text-ink-2">{t("tipSharesNone")}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {areas.map((a) => (

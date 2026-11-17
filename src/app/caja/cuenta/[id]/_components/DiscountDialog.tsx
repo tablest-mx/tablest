@@ -146,7 +146,7 @@ export default function DiscountDialog({
               {reasonIssue === "control" ? tl("reasonControl") : tl("needsReason")}
             </p>
           )}
-          <p className="text-sm opacity-80">{t("base", { amount: formatCents(base, locale) })}</p>
+          <p className="text-sm text-ink-2">{t("base", { amount: formatCents(base, locale) })}</p>
           {amount !== null ? (
             <p aria-live="polite" className="text-lg font-semibold">
               {t("preview", { amount: formatCents(amount, locale) })}

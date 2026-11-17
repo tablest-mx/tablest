@@ -54,7 +54,7 @@ export default function CustomerField({
           onChange={(e) => setDraft(e.target.value)}
         />
       </label>
-      <p id={`${id}-hint`} className="text-sm opacity-80">
+      <p id={`${id}-hint`} className="text-sm text-ink-2">
         {t("hint")}
       </p>
       <div className="flex flex-wrap gap-2">

@@ -130,7 +130,7 @@ export default function Configurator({
     }
     return blocks.map((b) => (
       <div key={b.key} className="flex flex-col gap-2">
-        {b.title && <p className="text-sm font-semibold opacity-80">{b.title}</p>}
+        {b.title && <p className="text-sm font-semibold text-ink-2">{b.title}</p>}
         <ul className="grid grid-cols-2 gap-2">{b.mods.map((m) => renderOption(g, m))}</ul>
       </div>
     ));
@@ -178,7 +178,7 @@ export default function Configurator({
                     {tc("required")}
                   </span>
                 )}
-                <span className="text-sm font-normal opacity-80">{t(`hint.${hint.key}`, hint.values)}</span>
+                <span className="text-sm font-normal text-ink-2">{t(`hint.${hint.key}`, hint.values)}</span>
               </legend>
               {blocked.has(g.id) ? (
                 <p role="alert" className="text-sm font-medium text-danger">
@@ -233,7 +233,7 @@ export default function Configurator({
 
         <div className="flex flex-col gap-1">
           {missing.length > 0 && (
-            <p role="status" className="text-sm opacity-80">
+            <p role="status" className="text-sm text-ink-2">
               {tc("missing", { groups: missing.join(", ") })}
             </p>
           )}

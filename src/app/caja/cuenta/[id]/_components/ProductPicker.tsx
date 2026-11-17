@@ -66,7 +66,7 @@ export default function ProductPicker({
       </div>
 
       {products.length === 0 ? (
-        <p className="text-sm opacity-80">{t("emptyCategory")}</p>
+        <p className="text-sm text-ink-2">{t("emptyCategory")}</p>
       ) : (
         <ul className="grid grid-cols-2 gap-3 lg:grid-cols-3">
           {products.map((p) => {

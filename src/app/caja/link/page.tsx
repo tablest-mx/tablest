@@ -59,7 +59,7 @@ export default async function LinkDevicePage() {
         <p className="max-w-sm text-center">{t("noBranches")}</p>
       ) : (
         <>
-          <p className="max-w-sm text-center text-sm opacity-80">{t("hint")}</p>
+          <p className="max-w-sm text-center text-sm text-ink-2">{t("hint")}</p>
           {device && (
             <p className="max-w-sm text-center text-sm">
               {current
@@ -83,7 +83,7 @@ export default async function LinkDevicePage() {
             {t("openClock")}
           </Link>
           {/* El checador no convive con una sesión: allí se pide cerrarla (I1). */}
-          <p className="text-xs opacity-80">{t("openClockHint")}</p>
+          <p className="text-xs text-ink-2">{t("openClockHint")}</p>
         </div>
       )}
       <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm underline">

@@ -103,7 +103,7 @@ export default function SaleReceipt({
             {t(`errors.${pollError}`)}
           </p>
         ) : (
-          <p role="status" className="text-sm opacity-80">
+          <p role="status" className="text-sm text-ink-2">
             {t("refreshFailed")}
           </p>
         ))}
@@ -118,7 +118,7 @@ export default function SaleReceipt({
               {t(`status.${status}`)}
             </span>
           </div>
-          <p className="min-h-6 text-sm opacity-80">{mounted ? formatWhen(sale.closed_at, locale) : ""}</p>
+          <p className="min-h-6 text-sm text-ink-2">{mounted ? formatWhen(sale.closed_at, locale) : ""}</p>
           <p className="break-words font-medium">{place}</p>
           {sale.customer_name && !isTakeout && <p className="break-words">{t("customer", { name: sale.customer_name })}</p>}
         </header>
@@ -133,11 +133,11 @@ export default function SaleReceipt({
                   <span className={`${moneyText} shrink-0`}>{money(l.line_total_cents)}</span>
                 </p>
                 {l.modifiers.map((m) => (
-                  <p key={m.id} className="break-words pl-4 text-sm opacity-80">
+                  <p key={m.id} className="break-words pl-4 text-sm text-ink-2">
                     {t("lineOption", { name: m.name_snapshot })}
                   </p>
                 ))}
-                {l.note && <p className="break-words pl-4 text-sm opacity-80">{t("lineNote", { note: l.note })}</p>}
+                {l.note && <p className="break-words pl-4 text-sm text-ink-2">{t("lineNote", { note: l.note })}</p>}
               </li>
             ))}
           </ul>
@@ -156,7 +156,7 @@ export default function SaleReceipt({
                     <span className={`${moneyText} shrink-0`}>-{money(manual.amount_cents)}</span>
                   </p>
                   {manual.reason && (
-                    <p className="break-words pl-4 text-sm opacity-80">{t("discountReason", { reason: manual.reason })}</p>
+                    <p className="break-words pl-4 text-sm text-ink-2">{t("discountReason", { reason: manual.reason })}</p>
                   )}
                 </li>
               )}
@@ -218,7 +218,7 @@ export default function SaleReceipt({
                 )}
                 {p.change_cents > 0 && <p className={`${moneyText} pl-4 text-sm`}>{t("change", { amount: money(p.change_cents) })}</p>}
                 {p.reference && (
-                  <p className="break-words pl-4 text-sm opacity-80">{t("reference", { reference: p.reference })}</p>
+                  <p className="break-words pl-4 text-sm text-ink-2">{t("reference", { reference: p.reference })}</p>
                 )}
               </li>
             ))}
@@ -239,10 +239,10 @@ export default function SaleReceipt({
                 <li key={r.id} className="flex flex-col gap-0.5">
                   <p className={row}>
                     <span className={moneyText}>{t("refundLine", { amount: money(r.amount_cents), method: t(`methods.${r.method}`) })}</span>
-                    {mounted && <span className="shrink-0 text-sm opacity-80">{formatWhen(r.created_at, locale)}</span>}
+                    {mounted && <span className="shrink-0 text-sm text-ink-2">{formatWhen(r.created_at, locale)}</span>}
                   </p>
                   {r.tip_cents > 0 && <p className={`${moneyText} pl-4 text-sm`}>{t("refundTip", { amount: money(r.tip_cents) })}</p>}
-                  <p className="break-words pl-4 text-sm opacity-80">{t("refundReason", { reason: r.reason })}</p>
+                  <p className="break-words pl-4 text-sm text-ink-2">{t("refundReason", { reason: r.reason })}</p>
                 </li>
               ))}
             </ul>

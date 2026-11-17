@@ -48,7 +48,7 @@ export default function AdjustmentsPanel({
         {t("title")}
       </h3>
 
-      {promotions.length === 0 && !manual && <p className="text-sm opacity-80">{t("none")}</p>}
+      {promotions.length === 0 && !manual && <p className="text-sm text-ink-2">{t("none")}</p>}
 
       {promotions.length > 0 && (
         <ul className="flex flex-col gap-2">
@@ -76,7 +76,7 @@ export default function AdjustmentsPanel({
             <p className="font-medium">−{formatCents(manual.amount_cents, locale)}</p>
           </div>
           {manual.reason && (
-            <p className="break-words text-sm opacity-80">{t("manualReason", { reason: manual.reason })}</p>
+            <p className="break-words text-sm text-ink-2">{t("manualReason", { reason: manual.reason })}</p>
           )}
         </div>
       )}
@@ -176,7 +176,7 @@ function PromotionRow({
               }}
             />
           </label>
-          {!canRemove && <p className="text-sm opacity-80">{t("needsManagerPromotion")}</p>}
+          {!canRemove && <p className="text-sm text-ink-2">{t("needsManagerPromotion")}</p>}
           {reasonIssue && (
             <p role="alert" className={errorText}>
               {reasonIssue === "control" ? tl("reasonControl") : tl("needsReason")}

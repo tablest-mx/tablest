@@ -129,7 +129,7 @@ export default function ClockPad({ timezone }: { timezone: string }) {
             minutes: done.lateMin ?? 0,
           })}
         </p>
-        {done.photoStatus === "failed" && <p className="text-sm opacity-80">{t("confirm.photoFailed")}</p>}
+        {done.photoStatus === "failed" && <p className="text-sm text-ink-2">{t("confirm.photoFailed")}</p>}
         <button
           type="button"
           onClick={() => setDone(null)}

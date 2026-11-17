@@ -66,7 +66,7 @@ export default function OrderLines({
 
   return (
     <div className="flex flex-col gap-4">
-      {order.lines.length === 0 && <p className="text-sm opacity-80">{t("empty")}</p>}
+      {order.lines.length === 0 && <p className="text-sm text-ink-2">{t("empty")}</p>}
 
       {pending.length > 0 && (
         <section aria-labelledby="lines-pending" className="flex flex-col gap-2">
@@ -181,7 +181,7 @@ function LineRow({
             {t("qtyName", { qty: line.qty, name })}
           </p>
           {line.modifiers.length > 0 && (
-            <ul className={`text-sm opacity-80 ${struck}`}>
+            <ul className={`text-sm text-ink-2 ${struck}`}>
               {sortLineModifiers(line.modifiers, productOf(line.product_id)).map((m) => (
                 <li key={m.id} className="break-words">
                   {optionText(m)}

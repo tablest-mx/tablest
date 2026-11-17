@@ -93,7 +93,7 @@ export default function SalesList({ shiftId, initialSales }: { shiftId: string |
             <span className={`${moneyText} shrink-0 text-lg font-semibold`}>{money(s.total_cents)}</span>
           </span>
           <span className="break-words text-sm">{place}</span>
-          <span className="flex flex-wrap justify-between gap-x-3 text-sm opacity-80">
+          <span className="flex flex-wrap justify-between gap-x-3 text-sm text-ink-2">
             <span className="min-h-5">{mounted ? formatWhen(s.closed_at, locale) : ""}</span>
             {s.tip_cents > 0 && <span className={moneyText}>{t("rowTip", { amount: money(s.tip_cents) })}</span>}
           </span>
@@ -108,7 +108,7 @@ export default function SalesList({ shiftId, initialSales }: { shiftId: string |
   return (
     <div className="flex w-full flex-col gap-4">
       {refreshFailed && (
-        <p role="status" className="text-sm opacity-80">
+        <p role="status" className="text-sm text-ink-2">
           {t("refreshFailed")}
         </p>
       )}

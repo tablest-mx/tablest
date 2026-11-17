@@ -62,7 +62,7 @@ export default async function DashboardPage() {
       {hasOrg ? (
         <ul className="flex flex-col gap-1">
           {orgs!.map((o) => (
-            <li key={o.id}>{t("business", { name: o.name })}</li>
+            <li key={o.id} className="break-words">{t("business", { name: o.name })}</li>
           ))}
         </ul>
       ) : (

@@ -200,7 +200,7 @@ export default function CloseShiftForm({
       <h2 id="shift-close" className="text-xl font-semibold">
         {t("closeTitle")}
       </h2>
-      <p className="text-sm opacity-80">{t("closeHint")}</p>
+      <p className="text-sm text-ink-2">{t("closeHint")}</p>
       {(tip.config === null || notice === "readFailed") && (
         <p role="alert" className={errorText}>
           {t("tipsUnavailable")}
@@ -269,11 +269,11 @@ export default function CloseShiftForm({
           )}
         </label>
 
-        {tip.config && !staff && <p className="text-sm opacity-80">{t("tipsBusiness")}</p>}
+        {tip.config && !staff && <p className="text-sm text-ink-2">{t("tipsBusiness")}</p>}
         {staff && (
           <fieldset className="flex flex-col gap-2">
             <legend className="font-semibold">{t("presentTitle")}</legend>
-            <p className="text-sm opacity-80">{t("presentHint")}</p>
+            <p className="text-sm text-ink-2">{t("presentHint")}</p>
             {proposal?.source === "clock" && <p className="text-sm">{t("clockedHint")}</p>}
             {proposal?.source === "nobody" && (
               <p role="status" className="text-sm font-medium">
@@ -289,7 +289,7 @@ export default function CloseShiftForm({
               <div key={g.areaId} className="flex flex-col gap-1 rounded-md border border-line p-3">
                 <p className="font-medium">{t("tipShareArea", { area: g.areaName, percent: g.shareBps / 100 })}</p>
                 {g.members.length === 0 ? (
-                  <p className="text-sm opacity-80">{t("presentNone")}</p>
+                  <p className="text-sm text-ink-2">{t("presentNone")}</p>
                 ) : (
                   g.members.map((m) => (
                     <label key={m.membership_id} className="flex min-h-11 items-center gap-3">
@@ -305,7 +305,7 @@ export default function CloseShiftForm({
                       <span className="flex min-w-0 flex-col">
                         <span className="break-words">{m.name}</span>
                         {unclocked.has(m.membership_id) && (
-                          <span className="text-sm opacity-80">{t("clockedMissing")}</span>
+                          <span className="text-sm text-ink-2">{t("clockedMissing")}</span>
                         )}
                       </span>
                     </label>
@@ -359,7 +359,7 @@ export default function CloseShiftForm({
           <p className="text-sm">{t("confirmWith")}</p>
           {METHOD_ORDER.map((m) => (
             <div key={m} className="flex flex-col gap-0.5">
-              <p className="text-sm opacity-80">
+              <p className="text-sm text-ink-2">
                 {t("expectedCounted", {
                   method: t(`methods.${m}`),
                   expected: money(confirm.summary.methods[m].expected_cents),

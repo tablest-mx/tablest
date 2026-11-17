@@ -45,7 +45,7 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
   if (!selected) {
     return (
       <div className="flex w-full max-w-md flex-col gap-3">
-        <p className="text-center text-sm opacity-80">{t("pickName")}</p>
+        <p className="text-center text-sm text-ink-2">{t("pickName")}</p>
         <ul className="grid grid-cols-2 gap-3">
           {staff.map((member) => (
             <li key={member.id}>
@@ -86,7 +86,7 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
           className="w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-center text-2xl tracking-widest text-ink"
         />
       </label>
-      <p id="pin-digits" className="text-xs opacity-70">
+      <p id="pin-digits" className="text-xs text-ink-3">
         {t("digits", { count: pin.length })}
       </p>
       <div className="grid grid-cols-3 gap-2">

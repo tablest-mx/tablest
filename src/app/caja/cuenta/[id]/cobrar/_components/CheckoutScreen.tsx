@@ -85,7 +85,7 @@ export default function CheckoutScreen({
   // El borrador guardado se lee solo tras montar: el HTML del servidor no puede conocerlo.
   if (!mounted) {
     return (
-      <p role="status" className="text-sm opacity-80">
+      <p role="status" className="text-sm text-ink-2">
         {t("loading")}
       </p>
     );
@@ -273,7 +273,7 @@ function CheckoutForm({
             {t(`errors.${pollError}`)}
           </p>
         ) : (
-          <p role="status" className="text-sm opacity-80">
+          <p role="status" className="text-sm text-ink-2">
             {t("refreshFailed")}
           </p>
         ))}
