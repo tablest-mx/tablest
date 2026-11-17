@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, useTransition } from "react";
 import { formatCents } from "@/lib/catalog/money";
 import { boardErrorKey, type OrderErrorKey } from "@/lib/orders/errors";
-import type { OpenOrderRow, ShiftClosed, ShiftSummary } from "@/lib/orders/service";
+import type { ClockedMembers, OpenOrderRow, ShiftClosed, ShiftSummary } from "@/lib/orders/service";
 import {
   MAX_TIP_PRESENT,
   METHOD_ORDER,
@@ -17,6 +17,7 @@ import {
   makeLatestGuard,
   presentGroups,
   previewTipShares,
+  proposePresent,
   reconcileTipContext,
   togglePresent,
   validPresentIds,
@@ -42,6 +43,7 @@ export default function CloseShiftForm({
   shiftId,
   tipConfig,
   members,
+  clocked,
   locale,
   onSummary,
   onMembers,
@@ -52,6 +54,8 @@ export default function CloseShiftForm({
   shiftId: string;
   tipConfig: TipConfig | null;
   members: TipMember[];
+  /** Quién checó en el turno al cargar; null si no se pudo leer (se propone a todos). */
+  clocked: ClockedMembers | null;
   locale: Locale;
   onSummary: (s: ShiftSummary) => void;
   onMembers: (m: TipMember[]) => void;
@@ -67,9 +71,9 @@ export default function CloseShiftForm({
   const [note, setNote] = useState("");
   const [noteBad, setNoteBad] = useState(false);
   // Lo cargado de propinas y empleados: se relee al revisar el corte y al fallar el cierre.
-  const [tip, setTip] = useState({ config: tipConfig, members });
+  const [tip, setTip] = useState({ config: tipConfig, members, clocked });
   const [present, setPresent] = useState<string[]>(() =>
-    tipConfig ? defaultPresent(tipConfig, members) : [],
+    tipConfig ? defaultPresent(tipConfig, members, clocked) : [],
   );
   const [notice, setNotice] = useState<Notice | null>(null);
   // Solo la última revisión iniciada puede aplicar su respuesta.
@@ -85,6 +89,9 @@ export default function CloseShiftForm({
   // Solo cuentan los marcados que siguen en un área activa.
   const validPresent = validPresentIds(present, tip.config, tip.members);
   const overLimit = validPresent.length > MAX_TIP_PRESENT;
+  // De dónde sale la propuesta de presentes (reloj checador o todos marcados) y quién no checó.
+  const proposal = tip.config ? proposePresent(tip.config, tip.members, tip.clocked) : null;
+  const unclocked = new Set(proposal?.source === "clock" ? proposal.unclocked : []);
   const absent = absentNames(tip.config, tip.members, validPresent);
 
   const edited = () => {
@@ -95,9 +102,13 @@ export default function CloseShiftForm({
   };
 
   /** Aplica una lectura fresca de propinas y empleados; dice si cambió lo cargado. */
-  const applyTipContext = (fresh: { config: TipConfig; members: TipMember[] }): boolean => {
-    const r = reconcileTipContext({ config: tip.config, members: tip.members, present }, fresh);
-    setTip({ config: fresh.config, members: fresh.members });
+  const applyTipContext = (fresh: {
+    config: TipConfig;
+    members: TipMember[];
+    clocked: ClockedMembers | null;
+  }): boolean => {
+    const r = reconcileTipContext({ config: tip.config, members: tip.members, present, clocked: tip.clocked }, fresh);
+    setTip({ config: fresh.config, members: fresh.members, clocked: fresh.clocked });
     onMembers(fresh.members);
     if (r.changed) setPresent(r.present);
     return r.changed;
@@ -118,7 +129,7 @@ export default function CloseShiftForm({
     setNoteBad(false);
     const turn = guard.next();
     startTransition(async () => {
-      const [res, fresh] = await Promise.all([getShiftSummaryAction(shiftId), getTipContextAction()]);
+      const [res, fresh] = await Promise.all([getShiftSummaryAction(shiftId), getTipContextAction(shiftId)]);
       if (!guard.isLatest(turn)) return;
       if (!res.ok) {
         setErrorKey(boardErrorKey(res.error));
@@ -160,7 +171,7 @@ export default function CloseShiftForm({
       setConfirm(null);
       if (key === "invalid" && staff) {
         // Una membresía pudo desactivarse: se relee la lista y se pide revisar de nuevo.
-        const fresh = await getTipContextAction();
+        const fresh = await getTipContextAction(shiftId);
         if (fresh.ok) {
           applyTipContext(fresh.data);
           setNotice("invalid");
@@ -263,6 +274,17 @@ export default function CloseShiftForm({
           <fieldset className="flex flex-col gap-2">
             <legend className="font-semibold">{t("presentTitle")}</legend>
             <p className="text-sm opacity-80">{t("presentHint")}</p>
+            {proposal?.source === "clock" && <p className="text-sm">{t("clockedHint")}</p>}
+            {proposal?.source === "nobody" && (
+              <p role="status" className="text-sm font-medium">
+                {t("clockedNobody")}
+              </p>
+            )}
+            {proposal?.source === "unread" && (
+              <p role="alert" className={errorText}>
+                {t("clockedUnavailable")}
+              </p>
+            )}
             {groups.map((g) => (
               <div key={g.areaId} className="flex flex-col gap-1 rounded-md border border-foreground/30 p-3">
                 <p className="font-medium">{t("tipShareArea", { area: g.areaName, percent: g.shareBps / 100 })}</p>
@@ -280,7 +302,12 @@ export default function CloseShiftForm({
                           edited();
                         }}
                       />
-                      <span className="min-w-0 break-words">{m.name}</span>
+                      <span className="flex min-w-0 flex-col">
+                        <span className="break-words">{m.name}</span>
+                        {unclocked.has(m.membership_id) && (
+                          <span className="text-sm opacity-80">{t("clockedMissing")}</span>
+                        )}
+                      </span>
                     </label>
                   ))
                 )}
