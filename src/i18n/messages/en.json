@@ -1394,6 +1394,92 @@
         "failedNote": "We can't tell whether it was saved. Check the day; if it isn't there, try again with the same details.",
         "voidWarning": "Voiding can't be undone: the voided entry stays in the history, but to get the time back you need to add another entry."
       }
+    },
+    "horarios": {
+      "title": "Schedules",
+      "hint": "Each person's shift per day. Type the hours in the box and it saves when you leave it.",
+      "formatHint": "Format: 9:00-17:00. If it ends after midnight, use 22:00-6:00 (it ends the next day). Type \"rest\" for a day off and leave it empty to remove the shift.",
+      "restWord": "rest",
+      "nextDayTag": "ends the next day",
+      "week": "Week",
+      "prevWeek": "Previous week",
+      "nextWeek": "Next week",
+      "thisWeek": "This week",
+      "refresh": "Refresh",
+      "loading": "Loading…",
+      "loadError": "Could not load the week. Try again.",
+      "noStaff": "There are no active people who clock in. Add them under Employees.",
+      "readOnly": "You can only view the schedule: changing it needs the permission to manage schedules.",
+      "grid": "Schedule for the week",
+      "dayCell": "{name}, {day}",
+      "inactiveTag": "Inactive (read only)",
+      "saving": "Saving…",
+      "cellInvalid": "That schedule is not understood. Use 9:00-17:00, \"rest\" or leave it empty; start and end cannot be the same.",
+      "cellErrors": {
+        "forbidden": "You do not have permission to change schedules.",
+        "invalid": "The database rejected that schedule. Check that the person is still active and that start and end differ.",
+        "conflict": "That date falls in a week already created with a different start. Refresh the screen.",
+        "not_found": "That person no longer exists in this branch. Refresh the screen.",
+        "failed": "Could not save. Try again."
+      },
+      "copy": {
+        "button": "Copy previous week",
+        "busy": "Copying…",
+        "done": "Done: {count} shifts copied. Inactive people are not copied.",
+        "noSource": "The previous week has no shifts to copy.",
+        "targetFull": "This week already has shifts: they cannot be copied over. Remove or edit them by hand.",
+        "conflict": "This week already has shifts (someone added them a moment ago). We refreshed the screen.",
+        "notFound": "The previous week does not exist yet. We refreshed the screen.",
+        "failed": "Could not copy. Try again."
+      },
+      "rules": {
+        "title": "Attendance rules",
+        "hint": "They apply to this whole branch. They change how late arrivals, overtime and absences are computed in Clock-ins and in the Summary.",
+        "accountantNote": "Check the overtime rules with your accountant before using them for payroll.",
+        "fields": {
+          "late_tolerance_min": {
+            "label": "Late tolerance (min)",
+            "hint": "From 0 to 120. Up to this, no late mark."
+          },
+          "daily_hours_limit": {
+            "label": "Hours per day before overtime",
+            "hint": "From 1 to 24."
+          },
+          "weekly_hours_limit": {
+            "label": "Hours per week before overtime",
+            "hint": "From 1 to 168."
+          },
+          "early_clock_in_min": {
+            "label": "Early clock-in (min)",
+            "hint": "From 0 to 240. How long before the shift a clock-in counts for that shift."
+          },
+          "stale_open_hours": {
+            "label": "Open clock-in counts as forgotten (h)",
+            "hint": "From 1 to 48. After this long with no clock-out, the day is \"no clock-out\"."
+          },
+          "week_starts_on": {
+            "label": "The week starts on",
+            "hint": "Can only be changed while the branch has no saved schedules."
+          }
+        },
+        "overtime": "Count time worked outside the shift as overtime",
+        "weekDays": {
+          "1": "Monday",
+          "2": "Tuesday",
+          "3": "Wednesday",
+          "4": "Thursday",
+          "5": "Friday",
+          "6": "Saturday",
+          "7": "Sunday"
+        },
+        "save": "Save rules",
+        "saving": "Saving…",
+        "saved": "Done: rules saved.",
+        "invalid": "Check the marked fields: they must be whole numbers within the range.",
+        "weekLocked": "The first day of the week cannot be changed: this branch already has saved schedule weeks. The other rules can be changed; leave the week as it was and save again.",
+        "forbidden": "You do not have permission to change the rules.",
+        "failed": "Could not save the rules. Try again."
+      }
     }
   }
 }

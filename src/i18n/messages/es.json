@@ -1394,6 +1394,92 @@
         "failedNote": "No sabemos si se guardó. Revisa el día; si no aparece, vuelve a intentarlo con los mismos datos.",
         "voidWarning": "Anular no se puede deshacer: la checada anulada se queda en el historial, pero para recuperar la hora hay que agregar otra checada."
       }
+    },
+    "horarios": {
+      "title": "Horarios",
+      "hint": "El turno de cada persona por día. Escribe el horario en la casilla y se guarda al salir de ella.",
+      "formatHint": "Formato: 9:00-17:00. Si termina después de medianoche, 22:00-6:00 (acaba al día siguiente). Escribe «descanso» para un día libre y deja vacío para quitar el turno.",
+      "restWord": "descanso",
+      "nextDayTag": "termina al día siguiente",
+      "week": "Semana",
+      "prevWeek": "Semana anterior",
+      "nextWeek": "Semana siguiente",
+      "thisWeek": "Esta semana",
+      "refresh": "Actualizar",
+      "loading": "Cargando…",
+      "loadError": "No se pudo cargar la semana. Inténtalo de nuevo.",
+      "noStaff": "No hay personas activas que checan. Agrégalas en Empleados.",
+      "readOnly": "Solo puedes ver el horario: para cambiarlo necesitas el permiso de administrar horarios.",
+      "grid": "Horario de la semana",
+      "dayCell": "{name}, {day}",
+      "inactiveTag": "Baja (solo lectura)",
+      "saving": "Guardando…",
+      "cellInvalid": "No se entiende el horario. Usa 9:00-17:00, «descanso» o déjalo vacío; inicio y fin no pueden ser iguales.",
+      "cellErrors": {
+        "forbidden": "No tienes permiso para cambiar horarios.",
+        "invalid": "La base rechazó ese horario. Revisa que la persona siga activa y que inicio y fin sean distintos.",
+        "conflict": "Esa fecha cae en una semana ya creada con otro inicio. Actualiza la pantalla.",
+        "not_found": "Esa persona ya no existe en esta sucursal. Actualiza la pantalla.",
+        "failed": "No se pudo guardar. Inténtalo de nuevo."
+      },
+      "copy": {
+        "button": "Copiar semana anterior",
+        "busy": "Copiando…",
+        "done": "Listo: se copiaron {count} turnos. Las personas dadas de baja no se copian.",
+        "noSource": "La semana anterior no tiene turnos que copiar.",
+        "targetFull": "Esta semana ya tiene turnos: no se puede copiar encima. Quítalos o edítalos a mano.",
+        "conflict": "Esta semana ya tiene turnos (alguien los puso hace un momento). Actualizamos la pantalla.",
+        "notFound": "La semana anterior no existe todavía. Actualizamos la pantalla.",
+        "failed": "No se pudo copiar. Inténtalo de nuevo."
+      },
+      "rules": {
+        "title": "Reglas de asistencia",
+        "hint": "Valen para toda esta sucursal. Cambian cómo se calculan retardos, extras y faltas en Checadas y en el Resumen.",
+        "accountantNote": "Valida con tu contador las reglas de horas extra antes de usarlas para nómina.",
+        "fields": {
+          "late_tolerance_min": {
+            "label": "Tolerancia de retardo (min)",
+            "hint": "De 0 a 120. Hasta aquí no se marca retardo."
+          },
+          "daily_hours_limit": {
+            "label": "Horas por día antes de extra",
+            "hint": "De 1 a 24."
+          },
+          "weekly_hours_limit": {
+            "label": "Horas por semana antes de extra",
+            "hint": "De 1 a 168."
+          },
+          "early_clock_in_min": {
+            "label": "Entrada anticipada (min)",
+            "hint": "De 0 a 240. Cuánto antes del turno una entrada cuenta para ese turno."
+          },
+          "stale_open_hours": {
+            "label": "Entrada abierta se da por olvidada (h)",
+            "hint": "De 1 a 48. Pasado este tiempo sin salida, el día queda «sin salida»."
+          },
+          "week_starts_on": {
+            "label": "La semana empieza en",
+            "hint": "Solo se puede cambiar mientras la sucursal no tenga horarios guardados."
+          }
+        },
+        "overtime": "Contar como extra el tiempo trabajado fuera del turno",
+        "weekDays": {
+          "1": "Lunes",
+          "2": "Martes",
+          "3": "Miércoles",
+          "4": "Jueves",
+          "5": "Viernes",
+          "6": "Sábado",
+          "7": "Domingo"
+        },
+        "save": "Guardar reglas",
+        "saving": "Guardando…",
+        "saved": "Listo: reglas guardadas.",
+        "invalid": "Revisa los campos marcados: deben ser números enteros dentro del rango.",
+        "weekLocked": "No se puede cambiar el primer día de la semana: esta sucursal ya tiene semanas de horario guardadas. Las demás reglas sí se pueden cambiar; deja la semana como estaba y guarda de nuevo.",
+        "forbidden": "No tienes permiso para cambiar las reglas.",
+        "failed": "No se pudieron guardar las reglas. Inténtalo de nuevo."
+      }
     }
   }
 }

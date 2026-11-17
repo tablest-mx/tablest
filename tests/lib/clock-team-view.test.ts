@@ -60,6 +60,7 @@ describe("teamTabItems", () => {
     expect(items.find((i) => i.key === "presentes")).toMatchObject({ href: "/equipo/presentes", ready: true });
     expect(items.find((i) => i.key === "empleados")).toMatchObject({ href: "/equipo/empleados", ready: true });
     expect(items.find((i) => i.key === "checadas")).toMatchObject({ href: "/equipo/checadas", ready: true });
+    expect(teamTabItems(["schedule.manage"]).find((i) => i.key === "horarios")).toMatchObject({ href: "/equipo/horarios", ready: true });
     expect(items.find((i) => i.key === "resumen")?.ready).toBe(false);
   });
 });
