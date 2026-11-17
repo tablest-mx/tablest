@@ -44,6 +44,8 @@ export default function WeekSummary({
 }) {
   const t = useTranslations("equipo.resumen");
   const te = useTranslations("equipo.errors");
+  const tu = useTranslations("equipo.units");
+  const units = { h: tu("h"), min: tu("min") };
   const locale = useLocale() === "en" ? "en" : "es";
   const listId = useId();
   const [data, setData] = useState(initial);
@@ -212,12 +214,12 @@ export default function WeekSummary({
                     )}
                   </div>
                   <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-5">
-                    <Stat label={t("worked")} value={formatDuration(w.workedMin)} />
+                    <Stat label={t("worked")} value={formatDuration(w.workedMin, units)} />
                     <Stat
                       label={t("late")}
                       value={w.lateMin > 0 ? t("lateValue", { min: w.lateMin, days: w.lateDays }) : t("noLate")}
                     />
-                    <Stat label={t("overtime")} value={formatDuration(w.overtimeMin)} />
+                    <Stat label={t("overtime")} value={formatDuration(w.overtimeMin, units)} />
                     <Stat label={t("absences")} value={String(w.absences)} />
                     <Stat label={t("incomplete")} value={String(w.incompleteDays)} />
                   </dl>
@@ -258,9 +260,9 @@ export default function WeekSummary({
                                       {". "}
                                     </span>
                                   ))}
-                                  {d.workedMin > 0 && <span>{t("day.worked", { hours: formatDuration(d.workedMin) })}. </span>}
+                                  {d.workedMin > 0 && <span>{t("day.worked", { hours: formatDuration(d.workedMin, units) })}. </span>}
                                   {d.lateMin > 0 && <span>{t("day.late", { min: d.lateMin })}. </span>}
-                                  {d.overtimeMin > 0 && <span>{t("day.overtime", { hours: formatDuration(d.overtimeMin) })}.</span>}
+                                  {d.overtimeMin > 0 && <span>{t("day.overtime", { hours: formatDuration(d.overtimeMin, units) })}.</span>}
                                 </p>
                               </li>
                             );

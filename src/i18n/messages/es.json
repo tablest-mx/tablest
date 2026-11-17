@@ -1230,6 +1230,10 @@
   "equipo": {
     "title": "Equipo",
     "back": "Volver al inicio",
+    "units": {
+      "h": "h",
+      "min": "min"
+    },
     "noAccess": "No tienes permiso para ver esta sección.",
     "soon": "próximamente",
     "nav": {

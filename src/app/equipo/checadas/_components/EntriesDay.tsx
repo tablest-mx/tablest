@@ -38,6 +38,8 @@ export default function EntriesDay({
 }) {
   const t = useTranslations("equipo.checadas");
   const te = useTranslations("equipo.errors");
+  const tu = useTranslations("equipo.units");
+  const units = { h: tu("h"), min: tu("min") };
   const locale = useLocale() === "en" ? "en" : "es";
   const dateId = useId();
   const [data, setData] = useState(initial);
@@ -189,7 +191,7 @@ export default function EntriesDay({
                 {day && (
                   <p className="min-w-0 break-words text-sm">
                     {slot && <span className="opacity-80">{t("shift", { slot })} · </span>}
-                    {day.workedMin > 0 && <span>{t("summary.worked", { hours: formatDuration(day.workedMin) })}</span>}
+                    {day.workedMin > 0 && <span>{t("summary.worked", { hours: formatDuration(day.workedMin, units) })}</span>}
                     {day.lateMin > 0 && (
                       <span className="font-medium text-red-700 dark:text-red-400">
                         {" · "}
@@ -199,7 +201,7 @@ export default function EntriesDay({
                     {day.overtimeMin > 0 && (
                       <span>
                         {" · "}
-                        {t("summary.overtime", { hours: formatDuration(day.overtimeMin) })}
+                        {t("summary.overtime", { hours: formatDuration(day.overtimeMin, units) })}
                       </span>
                     )}
                   </p>

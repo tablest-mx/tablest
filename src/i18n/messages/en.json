@@ -1230,6 +1230,10 @@
   "equipo": {
     "title": "Team",
     "back": "Back to home",
+    "units": {
+      "h": "h",
+      "min": "min"
+    },
     "noAccess": "You don't have permission to view this section.",
     "soon": "soon",
     "nav": {

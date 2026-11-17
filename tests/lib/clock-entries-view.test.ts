@@ -306,6 +306,12 @@ describe("formatDuration y slotText", () => {
     expect(formatDuration(45)).toBe("45 min");
     expect(formatDuration(0)).toBe("0 min");
     expect(formatDuration(-5)).toBe("0 min");
+    // Las unidades vienen de los textos (es/en), no del código.
+    expect(formatDuration(498, { h: "hr", min: "m" })).toBe("8 hr 18 m");
+    expect(formatDuration(60, { h: "hr", min: "m" })).toBe("1 hr");
+    expect(formatDuration(45, { h: "hr", min: "m" })).toBe("45 m");
+    expect(es.equipo.units).toEqual({ h: expect.any(String), min: expect.any(String) });
+    expect(Object.keys(en.equipo.units)).toEqual(Object.keys(es.equipo.units));
     expect(slotText({ starts_at: "09:00:00", ends_at: "17:00", is_rest: false })).toBe("09:00–17:00");
     expect(slotText({ starts_at: null, ends_at: null, is_rest: true })).toBeNull();
     expect(slotText(null)).toBeNull();

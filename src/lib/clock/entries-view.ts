@@ -224,13 +224,16 @@ export function correctionFailurePlan(error: string): { reload: boolean; freshId
   return { reload: false, freshId: false };
 }
 
+/** Unidades de duración; en pantalla salen de `equipo.units` (es/en). */
+export type DurationUnits = { h: string; min: string };
+
 /** Minutos enteros a texto corto: 498 → "8 h 18 min", 60 → "1 h", 45 → "45 min". */
-export function formatDuration(min: number): string {
+export function formatDuration(min: number, units: DurationUnits = { h: "h", min: "min" }): string {
   const m = Math.max(0, Math.floor(Number.isFinite(min) ? min : 0));
   const h = Math.floor(m / 60);
   const r = m % 60;
-  if (h === 0) return `${r} min`;
-  return r === 0 ? `${h} h` : `${h} h ${r} min`;
+  if (h === 0) return `${r} ${units.min}`;
+  return r === 0 ? `${h} ${units.h}` : `${h} ${units.h} ${r} ${units.min}`;
 }
 
 /** Turno del día para mostrar ("09:00–17:00"), o null si no hay turno o es descanso. */
