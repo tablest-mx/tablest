@@ -1,7 +1,10 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
 import { isUuid } from "@/lib/catalog/service-core";
 import { requireClockCtx, type ClockCtx, type ClockPermission } from "@/lib/clock/context";
+import { ENTRIES_LABEL_KEYS, SUMMARY_LABEL_KEYS } from "@/lib/clock/csv";
+import { exportEntries, exportSummary } from "@/lib/clock/export";
 import { forgetClockPhoto, signedClockPhotoUrl } from "@/lib/clock/photos";
 import {
   attendanceBetween,
@@ -33,7 +36,7 @@ import { fail, type OrderResult } from "@/lib/orders/errors";
  *
  * Permisos: `clock.view` para leer y para corregir (la base exige además el comprobante de un
  * gerente con `clock.correct`); `clock.correct` para borrar una foto; `staff.manage` para
- * personas; `schedule.manage` para horario y reglas.
+ * personas; `schedule.manage` para horario y reglas; `clock.export` (además de poder leer) para bajar los CSV.
  */
 
 async function run<T>(
@@ -149,4 +152,31 @@ export async function setAttendanceSettingsAction(input: unknown) {
   const s = parseSettings(input);
   if (!s) return fail("invalid");
   return run("setAttendanceSettingsAction", "schedule.manage", (c) => setAttendanceSettings(c, s));
+}
+
+// ---------------------------------------------------------------------------- exportación CSV
+
+/** Etiquetas del CSV en el idioma de quien exporta (las columnas las fija `csv.ts`). */
+async function csvLabels(group: "summary" | "entries", keys: readonly string[]): Promise<Record<string, string>> {
+  const t = await getTranslations(`equipo.resumen.csv.${group}`);
+  return Object.fromEntries(keys.map((k) => [k, t(k as never)]));
+}
+
+/** `input`: `{ weekStart }` (inicio de semana según las reglas). Exige `clock.export`: el servidor lo comprueba, no solo la pantalla. */
+export async function exportSummaryCsvAction(input: unknown) {
+  const weekStart = parseDate(obj(input).weekStart);
+  if (!weekStart) return fail("invalid");
+  return run("exportSummaryCsvAction", "clock.export", async (c) =>
+    exportSummary(c, weekStart, await csvLabels("summary", SUMMARY_LABEL_KEYS)),
+  );
+}
+
+/** `input`: `{ from, to }` (de 0 a 61 días). Exige `clock.export`. */
+export async function exportEntriesCsvAction(input: unknown) {
+  const i = obj(input);
+  const range = parseRange(i.from, i.to);
+  if (!range) return fail("invalid");
+  return run("exportEntriesCsvAction", "clock.export", async (c) =>
+    exportEntries(c, range.from, range.to, await csvLabels("entries", ENTRIES_LABEL_KEYS)),
+  );
 }

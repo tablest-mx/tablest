@@ -29,6 +29,14 @@ vi.mock("@/lib/supabase/server", async () => {
   return { createServerClient: async () => sess.session, createAdminClient: () => admin() };
 });
 vi.mock("@/lib/auth/session", () => ({ readDevice: async () => sess.device }));
+// Las etiquetas del CSV salen de next-intl; fuera de una petición se leen del es.json.
+vi.mock("next-intl/server", async () => {
+  const es = (await import("@/i18n/messages/es.json")).default as Record<string, unknown>;
+  return {
+    getTranslations: async (ns: string) => (key: string) =>
+      [...ns.split("."), ...key.split(".")].reduce<unknown>((o, k) => (o as Record<string, unknown> | undefined)?.[k], es),
+  };
+});
 
 import { hashClockPin, hashPin } from "@/lib/auth/pin";
 import { requestManagerAuthorization, setOwnAuthorizationPin } from "@/lib/auth/authorize";
@@ -44,6 +52,8 @@ import {
   attendanceAction,
   clockPhotoUrlAction,
   correctEntryAction,
+  exportEntriesCsvAction,
+  exportSummaryCsvAction,
   listPresentAction,
   upsertStaffAction,
 } from "@/app/equipo/actions";
@@ -512,5 +522,101 @@ describe("corrección de punta a punta", () => {
     expect(
       await correctEntryAction({ staffId: "x", entryId: null, kind: "in", at: null, reason: "", requestId: "", authorizationId: "" }),
     ).toEqual({ ok: false, error: "invalid" });
+  });
+});
+
+describe("exportación CSV", () => {
+  const WEEK = "2026-11-02"; // lunes, ya pasado
+  const IN = "2026-11-02T14:12:00Z"; // 09:12 en America/Cancun
+  const OUT = "2026-11-02T22:30:00Z"; // 17:30
+  const BOM = "﻿";
+  const NASTY = '=HYPERLINK("http://x","clic"), Peña';
+
+  /** Sucursal con una persona de nombre peligroso que trabajó 8:18 el lunes WEEK. */
+  async function seedWeek() {
+    const branch = await freshBranch();
+    const pin = freshPin();
+    await seedStaff(branch, { name: NASTY, pin });
+    const inId = ((await punch(branch, pin)).data as { entry_id: string }).entry_id;
+    // Envejecida unos minutos (ni "too_soon" ni entrada olvidada) para que la segunda sea la salida.
+    await setEntryOccurredAt(pg, inId, new Date(Date.now() - 5 * 60_000).toISOString());
+    const outData = (await punch(branch, pin)).data as { entry_id: string; kind: string };
+    expect(outData.kind).toBe("out");
+    await setEntryOccurredAt(pg, inId, IN);
+    await setEntryOccurredAt(pg, outData.entry_id, OUT);
+    return branch;
+  }
+
+  const escapedName = `"'=HYPERLINK(""http://x"",""clic""), Peña"`;
+
+  it("sin sesión: unauthenticated; sin clock.view ni clock.export: forbidden", async () => {
+    sess.session = anonClient();
+    expect(await exportSummaryCsvAction({ weekStart: WEEK })).toEqual({ ok: false, error: "unauthenticated" });
+    sess.session = waiter.client;
+    sess.device = { orgId: a.orgId, branchId: a.branchId };
+    expect(await exportSummaryCsvAction({ weekStart: WEEK })).toEqual({ ok: false, error: "forbidden" });
+    expect(await exportEntriesCsvAction({ from: WEEK, to: WEEK })).toEqual({ ok: false, error: "forbidden" });
+  });
+
+  it("exportSummaryCsvAction sin clock.export: forbidden aunque tenga clock.view (lo exige el servidor)", async () => {
+    const manager = await createOrgMember(a.orgId, "manager");
+    userIds.push(manager.userId);
+    sess.session = manager.client;
+    sess.device = { orgId: a.orgId, branchId: a.branchId };
+    // Con el permiso lee y exporta.
+    expect((await exportSummaryCsvAction({ weekStart: WEEK })).ok).toBe(true);
+    await pg.query(
+      "delete from public.role_permissions where org_id = $1 and role = 'manager' and permission_key = 'clock.export'",
+      [a.orgId],
+    );
+    try {
+      expect((await listPresentAction()).ok).toBe(true);
+      expect(await exportSummaryCsvAction({ weekStart: WEEK })).toEqual({ ok: false, error: "forbidden" });
+      expect(await exportEntriesCsvAction({ from: WEEK, to: WEEK })).toEqual({ ok: false, error: "forbidden" });
+    } finally {
+      await pg.query(
+        "insert into public.role_permissions (org_id, role, permission_key) values ($1, 'manager', 'clock.export') on conflict do nothing",
+        [a.orgId],
+      );
+    }
+  }, 30_000);
+
+  it("el resumen trae horas en h:mm, nombre escapado, BOM y nombre de archivo seguro", async () => {
+    const branch = await seedWeek();
+    asOwner(branch);
+    const file = data(await exportSummaryCsvAction({ weekStart: WEEK }));
+    expect(file.filename).toBe("asistencia-resumen-2026-11-02.csv");
+    expect(file.csv.startsWith(BOM)).toBe(true);
+    const lines = file.csv.replace(BOM, "").split("\r\n");
+    expect(lines[0]).toBe(
+      '"Empleado","Puesto","Semana (inicio)","Horas trabajadas (h:mm)","Minutos de retardo","Días con retardo","Horas extra (h:mm)","Faltas","Días incompletos o sin salida"',
+    );
+    expect(lines[1]).toBe(`${escapedName},"","2026-11-02","8:18",0,0,"0:18",0,0`);
+    expect(lines).toHaveLength(2);
+  }, 30_000);
+
+  it("las checadas salen en hora local de la sucursal, sin foto ni PIN, con el nombre escapado", async () => {
+    const branch = await seedWeek();
+    asOwner(branch);
+    const file = data(await exportEntriesCsvAction({ from: WEEK, to: "2026-11-08" }));
+    expect(file.filename).toBe("asistencia-checadas-2026-11-02_2026-11-08.csv");
+    const lines = file.csv.replace(BOM, "").split("\r\n");
+    expect(lines).toHaveLength(3);
+    expect(lines[1].startsWith(`"2026-11-02 09:12",${escapedName}`)).toBe(true);
+    expect(lines[2].startsWith('"2026-11-02 17:30",')).toBe(true);
+    expect(lines[1]).toContain('"Entrada","Checador"');
+    expect(file.csv).not.toMatch(/photo|taken|declined|hash|\.webp/i);
+    // Otro rango: solo el encabezado.
+    const empty = data(await exportEntriesCsvAction({ from: "2026-11-09", to: "2026-11-15" }));
+    expect(empty.csv.replace(BOM, "").split("\r\n")).toHaveLength(1);
+  }, 30_000);
+
+  it("entradas malas: invalid sin pedir contexto; semana que no empieza donde dicen las reglas: invalid", async () => {
+    expect(await exportSummaryCsvAction({ weekStart: "no-fecha" })).toEqual({ ok: false, error: "invalid" });
+    expect(await exportSummaryCsvAction(null)).toEqual({ ok: false, error: "invalid" });
+    expect(await exportEntriesCsvAction({ from: "2026-01-01", to: "2026-12-31" })).toEqual({ ok: false, error: "invalid" });
+    expect(await exportEntriesCsvAction({ from: "2026-11-09", to: "2026-11-02" })).toEqual({ ok: false, error: "invalid" });
+    asOwner({ orgId: a.orgId, branchId: a.branchId });
+    expect(await exportSummaryCsvAction({ weekStart: "2026-11-03" })).toEqual({ ok: false, error: "invalid" });
   });
 });
