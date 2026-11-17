@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { pressKey, quickAmounts } from "@/lib/design/keypad";
+import { parsePesosToCents } from "@/lib/catalog/money";
+import { parseAmountText, pressKey, quickAmounts } from "@/lib/design/keypad";
 
 describe("pressKey", () => {
   it("agrega dígitos", () => expect(pressKey("12", "3", 6)).toBe("123"));
@@ -36,4 +37,27 @@ describe("quickAmounts", () => {
     expect(quickAmounts(12.5)[0]).toBe(12.5);
   });
   it("total 0 o negativo da lista vacía", () => expect(quickAmounts(0)).toEqual([]));
+});
+
+describe("parseAmountText (valor que recibe la acción de cobro)", () => {
+  const parse = (t: string) => parseAmountText(t, parsePesosToCents);
+  const type = (keys: string[]) => keys.reduce((v, k) => pressKey(v, k, 9), "");
+  it("teclas → centavos exactos", () => {
+    expect(parse(type(["2", "5", "8", ".", "5"]))).toBe(25850);
+    expect(parse(type(["1", "2", "3", "4", "5", "6", ".", "9", "9"]))).toBe(123456_99);
+  });
+  it("paso intermedio '12.' vale 12 y '0.' vale 0", () => {
+    expect(parse("12.")).toBe(1200);
+    expect(parse("0.")).toBe(0);
+  });
+  it("vacío es 0 y basura es null", () => {
+    expect(parse("")).toBe(0);
+    expect(parse("1.2.3")).toBeNull();
+    expect(parse("abc")).toBeNull();
+    expect(parse(".")).toBeNull();
+  });
+  it("borrar y limpiar regresan al paso anterior", () => {
+    expect(parse(type(["1", "2", ".", "5", "back"]))).toBe(1200);
+    expect(parse(type(["1", "2", "clear"]))).toBe(0);
+  });
 });

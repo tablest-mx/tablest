@@ -729,52 +729,57 @@ export default function AccountScreen({
             onRemoveDiscount={removeDiscount}
           />
           {isOpen && <CustomerField saved={order.customer_name} busyKind={busyKind} onSave={saveCustomer} />}
-          {pay === "no_shift" && (
-            <div role="status" className="flex flex-col items-start gap-2">
-              <button type="button" className={btnPrimary} disabled>
-                {ta("payAmount", { amount: formatCents(order.total_cents, locale) })}
-              </button>
-              <p className="text-sm">{ta("payNoShift")}</p>
-              <Link href="/caja/turno" className={btn}>
-                {ta("goShift")}
-              </Link>
-            </div>
-          )}
-          {pay === "pay" && (
-            <div className="flex flex-col gap-2">
-              <Link
-                href={`/caja/cuenta/${orderId}/cobrar`}
-                aria-disabled={busy}
-                className={`${btnPrimary} ${busy ? "pointer-events-none opacity-50" : ""}`}
-                onClick={(e) => {
-                  if (busy) e.preventDefault();
-                }}
-              >
-                {ta("payAmount", { amount: formatCents(order.total_cents, locale) })}
-              </Link>
-              <p className="text-sm opacity-80">{ta("payHint")}</p>
-            </div>
-          )}
-          {isOpen && (
-            <div className="flex flex-col gap-3">
-              <button
-                type="button"
-                className={btnPrimary}
-                disabled={busy || pending.length === 0}
-                onClick={() => void send()}
-              >
-                {busyKind === "send"
-                  ? ta("sending")
-                  : pending.length > 0
-                    ? ta("sendCount", { count: orderTotals(pending).itemCount })
-                    : ta("send")}
-              </button>
-              {pending.length === 0 && order.lines.length > 0 && (
+          {/* Pie del ticket: Guardar y Cobrar siempre a la vista (se pegan al borde inferior al desplazar). */}
+          {(isOpen || pay !== null) && (
+            <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t border-line bg-surface px-1 pb-2 pt-3">
+              {pay === "no_shift" && (
+                <div role="status" className="flex flex-col items-start gap-2">
+                  <p className="text-sm">{ta("payNoShift")}</p>
+                  <Link href="/caja/turno" className={btn}>
+                    {ta("goShift")}
+                  </Link>
+                </div>
+              )}
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
+                {isOpen && (
+                  <button
+                    type="button"
+                    className={`${btnPrimary} min-w-0 break-words`}
+                    disabled={busy || pending.length === 0}
+                    onClick={() => void send()}
+                  >
+                    {busyKind === "send"
+                      ? ta("sending")
+                      : pending.length > 0
+                        ? ta("sendCount", { count: orderTotals(pending).itemCount })
+                        : ta("send")}
+                  </button>
+                )}
+                {pay === "no_shift" && (
+                  <button type="button" className={`${btnPrimary} min-w-0 break-words`} disabled>
+                    {ta("payAmount", { amount: formatCents(order.total_cents, locale) })}
+                  </button>
+                )}
+                {pay === "pay" && (
+                  <Link
+                    href={`/caja/cuenta/${orderId}/cobrar`}
+                    aria-disabled={busy}
+                    className={`${btnPrimary} min-w-0 break-words ${busy ? "pointer-events-none opacity-50" : ""}`}
+                    onClick={(e) => {
+                      if (busy) e.preventDefault();
+                    }}
+                  >
+                    {ta("payAmount", { amount: formatCents(order.total_cents, locale) })}
+                  </Link>
+                )}
+              </div>
+              {pay === "pay" && <p className="text-sm opacity-80">{ta("payHint")}</p>}
+              {isOpen && pending.length === 0 && order.lines.length > 0 && (
                 <p className="text-sm opacity-80">{ta("nothingToSend")}</p>
               )}
-              <CancelOrderPanel hasSent={hasSent} busyKind={busyKind} onCancel={cancelOrder} />
             </div>
           )}
+          {isOpen && <CancelOrderPanel hasSent={hasSent} busyKind={busyKind} onCancel={cancelOrder} />}
         </section>
       </div>
 

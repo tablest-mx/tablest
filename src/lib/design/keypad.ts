@@ -21,3 +21,13 @@ export function quickAmounts(due: number): number[] {
   if (!(due > 0)) return [];
   return [due, ...BILLS.filter((b) => b > due)].slice(0, 4);
 }
+
+/**
+ * Importe en texto → centavos. Vacío es 0; "12." (paso normal al teclear) vale 12; cualquier otra
+ * cosa que no sea un importe es null. Es el valor que ve la acción de cobro.
+ */
+export function parseAmountText(text: string, parse: (s: string) => number | null): number | null {
+  const s = text.trim();
+  if (s === "") return 0;
+  return parse(/^\d+[.,]$/.test(s) ? s.slice(0, -1) : s);
+}

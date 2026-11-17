@@ -180,6 +180,8 @@
       "tipPercent": "{percent}%",
       "received": "Received",
       "exact": "Exact",
+      "keypadBack": "Delete",
+      "keypadClear": "Clear",
       "change": "Change: {amount}",
       "reference": "Reference (optional)",
       "removePayment": "Remove payment {n}",
