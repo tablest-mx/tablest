@@ -49,7 +49,7 @@ import {
   updateItemAction,
   voidItemAction,
 } from "../../../orders-actions";
-import { btn, btnOn, btnPrimary, card, errorText, moneyText } from "../../../_components/ui";
+import { btn, btnLg, btnOn, btnPrimaryLg, card, errorText, moneyText } from "../../../_components/ui";
 import AdjustmentsPanel from "./AdjustmentsPanel";
 import CancelOrderPanel from "./CancelOrderPanel";
 import Configurator from "./Configurator";
@@ -745,11 +745,11 @@ export default function AccountScreen({
                   </Link>
                 </div>
               )}
-              <div className="grid grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.4fr]">
                 {isOpen && (
                   <button
                     type="button"
-                    className={`${btnPrimary} min-w-0 break-words`}
+                    className={`${btnLg} min-w-0 break-words`}
                     disabled={busy || pending.length === 0}
                     onClick={() => void send()}
                   >
@@ -761,7 +761,11 @@ export default function AccountScreen({
                   </button>
                 )}
                 {pay === "no_shift" && (
-                  <button type="button" className={`${btnPrimary} min-w-0 break-words`} disabled>
+                  <button
+                    type="button"
+                    className={`${btnPrimaryLg} ${moneyText} min-w-0 break-words ${isOpen ? "" : "sm:col-span-2"}`}
+                    disabled
+                  >
                     {ta("payAmount", { amount: formatCents(order.total_cents, locale) })}
                   </button>
                 )}
@@ -769,7 +773,7 @@ export default function AccountScreen({
                   <Link
                     href={`/caja/cuenta/${orderId}/cobrar`}
                     aria-disabled={busy}
-                    className={`${btnPrimary} min-w-0 break-words ${busy ? "pointer-events-none opacity-50" : ""}`}
+                    className={`${btnPrimaryLg} ${moneyText} min-w-0 break-words ${isOpen ? "" : "sm:col-span-2"} ${busy ? "pointer-events-none opacity-50" : ""}`}
                     onClick={(e) => {
                       if (busy) e.preventDefault();
                     }}

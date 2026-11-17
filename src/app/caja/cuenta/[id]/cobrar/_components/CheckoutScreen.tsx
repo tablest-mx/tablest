@@ -44,7 +44,7 @@ import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
 import { getOrderAction } from "../../../../orders-actions";
 import { payOrderAction } from "../../../../checkout-actions";
-import { btn, btnPrimary, card, errorText, moneyText } from "../../../../_components/ui";
+import { btn, btnPrimary, btnPrimaryXl, card, errorText, moneyText } from "../../../../_components/ui";
 import PaymentRow from "./PaymentRow";
 
 const POLL_MS = 5000;
@@ -512,7 +512,7 @@ function CheckoutForm({
           )}
           {block === "poll" && <p className="text-sm">{t("pollBlocked")}</p>}
 
-          <button type="button" disabled={!canConfirm} className={btnPrimary} onClick={confirm}>
+          <button type="button" disabled={!canConfirm} className={btnPrimaryXl} onClick={confirm}>
             {submitting ? t("confirming") : t("confirm")}
           </button>
         </>
