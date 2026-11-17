@@ -1284,6 +1284,7 @@
       "pinError": "El PIN debe tener de 4 a 6 dígitos.",
       "list": "Personas"
     },
+    "linkComputer": "Vincular esta computadora como caja",
     "errors": {
       "unauthenticated": "Tu sesión terminó. Vuelve a entrar.",
       "no_device": "Tu negocio tiene varias sucursales: abre Equipo desde la caja vinculada a la sucursal que quieres ver.",

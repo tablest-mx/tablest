@@ -57,7 +57,6 @@ export function presentSort(rows: readonly PresentRow[]): PresentRow[] {
 }
 
 const MAX_NAME = 80;
-// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
 
 /** PIN de checada: de 4 a 6 dígitos ASCII (igual que `isValidPin`, sin importar el módulo de servidor). */

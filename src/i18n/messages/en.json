@@ -1284,6 +1284,7 @@
       "pinError": "The PIN must have 4 to 6 digits.",
       "list": "People"
     },
+    "linkComputer": "Link this computer as a register",
     "errors": {
       "unauthenticated": "Your session ended. Sign in again.",
       "no_device": "Your business has several branches: open Team from the register linked to the branch you want to see.",
