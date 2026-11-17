@@ -16,7 +16,7 @@ import {
   validateSelection,
 } from "@/lib/orders/configurator";
 import type { MenuGroup, MenuModifier, MenuProduct } from "@/lib/orders/service";
-import { btn, btnPrimary, field } from "../../../_components/ui";
+import { btn, btnPrimary, btnSquare, field } from "../../../_components/ui";
 import type { ActionKind, NewLine } from "./types";
 
 const MAX_QTY = 99;
@@ -209,7 +209,7 @@ export default function Configurator({
           <div role="group" aria-labelledby="config-qty" className="flex items-center gap-2">
             <button
               type="button"
-              className={`${btn} w-11 px-0`}
+              className={btnSquare}
               aria-label={tc("decrease")}
               disabled={qty <= 1}
               onClick={() => setQty((q) => Math.max(1, q - 1))}
@@ -221,7 +221,7 @@ export default function Configurator({
             </output>
             <button
               type="button"
-              className={`${btn} w-11 px-0`}
+              className={btnSquare}
               aria-label={tc("increase")}
               disabled={qty >= MAX_QTY}
               onClick={() => setQty((q) => Math.min(MAX_QTY, q + 1))}

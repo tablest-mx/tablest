@@ -3,6 +3,12 @@
 
 export const btn =
   "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50";
+/**
+ * Botón cuadrado de 44 px (−/+): como `btn` pero sin `px-*`. En Tailwind 4 no basta con añadir
+ * `px-0` detrás de `btn`: gana la utilidad que va después en el CSS generado, no en `className`.
+ */
+export const btnSquare =
+  "inline-flex min-h-11 w-11 items-center justify-center rounded-lg border border-line bg-surface-2 py-2 text-sm font-semibold text-ink disabled:opacity-50";
 export const btnPrimary =
   "inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50";
 export const field =

@@ -102,6 +102,12 @@ export default function RefundDialog({
   const [guard] = useState(createBusyGuard);
   // Identificador del intento: nace con el diálogo; cambia solo si cambia el cuerpo.
   const requestRef = useRef<RefundRequestState>({ requestId: newRequestId(), bodyKey: null });
+  // Al terminar, el formulario (que tenía el foco) se desmonta: el foco pasa a "Cerrar".
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const isDone = done !== null;
+  useEffect(() => {
+    if (isDone) closeRef.current?.focus();
+  }, [isDone]);
 
   const amount = parseMoney(amountText);
   const tip = parseMoney(tipText);
@@ -232,7 +238,7 @@ export default function RefundDialog({
                 remainingTip: money(done.remainingTip),
               })}
             </p>
-            <button type="button" className={btnPrimary} onClick={onClose}>
+            <button ref={closeRef} type="button" className={btnPrimary} onClick={onClose}>
               {t("close")}
             </button>
           </div>

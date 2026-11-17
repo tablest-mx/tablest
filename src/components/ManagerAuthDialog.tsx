@@ -2,8 +2,9 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import type { ReactNode } from "react";
-import { useEffect, useState, useTransition } from "react";
-import type { AuthorizeFailure, Authorizer } from "@/lib/auth/authorize";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { authDialogOutcome } from "@/lib/auth/auth-dialog-result";
+import type { AuthorizationGrant, AuthorizeFailure, Authorizer } from "@/lib/auth/authorize";
 import { formatCents, hasCents } from "@/lib/catalog/money";
 import { authorizeAction, listAuthorizersAction } from "./manager-auth-actions";
 import { useDialogFocus } from "./useDialogFocus";
@@ -12,8 +13,12 @@ import { useDialogFocus } from "./useDialogFocus";
 const MAX_PIN = 6;
 const MIN_PIN = 6;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
-const keyClass =
-  "rounded border border-line px-4 py-3 text-xl font-medium disabled:opacity-50";
+// Base sin tamaño de letra: cada tecla elige el suyo (en Tailwind 4 gana el que va después en el
+// CSS generado, no en `className`, así que no se pueden apilar dos `text-*`).
+const keyBase =
+  "rounded border border-line px-4 py-3 font-medium disabled:opacity-50 aria-disabled:opacity-50";
+const keyClass = `${keyBase} text-xl`;
+const keyTextClass = `${keyBase} text-sm`;
 
 export interface ManagerAuthorization {
   /** Membresía del gerente o dueño que autorizó (solo informativo en el navegador). */
@@ -87,6 +92,21 @@ export default function ManagerAuthDialog({
   const [error, setError] = useState<AuthorizeFailure | null>(null);
   const [pending, startTransition] = useTransition();
   const dialogRef = useDialogFocus<HTMLDivElement>();
+  const pinRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
+  // Hay una verificación en curso (síncrono: `pending` tarda un render en encenderse).
+  const inFlightRef = useRef(false);
+  // El diálogo se cerró o se desmontó: lo que conteste el servidor después se descarta.
+  const cancelledRef = useRef(false);
+  // "Atrás" desmonta el formulario que tenía el foco: llevarlo a la lista de gerentes.
+  const focusListRef = useRef(false);
+
+  useEffect(() => {
+    cancelledRef.current = false;
+    return () => {
+      cancelledRef.current = true;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -104,11 +124,28 @@ export default function ManagerAuthDialog({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCancel();
+      // Igual que el botón Cancelar: mientras se verifica el PIN no se cierra.
+      if (e.key === "Escape" && !pending && !inFlightRef.current) {
+        cancelledRef.current = true;
+        onCancel();
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onCancel]);
+  }, [onCancel, pending]);
+
+  // Falló el PIN: el campo estuvo desactivado mientras se verificaba (el foco cayó a la página);
+  // se devuelve al campo para volver a teclear.
+  useEffect(() => {
+    if (!pending && error) pinRef.current?.focus();
+  }, [pending, error]);
+
+  useEffect(() => {
+    if (selected === null && focusListRef.current) {
+      focusListRef.current = false;
+      listRef.current?.querySelector("button")?.focus();
+    }
+  }, [selected]);
 
   const pick = (member: Authorizer | null) => {
     setSelected(member);
@@ -117,12 +154,14 @@ export default function ManagerAuthDialog({
   };
 
   const submit = () => {
-    if (!selected || pin.length < MIN_PIN || pending) return;
+    if (!selected || pin.length < MIN_PIN || pending || inFlightRef.current) return;
     const candidate = pin;
     setPin("");
+    inFlightRef.current = true;
     startTransition(async () => {
+      let result: AuthorizationGrant | null;
       try {
-        const result = await authorizeAction(
+        result = await authorizeAction(
           selected.id,
           candidate,
           permissionKey,
@@ -131,16 +170,19 @@ export default function ManagerAuthDialog({
           subjectReason,
           subjectAmountCents,
         );
-        if (result.ok) {
-          onAuthorized({ authorizedBy: result.authorizedBy, authorizationId: result.authorizationId });
-        } else {
-          setError(result.reason);
-        }
       } catch {
-        setError("invalid");
+        result = null;
+      } finally {
+        inFlightRef.current = false;
       }
+      // Cerrado o desmontado mientras se verificaba: no se autoriza nada (ver `authDialogOutcome`).
+      const outcome = authDialogOutcome(cancelledRef.current, result);
+      if (outcome.kind === "authorized") onAuthorized(outcome.authorization);
+      else if (outcome.kind === "error") setError(outcome.reason);
     });
   };
+
+  const full = pin.length >= MAX_PIN;
 
   const permissionName = tPerm.has(`names.${permissionKey}`)
     ? tPerm(`names.${permissionKey}`)
@@ -183,7 +225,7 @@ export default function ManagerAuthDialog({
         ) : !selected ? (
           <div className="flex w-full flex-col gap-3">
             <p className="text-center text-sm">{t("pick")}</p>
-            <ul className="grid grid-cols-2 gap-3">
+            <ul ref={listRef} className="grid grid-cols-2 gap-3">
               {authorizers.map((member) => (
                 <li key={member.id}>
                   <button type="button" onClick={() => pick(member)} className={`${keyClass} w-full`}>
@@ -209,6 +251,7 @@ export default function ManagerAuthDialog({
                 inputMode="numeric"
                 autoComplete="off"
                 autoFocus
+                ref={pinRef}
                 value={pin}
                 maxLength={MAX_PIN}
                 disabled={pending}
@@ -224,12 +267,16 @@ export default function ManagerAuthDialog({
               {t("digits", { count: pin.length })}
             </p>
             <div className="grid grid-cols-3 gap-2">
+              {/* Con el PIN completo las cifras quedan `aria-disabled` (no `disabled`): la que se
+                  acaba de pulsar conserva el foco en vez de soltarlo a la página. */}
               {KEYS.map((key) => (
                 <button
                   key={key}
                   type="button"
-                  disabled={pending || pin.length >= MAX_PIN}
+                  disabled={pending}
+                  aria-disabled={full || undefined}
                   onClick={() => {
+                    if (full) return;
                     setPin((p) => (p + key).slice(0, MAX_PIN));
                     setError(null);
                   }}
@@ -242,14 +289,16 @@ export default function ManagerAuthDialog({
                 type="button"
                 disabled={pending}
                 onClick={() => setPin("")}
-                className={`${keyClass} text-sm`}
+                className={keyTextClass}
               >
                 {t("clear")}
               </button>
               <button
                 type="button"
-                disabled={pending || pin.length >= MAX_PIN}
+                disabled={pending}
+                aria-disabled={full || undefined}
                 onClick={() => {
+                  if (full) return;
                   setPin((p) => (p + "0").slice(0, MAX_PIN));
                   setError(null);
                 }}
@@ -261,7 +310,7 @@ export default function ManagerAuthDialog({
                 type="button"
                 disabled={pending}
                 onClick={() => setPin((p) => p.slice(0, -1))}
-                className={`${keyClass} text-sm`}
+                className={keyTextClass}
               >
                 {t("delete")}
               </button>
@@ -274,11 +323,19 @@ export default function ManagerAuthDialog({
             <button
               type="submit"
               disabled={pending || pin.length < MIN_PIN}
-              className="min-h-11 w-full min-h-11 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50"
+              className="min-h-11 w-full rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50"
             >
               {pending ? t("submitting") : t("submit")}
             </button>
-            <button type="button" disabled={pending} onClick={() => pick(null)} className="min-h-11 px-3 text-sm underline">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                focusListRef.current = true;
+                pick(null);
+              }}
+              className="min-h-11 px-3 text-sm underline"
+            >
               {t("back")}
             </button>
           </form>

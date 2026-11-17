@@ -91,3 +91,19 @@ textarea:focus-visible {
     min-height: 2.75rem;
   }
 }
+
+/* Pantalla de cuenta: la página (html) es la que se desplaza y las barras pegadas tapan lo que
+   queda debajo. Al enfocar con Tab, el navegador mete el control en la zona libre de este relleno.
+   Arriba: pestañas Menú/Cuenta solo en teléfono (md:hidden): py-2 + botón de 44 px, hasta dos
+   renglones de texto ≈ 4.5rem → 5rem. Abajo: pie Guardar/Cobrar (pt-3 + pb-2 + botones de 44 px,
+   en dos filas si no caben, + aviso) ≈ 6–8.5rem → 9rem. */
+html:has([data-sticky-bars]) {
+  scroll-padding-top: 5rem;
+  scroll-padding-bottom: 9rem;
+}
+
+@media (width >= 48rem) {
+  html:has([data-sticky-bars]) {
+    scroll-padding-top: 0;
+  }
+}

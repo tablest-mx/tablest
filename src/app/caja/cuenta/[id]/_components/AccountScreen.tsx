@@ -473,6 +473,9 @@ export default function AccountScreen({
    * la cuenta vigente) vuelve a mostrar lo que se anula y el gerente debe autorizar de nuevo.
    */
   const onAuthorized = (shown: AuthSnapshot, authorizationId: string) => {
+    // La petición ya se canceló o se descartó (Escape, cuenta que cambió…): un comprobante que
+    // llegue tarde no ejecuta nada.
+    if (authRef.current === null) return;
     const plan = planAuthorized(shown, authorizationId, orderRef.current);
     if (plan.action !== "run") {
       receiptRef.current = null;
@@ -611,7 +614,9 @@ export default function AccountScreen({
   const pay = payState(order, permissions, shiftOpen);
 
   return (
-    <div className="flex w-full flex-col gap-4">
+    // `data-sticky-bars`: globals.css reserva en el desplazamiento de la página lo que tapan las
+    // barras pegadas (pestañas arriba en teléfono, Guardar/Cobrar abajo) al enfocar con Tab.
+    <div data-sticky-bars="" className="flex w-full flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link href="/caja" className={btn}>
           {t("back")}

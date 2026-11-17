@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Field } from "@/components/ui/Field";
 import { Notice } from "@/components/ui/Notice";
 import { Segmented } from "@/components/ui/Segmented";
+import { btnSquare } from "@/app/caja/_components/ui";
 
 describe("componentes base de UI", () => {
   it("Button md/lg usan min-h-11 / min-h-14 y el primario usa el acento", () => {
@@ -34,6 +35,12 @@ describe("componentes base de UI", () => {
   });
   it("Badge renderiza su contenido", () => {
     expect(renderToString(h(Badge, { tone: "warn", children: "Retardo" }))).toContain("Retardo");
+  });
+  it("btnSquare mide 44 px de ancho y no trae padding horizontal que pelee con w-11", () => {
+    const classes = btnSquare.split(/\s+/);
+    expect(classes).toContain("w-11");
+    expect(classes).toContain("min-h-11");
+    expect(classes.filter((c) => /^(px|pl|pr)-/.test(c))).toEqual([]);
   });
   it("ningún componente de ui usa colores sueltos de Tailwind", () => {
     const dir = "src/components/ui";
