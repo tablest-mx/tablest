@@ -250,6 +250,7 @@
       "currentOther": "This computer is already linked to a business you do not manage.",
       "unlink": "Unlink this computer",
       "unlinking": "Unlinking…",
+      "openClock": "Open the time clock on this computer",
       "noBranches": "You do not manage any branch. Only an owner or manager with an email account can link the register.",
       "staffAccount": "Only an owner or manager with an email session can link the register.",
       "errors": {
@@ -1165,6 +1166,34 @@
     }
   },
   "checador": {
+    "title": "Time clock",
+    "enterPin": "Enter your PIN to clock in or out",
+    "pin": "PIN",
+    "digits": "{count} of 6 digits",
+    "delete": "Delete",
+    "submit": "Clock",
+    "submitting": "Clocking…",
+    "kind": { "in": "in", "out": "out" },
+    "confirm": {
+      "in": "Hi {name}, clocked in {time}",
+      "in_late": "Hi {name}, clocked in {time} ({minutes} min late)",
+      "out": "Hi {name}, clocked out {time}",
+      "photoFailed": "Your punch was recorded, but the photo couldn't be saved.",
+      "done": "Done"
+    },
+    "camera": {
+      "starting": "Starting the camera…",
+      "ready": "A photo will be taken when you clock.",
+      "denied": "No camera permission: you'll clock without a photo.",
+      "error": "The camera isn't available: you'll clock without a photo.",
+      "preview": "Camera preview"
+    },
+    "noDevice": {
+      "title": "This computer isn't linked",
+      "body": "Link this computer to a branch to use the time clock.",
+      "link": "Link this computer"
+    },
+    "invalidLink": "This computer's link is no longer valid. Link it again.",
     "errors": {
       "invalid_pin": "Wrong PIN. Try again.",
       "locked": "Too many wrong PIN attempts. The time clock unlocks at {time}.",

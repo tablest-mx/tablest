@@ -250,6 +250,7 @@
       "currentOther": "Esta computadora ya está vinculada a un negocio que no administras.",
       "unlink": "Desvincular esta computadora",
       "unlinking": "Desvinculando…",
+      "openClock": "Abrir checador en esta computadora",
       "noBranches": "No administras ninguna sucursal. Solo un dueño o gerente con correo puede vincular la caja.",
       "staffAccount": "Solo un dueño o gerente con sesión de correo puede vincular la caja.",
       "errors": {
@@ -1165,6 +1166,34 @@
     }
   },
   "checador": {
+    "title": "Checador",
+    "enterPin": "Teclea tu PIN para checar",
+    "pin": "PIN",
+    "digits": "{count} de 6 dígitos",
+    "delete": "Borrar",
+    "submit": "Checar",
+    "submitting": "Checando…",
+    "kind": { "in": "entrada", "out": "salida" },
+    "confirm": {
+      "in": "Hola {name}, entrada {time}",
+      "in_late": "Hola {name}, entrada {time} (retardo {minutes} min)",
+      "out": "Hola {name}, salida {time}",
+      "photoFailed": "Tu checada quedó registrada, pero no se pudo guardar la foto.",
+      "done": "Listo"
+    },
+    "camera": {
+      "starting": "Activando la cámara…",
+      "ready": "Se tomará una foto al checar.",
+      "denied": "Sin permiso de cámara: checarás sin foto.",
+      "error": "La cámara no está disponible: checarás sin foto.",
+      "preview": "Vista previa de la cámara"
+    },
+    "noDevice": {
+      "title": "Esta computadora no está vinculada",
+      "body": "Vincula esta computadora a una sucursal para usar el checador.",
+      "link": "Vincular esta computadora"
+    },
+    "invalidLink": "La vinculación de esta computadora ya no es válida. Vuélvela a vincular.",
     "errors": {
       "invalid_pin": "PIN incorrecto. Inténtalo de nuevo.",
       "locked": "Demasiados intentos con PIN incorrecto. El checador se desbloquea a las {time}.",
