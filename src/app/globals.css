@@ -9,6 +9,7 @@
   --ink-3: #58677e;
   --surface: #ffffff;
   --surface-2: #f3f4f7;
+  --line-strong: #8b95a5;
   --line: rgba(21, 24, 30, 0.12);
   --accent: #186d5a;
   --on-accent: #ffffff;
@@ -27,6 +28,7 @@
   --ink-3: #97a3b4;
   --surface: #0f1216;
   --surface-2: #1a1f26;
+  --line-strong: #6b7686;
   --line: rgba(232, 235, 240, 0.14);
   --accent: #2dd2ad;
   --on-accent: #0f1216;
@@ -46,6 +48,7 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
   --color-accent: var(--accent);
   --color-on-accent: var(--on-accent);
   --color-accent-bright: var(--accent-bright);
@@ -78,10 +81,13 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* Zona táctil mínima de 44 px en controles de formulario (el estilo D es táctil). */
-input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]),
-select,
-textarea,
-button {
-  min-height: 2.75rem;
+/* Zona táctil mínima de 44 px en controles de formulario (el estilo D es táctil).
+   En @layer base para que las utilidades (min-h-14, etc.) puedan ganarle. */
+@layer base {
+  input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]),
+  select,
+  textarea,
+  button {
+    min-height: 2.75rem;
+  }
 }

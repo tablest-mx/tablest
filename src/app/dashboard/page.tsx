@@ -67,7 +67,7 @@ export default async function DashboardPage() {
         </ul>
       ) : (
         <p>
-          {t("noBusiness")} <Link href="/register" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">{t("registerLink")}</Link>
+          {t("noBusiness")} <Link href="/register" className="inline-flex min-h-11 items-center font-semibold underline">{t("registerLink")}</Link>
         </p>
       )}
       {hasOrg && (

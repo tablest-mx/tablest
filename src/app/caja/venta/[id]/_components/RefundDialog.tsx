@@ -301,7 +301,7 @@ export default function RefundDialog({
                     type="button"
                     aria-pressed={method === m}
                     disabled={submitting}
-                    className={`${chip} flex-1 disabled:opacity-50 ${method === m ? "border-ink bg-accent text-on-accent" : "border-line"}`}
+                    className={`${chip} flex-1 disabled:opacity-50 ${method === m ? "border-ink bg-accent text-on-accent" : "border-line-strong bg-surface-2"}`}
                     onClick={() => edit(() => setMethod(m))}
                   >
                     {tm(m)}

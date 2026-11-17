@@ -6,6 +6,7 @@ export type TokenName =
   | "ink-3"
   | "surface"
   | "surface-2"
+  | "line-strong"
   | "accent"
   | "on-accent"
   | "accent-bright"
@@ -26,6 +27,7 @@ export const TOKENS: {
     "ink-3": "#58677E",
     surface: "#FFFFFF",
     "surface-2": "#F3F4F7",
+    "line-strong": "#8B95A5",
     accent: "#186D5A",
     "on-accent": "#FFFFFF",
     "accent-bright": "#2DD2AD",
@@ -42,6 +44,7 @@ export const TOKENS: {
     "ink-3": "#97A3B4",
     surface: "#0F1216",
     "surface-2": "#1A1F26",
+    "line-strong": "#6B7686",
     accent: "#2DD2AD",
     "on-accent": "#0F1216",
     "accent-bright": "#2DD2AD",

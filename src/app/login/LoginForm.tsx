@@ -6,7 +6,7 @@ import { loginAction, type LoginState } from "./actions";
 
 const initial: LoginState = {};
 const inputClass =
-  "w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink";
+  "w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink";
 
 export default function LoginForm() {
   const t = useTranslations("login");

@@ -176,7 +176,7 @@ export default function WeekSummary({
       )}
 
       {summary && summary.noClockOut.length > 0 && (
-        <div role="alert" className={`${card} flex min-w-0 flex-col gap-2 border-danger`}>
+        <div role="alert" className={`${card} flex min-w-0 flex-col gap-2 border border-danger`}>
           <p className="font-medium text-danger">
             {t("warning.title", { count: summary.noClockOut.length })}
           </p>

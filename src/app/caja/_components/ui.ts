@@ -6,7 +6,9 @@ export const btn =
 export const btnPrimary =
   "inline-flex min-h-11 items-center justify-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50";
 export const field =
-  "min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3";
+  "min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3";
+export const fieldBad =
+  "min-h-11 w-full min-w-0 rounded-lg border border-danger bg-surface px-3 py-2 text-base text-ink placeholder:text-ink-3";
 export const errorText = "text-sm font-medium text-danger";
 export const card = "rounded-xl bg-surface-2 p-4";
 /** Chip/botón seleccionado (categoría, pestaña): borde y texto de acento sobre fondo claro. */

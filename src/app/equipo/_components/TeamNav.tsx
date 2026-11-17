@@ -21,7 +21,7 @@ export default function TeamNav({ items }: { items: TeamTabItem[] }) {
                 <Link
                   href={tab.href}
                   aria-current={active ? "page" : undefined}
-                  className={`${base} ${active ? "border-ink bg-accent text-on-accent" : "border-line"}`}
+                  className={`${base} ${active ? "border-ink bg-accent text-on-accent" : "border-line-strong bg-surface-2"}`}
                 >
                   {t(`nav.${tab.key}`)}
                 </Link>

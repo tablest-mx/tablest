@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useId, useState } from "react";
 import { formatCents, parsePesosToCents } from "@/lib/catalog/money";
 import { tipFromPercent, type DraftErrorCode, type PaymentInput, type PaymentMethod } from "@/lib/orders/payments";
-import { card, errorText, field } from "../../../../_components/ui";
+import { card, errorText, field, fieldBad } from "../../../../_components/ui";
 
 const METHODS: PaymentMethod[] = ["cash", "card", "transfer"];
 const TIP_PERCENTS = [10, 15, 20];
@@ -72,7 +72,7 @@ function MoneyInput({
         value={text}
         aria-invalid={bad}
         aria-describedby={bad ? errId : undefined}
-        className={`${field} ${bad ? "border-danger" : ""}`}
+        className={bad ? fieldBad : field}
         onChange={(e) => {
           const next = e.target.value;
           setText(next);

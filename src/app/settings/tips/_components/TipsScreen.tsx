@@ -32,7 +32,7 @@ const nextKey = () => `row-${rowCounter++}`;
 const BUTTON =
   "inline-flex min-h-11 min-w-11 items-center justify-center rounded border border-line px-3 text-sm disabled:opacity-50";
 const FIELD =
-  "min-h-11 w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink";
+  "min-h-11 w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink";
 
 const toRows = (areas: TipConfig["areas"], nextKey: () => string): Row[] =>
   areas.map((a) => ({

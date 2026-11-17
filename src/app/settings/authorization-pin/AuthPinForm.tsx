@@ -27,7 +27,7 @@ export default function AuthPinForm({ orgId }: { orgId: string }) {
           minLength={6}
           maxLength={6}
           pattern="[0-9]{6}"
-          className="w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink"
+          className="w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink"
         />
       </label>
       <label className="flex flex-col gap-1 text-sm">
@@ -38,7 +38,7 @@ export default function AuthPinForm({ orgId }: { orgId: string }) {
           autoComplete="current-password"
           required
           maxLength={1024}
-          className="w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink"
+          className="w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink"
         />
       </label>
       {state.error ? (

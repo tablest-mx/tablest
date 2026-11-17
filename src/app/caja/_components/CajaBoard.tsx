@@ -168,7 +168,7 @@ export default function CajaBoard({
                     "flex min-h-24 w-full min-w-0 flex-col items-start justify-between gap-1 rounded-xl border p-3 text-left break-words";
                   const tone =
                     status === "busy"
-                      ? "border-warn bg-due-bg text-ink"
+                      ? "border-line bg-occupied-bg text-ink"
                       : "border-line bg-surface-2 text-ink";
                   return (
                     <li key={table.id} className="min-w-0">

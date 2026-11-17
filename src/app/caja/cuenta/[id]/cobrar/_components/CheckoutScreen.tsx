@@ -51,7 +51,7 @@ const POLL_MS = 5000;
 const MODES: CheckoutMode[] = ["single", "amounts", "equal"];
 const chip = "inline-flex min-h-11 items-center justify-center rounded-lg border px-3 py-2 text-base";
 const chipOn = "border-ink bg-accent text-on-accent";
-const chipOff = "border-line";
+const chipOff = "border-line-strong bg-surface-2";
 
 /** El borrador vive en `sessionStorage` (sobrevive a una recarga, no a otra pestaña ni al cierre). */
 function readStored(key: string): string | null {

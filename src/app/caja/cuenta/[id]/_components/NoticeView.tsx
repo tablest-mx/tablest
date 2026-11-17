@@ -43,7 +43,7 @@ function NoticeBody({ notice, canLink, onDismiss }: Props) {
       return (
         <div
           role="alert"
-          className={`${card} flex flex-wrap items-center justify-between gap-3 border-warn`}
+          className={`${card} flex flex-wrap items-center justify-between gap-3 border border-warn`}
         >
           <p className="min-w-0 flex-1 font-medium">{t("staleNotice")}</p>
           <button type="button" className={btn} onClick={onDismiss}>
@@ -55,7 +55,7 @@ function NoticeBody({ notice, canLink, onDismiss }: Props) {
       return (
         <div
           role="alert"
-          className={`${card} flex flex-wrap items-center justify-between gap-3 border-warn`}
+          className={`${card} flex flex-wrap items-center justify-between gap-3 border border-warn`}
         >
           <p className="min-w-0 flex-1 font-medium">{t(`authGone.${notice.subject}`)}</p>
           <button type="button" className={btn} onClick={onDismiss}>

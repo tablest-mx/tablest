@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export const FIELD_CONTROL =
-  "min-h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-ink placeholder:text-ink-3";
+  "min-h-11 w-full min-w-0 rounded-lg border border-line-strong bg-surface px-3 text-ink placeholder:text-ink-3";
 
 type FieldProps = {
   id: string;

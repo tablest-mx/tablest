@@ -217,7 +217,7 @@ export default function ManagerAuthDialog({
                   setError(null);
                 }}
                 aria-describedby="manager-auth-digits"
-                className="w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-center text-2xl tracking-widest text-ink"
+                className="w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-center text-2xl tracking-widest text-ink"
               />
             </label>
             <p id="manager-auth-digits" className="text-xs opacity-70">

@@ -24,7 +24,7 @@ export default function LinkForm({ options }: { options: BranchOption[] }) {
         <select
           name="target"
           required
-          className="w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink"
+          className="w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink"
         >
           {options.map((o) => (
             <option key={o.branchId} value={`${o.orgId}:${o.branchId}`}>

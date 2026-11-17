@@ -7,7 +7,7 @@ import { formatCents } from "@/lib/catalog/money";
 import { discountBase, parseDiscountInput, reasonError } from "@/lib/orders/account-state";
 import { discountAmount } from "@/lib/orders/payments";
 import type { OrderDetail } from "@/lib/orders/service";
-import { btn, btnPrimary, errorText, field } from "../../../_components/ui";
+import { btn, btnOn, btnPrimary, errorText, field } from "../../../_components/ui";
 import type { ActionHandler, ActionKind } from "./types";
 
 const MAX_REASON = 200;
@@ -96,7 +96,7 @@ export default function DiscountDialog({
               type="button"
               aria-pressed={kind === k}
               disabled={busy}
-              className={`${btn} ${kind === k ? "bg-accent text-on-accent" : ""}`}
+              className={kind === k ? btnOn : btn}
               onClick={() => {
                 setKind(k);
                 setText("");
