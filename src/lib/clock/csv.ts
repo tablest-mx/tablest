@@ -1,7 +1,7 @@
 // CSV de asistencia (resumen semanal y checadas): módulo puro, sin servidor ni React.
 // Pensado para abrirse en Excel: BOM UTF-8 (acentos y "ñ"), CRLF entre renglones, todo texto entre
 // comillas con las comillas duplicadas y escape de fórmulas (un texto que empieza con `=`, `+`,
-// `-`, `@`, tabulador o retorno de carro lleva un apóstrofo delante para que no se ejecute).
+// `-`, `@`, tabulador, retorno de carro, salto de línea o sus variantes de ancho completo lleva un apóstrofo delante para que no se ejecute).
 // Las columnas son explícitas: nunca salen fotos, PIN, hashes ni identificadores.
 
 import type { WeekRow } from "./attendance";
@@ -10,7 +10,9 @@ import { localDate, localTime } from "./time";
 
 export type CsvValue = string | number | null;
 
-const FORMULA_START = /^[=+\-@\t\r]/;
+// Los de OWASP más salto de línea y las variantes de ancho completo (＝ ＋ － ＠), que algunas
+// hojas de cálculo también interpretan.
+const FORMULA_START = /^[=+\-@\t\r\n＝＋－＠]/;
 
 /** Una celda: null vacío, número tal cual (finito), texto siempre entre comillas y a salvo de fórmulas. */
 export function csvCell(v: CsvValue): string {

@@ -37,6 +37,12 @@ describe("csvCell", () => {
     expect(csvCell("@x")).toBe(`"'@x"`);
     expect(csvCell("\t=1+1")).toBe(`"'\t=1+1"`);
     expect(csvCell("\r=1+1")).toBe(`"'\r=1+1"`);
+    // También salto de línea inicial y las variantes de ancho completo (revisión final, M8).
+    expect(csvCell("\n=1+1")).toBe(`"'\n=1+1"`);
+    expect(csvCell("＝1+1")).toBe(`"'＝1+1"`);
+    expect(csvCell("＋1")).toBe(`"'＋1"`);
+    expect(csvCell("－1")).toBe(`"'－1"`);
+    expect(csvCell("＠SUM(A1)")).toBe(`"'＠SUM(A1)"`);
   });
 
   it("una fórmula con comillas se escapa y se duplican las comillas", () => {
