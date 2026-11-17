@@ -122,6 +122,8 @@ export default function WeekGrid({
       setCells((c) => ({ ...c, [key]: { state: "error", text: t("cellInvalid") } }));
       return;
     }
+    // Un aviso anterior (p. ej. "se copiaron N turnos") ya no aplica: no se juntan dos avisos.
+    setNotice(null);
     setCells((c) => ({ ...c, [key]: { state: "saving" } }));
     const fail = (error: string) =>
       setCells((c) => ({
@@ -320,7 +322,7 @@ export default function WeekGrid({
           ))}
       </div>
 
-      <RulesForm settings={data.settings} canEdit={canEdit} onSaved={rulesSaved} />
+      <RulesForm settings={data.settings} canEdit={canEdit} onSaved={rulesSaved} onAttempt={() => setNotice(null)} />
     </div>
   );
 }

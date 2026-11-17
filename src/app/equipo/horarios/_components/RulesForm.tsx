@@ -18,10 +18,13 @@ export default function RulesForm({
   settings,
   canEdit,
   onSaved,
+  onAttempt,
 }: {
   settings: AttendanceSettings;
   canEdit: boolean;
   onSaved: (s: AttendanceSettings) => void;
+  /** Se avisa al intentar guardar, para que la cuadrícula quite su aviso anterior. */
+  onAttempt?: () => void;
 }) {
   const t = useTranslations("equipo.horarios.rules");
   const te = useTranslations("equipo.errors");
@@ -38,6 +41,7 @@ export default function RulesForm({
 
   const save = async () => {
     if (busy) return;
+    onAttempt?.();
     const { settings: next, errors } = rulesFromDraft(draft);
     setBad(errors);
     if (!next) {
@@ -133,7 +137,7 @@ export default function RulesForm({
       <label className="flex min-h-11 items-center gap-3 text-sm">
         <input
           type="checkbox"
-          className="size-5 shrink-0"
+          className="size-6 shrink-0"
           checked={draft.overtime_outside_shift}
           disabled={!canEdit || busy}
           onChange={(e) => set("overtime_outside_shift", e.target.checked)}
