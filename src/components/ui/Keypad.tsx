@@ -1,15 +1,16 @@
 "use client";
 
-import { pressKey } from "@/lib/design/keypad";
+import { nextText } from "@/lib/design/keypad";
 import { cn } from "./cn";
 
-export type KeypadLabels = { back: string; clear: string; key: (k: string) => string };
+export type KeypadLabels = { back: string; clear: string; dot: string; key: (k: string) => string };
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "back"];
 
 /** Teclado numérico táctil (teclas de 56 px). `value` es el importe en texto. */
 export function Keypad({
   value,
+  replaceNext = false,
   onChange,
   maxLen,
   labels,
@@ -19,6 +20,8 @@ export function Keypad({
   formatQuick,
 }: {
   value: string;
+  /** El valor lo puso la pantalla: la primera tecla lo reemplaza (ver `nextText`). */
+  replaceNext?: boolean;
   onChange: (v: string) => void;
   maxLen: number;
   labels: KeypadLabels;
@@ -36,7 +39,7 @@ export function Keypad({
               key={q}
               type="button"
               onClick={() => onQuick?.(q)}
-              className="tnum min-h-11 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink"
+              className="tnum min-h-11 rounded-lg border border-line-strong bg-surface px-3 text-sm font-semibold text-ink"
             >
               {formatQuick ? formatQuick(q) : q}
             </button>
@@ -52,11 +55,11 @@ export function Keypad({
               key={k}
               type="button"
               disabled={isDot && !decimal}
-              aria-label={isBack ? labels.back : labels.key(k)}
-              onClick={() => onChange(pressKey(value, k, maxLen))}
+              aria-label={isBack ? labels.back : isDot ? labels.dot : labels.key(k)}
+              onClick={() => onChange(nextText(value, replaceNext, k, maxLen))}
               className={cn(
                 "tnum min-h-14 rounded-lg text-xl font-semibold disabled:opacity-30",
-                isBack ? "border border-transparent bg-transparent text-ink-2" : "border border-line bg-surface text-ink",
+                isBack ? "border border-transparent bg-transparent text-ink-2" : "border border-line-strong bg-surface text-ink",
               )}
             >
               {isBack ? "⌫" : k}

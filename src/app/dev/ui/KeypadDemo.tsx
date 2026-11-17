@@ -14,7 +14,7 @@ export default function KeypadDemo() {
         value={v}
         onChange={setV}
         maxLen={9}
-        labels={{ back: "Borrar", clear: "Limpiar", key: (k) => k }}
+        labels={{ back: "Borrar", clear: "Limpiar", dot: "Punto decimal", key: (k) => k }}
         quick={quickAmounts(87)}
         onQuick={(n) => setV(String(n))}
       />

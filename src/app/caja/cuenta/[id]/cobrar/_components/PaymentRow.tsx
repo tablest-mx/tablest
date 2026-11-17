@@ -96,8 +96,13 @@ function MoneyInput({
         aria-describedby={bad ? errId : undefined}
         className={`${bad ? fieldBad : field} ${keypad ? "tnum text-right text-xl font-semibold" : ""}`}
         onChange={(e) => {
+          let next = e.target.value;
+          // Con teclado propio y un valor puesto por la pantalla, el primer carácter del teclado físico
+          // lo reemplaza (igual que la primera tecla de pantalla): si solo se añadió al final, se queda
+          // con lo añadido. Borrar o editar a mitad del texto se respeta tal cual.
+          if (keypad && replaceNext && next.length > text.length && next.startsWith(text)) next = next.slice(text.length);
           setReplaceNext(false);
-          applyText(e.target.value);
+          applyText(next);
         }}
       />
       {bad && (
@@ -107,8 +112,10 @@ function MoneyInput({
       )}
       {keypad && (
         <fieldset disabled={disabled} className="m-0 min-w-0 border-0 p-0">
+          <legend className="sr-only">{label}</legend>
           <Keypad
-            value={replaceNext ? "" : text}
+            value={text}
+            replaceNext={replaceNext}
             onChange={(next) => {
               setReplaceNext(false);
               applyText(next);
@@ -118,7 +125,8 @@ function MoneyInput({
             quick={keypad.quick}
             formatQuick={keypad.formatQuick}
             onQuick={(n) => {
-              setReplaceNext(false);
+              // Un billete rápido pone el valor: la siguiente tecla lo vuelve a reemplazar.
+              setReplaceNext(true);
               applyText(String(n));
             }}
           />
@@ -272,7 +280,7 @@ export default function PaymentRow({
             onValidity={onValidity}
             invalidText={invalidText}
             keypad={{
-              labels: { back: t("keypadBack"), clear: t("keypadClear"), key: (k) => k },
+              labels: { back: t("keypadBack"), clear: t("keypadClear"), dot: t("keypadDot"), key: (k) => k },
               // El monto exacto ya tiene su botón "Exacto": aquí solo los billetes siguientes.
               quick: quickAmounts(exact / 100).slice(1),
               formatQuick: (n) => formatCents(Math.round(n * 100), locale),

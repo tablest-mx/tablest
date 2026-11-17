@@ -182,6 +182,7 @@
       "exact": "Exact",
       "keypadBack": "Delete",
       "keypadClear": "Clear",
+      "keypadDot": "Decimal point",
       "change": "Change: {amount}",
       "reference": "Reference (optional)",
       "removePayment": "Remove payment {n}",

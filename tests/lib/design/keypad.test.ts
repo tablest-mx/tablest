@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePesosToCents } from "@/lib/catalog/money";
-import { parseAmountText, pressKey, quickAmounts } from "@/lib/design/keypad";
+import { nextText, parseAmountText, pressKey, quickAmounts } from "@/lib/design/keypad";
 
 describe("pressKey", () => {
   it("agrega dígitos", () => expect(pressKey("12", "3", 6)).toBe("123"));
@@ -59,5 +59,46 @@ describe("parseAmountText (valor que recibe la acción de cobro)", () => {
   it("borrar y limpiar regresan al paso anterior", () => {
     expect(parse(type(["1", "2", ".", "5", "back"]))).toBe(1200);
     expect(parse(type(["1", "2", "clear"]))).toBe(0);
+  });
+});
+
+describe("nextText (primera tecla reemplaza)", () => {
+  it("con replace, un dígito sustituye el valor", () => expect(nextText("35.00", true, "1", 9)).toBe("1"));
+  it("con replace, el punto empieza 0.", () => expect(nextText("35.00", true, ".", 9)).toBe("0."));
+  it("con replace, back quita solo el último carácter", () => {
+    expect(nextText("35.00", true, "back", 9)).toBe("35.0");
+    expect(nextText("", true, "back", 9)).toBe("");
+  });
+  it("con replace, clear vacía", () => expect(nextText("35.00", true, "clear", 9)).toBe(""));
+  it("con replace, una tecla desconocida no cambia nada", () => expect(nextText("35.00", true, "x", 9)).toBe("35.00"));
+  it("sin replace es pressKey", () => {
+    expect(nextText("12", false, "3", 9)).toBe("123");
+    expect(nextText("12", false, "back", 9)).toBe("1");
+    expect(nextText("1.25", false, "9", 9)).toBe("1.25");
+  });
+});
+
+describe("bordes de parseAmountText y quickAmounts", () => {
+  const parse = (t: string) => parseAmountText(t, parsePesosToCents);
+  it("coma decimal", () => {
+    expect(parse("12,5")).toBe(1250);
+    expect(parse("12,")).toBe(1200);
+  });
+  it("espacios alrededor se ignoran, dentro no", () => {
+    expect(parse("  12.5 ")).toBe(1250);
+    expect(parse("   ")).toBe(0);
+    expect(parse("1 2")).toBeNull();
+  });
+  it("puntos repetidos y más de dos decimales son null", () => {
+    expect(parse("12..")).toBeNull();
+    expect(parse("12.345")).toBeNull();
+  });
+  it("NaN y texto no numérico son null", () => {
+    expect(parse("NaN")).toBeNull();
+    expect(parse("-5")).toBeNull();
+  });
+  it("quickAmounts con NaN o negativo", () => {
+    expect(quickAmounts(NaN)).toEqual([]);
+    expect(quickAmounts(-3)).toEqual([]);
   });
 });
