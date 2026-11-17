@@ -84,14 +84,20 @@ export function confirmationKey(done: PunchDone): "in" | "in_late" | "out" {
   return done.lateMin !== null && done.lateMin > 0 ? "in_late" : "in";
 }
 
-/** "9:12" / "17:30" (es) o "5:30 PM" (en) en la zona de la sucursal. Fecha inválida: "". */
+/** "9:12" / "17:30" (es, 24 h sin cero a la izquierda) o "5:30 PM" (en) en la zona. Inválida: "". */
 export function formatClockTime(iso: string, locale: "es" | "en", timeZone: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(
-    locale === "en" ? "en-US" : "es-MX",
-    locale === "en"
-      ? { hour: "numeric", minute: "2-digit", timeZone }
-      : { hour: "numeric", minute: "2-digit", hourCycle: "h23", timeZone },
-  ).format(date);
+  if (locale === "en") {
+    return new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone }).format(date);
+  }
+  const parts = new Intl.DateTimeFormat("es-MX", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).formatToParts(date);
+  const hour = Number(parts.find((p) => p.type === "hour")?.value);
+  const minute = parts.find((p) => p.type === "minute")?.value ?? "";
+  return Number.isNaN(hour) ? "" : `${hour}:${minute}`;
 }

@@ -128,6 +128,9 @@ describe("formatClockTime", () => {
     expect(formatClockTime("2026-11-13T15:12:00.000Z", "es", "America/Cancun")).toBe("10:12");
     expect(formatClockTime("2026-11-13T22:30:00.000Z", "es", "America/Cancun")).toBe("17:30");
     expect(formatClockTime("2026-11-13T22:30:00.000Z", "en", "America/Cancun")).toMatch(/^5:30\sPM$/);
+    // Sin cero a la izquierda: "9:12", no "09:12".
+    expect(formatClockTime("2026-11-13T14:12:00.000Z", "es", "America/Cancun")).toBe("9:12");
+    expect(formatClockTime("2026-11-13T05:05:00.000Z", "es", "America/Cancun")).toBe("0:05");
     expect(formatClockTime("basura", "es", "America/Cancun")).toBe("");
   });
 });
