@@ -517,7 +517,17 @@ describe("attendance_between", () => {
 type Present = {
   timezone: string;
   late_tolerance_min: number;
-  rows: { staff_id: string; name: string; role_title: string | null; entry_id: string; in_at: string; starts_at: string | null }[];
+  rows: {
+    staff_id: string;
+    name: string;
+    role_title: string | null;
+    entry_id: string;
+    in_at: string;
+    starts_at: string | null;
+    work_date: string | null;
+    shift_start: string | null;
+    inactive: boolean;
+  }[];
 };
 
 describe("list_present", () => {
@@ -527,7 +537,10 @@ describe("list_present", () => {
     const beto = await seedStaff(br, { name: "Beto", pin: nextPin() });
     const carla = await seedStaff(br, { name: "Carla", pin: nextPin() });
     const inAt = hoursAgo(2);
-    okOf(await setSlot(mgr.client, br, ana, localDate(inAt, TZ), "09:00", "17:00"));
+    // Turno que empieza 10 min antes de la entrada (la entrada cae en su ventana).
+    const startIso = new Date(Math.floor(Date.parse(inAt) / 60_000) * 60_000 - 10 * 60_000).toISOString();
+    const startHm = localTime(startIso, TZ);
+    okOf(await setSlot(mgr.client, br, ana, localDate(startIso, TZ), startHm, localTime(new Date(Date.parse(startIso) + 8 * 3_600_000).toISOString(), TZ)));
     const anaIn = await entryAt(br, ana, "in", inAt);
     await entryAt(br, beto, "in", hoursAgo(17));
     const carlaIn = await entryAt(br, carla, "in", hoursAgo(15));
@@ -536,30 +549,85 @@ describe("list_present", () => {
     expect(res.timezone).toBe(TZ);
     expect(res.late_tolerance_min).toBe(10);
     expect(res.rows.map((r) => r.staff_id)).toEqual([carla, ana]);
-    expect(res.rows[1]).toMatchObject({ staff_id: ana, name: "Ana", role_title: null, entry_id: anaIn, starts_at: "09:00" });
+    expect(res.rows[1]).toMatchObject({ staff_id: ana, name: "Ana", role_title: null, entry_id: anaIn, starts_at: startHm, work_date: localDate(startIso, TZ), inactive: false });
     expect(Date.parse(res.rows[1].in_at)).toBe(Date.parse(inAt));
-    expect(res.rows[0]).toMatchObject({ entry_id: carlaIn, starts_at: null });
+    expect(res.rows[0]).toMatchObject({ entry_id: carlaIn, starts_at: null, work_date: null, shift_start: null, inactive: false });
 
     await entryAt(br, ana, "out", hoursAgo(1));
     res = okOf<Present>(await present(mgr.client, br));
     expect(res.rows.map((r) => r.staff_id)).toEqual([carla]);
   });
 
-  it("una corrección cuenta: anular la entrada saca a la persona; y una inactiva no aparece", async () => {
+  it("una corrección cuenta: anular la entrada saca a la persona; una inactiva que sigue dentro aparece marcada", async () => {
     const br = await freshBranch();
     const ana = await seedStaff(br, { name: "Ana", pin: nextPin() });
     const ina = await seedStaff(br, { name: "Inés", pin: nextPin() });
-    const anaIn = await entryAt(br, ana, "in", hoursAgo(2));
-    await entryAt(br, ina, "in", hoursAgo(2));
+    const anaIn = await entryAt(br, ana, "in", hoursAgo(2.1));
+    const inaIn = await entryAt(br, ina, "in", hoursAgo(2));
     await pg.query("update public.staff_members set active = false where id = $1", [ina]);
-    expect(okOf<Present>(await present(mgr.client, br)).rows.map((r) => r.staff_id)).toEqual([ana]);
+    // Inés se dio de baja estando dentro: el gerente la ve para cerrar su entrada.
+    const before = okOf<Present>(await present(mgr.client, br)).rows;
+    expect(before.map((r) => [r.staff_id, r.inactive])).toEqual([[ana, false], [ina, true]]);
+    expect(before[1]).toMatchObject({ entry_id: inaIn, name: "Inés" });
     await pg.query(
       `insert into public.time_entries (org_id, branch_id, staff_id, kind, occurred_at, photo_status, source,
                                         corrects_entry_id, reason, corrected_by, authorized_by, request_id)
        values ($1, $2, $3, 'void', $4, 'none', 'correction', $5, 'Toque erróneo', $6, $6, $7)`,
       [br.orgId, br.branchId, ana, hoursAgo(2), anaIn, a.membershipId, randomUUID()],
     );
+    expect(okOf<Present>(await present(mgr.client, br)).rows.map((r) => r.staff_id)).toEqual([ina]);
+    // Con su salida (corrección) ya no aparece.
+    await pg.query(
+      `insert into public.time_entries (org_id, branch_id, staff_id, kind, occurred_at, photo_status, source,
+                                        reason, corrected_by, authorized_by, request_id)
+       values ($1, $2, $3, 'out', $4, 'none', 'correction', 'Salida olvidada', $5, $5, $6)`,
+      [br.orgId, br.branchId, ina, hoursAgo(1), a.membershipId, randomUUID()],
+    );
     expect(okOf<Present>(await present(mgr.client, br)).rows).toEqual([]);
+  });
+
+  it("el turno sale con la misma regla que computeAttendance: nocturno de ayer y el que empieza tras medianoche", async () => {
+    const br = await freshBranch();
+    // Margen de 48 h sin salida para poder fijar horas de días anteriores.
+    okOf(await setSettings(mgr.client, br, { ...DEFAULTS, stale_open_hours: 48 }));
+    const nora = await seedStaff(br, { name: "Nora", pin: nextPin() });
+    const memo = await seedStaff(br, { name: "Memo", pin: nextPin() });
+    const today = localDate(new Date().toISOString(), TZ);
+    const d1 = addDays(today, -1);
+    const d2 = addDays(today, -2);
+    // Nora: turno del día −2 de 22:00 a 06:00; entra a las 00:20 del día −1 (140 min tarde).
+    okOf(await setSlot(mgr.client, br, nora, d2, "22:00", "06:00"));
+    okOf(await setSlot(mgr.client, br, nora, d1, "15:00", "23:00"));
+    const noraAt = zonedToUtc(d1, "00:20", TZ).toISOString();
+    await entryAt(br, nora, "in", noraAt);
+    // Memo: turno de hoy de 00:10 a 08:00; entra a las 23:50 del día −1 (20 min antes).
+    okOf(await setSlot(mgr.client, br, memo, d1, "09:00", "17:00"));
+    okOf(await setSlot(mgr.client, br, memo, today, "00:10", "08:00"));
+    const memoAt = zonedToUtc(d1, "23:50", TZ).toISOString();
+    await entryAt(br, memo, "in", memoAt);
+
+    const rows = okOf<Present>(await present(mgr.client, br)).rows;
+    expect(rows.map((r) => r.staff_id)).toEqual([nora, memo]);
+    expect(rows[0]).toMatchObject({ staff_id: nora, starts_at: "22:00", work_date: d2, inactive: false });
+    expect(Date.parse(rows[0].shift_start!)).toBe(zonedToUtc(d2, "22:00", TZ).getTime());
+    expect(rows[1]).toMatchObject({ staff_id: memo, starts_at: "00:10", work_date: today });
+    expect(Date.parse(rows[1].shift_start!)).toBe(zonedToUtc(today, "00:10", TZ).getTime());
+
+    // Lo mismo que diría computeAttendance con los datos de attendance_between.
+    const data = okOf<Between>(await between(mgr.client, br, d2, today));
+    const days = computeAttendance(
+      data.entries as unknown as ClockEntry[],
+      data.slots as unknown as ScheduleSlot[],
+      data.settings as unknown as AttendanceSettings,
+      TZ,
+      { from: d2, to: today },
+      new Date(),
+    );
+    for (const r of rows) {
+      const day = days.find((d) => d.staffId === r.staff_id && d.pairs.some((p) => Date.parse(p.in) === Date.parse(r.in_at)));
+      expect(day?.date, r.name).toBe(r.work_date);
+    }
+    expect(days.find((d) => d.staffId === nora && d.date === d2)?.lateMin).toBe(140);
   });
 
   it("mesero sin clock.view: forbidden en ambas lecturas", async () => {

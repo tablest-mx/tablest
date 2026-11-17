@@ -31,8 +31,16 @@ export type PresentRow = {
   role_title: string | null;
   entry_id: string;
   in_at: string;
-  /** Inicio del turno del día local de la entrada (`HH:MM`); null sin turno o en descanso. */
+  /**
+   * Turno que reclama la entrada con la regla de `computeAttendance` (día local, anterior o
+   * siguiente; ventana `[inicio − early_clock_in_min, fin]`): inicio `HH:MM`, su fecha y el
+   * instante del inicio (para el retardo). Los tres null sin turno que la reclame.
+   */
   starts_at: string | null;
+  work_date: string | null;
+  shift_start: string | null;
+  /** Persona desactivada que sigue dentro: el gerente debe cerrar su entrada. */
+  inactive: boolean;
 };
 
 export type PresentList = { timezone: string; late_tolerance_min: number; rows: PresentRow[] };

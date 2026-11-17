@@ -576,12 +576,16 @@ begin
 end;
 $$;
 
--- Quién está dentro ahora: personas activas de la sucursal cuyo último registro efectivo
--- (no sustituido por una corrección ni anulación) es una entrada más reciente que
--- `stale_open_hours`. `starts_at` es el inicio del turno del día local de la entrada (nulo
--- sin turno o en descanso). Orden `in_at, staff_id`.
+-- Quién está dentro ahora: personas de la sucursal cuyo último registro efectivo (no
+-- sustituido por una corrección ni anulación) es una entrada más reciente que
+-- `stale_open_hours`. También las desactivadas (`inactive: true`): se dieron de baja estando
+-- dentro y el gerente debe cerrar su entrada con una corrección. El turno es el que reclama
+-- la entrada con la misma regla que `computeAttendance` (`dayFor`): el del día local, el
+-- anterior o el siguiente cuya ventana `[inicio − early_clock_in_min, fin]` la contiene; si
+-- varios, el de inicio más cercano. `starts_at` (`HH:MM`), `work_date` y `shift_start`
+-- (instante del inicio) son nulos sin turno que la reclame. Orden `in_at, staff_id`.
 -- Devuelve {timezone, late_tolerance_min, rows: [{staff_id, name, role_title, entry_id,
--- in_at, starts_at}]}. `volatile`: usa `clock_timestamp()`.
+-- in_at, starts_at, work_date, shift_start, inactive}]}. `volatile`: usa `clock_timestamp()`.
 create function public.list_present(p_org uuid, p_branch uuid)
 returns jsonb
 language plpgsql
@@ -603,11 +607,15 @@ begin
   select b.timezone into v_tz from public.branches b where b.org_id = p_org and b.id = p_branch;
   v_set := public._attendance_settings(p_org, p_branch);
 
+  -- Solo las checadas de la ventana de `stale_open_hours`: si la última efectiva de alguien
+  -- cae ahí, es su última de todas; si no, no está dentro (no hace falta todo el historial).
+  -- Las correcciones que sustituyen una checada se buscan sin límite de fecha.
   with eff as (
     select e.id, e.staff_id, e.kind, e.occurred_at,
            row_number() over (partition by e.staff_id order by e.occurred_at desc, e.id desc) as rn
       from public.time_entries e
      where e.org_id = p_org and e.branch_id = p_branch
+       and e.occurred_at > clock_timestamp() - make_interval(hours => v_set.stale_open_hours)
        and e.kind <> 'void'
        and not exists (
          select 1 from public.time_entries c
@@ -616,18 +624,33 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
            'staff_id', p.id, 'name', p.name, 'role_title', p.role_title,
            'entry_id', eff.id, 'in_at', eff.occurred_at,
-           'starts_at', left(sl.starts_at::text, 5))
+           'starts_at', left(sh.starts_at::text, 5), 'work_date', sh.work_date,
+           'shift_start', sh.start_at, 'inactive', not p.active)
          order by eff.occurred_at, p.id), '[]'::jsonb)
     into v_rows
     from eff
     join public.staff_members p
-      on p.org_id = p_org and p.branch_id = p_branch and p.id = eff.staff_id and p.active
-    left join public.shift_schedule_slots sl
-      on sl.org_id = p_org and sl.branch_id = p_branch and sl.staff_id = p.id
-     and sl.work_date = (eff.occurred_at at time zone v_tz)::date
+      on p.org_id = p_org and p.branch_id = p_branch and p.id = eff.staff_id
+    -- El turno que reclama la entrada, con la regla de `dayFor` de `computeAttendance`.
+    left join lateral (
+      select sl.work_date, sl.starts_at, win.start_at
+        from public.shift_schedule_slots sl
+        cross join lateral (
+          select (sl.work_date + sl.starts_at) at time zone v_tz as start_at,
+                 ((sl.work_date + case when sl.ends_at <= sl.starts_at then 1 else 0 end) + sl.ends_at)
+                   at time zone v_tz as end_at
+        ) win
+       where sl.org_id = p_org and sl.branch_id = p_branch and sl.staff_id = p.id
+         and not sl.is_rest
+         and sl.work_date between (eff.occurred_at at time zone v_tz)::date - 1
+                              and (eff.occurred_at at time zone v_tz)::date + 1
+         and eff.occurred_at >= win.start_at - make_interval(mins => v_set.early_clock_in_min)
+         and eff.occurred_at <= win.end_at
+       order by abs(extract(epoch from eff.occurred_at - win.start_at)), sl.work_date
+       limit 1
+    ) sh on true
    where eff.rn = 1
-     and eff.kind = 'in'
-     and eff.occurred_at > clock_timestamp() - make_interval(hours => v_set.stale_open_hours);
+     and eff.kind = 'in';
 
   return jsonb_build_object(
     'timezone', v_tz, 'late_tolerance_min', v_set.late_tolerance_min, 'rows', v_rows);
