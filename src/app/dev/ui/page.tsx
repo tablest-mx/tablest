@@ -5,7 +5,10 @@ import { Card } from "@/components/ui/Card";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import * as Icons from "@/components/ui/icons";
 import { Notice } from "@/components/ui/Notice";
+import { ProductTile } from "@/components/ui/ProductTile";
+import { TableTile } from "@/components/ui/TableTile";
 import ThemeToggle from "@/components/ThemeToggle";
+import KeypadDemo from "./KeypadDemo";
 
 // Página de muestra de los componentes base. Solo existe en desarrollo.
 export default function UiShowcase() {
@@ -50,6 +53,13 @@ export default function UiShowcase() {
           <span key={name} title={name}><Icon /></span>
         ))}
       </Card>
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <ProductTile name={LONG} price="$185.00" quantity={2} selected />
+        <ProductTile name="Agua de jamaica" price="$45.00" />
+        <TableTile name="Mesa 4" state="free" stateLabel="Libre" />
+        <TableTile name="Terraza 12 — cumpleaños" state="due" stateLabel="Por cobrar" total="$999,999.99" />
+      </div>
+      <KeypadDemo />
       <p className="tnum text-2xl font-semibold">$999,999.99</p>
     </main>
   );
