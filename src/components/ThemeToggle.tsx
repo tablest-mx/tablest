@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
+import { MoonIcon, SunIcon } from "@/components/ui/icons";
 import { isDarkActive, THEME_STORAGE_KEY, themeValue } from "@/lib/theme";
 
 export default function ThemeToggle() {
@@ -30,9 +31,9 @@ export default function ThemeToggle() {
       onClick={toggle}
       aria-pressed={dark}
       aria-label={t("themeToggle")}
-      className="inline-flex min-h-11 items-center rounded border border-line px-3 py-1 text-sm text-ink"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 text-ink-2"
     >
-      {t("theme")}: {dark ? "🌙" : "☀️"}
+      {dark ? <MoonIcon /> : <SunIcon />}
     </button>
   );
 }

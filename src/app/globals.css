@@ -19,9 +19,6 @@
   --occupied-bg: #e3f1ed;
   --due-bg: #fdefd6;
   --success-bg: #e3f1ed;
-  /* Alias de migración: se retiran en la última tarea del bloque 5. */
-  --background: var(--surface);
-  --foreground: var(--ink);
 }
 
 .dark {
@@ -58,8 +55,6 @@
   --color-occupied-bg: var(--occupied-bg);
   --color-due-bg: var(--due-bg);
   --color-success-bg: var(--success-bg);
-  --color-background: var(--surface);
-  --color-foreground: var(--ink);
   --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono);
 }
