@@ -1,6 +1,7 @@
 "use client";
 
 import { cn } from "./cn";
+import { rovingKey } from "./roving";
 
 /** Chips de categoría: el contenedor se desplaza horizontalmente, la página no. */
 export function Tabs<T extends string>({
@@ -16,12 +17,14 @@ export function Tabs<T extends string>({
 }) {
   return (
     <div role="tablist" aria-label={label} className="flex gap-2 overflow-x-auto pb-1">
-      {items.map((i) => (
+      {items.map((i, n) => (
         <button
           key={i.value}
           type="button"
           role="tab"
           aria-selected={i.value === value}
+          tabIndex={i.value === value ? 0 : -1}
+          onKeyDown={(e) => rovingKey(e, n, items.length, (k) => onChange(items[k].value))}
           onClick={() => onChange(i.value)}
           className={cn(
             "inline-flex min-h-11 shrink-0 items-center rounded-lg border px-4 text-sm font-medium whitespace-nowrap",

@@ -36,7 +36,7 @@ export function Keypad({
               key={q}
               type="button"
               onClick={() => onQuick?.(q)}
-              className="tnum min-h-11 rounded-lg border border-line bg-surface-2 px-3 text-sm font-semibold text-ink"
+              className="tnum min-h-11 rounded-lg border border-line bg-surface px-3 text-sm font-semibold text-ink"
             >
               {formatQuick ? formatQuick(q) : q}
             </button>
@@ -56,7 +56,7 @@ export function Keypad({
               onClick={() => onChange(pressKey(value, k, maxLen))}
               className={cn(
                 "tnum min-h-14 rounded-lg text-xl font-semibold disabled:opacity-30",
-                isBack ? "bg-transparent text-ink-2" : "bg-surface-2 text-ink",
+                isBack ? "border border-transparent bg-transparent text-ink-2" : "border border-line bg-surface text-ink",
               )}
             >
               {isBack ? "⌫" : k}
