@@ -77,3 +77,11 @@ textarea:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* Zona táctil mínima de 44 px en controles de formulario (el estilo D es táctil). */
+input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]),
+select,
+textarea,
+button {
+  min-height: 2.75rem;
+}

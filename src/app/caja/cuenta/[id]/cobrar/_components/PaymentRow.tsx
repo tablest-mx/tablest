@@ -8,7 +8,7 @@ import { card, errorText, field } from "../../../../_components/ui";
 
 const METHODS: PaymentMethod[] = ["cash", "card", "transfer"];
 const TIP_PERCENTS = [10, 15, 20];
-const chip = "inline-flex min-h-11 items-center justify-center rounded-md border px-3 py-2 text-base";
+const chip = "inline-flex min-h-11 items-center justify-center rounded-lg border px-3 py-2 text-base";
 const chipOn = "border-ink bg-accent text-on-accent";
 const chipOff = "border-line";
 

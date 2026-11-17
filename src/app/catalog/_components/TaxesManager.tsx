@@ -8,8 +8,8 @@ import { createTaxAction, updateTaxAction } from "../actions";
 
 export type TaxRow = { id: string; name: string; rateBps: number; kind: "rate" | "exempt" };
 
-const btn = "rounded-md border border-line px-3 py-2 text-sm disabled:opacity-50";
-const field = "rounded-md border border-line bg-surface px-3 py-2 text-base";
+const btn = "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm disabled:opacity-50";
+const field = "min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-base";
 
 /** Formulario de un impuesto (nuevo o editado): nombre, tipo y tasa en porcentaje. */
 function TaxForm({

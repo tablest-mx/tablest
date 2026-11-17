@@ -24,7 +24,7 @@ export default function LinkForm({ options }: { options: BranchOption[] }) {
         <select
           name="target"
           required
-          className="w-full rounded border border-line bg-surface px-3 py-2 text-ink"
+          className="w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink"
         >
           {options.map((o) => (
             <option key={o.branchId} value={`${o.orgId}:${o.branchId}`}>
@@ -41,7 +41,7 @@ export default function LinkForm({ options }: { options: BranchOption[] }) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
+        className="min-h-11 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50"
       >
         {pending ? t("submitting") : t("submit")}
       </button>

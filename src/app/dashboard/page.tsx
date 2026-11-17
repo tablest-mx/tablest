@@ -56,7 +56,7 @@ export default async function DashboardPage() {
   const showTeam = clockPerms.some((r) => canSeeTeamLink(r.data === true ? [CLOCK_VIEW_PERMISSION] : []));
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
+    <main className="flex flex-1 flex-col items-center justify-center gap-5 p-4 sm:p-8">
       <DeviceIdleLock />
       <h1 className="text-3xl font-semibold">{t("title", { appName: APP_NAME })}</h1>
       {hasOrg ? (
@@ -67,43 +67,43 @@ export default async function DashboardPage() {
         </ul>
       ) : (
         <p>
-          {t("noBusiness")} <Link href="/register" className="underline">{t("registerLink")}</Link>
+          {t("noBusiness")} <Link href="/register" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">{t("registerLink")}</Link>
         </p>
       )}
       {hasOrg && (
-        <nav className="flex flex-wrap justify-center gap-4 text-sm">
+        <nav className="grid w-full max-w-2xl grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {staffOrg && (
-            <Link href={`/staff?org=${staffOrg.id}`} className="underline">
+            <Link href={`/staff?org=${staffOrg.id}`} className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
               {t("staffLink")}
             </Link>
           )}
           {showTeam && (
-            <Link href="/equipo" className="underline">
+            <Link href="/equipo" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
               {t("teamLink")}
             </Link>
           )}
-          <Link href="/caja" className="underline">
+          <Link href="/caja" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
             {t("registerScreenLink")}
           </Link>
           {catalogOrg && (
-            <Link href={`/catalog?org=${catalogOrg.id}`} className="underline">
+            <Link href={`/catalog?org=${catalogOrg.id}`} className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
               {t("catalogLink")}
             </Link>
           )}
           {!isStaffAccount(auth.user) && (
             <>
-              <Link href="/caja/link" className="underline">
+              <Link href="/caja/link" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                 {t("linkDeviceLink")}
               </Link>
-              <Link href="/settings/permissions" className="underline">
+              <Link href="/settings/permissions" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                 {t("permissionsLink")}
               </Link>
               {showTips && (
-                <Link href="/settings/tips" className="underline">
+                <Link href="/settings/tips" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                   {t("tipsLink")}
                 </Link>
               )}
-              <Link href="/settings/authorization-pin" className="underline">
+              <Link href="/settings/authorization-pin" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                 {t("authPinLink")}
               </Link>
             </>
@@ -111,7 +111,7 @@ export default async function DashboardPage() {
         </nav>
       )}
       <form action={logoutAction}>
-        <button type="submit" className="text-sm underline">
+        <button type="submit" className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface-2 px-4 text-sm font-semibold text-ink">
           {tCommon("logout")}
         </button>
       </form>

@@ -27,7 +27,7 @@ export default function AuthPinForm({ orgId }: { orgId: string }) {
           minLength={6}
           maxLength={6}
           pattern="[0-9]{6}"
-          className="w-full rounded border border-line bg-surface px-3 py-2 text-ink"
+          className="w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink"
         />
       </label>
       <label className="flex flex-col gap-1 text-sm">
@@ -38,7 +38,7 @@ export default function AuthPinForm({ orgId }: { orgId: string }) {
           autoComplete="current-password"
           required
           maxLength={1024}
-          className="w-full rounded border border-line bg-surface px-3 py-2 text-ink"
+          className="w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink"
         />
       </label>
       {state.error ? (
@@ -53,7 +53,7 @@ export default function AuthPinForm({ orgId }: { orgId: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
+        className="min-h-11 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50"
       >
         {pending ? t("submitting") : t("submit")}
       </button>

@@ -83,7 +83,7 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
             setError(null);
           }}
           aria-describedby="pin-digits"
-          className="w-full rounded border border-line bg-surface px-3 py-2 text-center text-2xl tracking-widest text-ink"
+          className="w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-center text-2xl tracking-widest text-ink"
         />
       </label>
       <p id="pin-digits" className="text-xs opacity-70">
@@ -135,11 +135,11 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
       <button
         type="submit"
         disabled={pending || pin.length < MIN_PIN}
-        className="w-full rounded bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
+        className="w-full min-h-11 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50"
       >
         {pending ? t("submitting") : t("submit")}
       </button>
-      <button type="button" disabled={pending} onClick={() => pick(null)} className="text-sm underline">
+      <button type="button" disabled={pending} onClick={() => pick(null)} className="inline-flex min-h-11 items-center text-sm underline">
         {t("back")}
       </button>
     </form>

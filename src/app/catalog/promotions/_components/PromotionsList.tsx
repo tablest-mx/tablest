@@ -77,7 +77,7 @@ export default function PromotionsList({
               className={`flex flex-wrap items-center gap-3 rounded-md border border-line p-3 ${p.active ? "" : "opacity-60"}`}
             >
               <div className="flex min-w-0 flex-1 basis-48 flex-col gap-0.5">
-                <Link href={`/catalog/promotions/${p.id}${suffix}`} className="break-words font-medium underline">
+                <Link href={`/catalog/promotions/${p.id}${suffix}`} className="inline-flex min-h-11 items-center break-words font-medium underline">
                   {p.name}
                 </Link>
                 <span className="text-sm">{describePromotion(p, locale)}</span>

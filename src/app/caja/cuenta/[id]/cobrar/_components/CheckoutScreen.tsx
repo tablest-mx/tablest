@@ -49,7 +49,7 @@ import PaymentRow from "./PaymentRow";
 
 const POLL_MS = 5000;
 const MODES: CheckoutMode[] = ["single", "amounts", "equal"];
-const chip = "inline-flex min-h-11 items-center justify-center rounded-md border px-3 py-2 text-base";
+const chip = "inline-flex min-h-11 items-center justify-center rounded-lg border px-3 py-2 text-base";
 const chipOn = "border-ink bg-accent text-on-accent";
 const chipOff = "border-line";
 

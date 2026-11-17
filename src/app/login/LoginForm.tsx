@@ -6,7 +6,7 @@ import { loginAction, type LoginState } from "./actions";
 
 const initial: LoginState = {};
 const inputClass =
-  "w-full rounded border border-line bg-surface px-3 py-2 text-ink";
+  "w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink";
 
 export default function LoginForm() {
   const t = useTranslations("login");
@@ -43,7 +43,7 @@ export default function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="rounded bg-accent px-4 py-2 text-on-accent disabled:opacity-50"
+        className="min-h-11 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50"
       >
         {pending ? t("submitting") : t("submit")}
       </button>

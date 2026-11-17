@@ -41,7 +41,7 @@ export default async function PromotionPage({ params, searchParams }: PageProps<
   return (
     <>
       {header}
-      <Link href={`/catalog/promotions?org=${org.id}`} className="text-sm underline">
+      <Link href={`/catalog/promotions?org=${org.id}`} className="inline-flex min-h-11 items-center text-sm underline">
         {t("promotions.back")}
       </Link>
       <h2 className="break-words text-xl font-semibold">{promo.name}</h2>

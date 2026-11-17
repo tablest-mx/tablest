@@ -114,7 +114,7 @@ export default function ProductsList({
                     </span>
                   )}
                   <div className="flex min-w-0 flex-1 basis-40 flex-col">
-                    <Link href={`/catalog/products/${p.id}${suffix}`} className="break-words font-medium underline">
+                    <Link href={`/catalog/products/${p.id}${suffix}`} className="inline-flex min-h-11 items-center break-words font-medium underline">
                       {p.name}
                     </Link>
                     <span className="text-sm">{label(p)}</span>

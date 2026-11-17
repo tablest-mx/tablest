@@ -19,14 +19,14 @@ export default function CatalogNav() {
       <ul className="flex flex-wrap gap-2">
         {catalogTabs().map((tab) => {
           const active = pathname === tab.href || pathname.startsWith(`${tab.href}/`);
-          const base = "inline-block rounded-md border px-3 py-2 text-sm";
+          const base = "inline-flex min-h-11 items-center rounded-lg border px-4 py-2 text-sm font-medium";
           return (
             <li key={tab.key}>
               {tab.ready ? (
                 <Link
                   href={`${tab.href}${suffix}`}
                   aria-current={active ? "page" : undefined}
-                  className={`${base} ${active ? "border-ink bg-accent text-on-accent" : "border-line"}`}
+                  className={`${base} ${active ? "border-accent bg-surface font-semibold text-accent shadow-[inset_0_0_0_1px_var(--accent)]" : "border-line bg-surface-2 text-ink"}`}
                 >
                   {t(tab.key)}
                 </Link>

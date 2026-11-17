@@ -13,7 +13,7 @@ const initial: StaffFormState = {};
 // Solo puestos que entran con PIN; gerentes y dueños usan cuenta con correo.
 const STAFF_ROLE_OPTIONS = ["cashier", "waiter"] as const;
 const inputClass =
-  "w-full rounded border border-line bg-surface px-3 py-2 text-ink";
+  "w-full min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-ink";
 const buttonClass = "rounded bg-accent px-3 py-2 text-sm text-on-accent disabled:opacity-50";
 
 const PIN_PROPS = {

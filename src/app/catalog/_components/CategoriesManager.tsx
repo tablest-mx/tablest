@@ -19,8 +19,8 @@ export type CategoryRow = {
 };
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-const btn = "rounded-md border border-line px-3 py-2 text-sm disabled:opacity-50";
-const input = "rounded-md border border-line bg-surface px-3 py-2 text-base";
+const btn = "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm disabled:opacity-50";
+const input = "min-h-11 rounded-lg border border-line bg-surface px-3 py-2 text-base";
 
 /** Lista editable de categorías. Los datos vienen del servidor; cada acción revalida la página. */
 export default function CategoriesManager({ orgId, categories }: { orgId: string; categories: CategoryRow[] }) {

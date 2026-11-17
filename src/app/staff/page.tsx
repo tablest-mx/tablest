@@ -126,7 +126,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
           )}
         </>
       )}
-      <Link href="/dashboard" className="text-sm underline">
+      <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm underline">
         {t("back")}
       </Link>
     </main>

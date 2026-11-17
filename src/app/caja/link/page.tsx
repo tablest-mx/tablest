@@ -70,7 +70,7 @@ export default async function LinkDevicePage() {
           <LinkForm options={options} />
           {current && (
             <form action={unlinkDeviceAction}>
-              <button type="submit" className="text-sm underline">
+              <button type="submit" className="inline-flex min-h-11 items-center text-sm underline">
                 {t("unlink")}
               </button>
             </form>
@@ -86,7 +86,7 @@ export default async function LinkDevicePage() {
           <p className="text-xs opacity-80">{t("openClockHint")}</p>
         </div>
       )}
-      <Link href="/dashboard" className="text-sm underline">
+      <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm underline">
         {tStaff("back")}
       </Link>
     </main>

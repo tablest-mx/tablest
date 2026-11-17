@@ -30,7 +30,7 @@ export default async function RegisterPage() {
       {!orgOnly && (
         <p className="text-sm">
           {t("haveAccount")}{" "}
-          <Link href="/login" className="underline">
+          <Link href="/login" className="inline-flex min-h-11 items-center underline">
             {tCommon("login")}
           </Link>
         </p>

@@ -65,7 +65,7 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
   return (
     <>
       {header}
-      <Link href={`/catalog/products?org=${org.id}`} className="text-sm underline">
+      <Link href={`/catalog/products?org=${org.id}`} className="inline-flex min-h-11 items-center text-sm underline">
         {t("products.back")}
       </Link>
       <h2 className="break-words text-xl font-semibold">{p.name}</h2>

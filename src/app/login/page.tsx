@@ -22,12 +22,12 @@ export default async function LoginPage() {
       <LoginForm />
       <p className="text-sm">
         {t("noAccount")}{" "}
-        <Link href="/register" className="underline">
+        <Link href="/register" className="inline-flex min-h-11 items-center underline">
           {(await getTranslations("common"))("register")}
         </Link>
       </p>
       {device && (
-        <Link href="/caja/unlock" className="text-sm underline">
+        <Link href="/caja/unlock" className="inline-flex min-h-11 items-center text-sm underline">
           {t("backToPin")}
         </Link>
       )}

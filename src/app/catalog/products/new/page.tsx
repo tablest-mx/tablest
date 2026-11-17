@@ -33,7 +33,7 @@ export default async function NewProductPage({ searchParams }: PageProps<"/catal
   return (
     <>
       {header}
-      <Link href={`/catalog/products?org=${org.id}`} className="text-sm underline">
+      <Link href={`/catalog/products?org=${org.id}`} className="inline-flex min-h-11 items-center text-sm underline">
         {t("products.back")}
       </Link>
       <h2 className="text-xl font-semibold">{t("products.form.newTitle")}</h2>

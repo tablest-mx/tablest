@@ -32,7 +32,7 @@ export default async function NewPromotionPage({ searchParams }: PageProps<"/cat
   return (
     <>
       {header}
-      <Link href={`/catalog/promotions?org=${org.id}`} className="text-sm underline">
+      <Link href={`/catalog/promotions?org=${org.id}`} className="inline-flex min-h-11 items-center text-sm underline">
         {t("promotions.back")}
       </Link>
       <h2 className="text-xl font-semibold">{t("promotions.form.newTitle")}</h2>

@@ -21,7 +21,7 @@ import CorrectionDialog, { type CorrectionTarget } from "./CorrectionDialog";
 type PhotoState = { state: "loading" } | { state: "shown"; url: string } | { state: "error" };
 
 const small =
-  "inline-flex min-h-11 items-center justify-center rounded-md border border-line px-3 py-2 text-sm disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50";
 
 /**
  * Checadas de un día (en la zona de la sucursal). Lo corregido se muestra tachado, nunca se

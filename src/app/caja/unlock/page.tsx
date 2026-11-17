@@ -41,7 +41,7 @@ export default async function UnlockPage() {
       ) : (
         <PinPad staff={staff} />
       )}
-      <Link href="/login" className="text-sm underline">
+      <Link href="/login" className="inline-flex min-h-11 items-center text-sm underline">
         {t("emailLogin")}
       </Link>
       <div className="flex items-center gap-3">

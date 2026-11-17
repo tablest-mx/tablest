@@ -64,7 +64,7 @@ export default async function AuthorizationPinPage({
           <AuthPinForm key={org.id} orgId={org.id} />
         </>
       )}
-      <Link href="/dashboard" className="text-sm underline">
+      <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm underline">
         {t("back")}
       </Link>
     </main>

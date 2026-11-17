@@ -66,7 +66,7 @@ export default async function CatalogHomePage({ searchParams }: PageProps<"/cata
               {s.ready ? (
                 <Link
                   href={`${s.href}${q}`}
-                  className="rounded-md border border-line px-3 py-2 text-sm underline"
+                  className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm underline"
                 >
                   {t("home.open")}
                 </Link>
@@ -82,7 +82,7 @@ export default async function CatalogHomePage({ searchParams }: PageProps<"/cata
       <section className="text-sm">
         <h2 className="font-semibold">{t("home.taxesTitle")}</h2>
         <p className="opacity-80">{t("home.taxesHint")}</p>
-        <Link href={`/catalog/taxes${q}`} className="underline">
+        <Link href={`/catalog/taxes${q}`} className="inline-flex min-h-11 items-center underline">
           {t("nav.taxes")}
         </Link>
       </section>
