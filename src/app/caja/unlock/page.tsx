@@ -6,6 +6,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { listPinStaff } from "@/lib/auth/pin-access";
 import { readDevice } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/server";
+import { authCard, authLink, errorBox } from "@/components/ui/classes";
 import PinPad from "./PinPad";
 
 /**
@@ -30,20 +31,22 @@ export default async function UnlockPage() {
   const staff = branch ? await listPinStaff(admin, device.orgId) : [];
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
-      <h1 className="text-3xl font-semibold">{t("title")}</h1>
+    <main className="flex flex-1 flex-col items-center justify-center gap-4 p-4 sm:p-8">
+      <div className={`${authCard} text-center`}>
+      <h1 className="text-2xl font-semibold break-words">{t("title")}</h1>
       {!branch ? (
-        <p role="alert" className="max-w-sm text-center">
+        <p role="alert" className={`${errorBox} w-full`}>
           {t("invalidLink")}
         </p>
       ) : staff.length === 0 ? (
-        <p className="max-w-sm text-center">{t("empty")}</p>
+        <p className="text-sm text-ink-2">{t("empty")}</p>
       ) : (
         <PinPad staff={staff} />
       )}
-      <Link href="/login" className="inline-flex min-h-11 items-center text-sm underline">
+      <Link href="/login" className={authLink}>
         {t("emailLogin")}
       </Link>
+      </div>
       <div className="flex items-center gap-3">
         <ThemeToggle />
         <LocaleToggle />

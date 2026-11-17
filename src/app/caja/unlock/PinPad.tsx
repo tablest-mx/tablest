@@ -4,13 +4,13 @@ import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { PinFailure, PinStaff } from "@/lib/auth/pin-access";
+import PinDots from "@/components/ui/PinDots";
+import { authKey, authKeyFn, authSubmit, authLink, btn, errorBox } from "@/components/ui/classes";
 import { unlockWithPin } from "./actions";
 
 const MAX_PIN = 6;
 const MIN_PIN = 4;
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
-const keyClass =
-  "rounded-lg border border-line px-4 py-3 text-xl font-medium disabled:opacity-50";
 
 /** Lista de nombres y teclado de PIN. El PIN solo viaja al servidor; aquí no se verifica nada. */
 export default function PinPad({ staff }: { staff: PinStaff[] }) {
@@ -44,12 +44,12 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
 
   if (!selected) {
     return (
-      <div className="flex w-full max-w-md flex-col gap-3">
+      <div className="flex w-full flex-col gap-3">
         <p className="text-center text-sm text-ink-2">{t("pickName")}</p>
-        <ul className="grid grid-cols-2 gap-3">
+        <ul className="flex flex-wrap justify-center gap-2">
           {staff.map((member) => (
-            <li key={member.id}>
-              <button type="button" onClick={() => pick(member)} className={`${keyClass} w-full`}>
+            <li key={member.id} className="min-w-0 max-w-full">
+              <button type="button" onClick={() => pick(member)} className={`${btn} max-w-full break-words text-center`}>
                 {member.displayName}
               </button>
             </li>
@@ -61,15 +61,16 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
 
   return (
     <form
-      className="flex w-full max-w-xs flex-col items-center gap-4"
+      className="flex w-full flex-col items-center gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
     >
-      <p className="text-center">{t("enterPin", { name: selected.displayName })}</p>
-      <label className="flex w-full flex-col gap-1 text-sm">
-        {t("pin")}
+      <p className="text-center text-sm text-ink-2 break-words">{t("enterPin", { name: selected.displayName })}</p>
+      <label className="relative flex w-full flex-col items-center gap-1 text-sm text-ink-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent rounded-lg">
+        <span className="sr-only">{t("pin")}</span>
+        <PinDots filled={pin.length} />
         <input
           type="password"
           inputMode="numeric"
@@ -83,13 +84,13 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
             setError(null);
           }}
           aria-describedby="pin-digits"
-          className="w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-center text-2xl tracking-widest text-ink"
+          className="pointer-events-none absolute inset-0 h-full w-full opacity-0"
         />
       </label>
-      <p id="pin-digits" className="text-xs text-ink-3">
+      <p id="pin-digits" className="sr-only" aria-live="polite">
         {t("digits", { count: pin.length })}
       </p>
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid w-full grid-cols-3 gap-2">
         {KEYS.map((key) => (
           <button
             key={key}
@@ -99,12 +100,12 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
               setPin((p) => (p + key).slice(0, MAX_PIN));
               setError(null);
             }}
-            className={keyClass}
+            className={authKey}
           >
             {key}
           </button>
         ))}
-        <button type="button" disabled={pending} onClick={() => setPin("")} className={`${keyClass} text-sm`}>
+        <button type="button" disabled={pending} onClick={() => setPin("")} className={authKeyFn}>
           {t("clear")}
         </button>
         <button
@@ -114,7 +115,7 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
             setPin((p) => (p + "0").slice(0, MAX_PIN));
             setError(null);
           }}
-          className={keyClass}
+          className={authKey}
         >
           0
         </button>
@@ -122,24 +123,24 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
           type="button"
           disabled={pending}
           onClick={() => setPin((p) => p.slice(0, -1))}
-          className={`${keyClass} text-sm`}
+          className={authKeyFn}
         >
           {t("delete")}
         </button>
       </div>
       {error && (
-        <p role="alert" className="text-center text-sm text-danger">
+        <p role="alert" className={`${errorBox} w-full text-center`}>
           {t(`errors.${error}`)}
         </p>
       )}
       <button
         type="submit"
         disabled={pending || pin.length < MIN_PIN}
-        className="w-full min-h-11 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50"
+        className={authSubmit}
       >
         {pending ? t("submitting") : t("submit")}
       </button>
-      <button type="button" disabled={pending} onClick={() => pick(null)} className="inline-flex min-h-11 items-center text-sm underline">
+      <button type="button" disabled={pending} onClick={() => pick(null)} className={authLink}>
         {t("back")}
       </button>
     </form>

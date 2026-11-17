@@ -5,6 +5,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { readDevice } from "@/lib/auth/session";
 import { clockScreen } from "@/lib/clock/screen";
 import { createAdminClient, createServerClient } from "@/lib/supabase/server";
+import { authCard, btn, btnPrimaryLg, errorBox } from "@/components/ui/classes";
 import ClockPad from "./_components/ClockPad";
 import { closeSessionForClockAction } from "./session-actions";
 
@@ -40,40 +41,41 @@ export default async function ClockPage() {
   const screen = clockScreen({ hasDevice: device !== null, timezone, signedIn });
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-4 sm:p-8">
-      <h1 className="text-3xl font-semibold">{t("title")}</h1>
+    <main className="flex flex-1 flex-col items-center justify-center gap-4 p-4 sm:p-8">
+      <div className={`${authCard} text-center`}>
+      <h1 className="text-2xl font-semibold break-words">{t("title")}</h1>
       {screen === "signed_in" ? (
-        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-          <p role="alert" className="font-medium">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <p role="alert" className={`${errorBox} w-full`}>
             {t("signedIn.title")}
           </p>
           <p className="text-sm text-ink-2">{t("signedIn.body")}</p>
           <form action={closeSessionForClockAction} className="w-full">
             <button
               type="submit"
-              className="min-h-12 w-full rounded-lg bg-accent px-4 py-3 font-medium text-on-accent"
+              className={`${btnPrimaryLg} w-full`}
             >
               {t("signedIn.submit")}
             </button>
           </form>
         </div>
       ) : screen === "no_device" ? (
-        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
+        <div className="flex flex-col items-center gap-3 text-center">
           <p className="font-medium">{t("noDevice.title")}</p>
           <p className="text-sm text-ink-2">{t("noDevice.body")}</p>
           <Link
             href="/caja/link"
-            className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 py-2 underline"
+            className={btn}
           >
             {t("noDevice.link")}
           </Link>
         </div>
       ) : screen === "invalid_link" || !timezone ? (
-        <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-          <p role="alert">{t("invalidLink")}</p>
+        <div className="flex flex-col items-center gap-3 text-center">
+          <p role="alert" className={`${errorBox} w-full`}>{t("invalidLink")}</p>
           <Link
             href="/caja/link"
-            className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 py-2 underline"
+            className={btn}
           >
             {t("noDevice.link")}
           </Link>
@@ -81,6 +83,7 @@ export default async function ClockPage() {
       ) : (
         <ClockPad timezone={timezone} />
       )}
+      </div>
       <div className="flex items-center gap-3">
         <ThemeToggle />
         <LocaleToggle />

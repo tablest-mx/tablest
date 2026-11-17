@@ -15,7 +15,8 @@ export type TokenName =
   | "danger"
   | "occupied-bg"
   | "due-bg"
-  | "success-bg";
+  | "success-bg"
+  | "danger-bg";
 
 export const TOKENS: {
   light: Record<TokenName, string>;
@@ -37,6 +38,7 @@ export const TOKENS: {
     "occupied-bg": "#E3F1ED",
     "due-bg": "#FDEFD6",
     "success-bg": "#E3F1ED",
+    "danger-bg": "#FDECEA",
   },
   dark: {
     ink: "#E8EBF0",
@@ -54,6 +56,7 @@ export const TOKENS: {
     "occupied-bg": "#16302B",
     "due-bg": "#3A2B0F",
     "success-bg": "#16302B",
+    "danger-bg": "#3A1714",
   },
 };
 

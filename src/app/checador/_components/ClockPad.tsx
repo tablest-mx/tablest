@@ -22,12 +22,12 @@ import {
   RETRY_MS,
 } from "@/lib/clock/pad-state";
 import type { PunchDone, PunchFailure, PunchResult } from "@/lib/clock/punch";
+import PinDots from "@/components/ui/PinDots";
+import { authKey, authKeyFn, authSubmit, btn, errorBox } from "@/components/ui/classes";
 import { punchAction } from "../actions";
 import CameraCapture, { type CameraHandle } from "./CameraCapture";
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
-const keyClass =
-  "min-h-16 rounded-lg border border-line px-4 py-3 text-2xl font-medium disabled:opacity-50";
 
 type Failure = { error: PunchFailure; kind?: "in" | "out"; at?: string; retryAt?: string };
 type Attempt = { photo: Blob | null; declined: boolean };
@@ -120,9 +120,9 @@ export default function ClockPad({ timezone }: { timezone: string }) {
     return (
       <div
         role="status"
-        className="flex w-full max-w-md flex-col items-center gap-4 text-center"
+        className="flex w-full flex-col items-center gap-4 text-center"
       >
-        <p className="text-3xl font-semibold leading-snug break-words">
+        <p className="text-2xl font-semibold leading-snug break-words">
           {t(`confirm.${key}`, {
             name: done.name,
             time: formatClockTime(done.occurredAt, locale, done.timezone),
@@ -133,7 +133,7 @@ export default function ClockPad({ timezone }: { timezone: string }) {
         <button
           type="button"
           onClick={() => setDone(null)}
-          className="min-h-12 w-full rounded-lg border border-line px-4 py-3"
+          className={`${btn} w-full`}
         >
           {t("confirm.done")}
         </button>
@@ -162,28 +162,19 @@ export default function ClockPad({ timezone }: { timezone: string }) {
 
   return (
     <form
-      className="flex w-full max-w-xs flex-col items-center gap-4"
+      className="flex w-full flex-col items-center gap-4"
       onSubmit={(e) => {
         e.preventDefault();
         void submit();
       }}
     >
-      <p className="text-center">{t("enterPin")}</p>
+      <p className="text-center text-sm text-ink-2">{t("enterPin")}</p>
       <div
         aria-label={t("pin")}
-        className="flex min-h-12 w-full items-center justify-center gap-3 rounded-lg border border-line px-3 py-2 text-3xl"
+        role="group"
+        className="w-full"
       >
-        {pad.digits.length === 0 ? (
-          <span aria-hidden className="opacity-30">
-            {"•".repeat(4)}
-          </span>
-        ) : (
-          [...pad.digits].map((_, i) => (
-            <span key={i} aria-hidden>
-              {"●"}
-            </span>
-          ))
-        )}
+        <PinDots filled={pad.digits.length} />
       </div>
       <p className="sr-only" aria-live="polite">
         {t("digits", { count: pad.digits.length })}
@@ -195,7 +186,7 @@ export default function ClockPad({ timezone }: { timezone: string }) {
             type="button"
             disabled={pending || pad.digits.length >= MAX_PIN}
             onClick={() => press(key)}
-            className={keyClass}
+            className={authKey}
           >
             {key}
           </button>
@@ -207,7 +198,7 @@ export default function ClockPad({ timezone }: { timezone: string }) {
             setFailure(null);
             setPad((p) => backspace(p));
           }}
-          className={`${keyClass} text-base`}
+          className={authKeyFn}
         >
           {t("delete")}
         </button>
@@ -215,21 +206,21 @@ export default function ClockPad({ timezone }: { timezone: string }) {
           type="button"
           disabled={pending || pad.digits.length >= MAX_PIN}
           onClick={() => press("0")}
-          className={keyClass}
+          className={authKey}
         >
           0
         </button>
         <span aria-hidden />
       </div>
       {failureText && (
-        <p role="alert" className="text-center text-sm text-danger">
+        <p role="alert" className={`${errorBox} w-full text-center`}>
           {failureText}
         </p>
       )}
       <button
         type="submit"
         disabled={pending || !canSubmit(pad)}
-        className="min-h-16 w-full rounded-lg bg-accent px-4 py-3 text-xl font-medium text-on-accent disabled:opacity-50"
+        className={authSubmit}
       >
         {pending ? t("submitting") : t("submit")}
       </button>

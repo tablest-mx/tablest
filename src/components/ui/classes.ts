@@ -39,3 +39,18 @@ export const card = "rounded-xl bg-surface-2 p-4";
 /** Chip/botón seleccionado (categoría, pestaña): borde y texto de acento sobre fondo claro. */
 export const btnOn =
   "inline-flex min-h-11 items-center justify-center rounded-lg border border-accent bg-surface px-4 py-2 text-sm font-semibold text-accent shadow-[inset_0_0_0_1px_var(--accent)]";
+/** Tarjeta de acceso (login, registro, PIN, checador): centrada, 380 px como máximo. */
+export const authCard = "flex w-full max-w-[380px] flex-col gap-4 rounded-xl bg-surface-2 p-5";
+/** Tecla del teclado de PIN: 56 px, cifras tabulares. */
+export const authKey =
+  "tnum min-h-14 rounded-lg border border-line-strong bg-surface text-[22px] font-medium text-ink disabled:opacity-50";
+/** Tecla de función (Borrar/Limpiar): como `authKey` pero con texto pequeño. */
+export const authKeyFn =
+  "min-h-14 rounded-lg border border-line-strong bg-surface text-base font-medium text-ink-2 disabled:opacity-50";
+/** Botón Entrar/Registrar: primario, ancho completo, 56 px. */
+export const authSubmit =
+  "inline-flex min-h-14 w-full items-center justify-center rounded-lg bg-accent px-4 py-2 text-base font-semibold text-on-accent disabled:opacity-50";
+/** Mensaje de error con fondo suave (siempre con role="alert"). */
+export const errorBox = "rounded-lg bg-danger-bg px-3 py-2 text-sm font-medium text-danger";
+/** Enlace de la tarjeta de acceso, de 44 px. */
+export const authLink = "inline-flex min-h-11 items-center justify-center text-sm font-medium text-accent underline";

@@ -6,6 +6,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import { APP_NAME } from "@/config/app";
 import { readDevice } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/supabase/server";
+import { authCard, authLink } from "@/components/ui/classes";
 import LoginForm from "./LoginForm";
 
 export default async function LoginPage() {
@@ -16,21 +17,23 @@ export default async function LoginPage() {
   const device = await readDevice();
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center gap-6 p-8">
-      <h1 className="text-3xl font-semibold">{t("title", { appName: APP_NAME })}</h1>
-      <p className="max-w-sm text-center text-sm text-ink-2">{t("hint")}</p>
+    <main className="flex flex-1 flex-col items-center justify-center gap-4 p-4 sm:p-8">
+      <div className={`${authCard} text-center`}>
+      <h1 className="text-2xl font-semibold break-words">{t("title", { appName: APP_NAME })}</h1>
+      <p className="text-sm text-ink-2">{t("hint")}</p>
       <LoginForm />
-      <p className="text-sm">
+      <p className="text-sm text-ink-2">
         {t("noAccount")}{" "}
-        <Link href="/register" className="inline-flex min-h-11 items-center underline">
+        <Link href="/register" className={authLink}>
           {(await getTranslations("common"))("register")}
         </Link>
       </p>
       {device && (
-        <Link href="/caja/unlock" className="inline-flex min-h-11 items-center text-sm underline">
+        <Link href="/caja/unlock" className={authLink}>
           {t("backToPin")}
         </Link>
       )}
+      </div>
       <div className="flex items-center gap-3">
         <ThemeToggle />
         <LocaleToggle />

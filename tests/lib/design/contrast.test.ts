@@ -19,6 +19,8 @@ const PAIRS: [TokenName, TokenName, number][] = [
   ["ink", "due-bg", 4.5],
   ["warn-ink", "due-bg", 4.5],
   ["ink", "success-bg", 4.5],
+  ["danger", "danger-bg", 4.5],
+  ["danger", "surface-2", 4.5],
 ];
 
 describe("contraste de tokens (AA)", () => {

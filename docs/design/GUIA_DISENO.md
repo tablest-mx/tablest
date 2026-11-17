@@ -38,5 +38,13 @@ Oscuro: invertir a fondo ≈ #0F1216, tarjetas ≈ #1A1F26, tinta #E8EBF0, acent
 - Textos solo en es/en json; 375 px sin desplazamiento horizontal; `role="alert"` en errores.
 - Fotos de producto reales cuando existan; mientras tanto, mosaico gris con inicial (no emojis).
 
+## Pantallas de acceso (login, registro, PIN de caja, checador)
+Una sola tarjeta `rounded-xl bg-surface-2 p-5`, centrada, `max-w-[380px]` (clase `authCard` en `src/components/ui/classes.ts`); maqueta: `mockups/estilo-d/login.html`.
+- **Nombres** como chips (`btn`, y `btnOn` si está seleccionado) con `break-words`; nunca desbordan a 320 px.
+- **Indicador de PIN:** puntos de 16 px (`PinDots`), llenos o vacíos; el estado se anuncia con texto solo para lector de pantalla ("Sin dígitos" / n dígitos).
+- **Teclas:** `min-h-14`, `rounded-lg`, `bg-surface`, `border-line-strong`, `tnum`, 22 px (`authKey`; Borrar/Limpiar `authKeyFn`).
+- **Entrar/Registrar:** primario `min-h-14 text-base` a ancho completo (`authSubmit`).
+- **Errores:** `errorBox` (fondo `danger-bg`, `rounded-lg`), siempre con `role="alert"`.
+
 ## Siguiente paso
 Rehacer las 5 pantallas del estilo A con estos tokens como **estilo D (A + Kyte)** y, con su visto bueno, pasar al sistema de diseño real (variables CSS en Tailwind + componentes base).

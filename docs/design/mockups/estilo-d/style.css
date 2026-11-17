@@ -2,14 +2,14 @@
 :root{
 --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
 --ink:#15181E;--ink-2:#475366;--ink-3:#58677E;
---surface:#FFFFFF;--surface-2:#F3F4F7;--line:rgba(21,24,30,.12);
+--surface:#FFFFFF;--surface-2:#F3F4F7;--line:rgba(21,24,30,.12);--line-strong:#8B95A5;
 --accent:#186D5A;--on-accent:#FFFFFF;--accent-bright:#2DD2AD;--accent-soft:rgba(24,109,90,.10);
 --warn:#F49C0B;--warn-soft:rgba(244,156,11,.16);--danger:#B42318;--danger-soft:rgba(180,35,24,.08);
 --initial:#B9C1CE;
 --radius-ctl:8px;--radius-card:12px;--gap:12px}
 @media (prefers-color-scheme:dark){:root{
 --ink:#E8EBF0;--ink-2:#B4BDCA;--ink-3:#97A3B4;
---surface:#0F1216;--surface-2:#1A1F26;--line:rgba(232,235,240,.14);
+--surface:#0F1216;--surface-2:#1A1F26;--line:rgba(232,235,240,.14);--line-strong:#6B7686;
 --accent:#2DD2AD;--on-accent:#0F1216;--accent-soft:rgba(45,210,173,.14);
 --warn-soft:rgba(244,156,11,.2);--danger:#F97066;--danger-soft:rgba(249,112,102,.12);
 --initial:#3A4452}}
@@ -127,19 +127,22 @@ h3.sec{font-size:13px;font-weight:600;margin:24px 0 12px;color:var(--ink-3)}
 .pad button{background:var(--surface-2);min-height:56px;font-size:22px;font-weight:500}
 .pad button.fn{background:var(--surface);border:1px solid var(--line);font-size:18px;color:var(--ink-2)}
 .login{display:grid;place-items:center;padding:16px;overflow:auto}
-.lcard{width:100%;max-width:380px;background:var(--surface-2);border-radius:var(--radius-card);padding:24px 20px 20px;display:flex;flex-direction:column;gap:16px;text-align:center}
+.lcard{width:100%;max-width:380px;background:var(--surface-2);border-radius:var(--radius-card);padding:20px;display:flex;flex-direction:column;gap:16px;text-align:center}
 .logo{width:56px;height:56px;border-radius:var(--radius-card);background:var(--surface);color:var(--accent-bright);display:grid;place-items:center;margin:0 auto;border:1px solid var(--line)}
 .logo svg{width:30px;height:30px}
 .lcard h1{font-size:24px;font-weight:600}
 .lcard p{color:var(--ink-2);font-size:14px}
-.lcard .err{color:var(--danger);background:var(--danger-soft);border-radius:var(--radius-ctl);padding:8px 12px;font-weight:500}
+.lcard .err{color:var(--danger);background:var(--danger-soft);border-radius:var(--radius-ctl);padding:8px 12px;font-weight:500;font-size:14px}
 .dots{display:flex;gap:16px;justify-content:center;padding:4px}
 .dots i{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--ink-3)}
 .dots i.f{background:var(--accent);border-color:var(--accent)}
 .users{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .lcard .chip{background:var(--surface)}
-.lcard .pad button{background:var(--surface)}
-.lcard .pad button.fn{background:var(--surface-2)}
+.lcard .pad button{background:var(--surface);border:1px solid var(--line-strong);min-height:56px;font-size:22px}
+.lcard .pad button.fn{background:var(--surface);color:var(--ink-2);font-size:18px}
+.lcard .users .chip{max-width:100%;overflow-wrap:anywhere;white-space:normal;text-align:center}
+.lcard .btn.pay{min-height:56px;font-size:16px}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .link{color:var(--accent);font-weight:500;min-height:44px}
 @media (max-width:700px){
  .tablet,.cobro{grid-template-columns:minmax(0,1fr)}
