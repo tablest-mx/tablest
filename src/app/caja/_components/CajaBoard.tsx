@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, useTransition } from "react";
+import { TableTile } from "@/components/ui/TableTile";
 import { formatCents } from "@/lib/catalog/money";
 import { boardErrorKey, type OrderErrorKey } from "@/lib/orders/errors";
 import type { DiningTable, OpenOrderRow, OpenShift } from "@/lib/orders/service";
@@ -164,40 +165,30 @@ export default function CajaBoard({
                     name: table.name,
                     status: tBoard(status),
                   });
-                  const tile =
-                    "flex min-h-24 w-full min-w-0 flex-col items-start justify-between gap-1 rounded-xl border p-3 text-left break-words";
-                  const tone =
-                    status === "busy"
-                      ? "border-line bg-occupied-bg text-ink"
-                      : "border-line bg-surface-2 text-ink";
                   return (
                     <li key={table.id} className="min-w-0">
                       {order ? (
-                        <Link
+                        <TableTile
                           href={`/caja/cuenta/${order.id}`}
-                          aria-label={label}
-                          className={`${tile} ${tone}`}
-                        >
-                          <span className="text-base font-semibold leading-tight">{table.name}</span>
-                          <span className={`${moneyText} text-sm`}>
-                            {tBoard("busy")} · {formatCents(order.total_cents, locale)}
-                          </span>
-                        </Link>
+                          ariaLabel={label}
+                          name={table.name}
+                          state="occupied"
+                          stateLabel={tBoard("busy")}
+                          total={formatCents(order.total_cents, locale)}
+                        />
                       ) : (
-                        <button
-                          type="button"
-                          aria-label={label}
+                        <TableTile
+                          ariaLabel={label}
+                          name={table.name}
+                          state="free"
+                          stateLabel={tBoard("free")}
                           disabled={pending}
-                          aria-busy={busyTable === table.id}
-                          className={`${tile} ${tone} disabled:opacity-60`}
+                          busy={busyTable === table.id}
                           onClick={() => {
                             setBusyTable(table.id);
                             open({ kind: "dine_in", tableId: table.id });
                           }}
-                        >
-                          <span className="text-base font-semibold leading-tight">{table.name}</span>
-                          <span className="text-sm">{tBoard("free")}</span>
-                        </button>
+                        />
                       )}
                     </li>
                   );

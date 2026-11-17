@@ -6,7 +6,8 @@ import { formatCents } from "@/lib/catalog/money";
 import { catalogImageUrl } from "@/lib/catalog/image-url";
 import { blockedGroupIds, fromPriceCents } from "@/lib/orders/configurator";
 import type { Menu, MenuProduct } from "@/lib/orders/service";
-import { btn, btnOn, moneyText } from "../../../_components/ui";
+import { ProductTile } from "@/components/ui/ProductTile";
+import { btn, btnOn } from "../../../_components/ui";
 
 /**
  * Categorías y productos activos. Tocar un producto sin opciones lo agrega de una vez; con
@@ -75,43 +76,16 @@ export default function ProductPicker({
             const url = catalogImageUrl(p.image_path);
             return (
               <li key={p.id} className="min-w-0">
-                <button
-                  type="button"
+                <ProductTile
+                  name={p.name}
+                  price={from !== null ? t("from", { amount: formatCents(from, locale) }) : formatCents(p.base_price_cents, locale)}
+                  photoUrl={url}
+                  photoAlt={t("photoAlt", { name: p.name })}
                   disabled={blocked}
-                  aria-disabled={busy || undefined}
+                  busy={busy}
+                  notice={blocked ? `${t("unavailable")} · ${t("unavailableHint")}` : undefined}
                   onClick={() => onPick(p)}
-                  className="flex min-h-11 w-full min-w-0 flex-col overflow-hidden rounded-xl border border-line bg-surface-2 text-left disabled:opacity-50 aria-disabled:opacity-50"
-                >
-                  {url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={url}
-                      alt={t("photoAlt", { name: p.name })}
-                      loading="lazy"
-                      className="h-24 w-full object-cover"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="flex h-24 w-full items-center justify-center bg-surface-2 text-3xl font-semibold"
-                    >
-                      {p.name.trim().charAt(0).toUpperCase()}
-                    </span>
-                  )}
-                  <span className="flex min-w-0 flex-col gap-1 p-2">
-                    <span className="break-words font-semibold">{p.name}</span>
-                    <span className={`${moneyText} text-sm font-semibold text-ink-2`}>
-                      {from !== null
-                        ? t("from", { amount: formatCents(from, locale) })
-                        : formatCents(p.base_price_cents, locale)}
-                    </span>
-                    {blocked && (
-                      <span className="text-xs font-medium text-danger">
-                        {t("unavailable")} · {t("unavailableHint")}
-                      </span>
-                    )}
-                  </span>
-                </button>
+                />
               </li>
             );
           })}

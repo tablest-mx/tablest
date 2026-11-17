@@ -2,39 +2,35 @@ import { readdirSync, readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Field } from "@/components/ui/Field";
-import { Notice } from "@/components/ui/Notice";
-import { Segmented } from "@/components/ui/Segmented";
+import { ProductTile } from "@/components/ui/ProductTile";
+import { TableTile } from "@/components/ui/TableTile";
 import { btnSquare } from "@/app/caja/_components/ui";
 
 describe("componentes base de UI", () => {
-  it("Button md/lg usan min-h-11 / min-h-14 y el primario usa el acento", () => {
-    expect(renderToString(h(Button, { variant: "primary", children: "x" }))).toContain("min-h-11");
-    const lg = renderToString(h(Button, { variant: "primary", size: "lg", children: "x" }));
-    expect(lg).toContain("min-h-14");
-    expect(lg).toContain("bg-accent");
+  it("ProductTile: disabled bloquea; busy usa aria-disabled sin disabled; aviso y foto con alt", () => {
+    const blocked = renderToString(h(ProductTile, { name: "Taco", price: "$10", disabled: true, notice: "No disponible" }));
+    expect(blocked).toContain('disabled=""');
+    expect(blocked).toContain("No disponible");
+    const busy = renderToString(h(ProductTile, { name: "Taco", price: "$10", busy: true, photoUrl: "/x.jpg", photoAlt: "Foto de Taco" }));
+    expect(busy).toContain('aria-disabled="true"');
+    expect(busy).not.toContain('disabled=""');
+    expect(busy).toContain('alt="Foto de Taco"');
   });
-  it("Field con error renderiza role=alert con id coherente", () => {
-    const html = renderToString(h(Field, { id: "pin", label: "PIN", error: "Incorrecto", children: h("input", { id: "pin", "aria-describedby": "pin-msg" }) }));
-    expect(html).toContain('role="alert"');
-    expect(html).toContain('id="pin-msg"');
-    expect(html).toContain('for="pin"');
+  it("ProductTile sin foto muestra la inicial oculta a lectores", () => {
+    const html = renderToString(h(ProductTile, { name: "taco", price: "$10" }));
+    expect(html).toContain('aria-hidden="true"');
+    expect(html).toContain(">T<");
   });
-  it("Notice danger usa role=alert y las demás role=status", () => {
-    expect(renderToString(h(Notice, { tone: "danger", children: "e" }))).toContain('role="alert"');
-    expect(renderToString(h(Notice, { tone: "info", children: "i" }))).toContain('role="status"');
-  });
-  it("Segmented marca aria-checked en la opción activa", () => {
-    const html = renderToString(
-      h(Segmented<"a" | "b">, { label: "tipo", value: "b", onChange: () => {}, options: [{ value: "a", label: "A" }, { value: "b", label: "B" }] }),
-    );
-    expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
-    expect(html).toContain('role="radiogroup"');
-  });
-  it("Badge renderiza su contenido", () => {
-    expect(renderToString(h(Badge, { tone: "warn", children: "Retardo" }))).toContain("Retardo");
+  it("TableTile: con href es enlace con aria-label; sin href es botón con aria-busy y disabled", () => {
+    const link = renderToString(h(TableTile, { name: "Mesa 1", state: "occupied", stateLabel: "Ocupada", total: "$5", href: "/caja/cuenta/1", ariaLabel: "Mesa 1, ocupada" }));
+    expect(link).toContain('href="/caja/cuenta/1"');
+    expect(link).toContain('aria-label="Mesa 1, ocupada"');
+    expect(link).toContain("tnum");
+    expect(link).toContain("bg-occupied-bg");
+    const btn = renderToString(h(TableTile, { name: "Mesa 2", state: "free", stateLabel: "Libre", disabled: true, busy: true }));
+    expect(btn).toContain("<button");
+    expect(btn).toContain('aria-busy="true"');
+    expect(btn).toContain('disabled=""');
   });
   it("btnSquare mide 44 px de ancho y no trae padding horizontal que pelee con w-11", () => {
     const classes = btnSquare.split(/\s+/);

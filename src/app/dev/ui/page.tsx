@@ -1,16 +1,13 @@
 import { notFound } from "next/navigation";
-import { Badge } from "@/components/ui/Badge";
-import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
-import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import * as Icons from "@/components/ui/icons";
-import { Notice } from "@/components/ui/Notice";
+import { btn, btnOn, btnPrimary, card, errorBox, errorText, field } from "@/components/ui/classes";
+import PinDots from "@/components/ui/PinDots";
 import { ProductTile } from "@/components/ui/ProductTile";
 import { TableTile } from "@/components/ui/TableTile";
 import ThemeToggle from "@/components/ThemeToggle";
 import KeypadDemo from "./KeypadDemo";
 
-// Página de muestra de los componentes base. Solo existe en desarrollo.
+// Página de muestra de los componentes y clases compartidas. Solo existe en desarrollo.
 export default function UiShowcase() {
   if (process.env.NODE_ENV === "production") notFound();
   const LONG = "Tacos al pastor con piña, cebolla, cilantro y salsa de la casa extra picante (orden de 5)";
@@ -20,39 +17,23 @@ export default function UiShowcase() {
         <h1 className="text-xl font-semibold">Componentes base</h1>
         <ThemeToggle />
       </div>
-      <Card className="flex flex-col gap-3">
+      <section className={`${card} flex flex-col gap-3`}>
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary">Cobrar</Button>
-          <Button variant="secondary">Guardar</Button>
-          <Button variant="danger">Anular</Button>
-          <Button variant="ghost">Cancelar</Button>
-          <Button variant="primary" disabled>Deshabilitado</Button>
+          <button type="button" className={btnPrimary}>Cobrar</button>
+          <button type="button" className={btn}>Guardar</button>
+          <button type="button" className={btnOn} aria-pressed>Activo</button>
+          <button type="button" className={btn} disabled>Deshabilitado</button>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" size="lg">Guardar</Button>
-          <Button variant="primary" size="lg">Cobrar $999,999.99</Button>
-        </div>
-      </Card>
-      <Card className="flex flex-col gap-3">
-        <Field id="demo-name" label="Nombre" hint="Ayuda corta">
-          <input id="demo-name" className={FIELD_CONTROL} aria-describedby="demo-name-msg" defaultValue={LONG} />
-        </Field>
-        <Field id="demo-pin" label="PIN" error="PIN incorrecto. Quedan 2 intentos.">
-          <input id="demo-pin" className={FIELD_CONTROL} aria-describedby="demo-pin-msg" />
-        </Field>
-      </Card>
-      <div className="flex flex-col gap-2">
-        <Notice tone="info">Información</Notice>
-        <Notice tone="warn">Por cobrar</Notice>
-        <Notice tone="success">Enviado a cocina</Notice>
-        <Notice tone="danger">No se pudo guardar</Notice>
-        <div className="flex gap-2"><Badge>Libre</Badge><Badge tone="warn">Retardo 12 min</Badge><Badge tone="success">Presente</Badge><Badge tone="danger">Falta</Badge></div>
-      </div>
-      <Card className="flex flex-wrap gap-3 text-ink-2">
+        <input className={field} aria-label="Nombre" defaultValue={LONG} />
+        <p className={errorText}>PIN incorrecto. Quedan 2 intentos.</p>
+        <p className={errorBox}>No se pudo guardar</p>
+        <PinDots filled={2} />
+      </section>
+      <section className={`${card} flex flex-wrap gap-3 text-ink-2`}>
         {Object.entries(Icons).map(([name, Icon]) => (
           <span key={name} title={name}><Icon /></span>
         ))}
-      </Card>
+      </section>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <ProductTile name={LONG} price="$185.00" quantity={2} selected />
         <ProductTile name="Agua de jamaica" price="$45.00" />
