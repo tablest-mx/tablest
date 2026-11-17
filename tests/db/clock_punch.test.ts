@@ -224,6 +224,35 @@ describe("clock_punch: entrada y salida", () => {
     expect(await failuresOf(br.branchId)).toBe(0);
   });
 
+  it("reintento con la misma foto tras subida fallida u olvidada: devuelve lo guardado sin fila nueva", async () => {
+    const br = await freshBranch();
+    const ana = await seedStaff(br, { name: "Ana", pin: "6871" });
+    // 1) La subida falló: `_clock_photo_failed` dejó la fila en `failed` y sin ruta.
+    const failedReq = randomUUID();
+    const failedPhoto = { status: "taken" as const, path: photoPathFor(br, failedReq) };
+    const first = await ok(await punch(br, "6871", failedReq, failedPhoto));
+    const marked = await adminClient().rpc("_clock_photo_failed", { p_org: br.orgId, p_entry: first.entry_id });
+    expect(marked.error, marked.error?.message).toBeNull();
+    const again = await ok(await punch(br, "6871", failedReq, failedPhoto));
+    expect(again).toMatchObject({
+      entry_id: first.entry_id, staff_id: ana, kind: "in", photo_status: "failed", photo_path: null, replayed: true,
+    });
+    // 2) El gerente olvidó la foto (ruta nula, sigue `taken`) antes del reintento.
+    await setEntryOccurredAt(pg, first.entry_id, ago(5 * 60_000));
+    const forgotReq = randomUUID();
+    const forgotPhoto = { status: "taken" as const, path: photoPathFor(br, forgotReq) };
+    const second = await ok(await punch(br, "6871", forgotReq, forgotPhoto));
+    await pg.query("update public.time_entries set photo_path = null where id = $1", [second.entry_id]);
+    expect(await ok(await punch(br, "6871", forgotReq, forgotPhoto))).toMatchObject({
+      entry_id: second.entry_id, kind: "out", photo_status: "taken", photo_path: null, replayed: true,
+    });
+    // Con otra foto (estado distinto) sigue siendo conflict.
+    const res = await punch(br, "6871", failedReq, { status: "declined", path: null });
+    expect(res.error?.message).toBe("conflict");
+    expect(await entriesOf(ana)).toHaveLength(2);
+    expect(await failuresOf(br.branchId)).toBe(0);
+  });
+
   it("otro request_id dentro de 60 s: too_soon sin fila nueva", async () => {
     const br = await freshBranch();
     const ana = await seedStaff(br, { name: "Ana", pin: "7821" });

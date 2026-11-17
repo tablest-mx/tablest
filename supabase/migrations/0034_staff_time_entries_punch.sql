@@ -392,7 +392,8 @@ grant execute on function public._attendance_settings(uuid, uuid) to service_rol
 -- Orden: forma (`invalid`) → sucursal del negocio (`forbidden`) → candado de sucursal →
 -- bloqueo por fallos (≥ 10 en 15 min: `locked`) → `request_id` ya usado (otra sucursal u
 -- origen: `conflict`; PIN que no es el de esa checada: se cuenta el fallo, `invalid_pin` o
--- `locked`; misma persona con otra foto: `conflict`; idéntico: se devuelve con `replayed`)
+-- `locked`; misma persona con otra foto: `conflict`; idéntico, o la misma foto `taken` frente
+-- a una fila que ya perdió la ruta (subida fallida u olvidada): se devuelve con `replayed`)
 -- → persona por hash (`for update`; no existe: se cuenta el fallo, `invalid_pin` o
 -- `locked`) → otra sucursal
 -- (`forbidden`) → inactiva (`inactive`) → último registro efectivo de hace menos de 60 s
@@ -463,7 +464,8 @@ begin
   -- Reintento del mismo intento: se devuelve lo guardado sin insertar. Otra sucursal u
   -- otro origen: `conflict` sin mirar el PIN. PIN que no es el de la checada: cuenta como
   -- fallo y responde como un PIN equivocado (no sirve para probar PINs). Reintento con
-  -- otra foto (estado o ruta): `conflict`; el reintento debe ser idéntico.
+  -- otra foto (estado o ruta): `conflict`; el reintento debe ser idéntico (salvo la foto que
+  -- ya perdió su ruta, abajo).
   select e.* into v_entry
     from public.time_entries e
    where e.org_id = p_org and e.request_id = p_request_id;
@@ -477,8 +479,13 @@ begin
     if v_staff.clock_pin_hash is distinct from p_pin_hash then
       v_failed := true;
     else
-      if v_entry.photo_status <> p_photo_status
-         or v_entry.photo_path is distinct from p_photo_path then
+      -- Excepción: la misma foto (`taken` con su ruta, ya validada arriba) frente a una fila
+      -- que perdió la ruta después (subida fallida → `failed`, o foto olvidada por el gerente →
+      -- `taken` sin ruta). Es el mismo intento: se devuelve lo guardado, sin ruta.
+      if (v_entry.photo_status <> p_photo_status
+          or v_entry.photo_path is distinct from p_photo_path)
+         and not (p_photo_status = 'taken' and v_entry.photo_path is null
+                  and v_entry.photo_status in ('taken', 'failed')) then
         raise exception 'conflict' using errcode = 'P0001';
       end if;
       return jsonb_build_object(

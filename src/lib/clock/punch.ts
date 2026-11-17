@@ -22,8 +22,9 @@ import { addDays, localDate } from "./time";
  *
  * Foto: se procesa antes (WebP sin metadatos); si no se puede, la checada sigue con `failed`.
  * La checada se inserta primero con la ruta `org/branch/request_id.webp` y la foto se sube
- * después (con `upsert`, para que el reintento del mismo intento la vuelva a subir). Si la
- * subida falla, `_clock_photo_failed` deja la fila sin ruta y con `failed`.
+ * después, sin sobrescribir: el reintento del mismo intento la sube si falta y, si ya está,
+ * conserva la que hay. Si la subida falla, `_clock_photo_failed` deja la fila sin ruta y con
+ * `failed`; un reintento con la misma foto recibe entonces lo guardado (sin ruta, sin subir).
  */
 
 export const PUNCH_FAILURES = [
@@ -194,13 +195,24 @@ export async function punchAtDevice(
   };
 }
 
+/** Error de Storage por objeto que ya existe (local: 400 con `statusCode` "409"). */
+function alreadyExists(error: unknown): boolean {
+  const e = error as { statusCode?: unknown; status?: unknown; message?: unknown } | null;
+  return String(e?.statusCode) === "409" || e?.status === 409 || /already exists/i.test(String(e?.message ?? ""));
+}
+
+/**
+ * Sube la foto sin sobrescribir: si el objeto ya existe (lo subió el primer intento de este
+ * mismo `request_id`), se conserva el que hay, que es la evidencia, y cuenta como subida.
+ */
 async function uploadPhoto(admin: SupabaseClient, path: string, webp: Buffer): Promise<boolean> {
   try {
     const { error } = await admin.storage
       .from(CLOCK_BUCKET)
-      .upload(path, webp, { contentType: "image/webp", upsert: true });
-    if (error) console.error("checador: subida de foto falló");
-    return !error;
+      .upload(path, webp, { contentType: "image/webp", upsert: false });
+    if (!error || alreadyExists(error)) return true;
+    console.error("checador: subida de foto falló");
+    return false;
   } catch {
     console.error("checador: subida de foto falló");
     return false;

@@ -226,6 +226,72 @@ describe("punchAtDevice", () => {
     expect(again).toMatchObject({ entryId: first.entryId, replayed: true, kind: "in", photoStatus: "taken" });
     const { rows } = await pg.query("select 1 from public.time_entries where staff_id = $1", [id]);
     expect(rows).toHaveLength(1);
+    // Si la primera subida se perdió (objeto ausente), el reintento la vuelve a subir.
+    const path = (await entryRow(first.entryId)).photo_path as string;
+    expect((await admin.storage.from(CLOCK_BUCKET).remove([path])).error).toBeNull();
+    done(await tap(branch, pin, { requestId, photo }));
+    expect((await admin.storage.from(CLOCK_BUCKET).download(path)).error).toBeNull();
+  });
+
+  it("subida de foto fallida: llama a _clock_photo_failed, la fila queda failed sin ruta y el reintento devuelve lo guardado", async () => {
+    const branch = await freshBranch();
+    const pin = freshPin();
+    const id = await seedStaff(branch, { name: "Sin red", pin });
+    const rpcCalls: string[] = [];
+    // El mismo cliente de servicio, pero con la subida a Storage rota y las RPC anotadas.
+    const broken = new Proxy(admin, {
+      get(target, prop) {
+        if (prop === "storage") {
+          return {
+            from: () => ({
+              upload: async () => ({ data: null, error: Object.assign(new Error("subida simulada"), { statusCode: "500" }) }),
+            }),
+          };
+        }
+        if (prop === "rpc") {
+          return (fn: string, args?: Record<string, unknown>) => {
+            rpcCalls.push(fn);
+            return target.rpc(fn, args);
+          };
+        }
+        const v = Reflect.get(target, prop);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    }) as typeof admin;
+
+    const requestId = randomUUID();
+    const photo = await jpeg();
+    const first = done(await punchAtDevice(broken, branch, { pin, requestId, photo, photoDeclined: false }));
+    expect(first.photoStatus).toBe("failed");
+    expect(rpcCalls).toContain("_clock_photo_failed");
+    expect(await entryRow(first.entryId)).toMatchObject({ photo_path: null, photo_status: "failed" });
+
+    // La respuesta se perdió: el cliente reintenta con el mismo id y la misma foto.
+    const again = done(await tap(branch, pin, { requestId, photo }));
+    expect(again).toMatchObject({ entryId: first.entryId, replayed: true, kind: "in", photoStatus: "failed" });
+    expect(await entryRow(first.entryId)).toMatchObject({ photo_path: null, photo_status: "failed" });
+    const { rows } = await pg.query("select 1 from public.time_entries where staff_id = $1", [id]);
+    expect(rows).toHaveLength(1);
+    // Ni la fila apunta a un objeto ni se subió uno huérfano.
+    const file = await admin.storage.from(CLOCK_BUCKET).download(`${a.orgId}/${branch.branchId}/${requestId}.webp`);
+    expect(file.data).toBeNull();
+  });
+
+  it("el reintento no sobrescribe la foto ya subida aunque traiga otra imagen", async () => {
+    const branch = await freshBranch();
+    const pin = freshPin();
+    await seedStaff(branch, { name: "Evidencia", pin });
+    const requestId = randomUUID();
+    const first = done(await tap(branch, pin, { requestId, photo: await jpeg() }));
+    const path = (await entryRow(first.entryId)).photo_path as string;
+    const before = Buffer.from(await (await admin.storage.from(CLOCK_BUCKET).download(path)).data!.arrayBuffer());
+    const other = await sharp({ create: { width: 80, height: 60, channels: 3, background: { r: 10, g: 200, b: 90 } } })
+      .jpeg()
+      .toBuffer();
+    const again = done(await tap(branch, pin, { requestId, photo: other }));
+    expect(again).toMatchObject({ entryId: first.entryId, replayed: true, photoStatus: "taken" });
+    const after = Buffer.from(await (await admin.storage.from(CLOCK_BUCKET).download(path)).data!.arrayBuffer());
+    expect(after.equals(before)).toBe(true);
   });
 
   it("otro requestId dentro de 60 s: too_soon con la última checada; persona inactiva: inactive", async () => {
