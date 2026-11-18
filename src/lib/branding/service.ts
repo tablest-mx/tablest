@@ -6,6 +6,7 @@ import { fail, mapRpcError, ok, type OrderErrorKey, type OrderResult } from "@/l
 import { getPrintConfig } from "@/lib/print/config";
 import { createAdminClient } from "@/lib/supabase/server";
 import { LogoError, MAX_LOGO_BYTES, monoWidthFor, processLogo, type LogoErrorCode } from "./images";
+import { createLimiter } from "./limiter";
 import { fallbackBusinessName, normalizeBusinessName } from "./names";
 import type { BusinessProfile } from "./types";
 
@@ -49,6 +50,8 @@ const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const UUID_RE = new RegExp(`^${UUID}$`);
 /** Escrituras de más si otra escritura se cruza (ver `writeProfile`). */
 const MAX_RETRIES = 3;
+/** Como mucho 2 logos procesándose a la vez por proceso del servidor (CPU y memoria acotadas). */
+const logoSlots = createLimiter(2);
 
 /** ¿La ruta es `<orgId>/<uuid>.<ext>` en minúsculas, dentro de la carpeta del negocio? */
 function isLogoPath(orgId: string, path: unknown, ext: "webp" | "png"): path is string {
@@ -242,7 +245,8 @@ export async function uploadBusinessLogo(ctx: BrandingCtx, file: File): Promise<
 
   let processed: { color: Buffer; mono: Buffer };
   try {
-    processed = await processLogo(Buffer.from(await (f as File).arrayBuffer()), { maxMonoWidth });
+    const input = Buffer.from(await (f as File).arrayBuffer());
+    processed = await logoSlots(() => processLogo(input, { maxMonoWidth }));
   } catch (e) {
     return e instanceof LogoError ? { ok: false, error: e.code } : fail("failed");
   }
