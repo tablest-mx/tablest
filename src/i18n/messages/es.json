@@ -123,7 +123,9 @@
     "retry": "Reintentar",
     "failedMany": "No se pudieron imprimir {count} tickets. No se cambió nada.",
     "dismiss": "Cerrar",
-    "noLines": "No hay productos que imprimir en esta ronda."
+    "noLines": "No hay productos que imprimir en esta ronda.",
+    "vistaPreview": "Vista previa — no se imprime",
+    "printNow": "Imprimir"
   },
   "caja": {
     "title": "Caja",

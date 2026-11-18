@@ -22,10 +22,13 @@ export default function TicketView({
   lines,
   widthMm,
   autoPrint = true,
+  paper = false,
 }: {
   lines: TicketLine[];
   widthMm: PrintWidth;
   autoPrint?: boolean;
+  /** Vista en pantalla: dibuja el borde del papel (el fondo lo pone la página de vista). */
+  paper?: boolean;
 }) {
   const cols = colsFor(widthMm);
   const printed = useRef(false);
@@ -49,7 +52,8 @@ export default function TicketView({
 
   const css = `
 @page { size: ${widthMm}mm auto; margin: 0; }
-html, body { background: #fff !important; color: #000 !important; margin: 0; padding: 0; }
+html, body { margin: 0; padding: 0; }
+${paper ? `.ticket-paper { width: ${widthMm}mm; box-sizing: border-box; margin: 0 auto; background: #fff; border: 1px solid #000; }` : "html, body { background: #fff !important; color: #000 !important; }"}
 .ticket { width: ${cols}ch; margin: 0 auto; padding: 3mm 0; box-sizing: content-box;
   font-family: "Courier New", Courier, monospace; font-size: 2.5mm; line-height: 1.25; color: #000; background: #fff; }
 .ticket-line { white-space: pre; min-height: 1.25em; }
@@ -62,23 +66,25 @@ html, body { background: #fff !important; color: #000 !important; margin: 0; pad
   return (
     <main data-ticket="">
       <style>{css}</style>
-      <div className="ticket">
-        {lines.map((l, i) => (
-          <div
-            key={i}
-            className={[
-              "ticket-line",
-              l.style === "bold" ? "ticket-bold" : "",
-              l.style === "big" ? "ticket-big" : "",
-              l.align === "center" ? "ticket-center" : "",
-              l.align === "right" ? "ticket-right" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-          >
-            {l.text}
-          </div>
-        ))}
+      <div className={paper ? "ticket-paper" : undefined}>
+        <div className="ticket">
+          {lines.map((l, i) => (
+            <div
+              key={i}
+              className={[
+                "ticket-line",
+                l.style === "bold" ? "ticket-bold" : "",
+                l.style === "big" ? "ticket-big" : "",
+                l.align === "center" ? "ticket-center" : "",
+                l.align === "right" ? "ticket-right" : "",
+              ]
+                .filter(Boolean)
+                .join(" ")}
+            >
+              {l.text}
+            </div>
+          ))}
+        </div>
       </div>
     </main>
   );

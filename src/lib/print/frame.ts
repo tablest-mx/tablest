@@ -36,3 +36,16 @@ export function parsePrintMessage(data: unknown): PrintStatus | null {
   if (type !== PRINT_MESSAGE) return null;
   return status === "ready" || status === "done" || status === "error" ? status : null;
 }
+
+/** `?vista=1`: muestra el ticket en pantalla sin imprimir. Solo el valor exacto "1" la activa. */
+export function parseVista(raw: string | readonly string[] | undefined): boolean {
+  return (typeof raw === "string" ? raw : raw?.[0]) === "1";
+}
+
+/** Misma ruta de ticket en modo vista previa (conserva `reimpresa` y `org`). */
+export function vistaUrl(url: string): string {
+  const [path, query = ""] = url.split("?");
+  const params = new URLSearchParams(query);
+  params.set("vista", "1");
+  return `${path}?${params.toString()}`;
+}

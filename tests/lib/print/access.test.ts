@@ -3,11 +3,7 @@ import { describe, expect, it } from "vitest";
 import { decideRoute } from "@/lib/auth/routing";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const PATHS = [
-  `/imprimir/comanda/${ORG}/1`,
-  `/imprimir/cuenta/${ORG}`,
-  `/imprimir/recibo/${ORG}`,
-];
+const PATHS = [`/imprimir/comanda/${ORG}/1`, `/imprimir/cuenta/${ORG}`, `/imprimir/recibo/${ORG}`];
 const read = (p: string) => readFileSync(p, "utf8");
 
 describe("rutas /imprimir/*: sesión", () => {
@@ -21,7 +17,13 @@ describe("rutas /imprimir/*: sesión", () => {
     for (const pathname of PATHS) {
       expect(decideRoute({ pathname, hasUser: true, deviceOrgId: ORG })).toBeNull();
       expect(
-        decideRoute({ pathname, hasUser: true, deviceOrgId: null, staffAccount: true, staffOrgId: ORG }),
+        decideRoute({
+          pathname,
+          hasUser: true,
+          deviceOrgId: null,
+          staffAccount: true,
+          staffOrgId: ORG,
+        }),
       ).toEqual({ redirect: "/login", signOut: true });
     }
   });
@@ -103,5 +105,27 @@ describe("reimpresión de comanda", () => {
   });
   it("Reimprimir comanda solo en rondas con líneas activas", () => {
     expect(read("src/app/caja/cuenta/[id]/_components/OrderLines.tsx")).toContain("reprintRounds(order.lines)");
+  });
+});
+
+describe("vista previa: no imprime ni avisa, mismo acceso", () => {
+  const pages = [
+    "src/app/imprimir/comanda/[orderId]/[round]/page.tsx",
+    "src/app/imprimir/cuenta/[orderId]/page.tsx",
+    "src/app/imprimir/recibo/[orderId]/page.tsx",
+    "src/app/imprimir/prueba/page.tsx",
+  ];
+  it("cada ruta lee ?vista con parseVista y lo pasa a TicketPage (que sigue usando loadTicket)", () => {
+    for (const p of pages) {
+      const src = read(p);
+      expect(src).toContain("parseVista");
+      expect(src).toContain("vista={vista}");
+    }
+    expect(read("src/app/imprimir/_components/ticket-page.tsx")).toContain("loadTicket(request)");
+  });
+  it("con vista, TicketClient apaga autoPrint y no avisa", () => {
+    const client = read("src/app/imprimir/_components/TicketClient.tsx");
+    expect(client).toContain("const print = autoPrint && !vista");
+    expect(client).toMatch(/if \(empty && print\)/);
   });
 });

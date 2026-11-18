@@ -123,7 +123,9 @@
     "retry": "Retry",
     "failedMany": "Could not print {count} tickets. Nothing was changed.",
     "dismiss": "Dismiss",
-    "noLines": "There is nothing to print in this round."
+    "noLines": "There is nothing to print in this round.",
+    "vistaPreview": "Preview — not printed",
+    "printNow": "Print"
   },
   "caja": {
     "title": "Cash register",

@@ -66,6 +66,13 @@ hasta que se cierra el diálogo de impresión de Chrome: la pantalla de la caja 
 diálogo. Con `--kiosk-printing` el ticket sale directo y la página no se detiene. Por eso la guía de
 la caja exige abrirla siempre con el acceso directo con `--kiosk-printing`.
 
+## Vista previa (`?vista=1`)
+Las cuatro rutas de ticket aceptan `?vista=1` (solo el valor exacto `1`, ver `parseVista` en
+`src/lib/print/frame.ts`; `vistaUrl` arma la ruta). Con vista el ticket se muestra al ancho del papel
+sobre un fondo neutro (el ticket sigue monocromo), sin `window.print()` ni avisos `ready/done` al
+marco; un botón "Imprimir" encola la ruta normal (sin vista) con `usePrint`. Se combina con
+`?reimpresa=1` y `?org`. El acceso (`loadTicket`) es el mismo. No se probó en navegador.
+
 ## Límites y riesgos
 - La cola vive en la pestaña: una recarga completa o cerrar la pestaña pierde los trabajos en espera
   (la navegación normal de la app no). Un ticket que se imprimió pero no avisó a tiempo (120 s) se

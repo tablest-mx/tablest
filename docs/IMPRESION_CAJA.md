@@ -74,6 +74,14 @@ acceso directo.
    y los bordes `<` y `>`. Si ves los dos bordes completos, el ancho y los márgenes están bien.
 4. Prueba también una comanda (envía una ronda a cocina), una cuenta y un recibo.
 
+## Ver un ticket sin imprimirlo (`?vista=1`)
+Para revisar cómo queda un ticket sin gastar papel, abre su ruta con `?vista=1` al final (por ejemplo
+`/imprimir/recibo/<id>?vista=1`, `/imprimir/comanda/<id>/<ronda>?reimpresa=1&vista=1` o
+`/imprimir/prueba?org=<negocio>&vista=1`). El ticket se ve en pantalla al ancho exacto configurado
+(58 u 80 mm) sobre un fondo gris que deja ver el borde del papel, con el rótulo "Vista previa — no se
+imprime". No llama a la impresora. El botón **Imprimir** manda el ticket normal a la cola de impresión.
+Pide el mismo acceso que sin `?vista`. Solo vale `vista=1`; cualquier otro valor imprime como siempre.
+
 ## Si no imprime
 
 - **No pasa nada y aparece "No se pudo imprimir"** (abajo de la pantalla, en cualquier pantalla):

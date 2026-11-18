@@ -3,6 +3,9 @@ import {
   cuentaUrl,
   comandaUrl,
   paidComandaUrl,
+  parseVista,
+  pruebaUrl,
+  vistaUrl,
   parsePrintMessage,
   PRINT_MESSAGE,
   reciboUrl,
@@ -65,5 +68,23 @@ describe("comanda reimpresa", () => {
     expect(comandaUrl(ID, 3, { reprint: true })).toBe(`/imprimir/comanda/${ID}/3?reimpresa=1`);
     expect(comandaUrl(ID, 3)).toBe(`/imprimir/comanda/${ID}/3`);
     expect(paidComandaUrl({ order_id: ID, sent_round: 2 })).not.toContain("reimpresa");
+  });
+});
+
+describe("vista previa (?vista=1)", () => {
+  it("solo el valor exacto '1' la activa", () => {
+    expect(parseVista("1")).toBe(true);
+    expect(parseVista(["1"])).toBe(true);
+    for (const v of [undefined, "", "0", "true", "yes", " 1", "11", ["0", "1"], []]) {
+      expect(parseVista(v as string | string[] | undefined)).toBe(false);
+    }
+  });
+  it("vistaUrl agrega vista=1 y conserva reimpresa y org", () => {
+    expect(vistaUrl(reciboUrl(ID))).toBe(`/imprimir/recibo/${ID}?vista=1`);
+    expect(vistaUrl(comandaUrl(ID, 2, { reprint: true }))).toBe(`/imprimir/comanda/${ID}/2?reimpresa=1&vista=1`);
+    expect(vistaUrl(pruebaUrl(ID))).toBe(`/imprimir/prueba?org=${ID}&vista=1`);
+  });
+  it("vistaUrl no duplica el parametro", () => {
+    expect(vistaUrl(vistaUrl(cuentaUrl(ID)))).toBe(`/imprimir/cuenta/${ID}?vista=1`);
   });
 });
