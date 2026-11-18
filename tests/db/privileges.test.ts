@@ -30,6 +30,8 @@ const AUTHENTICATED_FUNCTIONS = [
   // La política de `devices` (0037) la invoca con el rol de la sesión.
   "is_device_manager",
   "is_org_owner",
+  // Tablero de cocina (0043): exige kitchen.manage y que la sucursal sea del negocio.
+  "kitchen_board",
   "list_present",
   "open_order",
   "open_shift",
@@ -45,6 +47,8 @@ const AUTHENTICATED_FUNCTIONS = [
   "set_attendance_settings",
   // Modalidad de cocina (0041): solo dueño o gerente con correo, dentro de la función.
   "set_kitchen_mode",
+  // Estados de cocina (0043): exige kitchen.manage; versión y transiciones dentro.
+  "set_kitchen_round_status",
   "set_member_tip_area",
   "set_order_customer",
   "set_print_config",

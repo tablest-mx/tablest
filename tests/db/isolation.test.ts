@@ -425,6 +425,14 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
   // Cocina (0041): una fila por negocio; solo la escribe `set_kitchen_mode` (aquí, el
   // administrador). La lee cualquier miembro activo.
   await db.query("insert into public.kitchen_settings (org_id, mode) values ($1, 'screen')", [org.orgId]);
+  // Rondas de cocina (0043): solo las escriben el gancho del envío y
+  // `set_kitchen_round_status` (aquí, el administrador). La ronda 1 de la cuenta sembrada,
+  // en preparación; la leen quienes tienen kitchen.manage u order.manage.
+  await db.query(
+    `insert into public.kitchen_rounds (order_id, round, org_id, branch_id, status, preparing_at, updated_by, version)
+     values ($1, 1, $2, $3, 'preparing', now(), $4, 1)`,
+    [orderId, org.orgId, org.branchId, org.membershipId],
+  );
   seeded.set(org.orgId, {
     productId,
     guisadoId,
@@ -757,6 +765,15 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     ends_at: "17:00:00",
     is_rest: false,
   }),
+  // Rondas de cocina (0043): una por cuenta y ronda (llave primaria); clonar la sembrada
+  // chocaría. Esta es otra ronda de la cuenta sembrada, en su sucursal.
+  kitchen_rounds: (orgId) => ({
+    order_id: seededOf(orgId).orderId,
+    round: 9,
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    status: "new",
+  }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
@@ -845,7 +862,9 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // delete de una sucursal o de una membresía que aparece en turnos, movimientos de
   // efectivo y cuentas del propio negocio (claves sin cascada: el historial no se pierde).
   // Desde el Bloque 4 también personas que checan, sus checadas, reglas y fallos de PIN.
+  // Las rondas de cocina (0043) apuntan a la sucursal (sin cascada) y a la cuenta.
   branches: [
+    "kitchen_rounds",
     ...ORDER_CHILDREN,
     "orders",
     "cash_movements",
@@ -855,7 +874,7 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
     ...CLOCK_TABLES,
   ],
   // Las correcciones de checadas (Tarea 2) guardan quién corrigió y quién autorizó.
-  memberships: [...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts", "time_entries"],
+  memberships: ["kitchen_rounds", ...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts", "time_entries"],
 };
 
 /**
