@@ -1734,6 +1734,8 @@
   "cocina": {
     "title": "Cocina",
     "back": "Volver al inicio",
+    "lock": "Bloquear",
+    "idleNotice": "La pantalla de cocina se bloquea sola tras {hours, plural, one {# hora} other {# horas}} sin actividad. Pulsa Bloquear al irte.",
     "switchBusiness": "Cambiar de negocio",
     "switchBranch": "Cambiar de sucursal",
     "pickBranch": "Elige la sucursal de la cocina.",

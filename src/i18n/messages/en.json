@@ -1734,6 +1734,8 @@
   "cocina": {
     "title": "Kitchen",
     "back": "Back to home",
+    "lock": "Lock",
+    "idleNotice": "The kitchen screen locks itself after {hours, plural, one {# hour} other {# hours}} of inactivity. Tap Lock when you leave.",
     "switchBusiness": "Switch business",
     "switchBranch": "Switch branch",
     "pickBranch": "Pick the kitchen's branch.",

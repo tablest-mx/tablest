@@ -277,6 +277,19 @@ describe("cocina (/cocina) y el puesto de cocina", () => {
     expect(decideRoute({ ...base, deviceOrgId: ORG_A, deviceRegistered: false })).toEqual({ redirect: "/login", signOut: true });
   });
 
+  it("salida del cocinero: tras bloquear (sin sesión) llega a la pantalla de PIN y al login del equipo", () => {
+    // `lockAction` cierra la sesión y manda a /caja/unlock: sin sesión nadie lo devuelve a /cocina.
+    for (const pathname of ["/caja/unlock", "/login", "/register"]) {
+      expect(decideRoute({ pathname, hasUser: false, deviceOrgId: ORG_A }), pathname).toBeNull();
+    }
+    // Cualquier otra ruta, a la pantalla de PIN (ahí entra otro empleado; el dueño, por /login).
+    for (const pathname of ["/cocina", "/caja", "/dashboard"]) {
+      expect(decideRoute({ pathname, hasUser: false, deviceOrgId: ORG_A }), pathname).toEqual({
+        redirect: "/caja/unlock",
+      });
+    }
+  });
+
   it("kitchenHome: cocina a /cocina, cualquier otro puesto a la caja", () => {
     expect(kitchenHome("cook")).toBe("/cocina");
     for (const role of ["cashier", "waiter", "manager", "owner", null, undefined, "x"]) {

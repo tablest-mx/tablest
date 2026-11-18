@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { lockAction } from "@/app/caja/actions";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
-import { errorText } from "@/components/ui/classes";
+import { btn, errorText } from "@/components/ui/classes";
+import { KITCHEN_IDLE_LOCK_MS } from "@/config/app";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import { readDevice } from "@/lib/auth/session";
 import { staffRoleFor } from "@/lib/auth/route-facts";
@@ -18,8 +20,8 @@ const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v
  * Pantalla de cocina. Exige `kitchen.manage` (cocina, gerente, dueño): sin él no se lee nada.
  * El cocinero (PIN) entra por la caja vinculada, que fija negocio y sucursal. Dueño o gerente con
  * correo eligen negocio y sucursal (`?org=` y `?branch=`, solo entre los suyos) si la computadora
- * no está vinculada o quieren ver otra. El bloqueo por inactividad se quita SOLO para el cocinero
- * en su equipo registrado: la tablet debe quedar encendida y la pantalla no maneja dinero.
+ * no está vinculada o quieren ver otra. Para el cocinero en su equipo registrado la inactividad es
+ * LARGA (10 h): la tablet debe quedar encendida y la pantalla no maneja dinero; sale con "Bloquear".
  */
 export default async function KitchenPage({ searchParams }: PageProps<"/cocina">) {
   const t = await getTranslations("cocina");
@@ -34,8 +36,24 @@ export default async function KitchenPage({ searchParams }: PageProps<"/cocina">
       className={`mx-auto flex w-full min-w-0 flex-1 flex-col gap-5 px-4 py-6 ${wide ? "max-w-screen-2xl" : "max-w-3xl"}`}
     >
       <DeviceIdleLock keepAwake={keepAwake} />
-      <h1 className="text-3xl font-semibold">{t("title")}</h1>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">{t("title")}</h1>
+        {/* Salida del empleado con PIN (cocinero): igual que "Cambiar usuario" en la caja, cierra la
+            sesión y deja la tablet en la pantalla de PIN. */}
+        {staff && (
+          <form action={lockAction}>
+            <button type="submit" className={btn}>
+              {t("lock")}
+            </button>
+          </form>
+        )}
+      </header>
       {body}
+      {staff && keepAwake && (
+        <p className="text-sm text-ink-3">
+          {t("idleNotice", { hours: Math.round(KITCHEN_IDLE_LOCK_MS / 3_600_000) })}
+        </p>
+      )}
       {!staff && (
         <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm underline">
           {t("back")}

@@ -1,8 +1,7 @@
 import { cookies } from "next/headers";
-import { IDLE_LOCK_MS } from "@/config/app";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import { DEVICE_COOKIE, verifyDevice } from "@/lib/auth/device";
-import { deviceLockMode } from "@/lib/auth/device-lock-mode";
+import { deviceLockMode, idleTimeoutFor } from "@/lib/auth/device-lock-mode";
 import { readDevice } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/supabase/server";
 import IdleLock from "./IdleLock";
@@ -18,9 +17,9 @@ import IdleLock from "./IdleLock";
  * petición; esto cubre una pantalla que ya estaba abierta. Un dueño o gerente con correo
  * no depende del equipo y no se toca.
  *
- * `keepAwake` (solo la pantalla de cocina del puesto `cook`): sin bloqueo por inactividad
- * mientras el equipo siga registrado, porque la tablet debe poder quedar encendida; el cierre
- * inmediato por equipo eliminado se conserva. Esa pantalla no maneja dinero.
+ * `keepAwake` (solo la pantalla de cocina del puesto `cook`): inactividad LARGA (10 h,
+ * `KITCHEN_IDLE_LOCK_MS`) mientras el equipo siga registrado, porque la tablet debe poder quedar
+ * encendida durante el servicio; el cierre inmediato por equipo eliminado se conserva.
  */
 export default async function DeviceIdleLock({ keepAwake = false }: { keepAwake?: boolean } = {}) {
   const device = await readDevice();
@@ -36,7 +35,7 @@ export default async function DeviceIdleLock({ keepAwake = false }: { keepAwake?
       // Sin poder confirmar la sesión no se decide nada aquí: el proxy y cada página la exigen.
     }
   }
-  const mode = deviceLockMode({ registered: device !== null, signed, staff, keepAwake });
-  if (mode === "none") return null;
-  return <IdleLock timeoutMs={mode === "now" ? 0 : IDLE_LOCK_MS} />;
+  const timeoutMs = idleTimeoutFor(deviceLockMode({ registered: device !== null, signed, staff, keepAwake }));
+  if (timeoutMs === null) return null;
+  return <IdleLock timeoutMs={timeoutMs} />;
 }
