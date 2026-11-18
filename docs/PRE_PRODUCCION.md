@@ -186,7 +186,7 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **Una consulta más por petición para sesiones de empleado:** el proxy llama a `device_exists` (consulta por llave primaria) en cada petición de una sesión con PIN; si la base falla, la sesión de empleado se cierra. Vigilar la latencia en producción.
 - [ ] Sin verificar en navegador: `/dispositivos` a 320 px, "última vez en uso" a ojo y el cierre de la sesión de empleado tras eliminar su equipo (ver `docs/RECORRIDO_DISPOSITIVOS.md`).
 
-## IMPRESIÓN (rama `impresion`, pendiente de fusionar) — requisitos y pendientes
+## IMPRESIÓN (fusionada a `main`) — requisitos y pendientes
 
 - [ ] **Probar con la impresora real de Mary** (lista al final de `docs/IMPRESION_CAJA.md`): nada se ha impreso en papel todavía.
 - [ ] **Modo kiosk obligatorio en cada caja**: abrir Chrome con `--kiosk-printing` (acceso directo de `docs/IMPRESION_CAJA.md`). Sin él, `window.print()` del marco oculto bloquea la pantalla de la caja hasta cerrar el diálogo de impresión de Chrome.
