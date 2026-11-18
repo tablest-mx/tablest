@@ -12,7 +12,13 @@ ventana de impresión**, en una impresora térmica USB (cualquier modelo que Win
 
 TableSt abre el ticket en un marco oculto y le pide a Chrome que imprima. Normalmente Chrome muestra
 la ventana de impresión; con la opción `--kiosk-printing` imprime directo en la **impresora
-predeterminada** de Windows, sin preguntar.
+predeterminada** de Windows, sin preguntar. Los tickets van en fila, en el orden en que se pidieron:
+puedes enviar a cocina y pasar enseguida a cobrar o volver a las mesas, y la comanda se imprime igual.
+
+> **El modo kiosk (`--kiosk-printing`) es OBLIGATORIO en la caja.** Sin él, mientras la ventana de
+> impresión de Chrome está abierta **la pantalla de la caja se queda esperando** (no responde) hasta
+> que la cierras, y cada ticket vuelve a abrirla. Con el modo kiosk el ticket sale directo y la
+> caja sigue funcionando. Abre la caja siempre desde el acceso directo del paso 3.
 
 ## 1. Instalar la impresora y dejarla como predeterminada
 
@@ -70,10 +76,13 @@ acceso directo.
 
 ## Si no imprime
 
-- **No pasa nada y aparece "No se pudo imprimir"**: pulsa **Reintentar**. Revisa que la impresora
-  esté encendida, con papel y la tapa cerrada.
-- **Sale la ventana de impresión de Chrome**: la opción no se aplicó. Cierra todo Chrome y ábrelo de
-  nuevo desde el acceso directo con `--kiosk-printing` (paso 3).
+- **No pasa nada y aparece "No se pudo imprimir"** (abajo de la pantalla, en cualquier pantalla):
+  revisa que la impresora esté encendida, con papel y la tapa cerrada, y pulsa **Reintentar** (vuelve
+  a mandar los tickets que fallaron). **Cerrar** los descarta.
+- **Sale la ventana de impresión de Chrome y la caja deja de responder**: la opción no se aplicó.
+  Cierra o cancela esa ventana (la caja vuelve a responder), cierra todo Chrome y ábrelo de nuevo
+  desde el acceso directo con `--kiosk-printing` (paso 3). No trabajes así: cada ticket detiene la
+  caja hasta cerrar la ventana.
 - **Imprime en otra impresora (o en PDF)**: la predeterminada de Windows no es la térmica
   (paso 1). Apaga "Permitir que Windows administre la impresora predeterminada".
 - **La cola de impresión está detenida**: **Configuración > Impresoras y escáneres > la impresora >
@@ -82,7 +91,8 @@ acceso directo.
 - **Se enciende la impresora pero no sale nada**: prueba otro cable o puerto USB y revisa que el
   controlador sea el del fabricante (no uno genérico).
 - Mientras se resuelve, vender y mandar a cocina siguen funcionando: la impresión nunca los
-  bloquea. La comanda se puede reimprimir por ronda y el recibo desde la venta.
+  bloquea. La comanda se puede reimprimir por ronda (desde la cuenta o desde la venta, sale marcada
+  **REIMPRESA** con la hora en que se envió) y el recibo desde la venta.
 
 ## Si sale cortado o chico
 
@@ -103,7 +113,8 @@ acceso directo.
 Esto no se ha podido comprobar sin la impresora real. Mary debe probar, con su impresora y su rollo:
 
 1. Que **Imprimir prueba** salga completo (con los bordes `<` y `>`) en 58 u 80 mm, según su rollo.
-2. Que **Enviar a cocina** saque la comanda de la ronda sin ventana de impresión.
+2. Que **Enviar a cocina** saque la comanda de la ronda sin ventana de impresión, también si pasa
+   enseguida a **Cobrar**; y que **Cobrar** sin haber enviado saque la comanda de lo pendiente.
 3. Que **Imprimir cuenta** y **Imprimir recibo** salgan legibles, con acentos y el signo de pesos.
 4. Que **Reimprimir comanda** funcione desde la cuenta.
 5. Si el texto sale desalineado o los acentos no salen bien, anotar el modelo de la impresora y una

@@ -1,4 +1,4 @@
-# Requisitos previos a producción (Bloques 1, 2, 3A, 3B, 4, 5 y Dispositivos)
+# Requisitos previos a producción (Bloques 1, 2, 3A, 3B, 4, 5, Dispositivos e Impresión)
 
 Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre paréntesis (informe de la tarea). Los informes originales viven en `.superpowers/` (no versionado).
 
@@ -76,7 +76,7 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] **Multi-sucursal (Fase 3):** las funciones de escritura del 3A que solo reciben el negocio (`add_cash_movement`, `add_item`, `update_item`, `remove_item`, `send_to_kitchen`, `void_item`, `cancel_order`) no verifican la sucursal de la caja; los permisos son por negocio. Antes de usar más de una sucursal: añadir `p_branch` y comprobarlo contra `orders.branch_id` / `shifts.branch_id` (revisión de la Tarea 7). `close_shift` ya recibe `p_branch` desde la migración 0029.
 - [ ] Borrar una sucursal o a un empleado que abrió turnos falla (sin cascada, para no perder historial de efectivo): el personal se desactiva, no se borra; el negocio completo sí se puede borrar (Tarea 2).
 - [ ] El filtro de `readDevice` solo verifica la firma de la cookie de la caja: una caja desvinculada sigue operando hasta que la cookie venza (patrón existente del Bloque 1).
-- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar). Sin pantalla de cocina ni cola de impresión todavía: "Enviar a cocina" solo registra la ronda.
+- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar). Sin pantalla de cocina. Desde Impresión (rama `impresion`, pendiente de fusionar), "Enviar a cocina" y "Cobrar" imprimen la comanda de la ronda.
 - [ ] Sondeo: hoy son 3 acciones de servidor cada 5 s por dispositivo abierto en la caja; reducirlo a UNA sola acción que devuelva mesas, cuentas abiertas y turno antes de tener muchos dispositivos.
 - [x] Comprobante de gerente atado al objetivo: resuelto en el 3A (columna `subject_id`); el diálogo de autorización muestra qué línea o cuenta se anula. Desde la migración 0022 el comprobante guarda también la versión de la cuenta vista (`subject_version`): `cancel_order` la exige igual a la versión vigente y `void_item` la compara cuando el comprobante la trae.
 - [x] Un producto activo de una categoría desactivada ya no se puede agregar a una cuenta (`add_item` y cambio de opciones en `update_item` responden `invalid`; migración 0022).
@@ -185,3 +185,11 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **Primer vínculo enviado a la vez desde dos pestañas** puede crear dos filas (una sin cookie). Desde un mismo formulario no pasa. Se elimina la sobrante desde `/dispositivos`.
 - [ ] **Una consulta más por petición para sesiones de empleado:** el proxy llama a `device_exists` (consulta por llave primaria) en cada petición de una sesión con PIN; si la base falla, la sesión de empleado se cierra. Vigilar la latencia en producción.
 - [ ] Sin verificar en navegador: `/dispositivos` a 320 px, "última vez en uso" a ojo y el cierre de la sesión de empleado tras eliminar su equipo (ver `docs/RECORRIDO_DISPOSITIVOS.md`).
+
+## IMPRESIÓN (rama `impresion`, pendiente de fusionar) — requisitos y pendientes
+
+- [ ] **Probar con la impresora real de Mary** (lista al final de `docs/IMPRESION_CAJA.md`): nada se ha impreso en papel todavía.
+- [ ] **Modo kiosk obligatorio en cada caja**: abrir Chrome con `--kiosk-printing` (acceso directo de `docs/IMPRESION_CAJA.md`). Sin él, `window.print()` del marco oculto bloquea la pantalla de la caja hasta cerrar el diálogo de impresión de Chrome.
+- [ ] La cola de impresión vive en la pestaña: una recarga completa o cerrar la pestaña pierde los tickets en espera (la navegación de la app no). Un ticket que tarda más de 120 s en avisar que terminó se marca fallido; reintentarlo puede imprimirlo dos veces.
+- [ ] Sin verificar en navegador tras la revisión: la cola (Enviar y Cobrar seguidos), el aviso global "No se pudo imprimir" y la marca REIMPRESA (ver `docs/RECORRIDO_IMPRESION.md`).
+- [ ] Emoji y CJK se miden con rangos aproximados (2 celdas); una fuente de impresora sin esos glifos puede dibujarlos distinto. Revisar con la impresora real si el menú los usa.
