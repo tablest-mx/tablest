@@ -174,6 +174,6 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - Pendiente: teclado propio en propina e importe por monto (siguen con teclado nativo).
 - Pendiente: `Modal`, `PageShell`, `Tabs`, `Segmented`, `Button`, `Card`, `Field`, `Notice`, `Badge`, `ProductTile` y `TableTile` no se usan fuera de `/dev/ui` (las pantallas usan las clases de `ui.ts`); pantallas PIN, login y cobro en una columna, sin la maqueta; radios `rounded`/`rounded-md` fuera de la escala.
 - Pendiente: revisión visual en claro/oscuro de login, PIN, checador, cobro, recibo y diálogos (el de PIN de gerente y el de reembolso sin captura propia).
-- Validar con Mary el botón de cocina: el pie ya tiene Guardar (secundario) y Cobrar (primario) pero el texto sigue siendo "Enviar a cocina"; probar la caja con el equipo.
+- Botón de cocina: decidido por Luis (2026-11-17) que se queda como "Enviar a cocina"; el pie tiene ese botón (secundario/primario según la maqueta) y Cobrar. Solo probar la caja con el equipo.
 - Fotos reales de producto y logo/slogan (bloque de Personalización). `/dev/ui` solo existe en desarrollo.
 - Inter se descarga de Google Fonts en la compilación (next/font): revisar si se quiere autoalojar.
