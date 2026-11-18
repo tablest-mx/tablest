@@ -118,6 +118,7 @@
     "printReceipt": "Imprimir recibo",
     "reprintComanda": "Reimprimir comanda",
     "reprintComandaLabel": "Reimprimir comanda de la ronda {round}",
+    "reprintComandaRound": "Reimprimir comanda · ronda {round}",
     "failed": "No se pudo imprimir. No se cambió nada.",
     "retry": "Reintentar",
     "failedMany": "No se pudieron imprimir {count} tickets. No se cambió nada.",

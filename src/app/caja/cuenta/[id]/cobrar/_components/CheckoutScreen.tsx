@@ -43,11 +43,13 @@ import {
 } from "@/lib/orders/payments";
 import type { OrderDetail, OrderPaid } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
+import { paidComandaUrl } from "@/lib/print/frame";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
 import { getOrderAction } from "../../../../orders-actions";
 import { payOrderAction } from "../../../../checkout-actions";
 import { btn, btnPrimary, btnPrimaryXl, card, errorText, moneyText } from "../../../../_components/ui";
+import { usePrint } from "../../../../../imprimir/_components/usePrint";
 import PaymentRow from "./PaymentRow";
 
 const POLL_MS = 5000;
@@ -111,6 +113,8 @@ function CheckoutForm({
   const tAccount = useTranslations("caja.account");
   const locale = useLocale() === "en" ? "en" : "es";
   const router = useRouter();
+  // Imprimir solo lee: se encola DESPUÉS de registrar el cobro y sin esperarlo.
+  const { print } = usePrint();
   const orderId = initialOrder.id;
   const money = (cents: number) => formatCents(cents, locale);
 
@@ -226,6 +230,9 @@ function CheckoutForm({
         paidRef.current = true;
         writeStored(draftKey(orderId), null);
         setPaid(res.data);
+        // Si el cobro mandó a cocina las líneas pendientes (ronda nueva), sale su comanda.
+        const comanda = paidComandaUrl(res.data);
+        if (comanda) print(comanda);
       } else {
         // Ver `payFailurePlan`: `stale` recarga (y el aviso del nuevo total se conserva),
         // `failed` repite con el mismo id, `conflict` recarga y renueva el id.

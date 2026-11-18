@@ -12,7 +12,7 @@ import type { SaleDetail } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
-import { reciboUrl } from "@/lib/print/frame";
+import { comandaUrl, reciboUrl, reprintRounds } from "@/lib/print/frame";
 import { getSaleAction } from "../../../checkout-actions";
 import { btn, btnPrimary, card, errorText, moneyText } from "../../../_components/ui";
 import { usePrint } from "../../../../imprimir/_components/usePrint";
@@ -270,6 +270,17 @@ export default function SaleReceipt({
         <button type="button" className={btn} onClick={() => print(reciboUrl(sale.id))}>
           {tPrint("printReceipt")}
         </button>
+        {reprintRounds(sale.lines).map((round) => (
+          <button
+            key={round}
+            type="button"
+            className={btn}
+            aria-label={tPrint("reprintComandaLabel", { round })}
+            onClick={() => print(comandaUrl(sale.id, round))}
+          >
+            {tPrint("reprintComandaRound", { round })}
+          </button>
+        ))}
         <div className="flex flex-wrap gap-2">
           <Link href="/caja/ventas" className={`${btn} flex-1`}>
             {t("backSales")}

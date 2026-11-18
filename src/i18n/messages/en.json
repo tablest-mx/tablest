@@ -118,6 +118,7 @@
     "printReceipt": "Print receipt",
     "reprintComanda": "Reprint kitchen ticket",
     "reprintComandaLabel": "Reprint kitchen ticket for round {round}",
+    "reprintComandaRound": "Reprint kitchen ticket · round {round}",
     "failed": "Could not print. Nothing was changed.",
     "retry": "Retry",
     "failedMany": "Could not print {count} tickets. Nothing was changed.",

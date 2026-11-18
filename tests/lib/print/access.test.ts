@@ -73,3 +73,18 @@ describe("disparo de impresión: solo en el cliente", () => {
     expect(src).toMatch(/window\.print\(\)/);
   });
 });
+
+describe("impresión al cobrar y desde el recibo", () => {
+  it("al registrarse el cobro se imprime la comanda de la ronda que mandó (sin esperar)", () => {
+    const src = read("src/app/caja/cuenta/[id]/cobrar/_components/CheckoutScreen.tsx");
+    expect(src).toContain("usePrint");
+    const after = src.slice(src.indexOf("setPaid(res.data)"));
+    expect(after).toMatch(/paidComandaUrl\(res\.data\)/);
+    expect(src).not.toMatch(/await\s+print\(/);
+  });
+  it("el recibo ofrece reimprimir la comanda solo de rondas con líneas activas", () => {
+    const src = read("src/app/caja/venta/[id]/_components/SaleReceipt.tsx");
+    expect(src).toContain("reprintRounds(");
+    expect(src).toContain("comandaUrl(");
+  });
+});

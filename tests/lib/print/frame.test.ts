@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { cuentaUrl, comandaUrl, parsePrintMessage, PRINT_MESSAGE, reciboUrl } from "@/lib/print/frame";
+import {
+  cuentaUrl,
+  comandaUrl,
+  paidComandaUrl,
+  parsePrintMessage,
+  PRINT_MESSAGE,
+  reciboUrl,
+  reprintRounds,
+} from "@/lib/print/frame";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
@@ -22,5 +30,32 @@ describe("mensaje del ticket al marco", () => {
     expect(parsePrintMessage("done")).toBeNull();
     expect(parsePrintMessage({ type: "otro", status: "done" })).toBeNull();
     expect(parsePrintMessage({ type: PRINT_MESSAGE, status: "raro" })).toBeNull();
+  });
+});
+
+describe("comanda al cobrar (sent_round)", () => {
+  it("si el cobro mandó una ronda a cocina, da la ruta de su comanda", () => {
+    expect(paidComandaUrl({ order_id: ID, sent_round: 3 })).toBe(comandaUrl(ID, 3));
+  });
+  it("sin ronda nueva (todo ya estaba enviado) no imprime nada", () => {
+    expect(paidComandaUrl({ order_id: ID, sent_round: null })).toBeNull();
+    expect(paidComandaUrl({ order_id: ID, sent_round: 0 })).toBeNull();
+    expect(paidComandaUrl({ order_id: ID, sent_round: 1.5 })).toBeNull();
+  });
+});
+
+describe("rondas que se pueden reimprimir", () => {
+  it("solo rondas enviadas con al menos una línea activa, en orden", () => {
+    const lines = [
+      { status: "active" as const, round: 2 },
+      { status: "void" as const, round: 1 },
+      { status: "active" as const, round: null },
+      { status: "active" as const, round: 2 },
+      { status: "void" as const, round: 3 },
+      { status: "active" as const, round: 3 },
+      { status: "void" as const, round: 4 },
+    ];
+    expect(reprintRounds(lines)).toEqual([2, 3]);
+    expect(reprintRounds([])).toEqual([]);
   });
 });
