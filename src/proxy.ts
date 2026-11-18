@@ -3,7 +3,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { isStaffAccount, staffOrgId } from "@/lib/auth/accounts";
 import { DEVICE_COOKIE, verifyDevice } from "@/lib/auth/device";
-import { kitchenAccessFor, staffRoleFor } from "@/lib/auth/route-facts";
+import { kitchenAccessFor, readDeviceRegistered, readStaffRole } from "@/lib/auth/route-facts";
 import { decideRoute, isKitchenPath } from "@/lib/auth/routing";
 import { closeAuthSession } from "@/lib/auth/signout";
 import { authCookieOptions } from "@/lib/supabase/cookie-options";
@@ -28,28 +28,6 @@ function adminClient(url: string): SupabaseClient {
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY");
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-}
-
-/**
- * ¿Sigue registrado ese equipo? Igual que `readDevice`: solo `true` exacto cuenta; un
- * error cuenta como no registrado (para un empleado eso cierra la sesión). Nunca lanza.
- */
-async function deviceRegistered(
-  url: string,
-  link: { deviceId: string; orgId: string; branchId: string },
-): Promise<boolean> {
-  try {
-    const { data, error } = await adminClient(url).rpc("device_exists", {
-      p_device: link.deviceId,
-      p_org: link.orgId,
-      p_branch: link.branchId,
-    });
-    if (error) console.error("device_exists falló", { code: error.code });
-    return !error && data === true;
-  } catch (e) {
-    console.error("device_exists falló", e instanceof Error ? e.message : "error");
-    return false;
-  }
 }
 
 export async function proxy(request: NextRequest) {
@@ -80,10 +58,15 @@ export async function proxy(request: NextRequest) {
   // que el equipo siga registrado ni de su puesto (y así no se consulta la base en cada
   // petición). El puesto decide qué ve (cocina: solo /cocina).
   const user = data.user;
-  const [registered, staffRole] =
+  const [registeredRead, roleRead] =
     staffAccount && user && device && staffOrg && staffOrg === device.orgId
-      ? await Promise.all([deviceRegistered(url, device), staffRoleFor(supabase, user.id, staffOrg)])
+      ? await Promise.all([readDeviceRegistered(() => adminClient(url), device), readStaffRole(supabase, user.id, staffOrg)])
       : [undefined, undefined];
+  // Un error de lectura (tras un reintento) no es "equipo eliminado" ni "sin puesto": la sesión
+  // del empleado no se cierra por eso (ver `factsUnavailable` en decideRoute).
+  const factsUnavailable = registeredRead === "error" || roleRead?.ok === false;
+  const registered = typeof registeredRead === "boolean" ? registeredRead : undefined;
+  const staffRole = roleRead?.ok ? roleRead.role : undefined;
   const pathname = request.nextUrl.pathname;
   // El permiso de cocina solo se consulta para /cocina (y no para el puesto de cocina, cuya
   // única pantalla es esa; la página vuelve a exigir el permiso).
@@ -100,8 +83,23 @@ export async function proxy(request: NextRequest) {
     deviceRegistered: registered,
     staffRole,
     kitchenAccess,
+    factsUnavailable,
   });
   if (!decision) return response;
+
+  if (decision.unavailable) {
+    // La base no respondió: sin redirigir ni cerrar la sesión (cerrarla es global). La pantalla de
+    // cocina y la caja vuelven a pedir en unos segundos.
+    const busy = new NextResponse(
+      "Servicio no disponible por un momento. Vuelve a intentar. / Service temporarily unavailable. Please try again.",
+      {
+        status: 503,
+        headers: { "content-type": "text/plain; charset=utf-8", "retry-after": "5", "cache-control": "no-store" },
+      },
+    );
+    for (const cookie of response.cookies.getAll()) busy.cookies.set(cookie);
+    return busy;
+  }
 
   if (decision.signOut) {
     // Si Auth no la cierra, el servidor revoca las sesiones de esa cuenta interna.

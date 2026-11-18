@@ -277,6 +277,34 @@ describe("cocina (/cocina) y el puesto de cocina", () => {
     expect(decideRoute({ ...base, deviceOrgId: ORG_A, deviceRegistered: false })).toEqual({ redirect: "/login", signOut: true });
   });
 
+  it("error de lectura del puesto o del equipo (factsUnavailable): no se cierra la sesión, se responde 'no disponible'", () => {
+    for (const pathname of ["/cocina", "/caja", "/login", "/caja/unlock", "/dashboard"]) {
+      for (const staffRole of [null, undefined, "cook", "cashier"]) {
+        const d = decideRoute({
+          pathname,
+          hasUser: true,
+          deviceOrgId: ORG_A,
+          staffAccount: true,
+          staffOrgId: ORG_A,
+          deviceRegistered: undefined,
+          staffRole,
+          factsUnavailable: true,
+        });
+        expect(d, `${pathname} ${staffRole}`).toEqual({ unavailable: true });
+      }
+    }
+  });
+
+  it("factsUnavailable no salva a una cuenta de empleado fuera de su caja (eso no depende de leer la base)", () => {
+    const base = { pathname: "/cocina", hasUser: true, staffAccount: true, staffOrgId: ORG_A, factsUnavailable: true };
+    expect(decideRoute({ ...base, deviceOrgId: ORG_B })).toEqual({ redirect: "/login", signOut: true });
+    expect(decideRoute({ ...base, deviceOrgId: null })).toEqual({ redirect: "/login", signOut: true });
+  });
+
+  it("sin error de lectura y sin membresía activa confirmada (staffRole null): se cierra como antes", () => {
+    expect(pinUser("/cocina", null)).toEqual({ redirect: "/login", signOut: true });
+  });
+
   it("salida del cocinero: tras bloquear (sin sesión) llega a la pantalla de PIN y al login del equipo", () => {
     // `lockAction` cierra la sesión y manda a /caja/unlock: sin sesión nadie lo devuelve a /cocina.
     for (const pathname of ["/caja/unlock", "/login", "/register"]) {

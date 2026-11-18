@@ -40,14 +40,14 @@ export interface RouteContext {
   /**
    * El equipo de la cookie sigue registrado en la base (`device_exists`). Solo importa
    * para una cuenta de empleado: si no es exactamente `true` (eliminado desde
-   * "Dispositivos" o no se pudo confirmar), su sesión se cierra. A una sesión con
+   * "Dispositivos"), su sesión se cierra; si la base no respondió, ver `factsUnavailable`. A una sesión con
    * correo no le afecta.
    */
   deviceRegistered?: boolean;
   /**
    * Puesto de la cuenta interna de empleado en su negocio, leído de la base (membresía
    * activa). Solo importa para una cuenta de empleado: si no es un puesto con PIN conocido
-   * (no se pudo leer, se desactivó, cambió a gerente), su sesión se cierra.
+   * (se desactivó, cambió a gerente), su sesión se cierra; si no se pudo leer, `factsUnavailable`.
    */
   staffRole?: string | null;
   /**
@@ -56,13 +56,24 @@ export interface RouteContext {
    * puesto de cocina, cuya única pantalla es esa: la página vuelve a exigir el permiso).
    */
   kitchenAccess?: boolean;
+  /**
+   * No se pudo LEER el puesto o el registro del equipo (error de red o de base tras reintentar),
+   * que es distinto de "no hay membresía activa" o "equipo eliminado". Solo importa para una cuenta
+   * de empleado en la caja de su negocio: su sesión NO se cierra (cerrarla es global y dejaría la
+   * tablet sin cocinero por un tropiezo de red); se responde "no disponible" y se reintenta.
+   */
+  factsUnavailable?: boolean;
 }
 
-export interface RouteDecision {
-  redirect: string;
-  /** Además de redirigir hay que cerrar la sesión y borrar sus cookies. */
-  signOut?: boolean;
-}
+export type RouteDecision =
+  | {
+      redirect: string;
+      /** Además de redirigir hay que cerrar la sesión y borrar sus cookies. */
+      signOut?: boolean;
+      unavailable?: undefined;
+    }
+  /** No se pudo confirmar lo necesario: responder "no disponible" sin redirigir ni cerrar nada. */
+  | { unavailable: true; redirect?: undefined; signOut?: undefined };
 
 const samePath = (pathname: string, path: string) =>
   pathname === path || pathname.startsWith(`${path}/`);
@@ -85,12 +96,11 @@ export function decideRoute(ctx: RouteContext): RouteDecision | null {
   // sesión se cierra: un token de empleado sacado de la caja no sirve en otro lado.
   // Tampoco vale en un equipo eliminado desde "Dispositivos" (firma válida, sin fila).
   if (hasUser && ctx.staffAccount) {
-    const ownDevice =
-      deviceLinked &&
-      typeof ctx.staffOrgId === "string" &&
-      ctx.staffOrgId === deviceOrgId &&
-      ctx.deviceRegistered === true;
-    if (!ownDevice) return { redirect: LOGIN_PATH, signOut: true };
+    const ownOrgDevice = deviceLinked && typeof ctx.staffOrgId === "string" && ctx.staffOrgId === deviceOrgId;
+    if (!ownOrgDevice) return { redirect: LOGIN_PATH, signOut: true };
+    // La base no respondió (puesto o equipo): ni se deja pasar ni se cierra la sesión.
+    if (ctx.factsUnavailable) return { unavailable: true };
+    if (ctx.deviceRegistered !== true) return { redirect: LOGIN_PATH, signOut: true };
     // Sin un puesto con PIN confirmado en la base no se sabe qué puede ver: fuera.
     if (!isStaffRole(ctx.staffRole)) {
       return { redirect: LOGIN_PATH, signOut: true };
