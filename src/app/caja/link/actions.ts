@@ -36,10 +36,18 @@ export async function linkDeviceAction(_prev: LinkState, form: FormData): Promis
   const allowed = await authorizeDeviceLink(supabase, { orgId, branchId });
   if (!allowed.ok) return { error: allowed.error };
 
+  // Registro del equipo (provisional hasta que la vinculación pida un nombre).
+  const created = await createAdminClient()
+    .from("devices")
+    .insert({ org_id: allowed.orgId, branch_id: allowed.branchId, name: "Caja", linked_by: allowed.membershipId })
+    .select("id")
+    .single<{ id: string }>();
+  if (created.error || !created.data) return { error: "invalid" };
+
   const store = await cookies();
   store.set(
     DEVICE_COOKIE,
-    signDevice({ orgId: allowed.orgId, branchId: allowed.branchId }),
+    signDevice({ orgId: allowed.orgId, branchId: allowed.branchId, deviceId: created.data.id }),
     deviceCookieOptions(),
   );
   await log(allowed.orgId, allowed.membershipId, "device_linked");

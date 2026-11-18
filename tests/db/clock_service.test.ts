@@ -67,7 +67,7 @@ let waiter: OrgMember;
 const orgIds: string[] = [];
 const userIds: string[] = [];
 
-type Branch = { orgId: string; branchId: string };
+type Branch = { orgId: string; branchId: string; deviceId: string };
 
 beforeAll(async () => {
   pg = new Client({ connectionString: env.dbUrl });
@@ -98,7 +98,7 @@ async function freshBranch(): Promise<Branch> {
     "insert into public.branches (org_id, name) values ($1, $2) returning id",
     [a.orgId, `Sucursal ${randomUUID().slice(0, 6)}`],
   );
-  return { orgId: a.orgId, branchId: rows[0].id };
+  return { orgId: a.orgId, branchId: rows[0].id, deviceId: randomUUID() };
 }
 
 let pinSeq = 3000;
@@ -129,7 +129,7 @@ const entryRow = async (id: string) =>
   ).rows[0];
 
 const ownerCtx = async (branch: Branch): Promise<ClockCtx> =>
-  data(await clockCtxFrom(a.client, { orgId: a.orgId, branchId: branch.branchId }, "clock.correct"));
+  data(await clockCtxFrom(a.client, { orgId: a.orgId, branchId: branch.branchId, deviceId: branch.deviceId }, "clock.correct"));
 
 const asOwner = (branch: Branch) => {
   sess.session = a.client;
@@ -326,7 +326,7 @@ describe("punchAtDevice", () => {
     const pin = freshPin();
     await seedStaff(home, { name: "Viajera", pin });
     expect(await tap(other, pin)).toEqual({ ok: false, error: "forbidden" });
-    const foreign = { orgId: randomUUID(), branchId: home.branchId };
+    const foreign = { orgId: randomUUID(), branchId: home.branchId, deviceId: home.deviceId };
     expect(await tap(foreign, pin)).toEqual({ ok: false, error: "forbidden" });
   });
 });
@@ -459,10 +459,10 @@ describe("personas y contexto", () => {
     );
     expect(await clockCtxFrom(c.client, null, "clock.view")).toEqual({ ok: false, error: "no_device" });
     // Con la caja vinculada a la segunda, esa; con la caja de OTRO negocio, como sin caja.
-    expect(data(await clockCtxFrom(c.client, { orgId: c.orgId, branchId: rows[0].id }, "clock.view")).branchId).toBe(
+    expect(data(await clockCtxFrom(c.client, { orgId: c.orgId, branchId: rows[0].id, deviceId: randomUUID() }, "clock.view")).branchId).toBe(
       rows[0].id,
     );
-    expect(await clockCtxFrom(c.client, { orgId: a.orgId, branchId: a.branchId }, "clock.view")).toEqual({
+    expect(await clockCtxFrom(c.client, { orgId: a.orgId, branchId: a.branchId, deviceId: randomUUID() }, "clock.view")).toEqual({
       ok: false,
       error: "no_device",
     });
@@ -616,7 +616,7 @@ describe("exportación CSV", () => {
     expect(await exportSummaryCsvAction(null)).toEqual({ ok: false, error: "invalid" });
     expect(await exportEntriesCsvAction({ from: "2026-01-01", to: "2026-12-31" })).toEqual({ ok: false, error: "invalid" });
     expect(await exportEntriesCsvAction({ from: "2026-11-09", to: "2026-11-02" })).toEqual({ ok: false, error: "invalid" });
-    asOwner({ orgId: a.orgId, branchId: a.branchId });
+    asOwner({ orgId: a.orgId, branchId: a.branchId, deviceId: randomUUID() });
     expect(await exportSummaryCsvAction({ weekStart: "2026-11-03" })).toEqual({ ok: false, error: "invalid" });
   });
 });

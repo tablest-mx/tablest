@@ -107,10 +107,15 @@ describe("quién puede vincular la computadora de caja", () => {
     }
   });
 
-  it("lo autorizado se firma y la cookie devuelve exactamente ese negocio y sucursal", async () => {
+  it("lo autorizado se firma y la cookie devuelve exactamente ese negocio, sucursal y equipo", async () => {
     const res = await authorizeDeviceLink(a.client, { orgId: a.orgId, branchId: a.branchId });
     if (!res.ok) throw new Error(res.error);
-    expect(verifyDevice(signDevice(res))).toEqual({ orgId: a.orgId, branchId: a.branchId });
+    const deviceId = randomUUID();
+    expect(verifyDevice(signDevice({ ...res, deviceId }))).toEqual({
+      orgId: a.orgId,
+      branchId: a.branchId,
+      deviceId,
+    });
   });
 
   it("sin sesión no", async () => {

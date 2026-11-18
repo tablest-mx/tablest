@@ -79,6 +79,8 @@ let manager: OrgMember & { pin: string };
 let catA: KitchenCatalog;
 let catB: KitchenCatalog;
 const orgIds: string[] = [];
+/** Id de equipo de las vinculaciones de prueba (el contexto de cuentas no lo usa). */
+const DEVICE_ID = crypto.randomUUID();
 const userIds: string[] = [];
 
 const db = () => adminClient();
@@ -464,24 +466,24 @@ describe("contexto", () => {
   it("la sucursal sale solo de la caja vinculada y debe ser del negocio de la sesión", async () => {
     // Sin vinculación: no_device (con sesión válida) y unauthenticated (sin sesión).
     expect(await orderCtxFrom(cashier.client, null, "order.manage")).toEqual({ ok: false, error: "no_device" });
-    expect(await orderCtxFrom(anonClient(), { orgId: a.orgId, branchId: a.branchId }, "order.manage")).toEqual({
+    expect(await orderCtxFrom(anonClient(), { orgId: a.orgId, branchId: a.branchId, deviceId: DEVICE_ID }, "order.manage")).toEqual({
       ok: false,
       error: "unauthenticated",
     });
     // Vinculada a una sucursal de OTRO negocio: no sirve.
-    expect(await orderCtxFrom(cashier.client, { orgId: b.orgId, branchId: b.branchId }, "order.manage")).toEqual({
+    expect(await orderCtxFrom(cashier.client, { orgId: b.orgId, branchId: b.branchId, deviceId: DEVICE_ID }, "order.manage")).toEqual({
       ok: false,
       error: "no_device",
     });
     // Permisos.
-    expect(await orderCtxFrom(waiter.client, { orgId: a.orgId, branchId: a.branchId }, "shift.manage")).toEqual({
+    expect(await orderCtxFrom(waiter.client, { orgId: a.orgId, branchId: a.branchId, deviceId: DEVICE_ID }, "shift.manage")).toEqual({
       ok: false,
       error: "forbidden",
     });
-    const ok = await orderCtxFrom(waiter.client, { orgId: a.orgId, branchId: a.branchId }, "order.manage");
+    const ok = await orderCtxFrom(waiter.client, { orgId: a.orgId, branchId: a.branchId, deviceId: DEVICE_ID }, "order.manage");
     expect(ok).toMatchObject({ ok: true, data: { orgId: a.orgId, branchId: a.branchId } });
     // `explicitOrgId` ajeno: no hay negocio actual.
-    expect(await orderCtxFrom(cashier.client, { orgId: a.orgId, branchId: a.branchId }, "order.manage", b.orgId)).toEqual({
+    expect(await orderCtxFrom(cashier.client, { orgId: a.orgId, branchId: a.branchId, deviceId: DEVICE_ID }, "order.manage", b.orgId)).toEqual({
       ok: false,
       error: "unauthenticated",
     });
