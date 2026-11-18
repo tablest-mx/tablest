@@ -210,6 +210,49 @@ describe("vincular", () => {
     expect((await deviceRow(link.deviceId))?.name).toBe("Nueva");
   });
 
+  it("doble envío simultáneo al re-vincular: una sola fila nueva, sin huérfanas", async () => {
+    const old = await createDevice(admin, {
+      orgId: a.orgId,
+      branchId: a.branchId,
+      membershipId: a.membershipId,
+      name: "Antes del doble",
+    });
+    req.jar.set(DEVICE_COOKIE, signDevice({ orgId: a.orgId, branchId: a.branchId, deviceId: old.id }));
+    req.session = await freshOwnerSession(a);
+    const results = await Promise.allSettled([
+      linkDeviceAction({}, form({ target: `${a.orgId}:${branchA2}`, name: "Doble" })),
+      linkDeviceAction({}, form({ target: `${a.orgId}:${branchA2}`, name: "Doble" })),
+    ]);
+    // Al menos una terminó vinculando (redirige a la pantalla de PIN).
+    expect(results.some((r) => r.status === "rejected" && String(r.reason).includes("REDIRECT:/caja/unlock"))).toBe(
+      true,
+    );
+    expect(await deviceRow(old.id)).toBeNull();
+    const { rows } = await db.query<{ id: string }>(
+      "select id from public.devices where org_id = $1 and branch_id = $2 and name = 'Doble'",
+      [a.orgId, branchA2],
+    );
+    expect(rows).toHaveLength(1);
+    expect(verifyDevice(req.jar.get(DEVICE_COOKIE))?.deviceId).toBe(rows[0].id);
+  });
+
+  it("una computadora vinculada a un negocio que quien vincula no administra: esa fila se queda (no hay autoridad para borrarla)", async () => {
+    const foreign = await createDevice(admin, {
+      orgId: b.orgId,
+      branchId: b.branchId,
+      membershipId: b.membershipId,
+      name: "De B",
+    });
+    req.jar.set(DEVICE_COOKIE, signDevice({ orgId: b.orgId, branchId: b.branchId, deviceId: foreign.id }));
+    req.session = await freshOwnerSession(a);
+    await expectRedirect(
+      linkDeviceAction({}, form({ target: `${a.orgId}:${a.branchId}`, name: "Ahora de A" })),
+      "/caja/unlock",
+    );
+    expect(await deviceRow(foreign.id)).not.toBeNull();
+    expect(verifyDevice(req.jar.get(DEVICE_COOKIE))?.orgId).toBe(a.orgId);
+  });
+
   it("dos equipos pueden llamarse igual", async () => {
     const one = await createDevice(admin, { orgId: a.orgId, branchId: a.branchId, membershipId: a.membershipId, name: "Gemela" });
     const two = await createDevice(admin, { orgId: a.orgId, branchId: a.branchId, membershipId: a.membershipId, name: "Gemela" });

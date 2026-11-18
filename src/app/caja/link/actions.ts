@@ -68,6 +68,9 @@ async function defaultNameFor(orgId: string, branchId: string): Promise<string> 
  *
  * Si la computadora ya estaba vinculada (cookie válida) a un negocio que quien vincula
  * administra, la fila anterior se borra: un equipo físico es una sola fila en la lista.
+ * Un doble envío no deja filas huérfanas: el formulario desactiva el botón mientras
+ * envía (y React encola los envíos del mismo formulario) y, al re-vincular, solo el
+ * envío que logra borrar la fila anterior crea la nueva.
  */
 export async function linkDeviceAction(_prev: LinkState, form: FormData): Promise<LinkState> {
   const raw = form.get("target");
@@ -80,7 +83,20 @@ export async function linkDeviceAction(_prev: LinkState, form: FormData): Promis
   const allowed = await authorizeDeviceLink(supabase, { orgId, branchId });
   if (!allowed.ok) return { error: allowed.error };
 
+  // Re-vincular: la fila anterior se reclama (borra) ANTES de crear la nueva. Si otro
+  // envío simultáneo ya la borró, este es un duplicado y no crea nada (sin huérfanas).
+  // Si la computadora estaba vinculada a un negocio que quien vincula no administra, esa
+  // fila no se puede borrar (no hay autoridad) y se queda en la lista de ese negocio
+  // hasta que su dueño o gerente la elimine (ver docs/RECORRIDO_DISPOSITIVOS.md).
   const previous = await readDevice();
+  let unlinked: { orgId: string; membershipId: string } | null = null;
+  if (previous) {
+    const manager = await authorizeDeviceManager(supabase, previous.orgId);
+    if (manager.ok) {
+      if (!(await deleteDeviceRow(manager.orgId, previous.deviceId))) return { error: "failed" };
+      unlinked = { orgId: manager.orgId, membershipId: manager.membershipId };
+    }
+  }
 
   let deviceId: string;
   try {
@@ -93,6 +109,11 @@ export async function linkDeviceAction(_prev: LinkState, form: FormData): Promis
     }));
   } catch (e) {
     console.error("vincular equipo falló", e instanceof Error ? e.message : "error");
+    if (unlinked) {
+      // La fila anterior ya no existe: esta computadora queda sin vincular (se reintenta).
+      (await cookies()).delete(DEVICE_COOKIE);
+      await log(unlinked.orgId, unlinked.membershipId, "device_unlinked");
+    }
     return { error: "failed" };
   }
 
@@ -103,13 +124,7 @@ export async function linkDeviceAction(_prev: LinkState, form: FormData): Promis
     deviceCookieOptions(),
   );
   await log(allowed.orgId, allowed.membershipId, "device_linked");
-
-  if (previous && previous.deviceId !== deviceId) {
-    const manager = await authorizeDeviceManager(supabase, previous.orgId);
-    if (manager.ok && (await deleteDeviceRow(manager.orgId, previous.deviceId))) {
-      await log(manager.orgId, manager.membershipId, "device_unlinked");
-    }
-  }
+  if (unlinked) await log(unlinked.orgId, unlinked.membershipId, "device_unlinked");
 
   await endSession(supabase, "local");
   redirect("/caja/unlock");
