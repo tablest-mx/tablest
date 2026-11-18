@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { Client } from "pg";
+import { loadLocalEnv } from "./helpers/local-env";
 import {
   adminClient,
   anonClient,
@@ -698,12 +700,7 @@ describe("tablero de la sucursal", () => {
     expect(cards[0]).toMatchObject({ order_status: "closed", customer_name: "Ana" });
   });
 
-  it("turno cerrado: el tablero queda vacío; sucursal sin turno abierto: vacío", async () => {
-    const o = await fresh();
-    await add(o, cat.bebida, 1);
-    await send(o);
-    const { total } = await pay(o);
-    expect((await boardOk(o.branch)).length).toBe(1);
+  const closeShift = async (o: FreshOrder, total: number) => {
     const closed = await a.client.rpc("close_shift", {
       p_org: a.orgId,
       p_branch: o.branch,
@@ -715,10 +712,92 @@ describe("tablero de la sucursal", () => {
       p_tip_members: [],
     });
     expect(closed.error, closed.error?.message).toBeNull();
+  };
+
+  it("0045: al cerrar el turno, las rondas cobradas sin terminar siguen en el tablero; las listas no", async () => {
+    // Dos cuentas cobradas en el mismo turno: una ronda pendiente y otra ya lista.
+    const o = await fresh();
+    await add(o, cat.bebida, 1);
+    await send(o);
+    const first = await pay(o);
+    const res = await a.client.rpc("open_order", {
+      p_org: a.orgId,
+      p_branch: o.branch,
+      p_kind: "takeout",
+      p_table: null,
+      p_customer_name: null,
+    });
+    expect(res.error, res.error?.message).toBeNull();
+    const done: FreshOrder = { ...o, orderId: (res.data as { order_id: string }).order_id, version: (res.data as { version: number }).version };
+    await add(done, cat.bebida, 1);
+    await send(done);
+    const second = await pay(done);
+    await setStatus(cook.client, done.orderId, 1, "preparing", 0);
+    await setStatus(cook.client, done.orderId, 1, "ready", 1);
+    expect((await boardOk(o.branch)).map((c) => c.order_id).sort()).toEqual([o.orderId, done.orderId].sort());
+
+    await closeShift(o, first.total + second.total);
+    // Pendiente de un turno cerrado (hace menos de 12 h): sigue; la lista sale.
+    const after = await boardOk(o.branch);
+    expect(after.map((c) => [c.order_id, c.status, c.order_status])).toEqual([[o.orderId, "new", "closed"]]);
+    // La cocina la termina y sale del tablero.
+    expect((await setStatus(cook.client, o.orderId, 1, "preparing", 0)).error).toBeNull();
+    expect((await boardOk(o.branch)).map((c) => c.status)).toEqual(["preparing"]);
+    expect((await setStatus(cook.client, o.orderId, 1, "ready", 1)).error).toBeNull();
     expect(await boardOk(o.branch)).toEqual([]);
-    // La ronda sigue en la tabla (historial), pero ya no se ofrece.
+    // Las rondas siguen en la tabla (historial).
     expect(await rounds(o.orderId)).toHaveLength(1);
+    // Otra sucursal sin turno: vacío.
     expect(await boardOk(a.branchId)).toEqual([]);
+  });
+
+  it("0045: con un turno nuevo abierto, las pendientes del turno cerrado se ven junto a las nuevas", async () => {
+    const o = await fresh();
+    await add(o, cat.bebida, 1);
+    await send(o);
+    const { total } = await pay(o);
+    await closeShift(o, total);
+    const reopened = await a.client.rpc("open_shift", { p_org: a.orgId, p_branch: o.branch, p_opening_cash_cents: 0 });
+    expect(reopened.error, reopened.error?.message).toBeNull();
+    const res = await a.client.rpc("open_order", {
+      p_org: a.orgId,
+      p_branch: o.branch,
+      p_kind: "takeout",
+      p_table: null,
+      p_customer_name: null,
+    });
+    expect(res.error, res.error?.message).toBeNull();
+    const next: FreshOrder = {
+      branch: o.branch,
+      shift: (reopened.data as { shift_id: string }).shift_id,
+      orderId: (res.data as { order_id: string }).order_id,
+      version: (res.data as { version: number }).version,
+    };
+    await add(next, cat.bebida, 1);
+    await send(next);
+    // La más antigua primero.
+    expect((await boardOk(o.branch)).map((c) => c.order_id)).toEqual([o.orderId, next.orderId]);
+  });
+
+  it("0045: un turno cerrado hace más de 12 h ya no aporta rondas pendientes", async () => {
+    const o = await fresh();
+    await add(o, cat.bebida, 1);
+    await send(o);
+    const { total } = await pay(o);
+    await closeShift(o, total);
+    expect((await boardOk(o.branch)).map((c) => c.order_id)).toEqual([o.orderId]);
+    // Se simula el paso del tiempo moviendo la hora de cierre (sin disparadores: el turno cerrado es inmutable).
+    const pg = new Client({ connectionString: loadLocalEnv().dbUrl });
+    await pg.connect();
+    try {
+      await pg.query("begin");
+      await pg.query("set local session_replication_role = replica");
+      await pg.query("update public.shifts set closed_at = now() - interval '13 hours' where id = $1", [o.shift]);
+      await pg.query("commit");
+    } finally {
+      await pg.end();
+    }
+    expect(await boardOk(o.branch)).toEqual([]);
   });
 
   it("rondas enviadas en modalidad impresora no aparecen al pasar a pantalla", async () => {

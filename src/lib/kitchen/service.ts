@@ -21,7 +21,8 @@ function logFailure(where: string, error: { code?: string; message?: string }) {
 }
 
 /**
- * Rondas del turno abierto de la sucursal (la más antigua primero), con la etiqueta de mesa o
+ * Rondas del turno abierto de la sucursal, más las no terminadas de turnos cerrados en las últimas
+ * 12 horas (0045; la más antigua primero), con la etiqueta de mesa o
  * para llevar armada con `words` (ya traducidas, como en el resto de la app). Sin precios.
  */
 export async function listKitchenBoard(
