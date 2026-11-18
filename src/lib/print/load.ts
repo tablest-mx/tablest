@@ -1,17 +1,20 @@
 import "server-only";
 import { getTranslations } from "next-intl/server";
 import { isUuid } from "@/lib/catalog/service-core";
+import { authorizeDeviceManager } from "@/lib/auth/link";
 import { requireOrderCtx } from "@/lib/orders/context";
 import { fail, type OrderResult } from "@/lib/orders/errors";
 import { getOrder, getSale, type OrderCtx } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
+import { createServerClient } from "@/lib/supabase/server";
 import { getPrintConfig } from "./config";
 import type { TicketPayload } from "./ticket";
 
 export type TicketRequest =
   | { kind: "comanda"; orderId: string; round: string }
   | { kind: "cuenta"; orderId: string }
-  | { kind: "recibo"; orderId: string };
+  | { kind: "recibo"; orderId: string }
+  | { kind: "prueba"; org: string };
 
 /**
  * Mismo acceso que la pantalla que abre el ticket y que sus lectores (`getOrderAction`): la
@@ -40,8 +43,24 @@ async function waiterName(ctx: OrderCtx, userId: string): Promise<string | null>
   }
 }
 
+/**
+ * Ticket de prueba del negocio `org` (viene de la dirección, pero nunca se confía en ella): lo abre
+ * solo un dueño o gerente activo de ESE negocio con sesión de correo (el mismo control que la
+ * pantalla de Ajustes y /dispositivos; una cuenta de empleado no entra). Imprime con el ancho,
+ * encabezado y pie guardados. Solo lectura.
+ */
+async function loadTestTicket(org: string): Promise<OrderResult<TicketPayload>> {
+  const db = await createServerClient();
+  const allowed = await authorizeDeviceManager(db, org);
+  if (!allowed.ok) return fail(allowed.error);
+  const cfg = await getPrintConfig({ db, orgId: allowed.orgId });
+  if (!cfg.ok) return cfg;
+  return { ok: true, data: { ...cfg.data, label: "", waiter: null, kind: "prueba" } };
+}
+
 /** Lee todo lo que el ticket necesita (solo lectura: imprimir nunca cambia datos). */
 export async function loadTicket(req: TicketRequest): Promise<OrderResult<TicketPayload>> {
+  if (req.kind === "prueba") return loadTestTicket(req.org);
   const ctx = await ctxFor(req.kind);
   if (!ctx.ok) return ctx;
   if (!isUuid(req.orderId)) return fail("not_found");

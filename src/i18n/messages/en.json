@@ -65,7 +65,8 @@
     "authPinLink": "My authorization PIN",
     "catalogLink": "Catalog",
     "teamLink": "Team",
-    "devicesLink": "Devices"
+    "devicesLink": "Devices",
+    "printLink": "Ticket printing"
   },
   "staff": {
     "title": "Employees",
@@ -689,6 +690,44 @@
     }
   },
   "settings": {
+    "impresion": {
+      "title": "Ticket printing",
+      "back": "Back to home",
+      "switchBusiness": "Switch business",
+      "intro": "How the kitchen order, the check and the receipt come out of the register printer.",
+      "noAccess": "Only an owner or manager signed in with an email can change printing.",
+      "loadFailed": "Could not load the print settings. Try again.",
+      "widthLabel": "Paper width",
+      "widthHint": "Pick the width of the printer roll.",
+      "widthOption": "{mm} mm ({cols} columns)",
+      "headerLabel": "Ticket header",
+      "headerHint": "Business name shown at the top of the check and the receipt.",
+      "footerLabel": "Ticket footer",
+      "footerHint": "Message at the bottom of the check and the receipt, such as a thank-you.",
+      "counter": "{count} of {max}",
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Changes saved.",
+      "previewTitle": "Preview",
+      "previewHint": "This is how the ticket looks with these values. It is only a guide: the printer may differ.",
+      "testButton": "Print test",
+      "testNeedsSave": "Save your changes to print the test with them.",
+      "guide": "To print without dialogs, follow the guide docs/IMPRESION_CAJA.md. Always try it with the real printer.",
+      "errors": {
+        "header": {
+          "too_long": "The header cannot be longer than {max} characters.",
+          "bad_chars": "The header has characters that cannot be printed (control or invisible)."
+        },
+        "footer": {
+          "too_long": "The footer cannot be longer than {max} characters.",
+          "bad_chars": "The footer has characters that cannot be printed (control or invisible)."
+        },
+        "invalid": "Check the values: width must be 58 or 80 mm and the texts cannot pass the limit.",
+        "forbidden": "Only an owner or manager signed in with an email can change printing.",
+        "unauthenticated": "Your session ended. Sign in again.",
+        "failed": "Could not save. Try again."
+      }
+    },
     "permissions": {
       "title": "Permissions by role",
       "business": "Business: {name}",

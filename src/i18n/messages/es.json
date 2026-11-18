@@ -65,7 +65,8 @@
     "authPinLink": "Mi PIN de autorización",
     "catalogLink": "Catálogo",
     "teamLink": "Equipo",
-    "devicesLink": "Dispositivos"
+    "devicesLink": "Dispositivos",
+    "printLink": "Impresión de tickets"
   },
   "staff": {
     "title": "Empleados",
@@ -689,6 +690,44 @@
     }
   },
   "settings": {
+    "impresion": {
+      "title": "Impresión de tickets",
+      "back": "Volver al inicio",
+      "switchBusiness": "Cambiar de negocio",
+      "intro": "Cómo salen la comanda, la cuenta y el recibo en la impresora de la caja.",
+      "noAccess": "Solo un dueño o gerente con sesión de correo puede cambiar la impresión.",
+      "loadFailed": "No se pudo cargar la configuración de impresión. Intenta de nuevo.",
+      "widthLabel": "Ancho del papel",
+      "widthHint": "Elige el ancho del rollo de la impresora.",
+      "widthOption": "{mm} mm ({cols} columnas)",
+      "headerLabel": "Encabezado del ticket",
+      "headerHint": "Nombre del negocio que va arriba de la cuenta y el recibo.",
+      "footerLabel": "Pie del ticket",
+      "footerHint": "Mensaje al final de la cuenta y el recibo, por ejemplo un agradecimiento.",
+      "counter": "{count} de {max}",
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "Cambios guardados.",
+      "previewTitle": "Vista previa",
+      "previewHint": "Así sale el ticket con estos datos. La imagen es solo una guía: la impresora puede variar.",
+      "testButton": "Imprimir prueba",
+      "testNeedsSave": "Guarda los cambios para imprimir la prueba con ellos.",
+      "guide": "Para imprimir sin ventanas, sigue la guía docs/IMPRESION_CAJA.md. Pruébalo siempre con la impresora real.",
+      "errors": {
+        "header": {
+          "too_long": "El encabezado no puede pasar de {max} caracteres.",
+          "bad_chars": "El encabezado trae caracteres que no se pueden imprimir (control o invisibles)."
+        },
+        "footer": {
+          "too_long": "El pie no puede pasar de {max} caracteres.",
+          "bad_chars": "El pie trae caracteres que no se pueden imprimir (control o invisibles)."
+        },
+        "invalid": "Revisa los datos: el ancho debe ser 58 u 80 mm y los textos no pueden pasar del límite.",
+        "forbidden": "Solo un dueño o gerente con sesión de correo puede cambiar la impresión.",
+        "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
+        "failed": "No se pudo guardar. Inténtalo de nuevo."
+      }
+    },
     "permissions": {
       "title": "Permisos por puesto",
       "business": "Negocio: {name}",

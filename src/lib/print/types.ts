@@ -46,6 +46,10 @@ type Labels = {
   refundedTip: string;
   reason: string;
   methods: { cash: string; card: string; transfer: string };
+  testTitle: string;
+  testWidth: (mm: number, cols: number) => string;
+  testItem: string;
+  testHint: string;
 };
 
 export const LABELS: Record<TicketLocale, Labels> = {
@@ -72,6 +76,10 @@ export const LABELS: Record<TicketLocale, Labels> = {
     refundedTip: "Propina reembolsada",
     reason: "Motivo",
     methods: { cash: "Efectivo", card: "Tarjeta", transfer: "Transferencia" },
+    testTitle: "TICKET DE PRUEBA",
+    testWidth: (mm, cols) => `Papel ${mm} mm, ${cols} columnas`,
+    testItem: "Producto de ejemplo",
+    testHint: "Si ves completos los dos bordes < >, el papel y los márgenes están bien.",
   },
   en: {
     round: (n) => `Round ${n}`,
@@ -96,5 +104,9 @@ export const LABELS: Record<TicketLocale, Labels> = {
     refundedTip: "Tip refunded",
     reason: "Reason",
     methods: { cash: "Cash", card: "Card", transfer: "Transfer" },
+    testTitle: "TEST TICKET",
+    testWidth: (mm, cols) => `Paper ${mm} mm, ${cols} columns`,
+    testItem: "Sample item",
+    testHint: "If both < > edges are fully visible, the paper and margins are right.",
   },
 };

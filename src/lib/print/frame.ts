@@ -9,6 +9,8 @@ export type PrintStatus = "ready" | "done" | "error";
 export const comandaUrl = (orderId: string, round: number) => `/imprimir/comanda/${orderId}/${round}`;
 export const cuentaUrl = (orderId: string) => `/imprimir/cuenta/${orderId}`;
 export const reciboUrl = (orderId: string) => `/imprimir/recibo/${orderId}`;
+/** Ticket de prueba del negocio `orgId` (solo dueño o gerente con correo). */
+export const pruebaUrl = (orgId: string) => `/imprimir/prueba?org=${orgId}`;
 
 export function parsePrintMessage(data: unknown): PrintStatus | null {
   if (typeof data !== "object" || data === null) return null;

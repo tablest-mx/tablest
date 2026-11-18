@@ -2,6 +2,7 @@ import type { OrderDetail, SaleDetail } from "@/lib/orders/service";
 import { buildComanda } from "./comanda";
 import type { PrintConfig, PrintWidth } from "./config";
 import { buildAccount, buildReceipt } from "./receipt";
+import { buildTestTicket } from "./test-ticket";
 import type { TicketLine, TicketLocale } from "./types";
 
 /** Columnas de texto por ancho de papel: 58 mm → 32, 80 mm → 48. */
@@ -19,6 +20,7 @@ export type TicketPayload = PrintConfig & {
     | { kind: "comanda"; order: OrderDetail; round: number }
     | { kind: "cuenta"; order: OrderDetail }
     | { kind: "recibo"; sale: SaleDetail }
+    | { kind: "prueba" }
   );
 
 /** Líneas del ticket, o null si no hay nada que imprimir (ronda sin líneas activas). */
@@ -30,6 +32,7 @@ export function buildTicket(
   const ctx = { label: p.label, waiter: p.waiter, ...opts };
   const cfg = { widthMm: p.widthMm, header: p.header, footer: p.footer, cols };
   if (p.kind === "comanda") return buildComanda(p.order, p.round, { ...ctx, cols });
+  if (p.kind === "prueba") return buildTestTicket(cfg, opts);
   if (p.kind === "cuenta") return buildAccount(p.order, cfg, ctx);
   return buildReceipt(p.sale, cfg, ctx);
 }

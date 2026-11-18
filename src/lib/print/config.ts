@@ -26,12 +26,23 @@ const FORBIDDEN_CHARS = /[\u0000-\u001F\u007F​-‏‪-‮⁦-⁩]/u;
 /** Largo en caracteres (puntos de código), como `char_length` de Postgres. */
 const charLength = (s: string) => [...s].length;
 
+/** Por qué un texto del ticket no vale: no cabe, o trae caracteres prohibidos. */
+export type PrintTextProblem = "too_long" | "bad_chars";
+
+/** Problema de un texto del ticket (juzgado ya recortado, como lo guarda el servidor); null si vale. */
+export function printTextProblem(raw: string, max: number): PrintTextProblem | null {
+  const text = raw.trim();
+  if (FORBIDDEN_CHARS.test(text)) return "bad_chars";
+  return charLength(text) > max ? "too_long" : null;
+}
+
+/** Largo en caracteres de un texto del ticket, ya recortado (lo que cuenta el límite). */
+export const printTextLength = (raw: string) => charLength(raw.trim());
+
 /** Recorta y valida un texto del ticket; null si no es texto, no cabe o trae caracteres prohibidos. */
 function cleanText(raw: unknown, max: number): string | null {
   if (typeof raw !== "string") return null;
-  const text = raw.trim();
-  if (FORBIDDEN_CHARS.test(text) || charLength(text) > max) return null;
-  return text;
+  return printTextProblem(raw, max) === null ? raw.trim() : null;
 }
 
 /** Entrada del formulario a configuración limpia, o null si algo no vale (la base lo vuelve a exigir). */
