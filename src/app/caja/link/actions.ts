@@ -3,7 +3,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DEVICE_COOKIE, deviceCookieOptions, signDevice } from "@/lib/auth/device";
-import { createDevice, defaultDeviceName, normalizeDeviceName } from "@/lib/auth/devices";
+import { createDevice, defaultDeviceName, deviceLogDetail, normalizeDeviceName } from "@/lib/auth/devices";
 import { authorizeDeviceLink, authorizeDeviceManager, type LinkError } from "@/lib/auth/link";
 import { endSession, readDevice } from "@/lib/auth/session";
 import { createAdminClient, createServerClient } from "@/lib/supabase/server";
@@ -13,11 +13,23 @@ export interface LinkState {
   error?: LinkError | "name" | "failed";
 }
 
-async function log(orgId: string, membershipId: string, event: string): Promise<void> {
+/** Anota en la bitácora con el id y el nombre del equipo (`deviceLogDetail`). No lanza. */
+async function log(
+  orgId: string,
+  membershipId: string,
+  event: "device_linked" | "device_unlinked",
+  device: { id: string; name: string },
+): Promise<void> {
   try {
     const { error } = await createAdminClient()
       .from("access_log")
-      .insert({ org_id: orgId, membership_id: membershipId, actor_membership_id: membershipId, event });
+      .insert({
+        org_id: orgId,
+        membership_id: membershipId,
+        actor_membership_id: membershipId,
+        event,
+        detail: deviceLogDetail(device.id, device.name),
+      });
     if (error) console.error("access_log falló", { code: error.code });
   } catch {
     console.error("access_log falló");
@@ -27,24 +39,24 @@ async function log(orgId: string, membershipId: string, event: string): Promise<
 /**
  * Borra la fila del equipo `deviceId` del negocio `orgId` (con la clave de servicio: el
  * cliente no borra equipos). Quien llama ya comprobó que administra ese negocio.
- * Devuelve si borró algo; no lanza.
+ * Devuelve la fila borrada (id y nombre) o `null` si no borró nada; no lanza.
  */
-async function deleteDeviceRow(orgId: string, deviceId: string): Promise<boolean> {
+async function deleteDeviceRow(orgId: string, deviceId: string): Promise<{ id: string; name: string } | null> {
   try {
     const { data, error } = await createAdminClient()
       .from("devices")
       .delete()
       .eq("id", deviceId)
       .eq("org_id", orgId)
-      .select("id");
+      .select("id, name");
     if (error) {
       console.error("borrar equipo falló", { code: error.code });
-      return false;
+      return null;
     }
-    return (data ?? []).length > 0;
+    return ((data ?? []) as { id: string; name: string }[])[0] ?? null;
   } catch {
     console.error("borrar equipo falló");
-    return false;
+    return null;
   }
 }
 
@@ -89,18 +101,20 @@ export async function linkDeviceAction(_prev: LinkState, form: FormData): Promis
   // fila no se puede borrar (no hay autoridad) y se queda en la lista de ese negocio
   // hasta que su dueño o gerente la elimine (ver docs/RECORRIDO_DISPOSITIVOS.md).
   const previous = await readDevice();
-  let unlinked: { orgId: string; membershipId: string } | null = null;
+  let unlinked: { orgId: string; membershipId: string; device: { id: string; name: string } } | null = null;
   if (previous) {
     const manager = await authorizeDeviceManager(supabase, previous.orgId);
     if (manager.ok) {
-      if (!(await deleteDeviceRow(manager.orgId, previous.deviceId))) return { error: "failed" };
-      unlinked = { orgId: manager.orgId, membershipId: manager.membershipId };
+      const removed = await deleteDeviceRow(manager.orgId, previous.deviceId);
+      if (!removed) return { error: "failed" };
+      unlinked = { orgId: manager.orgId, membershipId: manager.membershipId, device: removed };
     }
   }
 
   let deviceId: string;
+  let name: string;
   try {
-    const name = typedName ?? (await defaultNameFor(allowed.orgId, allowed.branchId));
+    name = typedName ?? (await defaultNameFor(allowed.orgId, allowed.branchId));
     ({ id: deviceId } = await createDevice(createAdminClient(), {
       orgId: allowed.orgId,
       branchId: allowed.branchId,
@@ -112,7 +126,7 @@ export async function linkDeviceAction(_prev: LinkState, form: FormData): Promis
     if (unlinked) {
       // La fila anterior ya no existe: esta computadora queda sin vincular (se reintenta).
       (await cookies()).delete(DEVICE_COOKIE);
-      await log(unlinked.orgId, unlinked.membershipId, "device_unlinked");
+      await log(unlinked.orgId, unlinked.membershipId, "device_unlinked", unlinked.device);
     }
     return { error: "failed" };
   }
@@ -123,8 +137,8 @@ export async function linkDeviceAction(_prev: LinkState, form: FormData): Promis
     signDevice({ orgId: allowed.orgId, branchId: allowed.branchId, deviceId }),
     deviceCookieOptions(),
   );
-  await log(allowed.orgId, allowed.membershipId, "device_linked");
-  if (unlinked) await log(unlinked.orgId, unlinked.membershipId, "device_unlinked");
+  await log(allowed.orgId, allowed.membershipId, "device_linked", { id: deviceId, name });
+  if (unlinked) await log(unlinked.orgId, unlinked.membershipId, "device_unlinked", unlinked.device);
 
   await endSession(supabase, "local");
   redirect("/caja/unlock");
@@ -140,10 +154,10 @@ export async function unlinkDeviceAction(): Promise<void> {
     const supabase = await createServerClient();
     const allowed = await authorizeDeviceManager(supabase, device.orgId);
     if (allowed.ok) {
-      await deleteDeviceRow(allowed.orgId, device.deviceId);
+      const removed = await deleteDeviceRow(allowed.orgId, device.deviceId);
       const store = await cookies();
       store.delete(DEVICE_COOKIE);
-      await log(allowed.orgId, allowed.membershipId, "device_unlinked");
+      if (removed) await log(allowed.orgId, allowed.membershipId, "device_unlinked", removed);
     }
   }
   redirect("/caja/link");

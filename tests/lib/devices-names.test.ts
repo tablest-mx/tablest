@@ -1,5 +1,19 @@
 import { describe, expect, it } from "vitest";
-import { defaultDeviceName, normalizeDeviceName } from "@/lib/auth/devices";
+import { defaultDeviceName, deviceLogDetail, normalizeDeviceName } from "@/lib/auth/devices";
+
+describe("deviceLogDetail (bitácora de equipos)", () => {
+  const ID = "11111111-1111-4111-8111-111111111111";
+
+  it("guarda el id y el nombre del equipo", () => {
+    expect(deviceLogDetail(ID, "Caja 1")).toBe(`${ID} Caja 1`);
+  });
+
+  it("se recorta a 200 caracteres", () => {
+    const detail = deviceLogDetail(ID, "x".repeat(300));
+    expect(detail).toHaveLength(200);
+    expect(detail.startsWith(`${ID} x`)).toBe(true);
+  });
+});
 
 describe("defaultDeviceName", () => {
   it("sin equipos: Caja 1", () => {

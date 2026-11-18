@@ -129,6 +129,16 @@ export async function listDevices(caller: SupabaseClient, orgId: string): Promis
   }));
 }
 
+const DETAIL_MAX = 200;
+
+/**
+ * `detail` de la bitácora para un evento de equipo (`device_linked`, `device_unlinked`,
+ * `device_removed`, `device_renamed`): id y nombre del equipo, recortado a 200 caracteres.
+ */
+export function deviceLogDetail(id: string, name: string): string {
+  return `${id} ${name}`.slice(0, DETAIL_MAX);
+}
+
 /** Anota en la bitácora; si falla, solo se informa (la acción ya ocurrió). */
 async function logDeviceEvent(
   admin: SupabaseClient | null,
@@ -140,7 +150,7 @@ async function logDeviceEvent(
   try {
     const { error } = await (admin ?? createAdminClient())
       .from("access_log")
-      .insert({ org_id: orgId, actor_membership_id: actorMembershipId, event, detail: detail.slice(0, 200) });
+      .insert({ org_id: orgId, actor_membership_id: actorMembershipId, event, detail: detail.slice(0, DETAIL_MAX) });
     if (error) console.error("access_log falló", { code: error.code });
   } catch {
     console.error("access_log falló");
@@ -170,7 +180,13 @@ export async function renameDevice(
     .select("id");
   if (error) throw new Error(`renameDevice: ${error.code}`);
   if (!data || data.length === 0) return "not_found";
-  await logDeviceEvent(admin, allowed.orgId, allowed.membershipId, "device_renamed", clean);
+  await logDeviceEvent(
+    admin,
+    allowed.orgId,
+    allowed.membershipId,
+    "device_renamed",
+    deviceLogDetail(id.toLowerCase(), clean),
+  );
   return "ok";
 }
 
@@ -197,6 +213,12 @@ export async function removeDevice(
   if (error) throw new Error(`removeDevice: ${error.code}`);
   const removed = (data ?? []) as { id: string; name: string }[];
   if (removed.length === 0) return "not_found";
-  await logDeviceEvent(admin, allowed.orgId, allowed.membershipId, "device_removed", removed[0].name);
+  await logDeviceEvent(
+    admin,
+    allowed.orgId,
+    allowed.membershipId,
+    "device_removed",
+    deviceLogDetail(removed[0].id, removed[0].name),
+  );
   return "ok";
 }

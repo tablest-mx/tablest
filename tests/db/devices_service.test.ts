@@ -151,7 +151,10 @@ describe("vincular", () => {
     const row = await deviceRow(link!.deviceId);
     expect(row).toMatchObject({ org_id: a.orgId, branch_id: a.branchId, name: "Barra principal", linked_by: a.membershipId });
     expect(await readDevice()).toEqual(link);
-    expect((await lastEvent(a.orgId, "device_linked"))?.actor_membership_id).toBe(a.membershipId);
+    expect(await lastEvent(a.orgId, "device_linked")).toEqual({
+      actor_membership_id: a.membershipId,
+      detail: `${link!.deviceId} Barra principal`,
+    });
   });
 
   it("sin campo de nombre usa 'Caja N' con el menor N libre de esa sucursal", async () => {
@@ -208,6 +211,8 @@ describe("vincular", () => {
     const link = verifyDevice(req.jar.get(DEVICE_COOKIE))!;
     expect(link.deviceId).not.toBe(old.id);
     expect((await deviceRow(link.deviceId))?.name).toBe("Nueva");
+    expect((await lastEvent(a.orgId, "device_unlinked"))?.detail).toBe(`${old.id} Vieja`);
+    expect((await lastEvent(a.orgId, "device_linked"))?.detail).toBe(`${link.deviceId} Nueva`);
   });
 
   it("doble envío simultáneo al re-vincular: una sola fila nueva, sin huérfanas", async () => {
@@ -304,7 +309,10 @@ describe("renombrar", () => {
     const dev = await createDevice(admin, { orgId: a.orgId, branchId: a.branchId, membershipId: a.membershipId, name: "Antes" });
     expect(await renameDevice(a.client, a.orgId, dev.id, "  Después  ")).toBe("ok");
     expect((await deviceRow(dev.id))?.name).toBe("Después");
-    expect(await lastEvent(a.orgId, "device_renamed")).toMatchObject({ actor_membership_id: a.membershipId });
+    expect(await lastEvent(a.orgId, "device_renamed")).toEqual({
+      actor_membership_id: a.membershipId,
+      detail: `${dev.id} Después`,
+    });
     expect(await renameDevice(managerA.client, a.orgId, dev.id, "Por gerente")).toBe("ok");
   });
 
@@ -368,7 +376,7 @@ describe("eliminar", () => {
     expect(await deviceRow(dev.id)).toBeNull();
     expect(await lastEvent(a.orgId, "device_removed")).toMatchObject({
       actor_membership_id: managerA.membershipId,
-      detail: "Perdida",
+      detail: `${dev.id} Perdida`,
     });
 
     expect(await readDevice()).toBeNull();
@@ -390,7 +398,10 @@ describe("desvincular desde la propia computadora", () => {
     await expectRedirect(unlinkDeviceAction(), "/caja/link");
     expect(await deviceRow(dev.id)).toBeNull();
     expect(req.jar.has(DEVICE_COOKIE)).toBe(false);
-    expect((await lastEvent(a.orgId, "device_unlinked"))?.actor_membership_id).toBe(a.membershipId);
+    expect(await lastEvent(a.orgId, "device_unlinked")).toEqual({
+      actor_membership_id: a.membershipId,
+      detail: `${dev.id} Me voy`,
+    });
   });
 
   it("un empleado no desvincula: fila y cookie se quedan", async () => {
