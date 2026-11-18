@@ -95,7 +95,10 @@ export default async function DashboardPage() {
               <Link href="/caja/link" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                 {t("linkDeviceLink")}
               </Link>
-              <Link href="/settings/permissions" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
+              <Link href="/dispositivos" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
+                {t("devicesLink")}
+              </Link>
+              <Link href="/settings/permissions"className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                 {t("permissionsLink")}
               </Link>
               {showTips && (

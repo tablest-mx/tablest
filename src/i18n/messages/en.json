@@ -64,7 +64,8 @@
     "tipsLink": "Tips",
     "authPinLink": "My authorization PIN",
     "catalogLink": "Catalog",
-    "teamLink": "Team"
+    "teamLink": "Team",
+    "devicesLink": "Devices"
   },
   "staff": {
     "title": "Employees",
@@ -1601,6 +1602,38 @@
           "stateVoid": "Void"
         }
       }
+    }
+  },
+  "dispositivos": {
+    "title": "Devices",
+    "back": "Back to home",
+    "switchBusiness": "Switch business",
+    "intro": "Computers and tablets linked as registers. If you remove one, it stops working.",
+    "noAccess": "Only an owner or manager signed in with email can see devices.",
+    "loadFailed": "Couldn't load the device list. Try again.",
+    "empty": "No devices linked yet.",
+    "linkOne": "Link this computer as a register",
+    "nameLabel": "Device name",
+    "branch": "Branch",
+    "linkedBy": "Linked",
+    "linkedByValue": "by {name} · {when}",
+    "lastSeen": "Last used",
+    "rename": "Rename",
+    "renameAria": "Rename {name}",
+    "remove": "Remove",
+    "removeAria": "Remove {name}",
+    "save": "Save",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "removeTitle": "Remove {name}?",
+    "removeBody": "This device will stop working and will need to be linked again.",
+    "removeConfirm": "Remove device",
+    "removing": "Removing…",
+    "errors": {
+      "name": "Enter a name of 1 to 60 characters.",
+      "forbidden": "You don't have permission to manage this business's devices.",
+      "not_found": "That device no longer exists.",
+      "failed": "Couldn't complete that. Try again."
     }
   }
 }

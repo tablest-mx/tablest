@@ -64,7 +64,8 @@
     "tipsLink": "Propinas",
     "authPinLink": "Mi PIN de autorización",
     "catalogLink": "Catálogo",
-    "teamLink": "Equipo"
+    "teamLink": "Equipo",
+    "devicesLink": "Dispositivos"
   },
   "staff": {
     "title": "Empleados",
@@ -1601,6 +1602,38 @@
           "stateVoid": "Anulación"
         }
       }
+    }
+  },
+  "dispositivos": {
+    "title": "Dispositivos",
+    "back": "Volver al inicio",
+    "switchBusiness": "Cambiar de negocio",
+    "intro": "Computadoras y tabletas vinculadas como caja. Si eliminas una, deja de funcionar.",
+    "noAccess": "Solo un dueño o gerente con sesión de correo puede ver los dispositivos.",
+    "loadFailed": "No se pudo cargar la lista de dispositivos. Intenta de nuevo.",
+    "empty": "Aún no hay dispositivos vinculados.",
+    "linkOne": "Vincular esta computadora como caja",
+    "nameLabel": "Nombre del equipo",
+    "branch": "Sucursal",
+    "linkedBy": "Vinculado",
+    "linkedByValue": "por {name} · {when}",
+    "lastSeen": "Última vez en uso",
+    "rename": "Renombrar",
+    "renameAria": "Renombrar {name}",
+    "remove": "Eliminar",
+    "removeAria": "Eliminar {name}",
+    "save": "Guardar",
+    "saving": "Guardando…",
+    "cancel": "Cancelar",
+    "removeTitle": "¿Eliminar {name}?",
+    "removeBody": "Este equipo dejará de funcionar y habrá que volver a vincularlo.",
+    "removeConfirm": "Eliminar equipo",
+    "removing": "Eliminando…",
+    "errors": {
+      "name": "Escribe un nombre de 1 a 60 caracteres.",
+      "forbidden": "No tienes permiso para administrar los dispositivos de este negocio.",
+      "not_found": "Ese equipo ya no existe.",
+      "failed": "No se pudo completar. Intenta de nuevo."
     }
   }
 }
