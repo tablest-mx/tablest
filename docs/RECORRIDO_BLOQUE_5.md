@@ -33,3 +33,7 @@ Colisiones de la cascada de Tailwind (ganan las utilidades que van después en e
 
 ## Segunda pasada (misma rama)
 - Escaneo de contraste por JavaScript (texto vs fondo efectivo, incluida opacidad) en 24 rutas, 375 px, claro y oscuro: **sin fallos** (solo salen puntos decorativos aria-hidden y un botón desactivado en `/checador`, exentos). Una ruta de caja se bloquea sola a los 2 minutos: el barrido oscuro se repitió tras desbloquear. Recibo y cobro revisados en oscuro a ojo. Los diálogos de PIN de gerente y de reembolso siguen sin captura propia.
+
+## Cobro como la maqueta (rama cobro-maqueta)
+- Filas compactas por pago, + Efectivo/Terminal/Transferencia, chips de propina con monto y botón "Cobrar $X". Suite 97 archivos, 3174 pruebas pasan, 108 omitidas; tipos y lint limpios.
+- Navegador: cobro dividido $60 efectivo + $45 terminal registrado (folio 4); a 320 px con dos pagos sin desborde ni controles bajo 44 px; diálogo de reembolso a 320 px sin desborde, con foco dentro. Pendiente: Shift+Tab hacia una fila anterior cae en su primer campo (no en el último).
