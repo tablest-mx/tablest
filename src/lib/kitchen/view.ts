@@ -1,6 +1,7 @@
 // Lógica pura de la pantalla de cocina (sin React ni servidor): sondeo, tiempos, estilo por
 // urgencia, cambio inmediato en pantalla y aviso según el error.
-import type { OrderErrorKey } from "@/lib/orders/errors";
+import { ok, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
+import type { KitchenMode } from "./config";
 import type { KitchenCard, KitchenStatus, Urgency } from "./board";
 
 /** Cada cuántos milisegundos se pide el tablero (entre 3 y 5 segundos). */
@@ -50,4 +51,45 @@ export function noticeKind(error: OrderErrorKey): "changed" | "session" | "faile
   if (error === "stale" || error === "conflict") return "changed";
   if (error === "unauthenticated" || error === "no_device" || error === "forbidden") return "session";
   return "failed";
+}
+
+/** Lo que la pantalla de cocina recibe en cada vuelta: tarjetas, modalidad y la hora del servidor. */
+export type KitchenSnapshot = {
+  cards: KitchenCard[];
+  /** `null` si no se pudo leer la modalidad: la pantalla conserva la última conocida (`nextMode`). */
+  mode: KitchenMode | null;
+  /** Hora del servidor (ms): la tablet mide los tiempos con ella, no con su propio reloj. */
+  serverNow: number;
+};
+
+/**
+ * Junta tablero y modalidad. Si el tablero responde pero la modalidad no, se muestran las tarjetas
+ * con modalidad desconocida (`null`) en lugar de dejar la tablet sin pedidos por un dato accesorio.
+ */
+export function snapshotFrom(
+  board: OrderResult<KitchenCard[]>,
+  mode: OrderResult<KitchenMode>,
+  serverNow: number,
+): OrderResult<KitchenSnapshot> {
+  if (!board.ok) return board;
+  return ok({ cards: board.data, mode: mode.ok ? mode.data : null, serverNow });
+}
+
+/** Modalidad a mostrar: la recién leída o, si no se pudo leer, la última conocida. */
+export function nextMode(prev: KitchenMode, incoming: KitchenMode | null): KitchenMode {
+  return incoming ?? prev;
+}
+
+/**
+ * Qué hace la pantalla con el resultado de un sondeo. Si terminó una acción mientras el sondeo
+ * estaba en camino (`started !== current`), sus datos pueden ser viejos: se ignora del todo, sin
+ * tocar el aviso de "sin conexión". Si no, se aplica o se marca el fallo.
+ */
+export function pollDecision(
+  started: number,
+  current: number,
+  r: { ok: true } | { ok: false; error: OrderErrorKey },
+): { kind: "ignore" } | { kind: "apply" } | { kind: "fail"; error: OrderErrorKey } {
+  if (started !== current) return { kind: "ignore" };
+  return r.ok ? { kind: "apply" } : { kind: "fail", error: r.error };
 }

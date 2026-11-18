@@ -4,7 +4,8 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { splitBoard, type KitchenCard, type KitchenStatus } from "@/lib/kitchen/board";
-import { applyStatusChange, KITCHEN_POLL_MS, noticeKind } from "@/lib/kitchen/view";
+import type { KitchenMode } from "@/lib/kitchen/config";
+import { applyStatusChange, KITCHEN_POLL_MS, nextMode, noticeKind, pollDecision } from "@/lib/kitchen/view";
 import { orderErrorKey, type OrderErrorKey } from "@/lib/orders/errors";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
@@ -94,7 +95,8 @@ export default function KitchenBoard({
   const t = useTranslations("cocina");
   const mounted = useMounted();
   const [cards, setCards] = useState<KitchenCard[]>(initial.cards);
-  const [mode, setMode] = useState(initial.mode);
+  // Sin modalidad leída al abrir no se muestra el aviso de impresora: las tarjetas mandan.
+  const [mode, setMode] = useState<KitchenMode>(initial.mode ?? "screen");
   const [anchor, setAnchor] = useState<Anchor>(() => ({ server: initial.serverNow, client: Date.now() }));
   const [clientNow, setClientNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
@@ -114,15 +116,18 @@ export default function KitchenBoard({
   const { refreshNow } = usePolling(async () => {
     const started = epoch.current;
     const r = await getKitchenBoardAction(orgId, branchId);
-    if (!r.ok) {
-      setOffline(orderErrorKey(r.error));
+    // Un sondeo que empezó antes de una acción trae datos viejos: no toca nada, ni el aviso.
+    const decision = pollDecision(started, epoch.current, r.ok ? { ok: true } : { ok: false, error: orderErrorKey(r.error) });
+    if (decision.kind === "ignore") return;
+    if (decision.kind === "fail" || !r.ok) {
+      const error = decision.kind === "fail" ? decision.error : "failed";
+      setOffline(error);
       // Lanzar hace que el sondeo cuente el fallo y espere más antes de reintentar.
-      throw new Error(r.error);
+      throw new Error(error);
     }
     setOffline(null);
-    if (epoch.current !== started) return;
     setCards(r.data.cards);
-    setMode(r.data.mode);
+    setMode((prev) => nextMode(prev, r.data.mode));
     setAnchor({ server: r.data.serverNow, client: Date.now() });
     setClientNow(Date.now());
   }, KITCHEN_POLL_MS);
@@ -166,7 +171,7 @@ export default function KitchenBoard({
   return (
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
-        <p className="tnum text-lg font-semibold">{t("openCount", { count: open.length })}</p>
+        <p aria-live="polite" className="tnum text-lg font-semibold">{t("openCount", { count: open.length })}</p>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {settingsHref && (
             <Link href={settingsHref} className={btn}>

@@ -907,6 +907,10 @@
           "hint": "Rounds reach the kitchen screen (/cocina) and the ticket is not printed on its own. Waiters and the register see whether each round is New, In preparation or Ready. Manual reprint is still available."
         }
       },
+      "changeNotice": {
+        "screen": "With Tablet, rounds go to the kitchen screen and are not printed automatically (manual reprint is still available). Direct sales charged without sending first also create a round on the tablet.",
+        "printer": "With Printer, new rounds are printed again. Rounds already open stay on the tablet until the kitchen marks them as ready."
+      },
       "save": "Save",
       "saving": "Saving…",
       "saved": "Changes saved.",

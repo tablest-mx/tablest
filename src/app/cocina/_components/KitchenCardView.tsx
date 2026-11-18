@@ -44,7 +44,7 @@ export default function KitchenCardView({
       <li className="flex min-w-0 flex-col gap-3 rounded-xl border border-line bg-surface-2 p-4">
         <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h3 className="min-w-0 break-words text-xl font-semibold">{card.label}</h3>
-          <p className="tnum text-sm text-ink-2">
+          <p className="tnum text-base text-ink-2">
             {t("card.status.ready")}
             {now !== null && card.readyAt ? ` · ${clock(card.readyAt, locale)}` : ""}
           </p>

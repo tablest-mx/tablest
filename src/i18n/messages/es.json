@@ -907,6 +907,10 @@
           "hint": "Las rondas llegan a la pantalla de cocina (/cocina) y la comanda no se imprime sola. Mesero y caja ven si cada ronda está Nueva, En preparación o Lista. La reimpresión manual sigue disponible."
         }
       },
+      "changeNotice": {
+        "screen": "Con Tablet, las rondas llegan a la pantalla de cocina y no se imprimen solas (la reimpresión manual sigue disponible). Las ventas directas que se cobran sin enviar antes también crean una ronda en la tablet.",
+        "printer": "Con Impresora, las rondas nuevas vuelven a imprimirse. Las rondas que ya estaban abiertas siguen en la tablet hasta que la cocina las marque como listas."
+      },
       "save": "Guardar",
       "saving": "Guardando…",
       "saved": "Cambios guardados.",

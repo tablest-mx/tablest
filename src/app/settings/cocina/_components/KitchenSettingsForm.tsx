@@ -83,6 +83,15 @@ export default function KitchenSettingsForm({ orgId, initial }: { orgId: string;
         </div>
       </fieldset>
 
+      {/* Qué pasa al cambiar: se muestra solo mientras la elegida difiere de la guardada. */}
+      <div aria-live="polite" className="min-w-0">
+        {dirty && (
+          <p className="rounded-lg border border-warn bg-due-bg px-3 py-2 text-sm font-medium break-words text-warn-ink">
+            {t(`changeNotice.${mode}`)}
+          </p>
+        )}
+      </div>
+
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" className={btnPrimary} disabled={!canSave} onClick={save}>
           {pending ? t("saving") : t("save")}

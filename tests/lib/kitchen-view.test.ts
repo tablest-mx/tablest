@@ -3,7 +3,10 @@ import {
   applyStatusChange,
   elapsedParts,
   KITCHEN_POLL_MS,
+  nextMode,
   noticeKind,
+  pollDecision,
+  snapshotFrom,
   urgencyStyle,
 } from "@/lib/kitchen/view";
 import { nextAction, splitBoard, undoAction, type KitchenCard } from "@/lib/kitchen/board";
@@ -96,5 +99,46 @@ describe("botones de la tarjeta", () => {
     expect(nextAction("new")?.labelKey).toBe("start");
     expect(nextAction("preparing")?.labelKey).toBe("ready");
     expect(undoAction("ready")?.labelKey).toBe("undo");
+  });
+});
+
+describe("pollDecision (un sondeo que empezó antes de una acción no toca la pantalla)", () => {
+  it("si la época cambió se ignora, haya salido bien o mal (no marca 'sin conexión')", () => {
+    expect(pollDecision(1, 2, { ok: true })).toEqual({ kind: "ignore" });
+    expect(pollDecision(1, 2, { ok: false, error: "failed" })).toEqual({ kind: "ignore" });
+  });
+  it("misma época: aplica, o falla con el error", () => {
+    expect(pollDecision(3, 3, { ok: true })).toEqual({ kind: "apply" });
+    expect(pollDecision(3, 3, { ok: false, error: "failed" })).toEqual({ kind: "fail", error: "failed" });
+  });
+});
+
+describe("nextMode (modalidad desconocida: la última conocida)", () => {
+  it("sin lectura conserva la anterior; con lectura, la nueva", () => {
+    expect(nextMode("screen", null)).toBe("screen");
+    expect(nextMode("printer", null)).toBe("printer");
+    expect(nextMode("screen", "printer")).toBe("printer");
+  });
+});
+
+describe("snapshotFrom (tablero y modalidad del servidor)", () => {
+  const cards = [card()];
+  it("si la modalidad falla pero el tablero responde, hay tarjetas con modalidad desconocida (null)", () => {
+    expect(snapshotFrom({ ok: true, data: cards }, { ok: false, error: "failed" }, 5)).toEqual({
+      ok: true,
+      data: { cards, mode: null, serverNow: 5 },
+    });
+  });
+  it("si el tablero falla, el error del tablero", () => {
+    expect(snapshotFrom({ ok: false, error: "forbidden" }, { ok: true, data: "screen" }, 5)).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+  });
+  it("los dos bien: tarjetas y modalidad", () => {
+    expect(snapshotFrom({ ok: true, data: cards }, { ok: true, data: "printer" }, 7)).toEqual({
+      ok: true,
+      data: { cards, mode: "printer", serverNow: 7 },
+    });
   });
 });
