@@ -1,6 +1,6 @@
 # Recorrido de Dispositivos (lista, nombre y eliminar)
 
-Fecha: 2026-11-17 · Rama `dispositivos-https` (pendiente de fusionar a `main`) · Spec
+Fecha: 2026-11-17 · Fusionado a `main` · Spec
 `docs/superpowers/specs/2026-11-17-dispositivos-design.md`, plan `docs/superpowers/plans/2026-11-17-dispositivos.md`.
 
 ## Qué se hizo
@@ -81,4 +81,4 @@ Cifras al cierre: **103 archivos de prueba, 3292 pruebas pasan, 111 omitidas**; 
 ## Pendiente
 - Probar la cámara del checador con HTTPS en la tableta real: `docs/PRUEBA_CAMARA_HTTPS.md`.
 - Re-vincular una vez cada equipo tras desplegar (cookies v1 invalidadas).
-- Fusionar la rama `dispositivos-https` a `main` (decisión de Luis).
+- (Hecho) Fusionado a `main`.

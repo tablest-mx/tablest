@@ -178,7 +178,7 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - Fotos reales de producto y logo/slogan (bloque de Personalización). `/dev/ui` solo existe en desarrollo.
 - Inter se descarga de Google Fonts en la compilación (next/font): revisar si se quiere autoalojar.
 
-## DISPOSITIVOS (rama `dispositivos-https`, pendiente de fusionar a `main`) — requisitos y pendientes
+## DISPOSITIVOS (fusionado a `main`) — requisitos y pendientes
 - [ ] **Re-vincular cada equipo una vez** después de desplegar: las cookies de vinculación v1 ya no valen (la v2 lleva el id del equipo). Hasta re-vincularla, la computadora queda en "vincula esta computadora".
 - [ ] **Probar la cámara del checador con HTTPS en la tableta real** (`docs/PRUEBA_CAMARA_HTTPS.md`, `npm run dev:https`).
 - [ ] **Fila de otro negocio al re-vincular:** si una computadora vinculada al negocio A la vuelve a vincular el dueño o gerente de B (que no administra A), la fila de A se queda en su lista (no hay autoridad para borrarla). No da acceso (la cookie ya es de B); el dueño o gerente de A debe eliminarla desde `/dispositivos`.
