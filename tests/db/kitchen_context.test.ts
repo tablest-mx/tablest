@@ -5,6 +5,9 @@ import { adminClient, anonClient, cleanup, createOrgWithOwner, type OrgWithOwner
 import { unlockStaff } from "@/lib/auth/pin-access";
 import { createStaff } from "@/lib/auth/staff";
 import { kitchenCtxFrom } from "@/lib/kitchen/context";
+import { saveKitchenMode } from "@/lib/kitchen/config";
+import { listKitchenBoard, setKitchenRoundStatus } from "@/lib/kitchen/service";
+import { addOk, freshOrder, seedKitchenCatalog } from "./helpers/orders";
 
 /**
  * Pantalla de cocina, Tarea 5: contexto de la pantalla /cocina. Exige `kitchen.manage`; la
@@ -91,4 +94,38 @@ describe("kitchenCtxFrom", () => {
   it("negocio ajeno pedido por un dueño: no hay contexto", async () => {
     expect(await kitchenCtxFrom(a.client, null, b.orgId, b.branchId)).toEqual({ ok: false, error: "unauthenticated" });
   });
+});
+
+describe("cocinero con PIN y dos sucursales (0044)", () => {
+  it("con el contexto de su equipo (sucursal A) no lee el tablero de B ni cambia sus rondas", async () => {
+    const mode = await saveKitchenMode({ db: a.client, orgId: a.orgId }, "screen");
+    if (!mode.ok) throw new Error(mode.error);
+    const cat = await seedKitchenCatalog(a.orgId);
+    const sendOne = async () => {
+      const o = await freshOrder(a);
+      await addOk(a.orgId, a.client, o, cat.bebida, 1, []);
+      const res = await a.client.rpc("send_to_kitchen", { p_org: a.orgId, p_order: o.orderId, p_expected_version: o.version });
+      if (res.error) throw new Error(`send_to_kitchen: ${res.error.message}`);
+      return o;
+    };
+    const oa = await sendOne();
+    const ob = await sendOne();
+    expect(oa.branch).not.toBe(ob.branch);
+
+    const cook = await employee(a, "cook");
+    // La app arma el contexto con la sucursal del equipo; la sucursal pedida no cuenta.
+    const ctx = await kitchenCtxFrom(cook, device(a, oa.branch), null, ob.branch);
+    expect(ctx.ok && ctx.data.branchId).toBe(oa.branch);
+    if (!ctx.ok) return;
+    const words = { takeout: "Para llevar", tableFallback: "Mesa" };
+    const board = await listKitchenBoard(ctx.data, words);
+    expect(board.ok && board.data.map((c) => c.orderId)).toEqual([oa.orderId]);
+    // Y la ronda de B, con ese contexto, no existe.
+    expect(
+      await setKitchenRoundStatus(ctx.data, { orderId: ob.orderId, round: 1, status: "preparing", expectedVersion: 0 }),
+    ).toEqual({ ok: false, error: "not_found" });
+    expect(
+      await setKitchenRoundStatus(ctx.data, { orderId: oa.orderId, round: 1, status: "preparing", expectedVersion: 0 }),
+    ).toEqual({ ok: true, data: { status: "preparing", version: 1 } });
+  }, 60_000);
 });

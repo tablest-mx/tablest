@@ -127,21 +127,33 @@ async function pay(o: FreshOrder, org = a) {
   return { data: res.data as Record<string, unknown>, total };
 }
 
-const setStatus = (
+/**
+ * `set_kitchen_round_status` (0044: atada a la sucursal). Sin `branch`, la sucursal de la cuenta
+ * si es de `org` (lo que pide la app con la caja de esa sucursal); si no, la principal de `org`.
+ */
+const setStatus = async (
   client: SupabaseClient,
   orderId: string,
   round: number,
   status: unknown,
   version: unknown,
   org = a.orgId,
-) =>
-  client.rpc("set_kitchen_round_status", {
+  branch?: string,
+) => {
+  let p_branch = branch;
+  if (p_branch === undefined) {
+    const own = await db().from("orders").select("branch_id").eq("org_id", org).eq("id", orderId).maybeSingle<{ branch_id: string }>();
+    p_branch = own.data?.branch_id ?? (org === b.orgId ? b.branchId : a.branchId);
+  }
+  return client.rpc("set_kitchen_round_status", {
     p_org: org,
+    p_branch,
     p_order: orderId,
     p_round: round,
     p_status: status,
     p_expected_version: version,
   });
+};
 
 const board = async (client: SupabaseClient, branch: string, org = a.orgId) =>
   client.rpc("kitchen_board", { p_org: org, p_branch: branch });
@@ -374,6 +386,7 @@ describe("cambio de estado versionado", () => {
     }
     const nullRound = await cook.client.rpc("set_kitchen_round_status", {
       p_org: a.orgId,
+      p_branch: o.branch,
       p_order: o.orderId,
       p_round: null,
       p_status: "preparing",
@@ -456,6 +469,51 @@ describe("aislamiento entre negocios y sucursales", () => {
     expect((await board(cookB.client, oa.branch, a.orgId)).error?.message).toBe("forbidden");
     expect((await board(cookB.client, oa.branch, b.orgId)).error?.message).toBe("forbidden");
     expect((await boardOk(ob.branch, cookB.client, b.orgId)).map((c) => c.order_id)).toEqual([ob.orderId]);
+  });
+
+  it("0044: la cocina de la sucursal A no cambia rondas de la B del mismo negocio", async () => {
+    const oa = await fresh();
+    await add(oa, cat.bebida, 1);
+    await send(oa);
+    const ob = await fresh();
+    await add(ob, cat.bebida, 1);
+    await send(ob);
+    expect(oa.branch).not.toBe(ob.branch);
+
+    // Con la sucursal A (la de su equipo) la ronda de B no existe para ella.
+    const r = await setStatus(cook.client, ob.orderId, 1, "preparing", 0, a.orgId, oa.branch);
+    expect(r.error?.message).toBe("not_found");
+    // Tampoco el dueño ni el gerente cruzan sucursales con una sucursal equivocada.
+    for (const m of [a.client, manager.client]) {
+      expect((await setStatus(m, ob.orderId, 1, "preparing", 0, a.orgId, oa.branch)).error?.message).toBe("not_found");
+    }
+    expect((await rounds(ob.orderId))[0]).toMatchObject({ status: "new", version: 0 });
+    // Con su propia sucursal sí.
+    expect((await setStatus(cook.client, ob.orderId, 1, "preparing", 0, a.orgId, ob.branch)).data).toEqual({
+      status: "preparing",
+      version: 1,
+    });
+    // Sucursal nula, inexistente o de otro negocio: forbidden.
+    for (const branch of [null, randomUUID(), b.branchId]) {
+      const bad = await setStatus(cook.client, oa.orderId, 1, "preparing", 0, a.orgId, branch as string);
+      expect(bad.error?.message, String(branch)).toBe("forbidden");
+    }
+    expect((await rounds(oa.orderId))[0]).toMatchObject({ status: "new", version: 0 });
+  });
+
+  it("0044: la firma vieja (sin sucursal) ya no existe", async () => {
+    const o = await fresh();
+    await add(o, cat.bebida, 1);
+    await send(o);
+    const old = await cook.client.rpc("set_kitchen_round_status", {
+      p_org: a.orgId,
+      p_order: o.orderId,
+      p_round: 1,
+      p_status: "preparing",
+      p_expected_version: 0,
+    });
+    expect(old.error).not.toBeNull();
+    expect((await rounds(o.orderId))[0]).toMatchObject({ status: "new", version: 0 });
   });
 
   it("la fila no puede apuntar a otra sucursal que la de su cuenta ni cambiar de cuenta (ni con el servidor)", async () => {

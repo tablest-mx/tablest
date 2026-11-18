@@ -44,7 +44,8 @@ export type RoundStatusInput = {
 /**
  * Cambia el estado de una ronda (Nueva → En preparación → Lista, o deshacer un paso) con la
  * versión que vio la pantalla. Errores: `invalid` (forma), `stale` (otra pantalla cambió la
- * ronda: recargar), `conflict` (salto no permitido o cuenta cancelada), `not_found`, `forbidden`.
+ * ronda: recargar), `conflict` (salto no permitido o cuenta cancelada), `not_found` (también una
+ * ronda de otra sucursal: la base la busca solo en `ctx.branchId`, 0044), `forbidden`.
  */
 export async function setKitchenRoundStatus(
   ctx: KitchenBoardCtx,
@@ -67,6 +68,7 @@ export async function setKitchenRoundStatus(
   }
   const { data, error } = await ctx.db.rpc("set_kitchen_round_status", {
     p_org: ctx.orgId,
+    p_branch: ctx.branchId,
     p_order: orderId,
     p_round: round,
     p_status: status,

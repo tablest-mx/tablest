@@ -47,7 +47,8 @@ const AUTHENTICATED_FUNCTIONS = [
   "set_attendance_settings",
   // Modalidad de cocina (0041): solo dueño o gerente con correo, dentro de la función.
   "set_kitchen_mode",
-  // Estados de cocina (0043): exige kitchen.manage; versión y transiciones dentro.
+  // Estados de cocina (0043, atada a la sucursal en 0044): exige kitchen.manage y que la
+  // sucursal sea del negocio; versión y transiciones dentro.
   "set_kitchen_round_status",
   "set_member_tip_area",
   "set_order_customer",
