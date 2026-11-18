@@ -194,9 +194,9 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] Sin verificar en navegador tras la revisión: la cola (Enviar y Cobrar seguidos), el aviso global "No se pudo imprimir" y la marca REIMPRESA (ver `docs/RECORRIDO_IMPRESION.md`).
 - [ ] Emoji y CJK se miden con rangos aproximados (2 celdas); una fuente de impresora sin esos glifos puede dibujarlos distinto. Revisar con la impresora real si el menú los usa.
 
-## COCINA (rama `cocina`, pendiente de fusionar a `main`) — requisitos y pendientes
+## COCINA (fusionada a `main`) — requisitos y pendientes
 
-- [ ] **Fusionar la rama `cocina`** tras su revisión; migraciones 0041 a 0045 en orden.
+- [x] Cocina fusionada a `main`; migraciones 0041 a 0045 en orden.
 - [ ] **Probar en la tablet real** (`docs/RECORRIDO_COCINA.md`): pantalla encendida, pantalla completa, red inestable, botón Bloquear, dos tablets sobre la misma ronda, 320/768 px y tema oscuro. Nada de las correcciones de la revisión se probó en navegador.
 - [ ] **Modalidad por negocio, no por sucursal:** todas las sucursales de un negocio usan Impresora o todas Tablet. Si una sucursal tiene tablet y otra impresora, hace falta modalidad por sucursal (migración).
 - [ ] **Lectura RLS amplia del cocinero:** las membresías no son por sucursal, así que un cocinero (o cualquiera con `kitchen.manage` u `order.manage`) puede leer por la API las filas de `kitchen_rounds` de todas las sucursales del negocio, y `kitchen_board(p_org, otra_sucursal)` le responde si la pide directo. La app siempre pide con la sucursal de su equipo y el CAMBIO de estado ya está atado a la sucursal (0044). Cerrarlo exige sucursal en la membresía o comprobar el equipo en la base (Fase 3, multi-sucursal).
