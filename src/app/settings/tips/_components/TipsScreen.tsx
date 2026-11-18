@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { isMemberRole } from "@/lib/auth/roles";
 import type { OrderErrorKey } from "@/lib/orders/errors";
 import {
   activeShareTotal,
@@ -155,13 +156,7 @@ export default function TipsScreen({
   };
 
   const assignable = config.areas.filter((a) => a.active);
-  const roleLabel = (role: string) =>
-    role === "owner" ||
-    role === "manager" ||
-    role === "cashier" ||
-    role === "waiter"
-      ? tRoles(role)
-      : role;
+  const roleLabel = (role: string) => (isMemberRole(role) ? tRoles(role) : role);
 
   return (
     <div className="flex w-full max-w-2xl flex-col gap-8">

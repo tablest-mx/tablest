@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { isStaffAccount, staffOrgId } from "@/lib/auth/accounts";
-import { decideRoute } from "@/lib/auth/routing";
+import { decideRoute, kitchenHome } from "@/lib/auth/routing";
 
 const ORG_A = "11111111-1111-4111-8111-111111111111";
 const ORG_B = "22222222-2222-4222-8222-222222222222";
@@ -67,7 +67,16 @@ describe("una cuenta de empleado solo vale en una caja vinculada a su negocio", 
     deviceOrgId: string | null,
     staffOrg: string | null = ORG_A,
     deviceRegistered = true,
-  ) => decideRoute({ pathname, hasUser: true, deviceOrgId, staffAccount: true, staffOrgId: staffOrg, deviceRegistered });
+  ) =>
+    decideRoute({
+      pathname,
+      hasUser: true,
+      deviceOrgId,
+      staffAccount: true,
+      staffOrgId: staffOrg,
+      deviceRegistered,
+      staffRole: "cashier",
+    });
   const PATHS = ["/", "/caja", "/dashboard", "/staff", "/caja/link", "/caja/unlock", "/login", "/register"];
 
   it("en la caja de su negocio pasa (y la pantalla de PIN lo manda a la caja)", () => {
@@ -138,6 +147,7 @@ describe("/checador (reloj checador, Bloque 4)", () => {
           staffAccount: true,
           staffOrgId: ORG_A,
           deviceRegistered: true,
+          staffRole: "waiter",
         }),
         path,
       ).toBeNull();
@@ -192,5 +202,85 @@ describe("isStaffAccount", () => {
     expect(staffOrgId({ email: "x@staff.invalid", app_metadata: { staff: true, org_id: ORG_A.toUpperCase() } })).toBe(ORG_A);
     expect(staffOrgId({ email: "x@staff.invalid", app_metadata: { staff: true } })).toBeNull();
     expect(staffOrgId({ email: "ana@ejemplo.mx", app_metadata: STAFF })).toBeNull();
+  });
+});
+
+describe("cocina (/cocina) y el puesto de cocina", () => {
+  /** Sesión de empleado con PIN en la caja de su negocio, con su puesto leído de la base. */
+  const pinUser = (pathname: string, staffRole: string | null, kitchenAccess?: boolean) =>
+    decideRoute({
+      pathname,
+      hasUser: true,
+      deviceOrgId: ORG_A,
+      staffAccount: true,
+      staffOrgId: ORG_A,
+      deviceRegistered: true,
+      staffRole,
+      kitchenAccess,
+    });
+  const OTHER = ["/", "/caja", "/caja/cuenta/x", "/caja/ventas", "/caja/turno", "/dashboard", "/catalog", "/catalog/products", "/equipo", "/equipo/empleados", "/staff", "/settings/impresion", "/dispositivos", "/imprimir", "/checador", "/login", "/register", "/cocinax"];
+
+  it("el cocinero solo entra a /cocina: todo lo demás lo manda a /cocina, sin cerrar su sesión", () => {
+    expect(pinUser("/cocina", "cook")).toBeNull();
+    expect(pinUser("/cocina/algo", "cook")).toBeNull();
+    for (const path of OTHER) expect(pinUser(path, "cook"), path).toEqual({ redirect: "/cocina" });
+    // La pantalla de PIN con sesión abierta también lo lleva a su pantalla.
+    expect(pinUser("/caja/unlock", "cook")).toEqual({ redirect: "/cocina" });
+  });
+
+  it("al cocinero no le sirve el permiso de otra cosa: aunque kitchenAccess falte, su casa es /cocina", () => {
+    expect(pinUser("/cocina", "cook", false)).toBeNull();
+    expect(pinUser("/caja", "cook", true)).toEqual({ redirect: "/cocina" });
+  });
+
+  it("cajero o mesero sin el permiso de cocina no entran a /cocina (van a la caja); con el permiso sí", () => {
+    for (const role of ["cashier", "waiter"]) {
+      expect(pinUser("/cocina", role), role).toEqual({ redirect: "/caja" });
+      expect(pinUser("/cocina", role, false), role).toEqual({ redirect: "/caja" });
+      expect(pinUser("/cocina/x", role, false), role).toEqual({ redirect: "/caja" });
+      expect(pinUser("/cocina", role, true), role).toBeNull();
+      // Lo demás no cambia para ellos.
+      expect(pinUser("/caja", role), role).toBeNull();
+      expect(pinUser("/caja/unlock", role), role).toEqual({ redirect: "/caja" });
+    }
+  });
+
+  it("una cuenta de empleado cuyo puesto no se pudo leer o no es de PIN: se cierra la sesión", () => {
+    for (const role of [null, undefined, "owner", "manager", "chef", ""]) {
+      for (const path of ["/caja", "/cocina", "/checador"]) {
+        expect(pinUser(path, role as string | null), `${path} ${role}`).toEqual({ redirect: "/login", signOut: true });
+      }
+    }
+  });
+
+  it("dueño o gerente con correo entran a /cocina si tienen el permiso; sin él, al panel", () => {
+    for (const deviceOrgId of [null, ORG_A]) {
+      expect(decideRoute({ pathname: "/cocina", hasUser: true, deviceOrgId, kitchenAccess: true })).toBeNull();
+      expect(decideRoute({ pathname: "/cocina", hasUser: true, deviceOrgId, kitchenAccess: false })).toEqual({
+        redirect: "/dashboard",
+      });
+      expect(decideRoute({ pathname: "/cocina", hasUser: true, deviceOrgId })).toEqual({ redirect: "/dashboard" });
+      // Fuera de /cocina nada cambia para ellos.
+      expect(decideRoute({ pathname: "/caja", hasUser: true, deviceOrgId, kitchenAccess: false })).toBeNull();
+    }
+  });
+
+  it("/cocina sin sesión: a la pantalla de PIN en un equipo vinculado, a /login si no", () => {
+    expect(route("/cocina", false, true)).toBe("/caja/unlock");
+    expect(route("/cocina", false, false)).toBe("/login");
+  });
+
+  it("un cocinero fuera de su caja (otro negocio, sin vinculación, equipo eliminado) se cierra como cualquier empleado", () => {
+    const base = { pathname: "/cocina", hasUser: true, staffAccount: true, staffOrgId: ORG_A, staffRole: "cook" };
+    expect(decideRoute({ ...base, deviceOrgId: ORG_B, deviceRegistered: true })).toEqual({ redirect: "/login", signOut: true });
+    expect(decideRoute({ ...base, deviceOrgId: null })).toEqual({ redirect: "/login", signOut: true });
+    expect(decideRoute({ ...base, deviceOrgId: ORG_A, deviceRegistered: false })).toEqual({ redirect: "/login", signOut: true });
+  });
+
+  it("kitchenHome: cocina a /cocina, cualquier otro puesto a la caja", () => {
+    expect(kitchenHome("cook")).toBe("/cocina");
+    for (const role of ["cashier", "waiter", "manager", "owner", null, undefined, "x"]) {
+      expect(kitchenHome(role as string | null), String(role)).toBe("/caja");
+    }
   });
 });

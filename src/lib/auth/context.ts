@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isStaffAccount, staffOrgId } from "./accounts";
 import type { DeviceLink } from "./device";
+import type { MemberRole } from "./roles";
 
 /**
  * Negocio ACTUAL de la sesión: en qué negocio, y como qué membresía, está operando
@@ -24,7 +25,7 @@ export interface SessionContext {
   userId: string;
   orgId: string;
   membershipId: string;
-  role: "owner" | "manager" | "cashier" | "waiter";
+  role: MemberRole;
   /** Cuenta interna de empleado (sesión abierta con PIN). */
   staff: boolean;
 }

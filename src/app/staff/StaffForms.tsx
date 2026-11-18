@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useActionState } from "react";
+import { STAFF_ROLES } from "@/lib/auth/roles";
 import {
   createStaffAction,
   resetPinAction,
@@ -10,8 +11,8 @@ import {
 } from "./actions";
 
 const initial: StaffFormState = {};
-// Solo puestos que entran con PIN; gerentes y dueños usan cuenta con correo.
-const STAFF_ROLE_OPTIONS = ["cashier", "waiter"] as const;
+// Solo puestos que entran con PIN (cajero, mesero, cocina); gerentes y dueños usan cuenta con correo.
+const STAFF_ROLE_OPTIONS = STAFF_ROLES;
 const inputClass =
   "w-full min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-ink";
 const buttonClass = "rounded-lg bg-accent px-3 py-2 text-sm text-on-accent disabled:opacity-50";

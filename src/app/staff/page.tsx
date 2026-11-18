@@ -2,12 +2,13 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
+import { isStaffRole, type MemberRole } from "@/lib/auth/roles";
 import { createServerClient } from "@/lib/supabase/server";
 import { AddStaffForm, ResetPinForm, ToggleActiveForm } from "./StaffForms";
 
 interface Member {
   id: string;
-  role: "owner" | "manager" | "cashier" | "waiter";
+  role: MemberRole;
   display_name: string;
   active: boolean;
 }
@@ -97,7 +98,7 @@ export default async function StaffPage({ searchParams }: PageProps<"/staff">) {
                       {members.map((m) => {
                         // Las filas de dueño solo las toca un dueño (el servidor lo exige).
                         const editable = m.role !== "owner" || isOwner;
-                        const entersWithPin = m.role === "cashier" || m.role === "waiter";
+                        const entersWithPin = isStaffRole(m.role);
                         return (
                           <tr key={m.id} className="border-t border-line align-top">
                             <td className="py-2">{m.display_name}</td>

@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase/server";
 import { resolveSessionContext } from "./context";
 import type { DeviceLink } from "./device";
+import { EDITABLE_ROLES, ROLES, type MemberRole } from "./roles";
 import { readDevice } from "./session";
 
 /**
@@ -13,11 +14,8 @@ import { readDevice } from "./session";
  * guarda ni se cachea nada, así que un cambio del dueño vale en la siguiente petición.
  */
 
-export type MemberRole = "owner" | "manager" | "cashier" | "waiter";
-/** Orden en que se muestran los roles. */
-export const ROLES: readonly MemberRole[] = ["owner", "manager", "cashier", "waiter"];
-/** Roles cuyos permisos se pueden editar. Los del dueño son fijos (lo impone la base). */
-export const EDITABLE_ROLES: readonly MemberRole[] = ["manager", "cashier", "waiter"];
+/** Puestos: ver `./roles` (puro, lo usan también el proxy y las pantallas). */
+export { EDITABLE_ROLES, ROLES, type MemberRole };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PERMISSION_KEY = /^[a-z_]+\.[a-z_]+$/;
@@ -84,7 +82,7 @@ export async function loadPermissionMatrix(
   ]);
   if (catalog.error || rows.error) return null;
 
-  const granted: Record<MemberRole, string[]> = { owner: [], manager: [], cashier: [], waiter: [] };
+  const granted: Record<MemberRole, string[]> = { owner: [], manager: [], cashier: [], waiter: [], cook: [] };
   for (const r of (rows.data ?? []) as { role: MemberRole; permission_key: string }[]) {
     granted[r.role]?.push(r.permission_key);
   }

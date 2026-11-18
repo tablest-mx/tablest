@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { STAFF_EMAIL_DOMAIN } from "@/config/app";
 import { hashPin, isValidPin } from "./pin";
+import { STAFF_ROLES, isStaffRole, type StaffRole } from "./roles";
 
 /**
  * Administración de personal desde el servidor.
@@ -18,13 +19,12 @@ import { hashPin, isValidPin } from "./pin";
  */
 
 /**
- * Puestos que se dan de alta aquí (cuenta interna, entran con PIN): solo cajero y
- * mesero. Un PIN de 4 a 6 dígitos no debe dar poder de administración, así que
- * gerentes y dueños tienen cuenta con correo; la base (`pin_attempt`) tampoco deja
- * entrar con PIN a una membresía de otro puesto.
+ * Puestos que se dan de alta aquí (cuenta interna, entran con PIN): cajero, mesero y
+ * cocina (ver `./roles`). Un PIN de 4 a 6 dígitos no debe dar poder de administración,
+ * así que gerentes y dueños tienen cuenta con correo; la base (`pin_attempt`) tampoco
+ * deja entrar con PIN a una membresía de otro puesto.
  */
-export type StaffRole = "cashier" | "waiter";
-export const STAFF_ROLES: readonly StaffRole[] = ["cashier", "waiter"];
+export { STAFF_ROLES, type StaffRole };
 
 export type StaffError =
   | "unauthenticated"
@@ -124,7 +124,7 @@ export async function createStaff(
   if (
     typeof input.orgId !== "string" ||
     !UUID.test(input.orgId) ||
-    !STAFF_ROLES.includes(input.role) ||
+    !isStaffRole(input.role) ||
     !displayName ||
     displayName.length > MAX_NAME ||
     !isValidPin(input.pin)
@@ -179,7 +179,7 @@ export async function createStaff(
 }
 
 /**
- * Restablece el PIN de entrada de un empleado (cajero o mesero) y levanta su bloqueo.
+ * Restablece el PIN de entrada de un empleado (cajero, mesero o cocina) y levanta su bloqueo.
  * La base cierra además sus sesiones abiertas (`set_member_pin`); al desactivarlo o
  * cambiarlo de puesto, también (disparador).
  *
@@ -210,7 +210,8 @@ export async function resetStaffPin(
 
   const member = await target(admin, input.orgId, input.membershipId);
   if (!member) return fail("not_found");
-  if (member.role === "owner" || member.role === "manager") return fail("forbidden");
+  // Solo puestos con PIN de entrada (cajero, mesero, cocina): lista cerrada, no exclusión.
+  if (!isStaffRole(member.role)) return fail("forbidden");
 
   const pinHash = await hashPin(input.orgId, input.pin);
   const { data, error } = await admin.rpc("set_member_pin", {

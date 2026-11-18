@@ -2,10 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
-import type { MemberRole, PermissionEditError } from "@/lib/auth/permissions";
+import type { PermissionEditError } from "@/lib/auth/permissions";
+import { ROLES, type MemberRole } from "@/lib/auth/roles";
 import { setRolePermissionAction } from "./actions";
-
-const ROLES: readonly MemberRole[] = ["owner", "manager", "cashier", "waiter"];
 
 interface Props {
   orgId: string;

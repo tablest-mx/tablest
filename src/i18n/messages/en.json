@@ -10,7 +10,8 @@
       "owner": "Owner",
       "manager": "Manager",
       "cashier": "Cashier",
-      "waiter": "Waiter"
+      "waiter": "Waiter",
+      "cook": "Cook"
     }
   },
   "home": {
@@ -768,6 +769,9 @@
         },
         "order": {
           "manage": "Take and edit orders"
+        },
+        "kitchen": {
+          "manage": "Use the kitchen screen"
         },
         "shift": {
           "manage": "Open and close cash shifts"

@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { STAFF_EMAIL_DOMAIN } from "@/config/app";
 import { hashPin, isValidPin } from "./pin";
+import { kitchenHome } from "./routing";
 import { endSession } from "./session";
 
 /**
@@ -179,4 +180,23 @@ export async function listPinStaff(admin: SupabaseClient, orgId: string): Promis
     id: r.id,
     displayName: r.display_name,
   }));
+}
+
+/**
+ * Pantalla a la que va un empleado al entrar con PIN, según su puesto (`kitchenHome`):
+ * cocina a /cocina, los demás a la caja. La membresía se lee con la clave de servicio y atada
+ * al negocio de la caja; ante cualquier duda, la caja (el proxy vuelve a decidir por puesto).
+ */
+export async function staffHome(admin: SupabaseClient, orgId: string, membershipId: string): Promise<string> {
+  if (typeof orgId !== "string" || !UUID.test(orgId) || typeof membershipId !== "string" || !UUID.test(membershipId)) {
+    return kitchenHome(null);
+  }
+  const { data, error } = await admin
+    .from("memberships")
+    .select("role")
+    .eq("id", membershipId)
+    .eq("org_id", orgId)
+    .maybeSingle<{ role: string }>();
+  if (error) console.error("staffHome falló", { code: error.code });
+  return kitchenHome(error ? null : (data?.role ?? null));
 }

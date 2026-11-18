@@ -10,7 +10,8 @@
       "owner": "Dueño",
       "manager": "Gerente",
       "cashier": "Cajero",
-      "waiter": "Mesero"
+      "waiter": "Mesero",
+      "cook": "Cocina"
     }
   },
   "home": {
@@ -768,6 +769,9 @@
         },
         "order": {
           "manage": "Tomar y modificar cuentas"
+        },
+        "kitchen": {
+          "manage": "Usar la pantalla de cocina"
         },
         "shift": {
           "manage": "Abrir y cerrar turnos de caja"

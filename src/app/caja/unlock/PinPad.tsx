@@ -34,7 +34,8 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
     startTransition(async () => {
       const result = await unlockWithPin(selected.id, candidate);
       if (result.ok) {
-        router.replace("/caja");
+        // Cocina va a /cocina; los demás a la caja (el proxy lo vuelve a imponer).
+        router.replace(result.home);
         router.refresh();
       } else {
         setError(result.reason);

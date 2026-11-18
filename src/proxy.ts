@@ -3,7 +3,8 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { isStaffAccount, staffOrgId } from "@/lib/auth/accounts";
 import { DEVICE_COOKIE, verifyDevice } from "@/lib/auth/device";
-import { decideRoute } from "@/lib/auth/routing";
+import { kitchenAccessFor, staffRoleFor } from "@/lib/auth/route-facts";
+import { decideRoute, isKitchenPath } from "@/lib/auth/routing";
 import { closeAuthSession } from "@/lib/auth/signout";
 import { authCookieOptions } from "@/lib/supabase/cookie-options";
 import { publicEnv } from "@/lib/supabase/env";
@@ -76,18 +77,29 @@ export async function proxy(request: NextRequest) {
   const staffAccount = isStaffAccount(data.user);
   const staffOrg = staffOrgId(data.user);
   // Solo para una sesión de empleado en la caja de su negocio: las demás no dependen de
-  // que el equipo siga registrado (y así no se consulta la base en cada petición).
-  const registered =
-    staffAccount && device !== null && staffOrg === device.orgId
-      ? await deviceRegistered(url, device)
+  // que el equipo siga registrado ni de su puesto (y así no se consulta la base en cada
+  // petición). El puesto decide qué ve (cocina: solo /cocina).
+  const user = data.user;
+  const [registered, staffRole] =
+    staffAccount && user && device && staffOrg && staffOrg === device.orgId
+      ? await Promise.all([deviceRegistered(url, device), staffRoleFor(supabase, user.id, staffOrg)])
+      : [undefined, undefined];
+  const pathname = request.nextUrl.pathname;
+  // El permiso de cocina solo se consulta para /cocina (y no para el puesto de cocina, cuya
+  // única pantalla es esa; la página vuelve a exigir el permiso).
+  const kitchenAccess =
+    data.user && isKitchenPath(pathname) && staffRole !== "cook"
+      ? await kitchenAccessFor(supabase, device)
       : undefined;
   const decision = decideRoute({
-    pathname: request.nextUrl.pathname,
+    pathname,
     hasUser: Boolean(data.user),
     deviceOrgId: device?.orgId ?? null,
     staffAccount,
     staffOrgId: staffOrg,
     deviceRegistered: registered,
+    staffRole,
+    kitchenAccess,
   });
   if (!decision) return response;
 

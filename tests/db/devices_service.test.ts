@@ -433,7 +433,7 @@ describe("última vez en uso", () => {
     expect((await deviceRow(dev.id))?.last_seen_at).toBeNull();
 
     req.session = anonClient();
-    expect(await unlockWithPin(created.membershipId, "7422")).toEqual({ ok: true });
+    expect(await unlockWithPin(created.membershipId, "7422")).toEqual({ ok: true, home: "/caja" });
     const first = (await deviceRow(dev.id))!.last_seen_at!;
     expect(first).toBeInstanceOf(Date);
 

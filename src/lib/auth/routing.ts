@@ -6,12 +6,23 @@
  * el RLS de la base.
  */
 
+import { isStaffRole } from "./roles";
+
 export const LOGIN_PATH = "/login";
 export const REGISTER_PATH = "/register";
 export const PIN_PATH = "/caja/unlock";
 export const REGISTER_SCREEN_PATH = "/caja";
 /** Reloj checador (Bloque 4): no usa sesión de empleado, solo la caja vinculada. */
 export const CLOCK_PATH = "/checador";
+/** Pantalla de cocina: la única del puesto `cook`. */
+export const KITCHEN_PATH = "/cocina";
+/** Inicio de una sesión con correo (dueño, gerente). */
+export const HOME_PATH = "/dashboard";
+
+/** Pantalla de inicio de un empleado con PIN según su puesto: cocina a /cocina, los demás a la caja. */
+export function kitchenHome(role: string | null | undefined): string {
+  return role === "cook" ? KITCHEN_PATH : REGISTER_SCREEN_PATH;
+}
 
 export interface RouteContext {
   pathname: string;
@@ -33,6 +44,18 @@ export interface RouteContext {
    * correo no le afecta.
    */
   deviceRegistered?: boolean;
+  /**
+   * Puesto de la cuenta interna de empleado en su negocio, leído de la base (membresía
+   * activa). Solo importa para una cuenta de empleado: si no es un puesto con PIN conocido
+   * (no se pudo leer, se desactivó, cambió a gerente), su sesión se cierra.
+   */
+  staffRole?: string | null;
+  /**
+   * La sesión tiene `kitchen.manage` en su negocio actual (`has_permission`). El proxy solo
+   * lo consulta para /cocina; si no es exactamente `true`, /cocina no se abre (salvo al
+   * puesto de cocina, cuya única pantalla es esa: la página vuelve a exigir el permiso).
+   */
+  kitchenAccess?: boolean;
 }
 
 export interface RouteDecision {
@@ -43,6 +66,9 @@ export interface RouteDecision {
 
 const samePath = (pathname: string, path: string) =>
   pathname === path || pathname.startsWith(`${path}/`);
+
+/** ¿Es la pantalla de cocina (o una subruta)? */
+export const isKitchenPath = (pathname: string) => samePath(pathname, KITCHEN_PATH);
 
 /** Rutas que se pueden ver sin sesión. Todo lo demás exige sesión. */
 function isPublic(pathname: string): boolean {
@@ -65,6 +91,21 @@ export function decideRoute(ctx: RouteContext): RouteDecision | null {
       ctx.staffOrgId === deviceOrgId &&
       ctx.deviceRegistered === true;
     if (!ownDevice) return { redirect: LOGIN_PATH, signOut: true };
+    // Sin un puesto con PIN confirmado en la base no se sabe qué puede ver: fuera.
+    if (!isStaffRole(ctx.staffRole)) {
+      return { redirect: LOGIN_PATH, signOut: true };
+    }
+    // El cocinero solo tiene una pantalla: cualquier otra ruta (también el checador, la
+    // pantalla de PIN, el login) lo devuelve a /cocina.
+    if (ctx.staffRole === "cook") {
+      return samePath(pathname, KITCHEN_PATH) ? null : { redirect: KITCHEN_PATH };
+    }
+  }
+
+  // /cocina con sesión: solo con el permiso de cocina en el negocio actual. Sin él, a su
+  // inicio (empleado con PIN: la caja; cuenta con correo: el panel).
+  if (hasUser && samePath(pathname, KITCHEN_PATH) && ctx.kitchenAccess !== true) {
+    return { redirect: ctx.staffAccount ? kitchenHome(ctx.staffRole) : HOME_PATH };
   }
 
   if (samePath(pathname, PIN_PATH)) {
