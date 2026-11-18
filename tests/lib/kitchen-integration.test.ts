@@ -3,25 +3,11 @@ import {
   parseRoundStates,
   roundBadge,
   ROUND_BADGE_KEYS,
-  shouldAutoPrintComanda,
+  shouldPrintSentRound,
   type AccountKitchen,
 } from "@/lib/kitchen/integration";
 import es from "@/i18n/messages/es.json";
 import en from "@/i18n/messages/en.json";
-
-describe("shouldAutoPrintComanda (la modalidad decide la impresión)", () => {
-  it("impresora: la comanda se imprime sola al enviar y al cobrar", () => {
-    expect(shouldAutoPrintComanda("printer")).toBe(true);
-  });
-  it("tablet: no se imprime sola (la ronda llega a la pantalla de cocina)", () => {
-    expect(shouldAutoPrintComanda("screen")).toBe(false);
-  });
-  it("lo desconocido imprime (mejor una comanda de más que una perdida)", () => {
-    for (const bad of [undefined, null, "", "Screen", "tablet", 3]) {
-      expect(shouldAutoPrintComanda(bad as never)).toBe(true);
-    }
-  });
-});
 
 describe("roundBadge (estado por ronda en la cuenta)", () => {
   const rounds = [
@@ -74,5 +60,32 @@ describe("parseRoundStates", () => {
   it("lo que no es un arreglo es vacío", () => {
     expect(parseRoundStates(null)).toEqual([]);
     expect(parseRoundStates({})).toEqual([]);
+  });
+});
+
+describe("shouldPrintSentRound (lo que hizo la base decide la impresión)", () => {
+  const k = (mode: AccountKitchen["mode"], rounds: AccountKitchen["rounds"]): AccountKitchen => ({ mode, rounds });
+
+  it("la ronda enviada tiene fila de cocina: llegó a la tablet, no se imprime", () => {
+    expect(shouldPrintSentRound(k("screen", [{ round: 2, status: "new" }]), 2)).toBe(false);
+  });
+
+  it("sin fila para esa ronda: se imprime (la base la envió en modalidad impresora)", () => {
+    expect(shouldPrintSentRound(k("printer", []), 1)).toBe(true);
+    expect(shouldPrintSentRound(k("screen", [{ round: 1, status: "ready" }]), 2)).toBe(true);
+  });
+
+  it("la modalidad leída DESPUÉS no cuenta: cambió a tablet tras enviar en impresora → se imprime", () => {
+    expect(shouldPrintSentRound(k("screen", []), 3)).toBe(true);
+  });
+
+  it("cambió a impresora tras enviar en tablet → no se imprime (la ronda ya está en la tablet)", () => {
+    expect(shouldPrintSentRound(k("printer", [{ round: 3, status: "new" }]), 3)).toBe(false);
+  });
+
+  it("sin lectura (falló) o ronda rara: se imprime", () => {
+    expect(shouldPrintSentRound(null, 1)).toBe(true);
+    expect(shouldPrintSentRound(undefined, 1)).toBe(true);
+    expect(shouldPrintSentRound(k("screen", [{ round: 1, status: "new" }]), Number.NaN)).toBe(true);
   });
 });

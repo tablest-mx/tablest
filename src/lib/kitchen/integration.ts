@@ -1,5 +1,5 @@
-// Integración de la cocina con la caja (Tarea 6): puro, sin React ni servidor. La modalidad del
-// negocio decide si la comanda se imprime sola y si la cuenta muestra el estado de cada ronda.
+// Integración de la cocina con la caja (Tarea 6): puro, sin React ni servidor. Lo que hizo la base al
+// enviar decide si la comanda se imprime sola; la modalidad decide si la cuenta muestra el estado de cada ronda.
 import { isKitchenStatus, type KitchenStatus } from "./board";
 import type { KitchenMode } from "./config";
 
@@ -13,12 +13,17 @@ export type AccountKitchen = { mode: KitchenMode; rounds: RoundState[] };
 export const ROUND_BADGE_KEYS: readonly KitchenStatus[] = ["new", "preparing", "ready"];
 
 /**
- * ¿La comanda se imprime sola al enviar a cocina o al cobrar? Solo en modalidad impresora. En
- * tablet la ronda llega a la pantalla de cocina; la reimpresión manual sigue en las dos. Ante un
- * valor desconocido se imprime: mejor una comanda de más que una que nadie vea.
+ * ¿Se imprime la comanda de la ronda que se ACABA de enviar (al enviar a cocina o al cobrar)?
+ *
+ * Decide lo que hizo la base, no la modalidad leída después: el gancho de 0043 crea la fila de
+ * `kitchen_rounds` en la MISMA transacción del envío solo si en ese instante la modalidad era
+ * tablet. Si la ronda tiene fila, llegó a la pantalla de cocina y no se imprime; si no la tiene
+ * (se envió en impresora, aunque la modalidad haya cambiado en el intervalo) o la lectura falló
+ * (`kitchen` nulo), se imprime: mejor una comanda de más que una que nadie vea.
  */
-export function shouldAutoPrintComanda(mode: KitchenMode): boolean {
-  return mode !== "screen";
+export function shouldPrintSentRound(kitchen: AccountKitchen | null | undefined, round: number): boolean {
+  if (!kitchen || !Number.isInteger(round)) return true;
+  return !kitchen.rounds.some((r) => r.round === round);
 }
 
 /**

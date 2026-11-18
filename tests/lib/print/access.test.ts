@@ -83,8 +83,8 @@ describe("impresión al cobrar y desde el recibo", () => {
     const after = src.slice(src.indexOf("setPaid(res.data)"));
     expect(after).toMatch(/paidComandaUrl\(res\.data\)/);
     expect(src).not.toMatch(/await\s+print\(/);
-    // En modalidad tablet no se imprime sola: la modalidad se lee tras cobrar.
-    expect(src).toMatch(/shouldAutoPrintComanda\(k\.data\.mode\)/);
+    // Si la base mandó la ronda a la tablet (tiene fila de cocina) no se imprime sola.
+    expect(src).toMatch(/if \(shouldPrintSentRound\(read, sentRound\)\) print\(comanda\)/);
   });
   it("el recibo ofrece reimprimir la comanda solo de rondas con líneas activas", () => {
     const src = read("src/app/caja/venta/[id]/_components/SaleReceipt.tsx");
@@ -97,8 +97,8 @@ describe("reimpresión de comanda", () => {
   it("los botones de reimprimir piden la comanda como reimpresa; Enviar no", () => {
     const account = read("src/app/caja/cuenta/[id]/_components/AccountScreen.tsx");
     expect(account).toMatch(/onReprint=\{\(round\) => print\(comandaUrl\(orderId, round, \{ reprint: true \}\)\)\}/);
-    // Enviar imprime la comanda solo si la cocina usa impresora (la modalidad decide; ver kitchen-integration).
-    expect(account).toMatch(/if \(shouldAutoPrintComanda\(mode\)\) print\(comandaUrl\(orderId, round\)\)/);
+    // Enviar imprime la comanda solo si la ronda no llegó a la tablet (ver kitchen-integration).
+    expect(account).toMatch(/if \(shouldPrintSentRound\(read, round\)\) print\(comandaUrl\(orderId, round\)\)/);
     const receipt = read("src/app/caja/venta/[id]/_components/SaleReceipt.tsx");
     expect(receipt).toContain("comandaUrl(sale.id, round, { reprint: true })");
   });

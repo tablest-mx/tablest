@@ -43,7 +43,7 @@ import {
 } from "@/lib/orders/payments";
 import type { OrderDetail, OrderPaid } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
-import { shouldAutoPrintComanda } from "@/lib/kitchen/integration";
+import { shouldPrintSentRound, type AccountKitchen } from "@/lib/kitchen/integration";
 import { paidComandaUrl } from "@/lib/print/frame";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
@@ -233,19 +233,21 @@ function CheckoutForm({
         writeStored(draftKey(orderId), null);
         setPaid(res.data);
         // Si el cobro mandó a cocina las líneas pendientes (ronda nueva), sale su comanda.
-        // En modalidad tablet no se imprime sola (llega a la pantalla de cocina): la modalidad se lee
-        // otra vez tras cobrar y, si no se puede leer, se imprime (mejor de más que perdida).
+        // Si la base la mandó a la pantalla de cocina (la ronda tiene fila en `kitchen_rounds`) no se
+        // imprime; si no tiene fila o no se puede leer, se imprime (mejor de más que perdida). No
+        // decide la modalidad leída después del cobro, que pudo cambiar en el intervalo.
         const comanda = paidComandaUrl(res.data);
-        if (comanda) {
+        const sentRound = res.data.sent_round;
+        if (comanda && sentRound !== null) {
           void (async () => {
-            let autoPrint = true;
+            let read: AccountKitchen | null = null;
             try {
               const k = await getAccountKitchenAction(orderId);
-              if (k.ok) autoPrint = shouldAutoPrintComanda(k.data.mode);
+              if (k.ok) read = k.data;
             } catch {
               // sin lectura: se imprime
             }
-            if (autoPrint) print(comanda);
+            if (shouldPrintSentRound(read, sentRound)) print(comanda);
           })();
         }
       } else {

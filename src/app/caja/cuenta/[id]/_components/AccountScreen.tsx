@@ -33,7 +33,7 @@ import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/order
 import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { usePolling } from "@/lib/orders/use-polling";
-import { shouldAutoPrintComanda, type AccountKitchen } from "@/lib/kitchen/integration";
+import { shouldPrintSentRound, type AccountKitchen } from "@/lib/kitchen/integration";
 import { comandaUrl, cuentaUrl } from "@/lib/print/frame";
 import {
   applyDiscountAction,
@@ -327,23 +327,23 @@ export default function AccountScreen({
     true;
 
   /**
-   * Imprime la comanda de la ronda recién enviada SOLO si la cocina trabaja con impresora. La
-   * modalidad se lee otra vez justo después de enviar (no se confía en la que tenía la pantalla,
-   * que pudo cambiar hace unos segundos); si no se puede leer se imprime: una comanda de más es
-   * mejor que una que nadie vea. Imprimir solo lee y nunca bloquea al resto de la pantalla.
+   * Imprime la comanda de la ronda recién enviada SOLO si la base no la mandó a la pantalla de
+   * cocina (`shouldPrintSentRound`: sin fila en `kitchen_rounds` para esa ronda). No decide la
+   * modalidad leída después, que pudo cambiar en el intervalo; si no se puede leer se imprime: una
+   * comanda de más es mejor que una que nadie vea. Imprimir solo lee y nunca bloquea la pantalla.
    */
   const printComandaIfPrinter = async (round: number) => {
-    let mode: AccountKitchen["mode"] = "printer";
+    let read: AccountKitchen | null = null;
     try {
       const k = await getAccountKitchenAction(orderId);
       if (k.ok) {
-        mode = k.data.mode;
+        read = k.data;
         setKitchen(k.data);
       }
     } catch {
       // sin lectura: se imprime
     }
-    if (shouldAutoPrintComanda(mode)) print(comandaUrl(orderId, round));
+    if (shouldPrintSentRound(read, round)) print(comandaUrl(orderId, round));
   };
 
   const send = async (): Promise<boolean> =>
