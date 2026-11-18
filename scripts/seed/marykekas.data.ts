@@ -99,6 +99,7 @@ export const PROMOTIONS = [
 export const STAFF = [
   { role: "cashier", displayName: "Cajero Uno", pin: "1111", tipArea: "Caja" },
   { role: "waiter", displayName: "Mesero Uno", pin: "2222", tipArea: "Servicio" },
+  { role: "cook", displayName: "Cocinero Uno", pin: "3333", tipArea: "Cocina" },
 ] as const;
 export const MANAGER_DISPLAY_NAME = "Gerente Uno";
 export const MANAGER_AUTH_PIN = "654321";

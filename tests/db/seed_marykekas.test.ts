@@ -2,7 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { hashClockPin } from "@/lib/auth/pin";
+import { hashClockPin, hashPin } from "@/lib/auth/pin";
+import { getKitchenMode } from "@/lib/kitchen/config";
 import { priceLine } from "@/lib/catalog/pricing";
 import { createCategory, listCategories } from "@/lib/catalog/service-core";
 import { listGroups } from "@/lib/catalog/service-options";
@@ -162,8 +163,8 @@ describe("seed de Mary Kekas", () => {
     expect(await Promise.all(tables.map(count))).toEqual(before);
     expect(before.slice(0, 5)).toEqual([4, 9, 3, 8, 35]);
     expect(before[9]).toBe(7);
-    // dueño + cajero de prueba del test + Cajero Uno + Mesero Uno + Gerente Uno
-    expect(before[10]).toBe(5);
+    // dueño + cajero de prueba del test + Cajero Uno + Mesero Uno + Cocinero Uno + Gerente Uno
+    expect(before[10]).toBe(6);
     expect(before[11]).toBe(3);
     // Ana y Cajero Uno, con 5 turnos cada uno.
     expect(before[12]).toBe(2);
@@ -190,6 +191,7 @@ describe("seed de Mary Kekas", () => {
     const cajero = byName("Cajero Uno");
     const mesero = byName("Mesero Uno");
     const gerente = byName("Gerente Uno");
+    const cocinero = byName("Cocinero Uno");
     expect([cajero.role, cajero.pin_length, mesero.role, mesero.pin_length, gerente.role]).toEqual([
       "cashier",
       4,
@@ -197,8 +199,10 @@ describe("seed de Mary Kekas", () => {
       4,
       "manager",
     ]);
+    expect([cocinero.role, cocinero.pin_length]).toEqual(["cook", 4]);
     expect(cajero.pin_hash).not.toBeNull();
     expect(mesero.pin_hash).not.toBeNull();
+    expect(cocinero.pin_hash).toBe(await hashPin(orgId, "3333"));
     // PIN de autorización de 6 dígitos para el gerente y para el dueño.
     expect(gerente.pin_hash).not.toBeNull();
     expect(gerente.pin_length).toBe(6);
@@ -219,6 +223,15 @@ describe("seed de Mary Kekas", () => {
     ]);
     expect(mesero.tip_area_id).toBe(areas!.find((a) => a.name === "Servicio")!.id);
     expect(cajero.tip_area_id).toBe(areas!.find((a) => a.name === "Caja")!.id);
+    expect(cocinero.tip_area_id).toBe(areas!.find((a) => a.name === "Cocina")!.id);
+  });
+
+  it("el cocinero de prueba existe una sola vez y la cocina usa la impresora por defecto", async () => {
+    const db = adminClient();
+    const { data } = await db.from("memberships").select("id").eq("org_id", orgId).eq("role", "cook");
+    expect(data).toHaveLength(1);
+    // Sin fila en kitchen_settings: la modalidad vigente es `printer` (la comanda se imprime).
+    expect(must(await getKitchenMode({ db, orgId }))).toBe("printer");
   });
 
   it("da de alta a Ana (sin cuenta) y a Cajero Uno (enlazado) con PIN de checada y turnos de lunes a viernes", async () => {
