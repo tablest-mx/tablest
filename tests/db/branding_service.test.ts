@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -28,7 +29,9 @@ import { createStaff } from "@/lib/auth/staff";
 import {
   BUSINESS_LOGO_BUCKET,
   LOGO_URL_TTL_SECONDS,
+  DEVICE_LOGO_URL_TTL_SECONDS,
   getBusinessProfile,
+  getDeviceBrand,
   removeBusinessLogo,
   saveBusinessName,
   uploadBusinessLogo,
@@ -293,5 +296,83 @@ describe("uploadBusinessLogo / removeBusinessLogo", () => {
     expect(final?.display_name).toBe("Nombre nuevo");
     // El logo es el que subió el gerente, y sus archivos existen; no hay otros.
     expect(await names(a.orgId)).toEqual([final!.logo_mono_path!, final!.logo_path!].sort());
+  });
+});
+
+/** Segundos de vida que dice el token de una URL firmada de Storage (exp - iat del JWT). */
+function signedTtl(url: string): number {
+  const token = new URL(url).searchParams.get("token")!;
+  const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as { exp: number; iat: number };
+  return payload.exp - payload.iat;
+}
+
+describe("getDeviceBrand (pantalla de PIN, sin sesión: clave de servicio)", () => {
+  it("lee solo nombre y logo de color; firma SOLO el color y con vida corta (120 s)", async () => {
+    expect(DEVICE_LOGO_URL_TTL_SECONDS).toBe(120);
+    expect((await uploadBusinessLogo(ctx(a.client), await pngLogo())).ok).toBe(true);
+    const r = await row();
+
+    const signed: string[][] = [];
+    const queried: string[] = [];
+    const admin = adminClient();
+    const spy = new Proxy(admin, {
+      get(t, p, rcv) {
+        if (p === "from") {
+          return (table: string) => {
+            const q = t.from(table);
+            return new Proxy(q, {
+              get(qt, qp, qr) {
+                if (qp === "select") return (cols: string) => (queried.push(`${table}:${cols}`), qt.select(cols));
+                return Reflect.get(qt, qp, qr);
+              },
+            });
+          };
+        }
+        if (p === "storage") {
+          return new Proxy(t.storage, {
+            get(st0, sp, sr) {
+              if (sp !== "from") return Reflect.get(st0, sp, sr);
+              return (bucket: string) => {
+                const api = st0.from(bucket);
+                return new Proxy(api, {
+                  get(at, ap, ar) {
+                    if (ap === "createSignedUrl")
+                      return (path: string, ttl: number) => (signed.push([path, String(ttl)]), at.createSignedUrl(path, ttl));
+                    if (ap === "createSignedUrls")
+                      return (paths: string[], ttl: number) => (signed.push([...paths, String(ttl)]), at.createSignedUrls(paths, ttl));
+                    return Reflect.get(at, ap, ar);
+                  },
+                });
+              };
+            },
+          });
+        }
+        return Reflect.get(t, p, rcv);
+      },
+    });
+
+    const brand = await getDeviceBrand(spy as SupabaseClient, a.orgId);
+    expect(brand).not.toBeNull();
+    expect(Object.keys(brand!).sort()).toEqual(["displayName", "logoUrl"]);
+    expect(brand!.displayName).toBe("Nombre nuevo");
+    expect(signed).toEqual([[r!.logo_path!, "120"]]);
+    expect(queried.some((q) => q.includes("logo_mono_path"))).toBe(false);
+    expect(new URL(brand!.logoUrl!).pathname).toContain(r!.logo_path!);
+    expect(new URL(brand!.logoUrl!).pathname).not.toContain(".png");
+    expect(signedTtl(brand!.logoUrl!)).toBe(120);
+    expect((await fetch(brand!.logoUrl!)).status).toBe(200);
+  });
+
+  it("sin logo o con un negocio inexistente no rompe", async () => {
+    const other = await getDeviceBrand(adminClient(), b.orgId);
+    expect(other).toMatchObject({ logoUrl: null });
+    expect(other!.displayName).toMatch(/^Otro Servicio/);
+    expect(await getDeviceBrand(adminClient(), randomUUID())).toBeNull();
+  });
+
+  it("la pantalla de PIN usa getDeviceBrand (no el perfil completo con la versión de ticket)", () => {
+    const src = readFileSync("src/app/caja/unlock/page.tsx", "utf8");
+    expect(src).toContain("getDeviceBrand(");
+    expect(src).not.toContain("getBusinessProfile");
   });
 });

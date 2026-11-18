@@ -19,10 +19,12 @@ import type { BusinessProfile } from "./types";
  * de servicio; el bucket no tiene políticas de escritura para clientes.
  *
  * CÓMO SE SIRVE EL LOGO (decisión): el bucket `business-logos` es PRIVADO y la app entrega URLs
- * FIRMADAS de corta duración (`LOGO_URL_TTL_SECONDS`) creadas con la SESIÓN de quien pide el perfil,
- * no con la clave de servicio: Storage aplica al firmar la política de lectura de 0046 (miembro
- * activo del negocio dueño de la carpeta), así que nadie obtiene la URL del logo de otro negocio
- * aunque conozca su ruta. Se eligió sobre una ruta de app con control de acceso porque no agrega
+ * FIRMADAS de corta duración (`LOGO_URL_TTL_SECONDS`). `getBusinessProfile` firma con el cliente
+ * que recibe: en tablero, caja, ajustes y tickets es la SESIÓN de quien pide, y Storage aplica al
+ * firmar la política de lectura del bucket (0046), así que nadie obtiene la URL del logo de otro
+ * negocio aunque conozca su ruta. EXCEPCIÓN: la pantalla de PIN (`/caja/unlock`) no tiene sesión de
+ * nadie y usa `getDeviceBrand` con la clave de servicio, acotada al negocio de la cookie de
+ * vinculación (firmada y verificada): solo nombre y logo de color, firmado por 120 s. Se eligió sobre una ruta de app con control de acceso porque no agrega
  * superficie (ni ruta pública nueva ni proxy de archivos) y el control queda en la base. Si la URL
  * caduca con la pantalla abierta, la imagen ya cargada sigue en pantalla; una carga nueva falla y
  * se muestra solo el texto.
@@ -34,6 +36,8 @@ import type { BusinessProfile } from "./types";
 export const BUSINESS_LOGO_BUCKET = "business-logos";
 /** Vida de las URLs firmadas del logo (15 min). */
 export const LOGO_URL_TTL_SECONDS = 15 * 60;
+/** Vida de la URL del logo en la pantalla de PIN (firmada con la clave de servicio): 2 min. */
+export const DEVICE_LOGO_URL_TTL_SECONDS = 120;
 
 export type BrandingCtx = { db: SupabaseClient; orgId: string };
 
@@ -121,6 +125,38 @@ export async function getBusinessProfile(ctx: BrandingCtx): Promise<OrderResult<
     logoUrl,
     logoMonoUrl,
   });
+}
+
+/**
+ * Marca para la pantalla de PIN de la caja (sin sesión): `admin` es el cliente con clave de
+ * servicio y `orgId` sale de la cookie de vinculación ya verificada. Lee SOLO el nombre y la ruta
+ * del logo de color (nunca la versión de ticket) y firma solo ese archivo con vida corta
+ * (`DEVICE_LOGO_URL_TTL_SECONDS`). null si el negocio no existe o la lectura falla. Nunca lanza.
+ */
+export async function getDeviceBrand(
+  admin: SupabaseClient,
+  orgId: string,
+): Promise<{ displayName: string; logoUrl: string | null } | null> {
+  try {
+    const org = await admin.from("orgs").select("name").eq("id", orgId).maybeSingle<{ name: string }>();
+    if (org.error || !org.data) return null;
+    const profile = await admin
+      .from("business_profile")
+      .select("display_name, logo_path")
+      .eq("org_id", orgId)
+      .maybeSingle<{ display_name: string | null; logo_path: string | null }>();
+    if (profile.error) return null;
+    const name = profile.data?.display_name;
+    const path = profile.data?.logo_path;
+    let logoUrl: string | null = null;
+    if (isLogoPath(orgId, path, "webp")) {
+      const signed = await admin.storage.from(BUSINESS_LOGO_BUCKET).createSignedUrl(path, DEVICE_LOGO_URL_TTL_SECONDS);
+      logoUrl = !signed.error && signed.data?.signedUrl ? signed.data.signedUrl : null;
+    }
+    return { displayName: typeof name === "string" ? name : fallbackBusinessName(org.data.name), logoUrl };
+  } catch {
+    return null;
+  }
 }
 
 async function readStored(ctx: BrandingCtx): Promise<OrderResult<Stored>> {
