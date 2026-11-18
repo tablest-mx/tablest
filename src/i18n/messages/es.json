@@ -503,7 +503,13 @@
         "needsReason": "Escribe el motivo.",
         "reasonControl": "El motivo no puede llevar tabuladores, saltos de línea ni otros caracteres de control.",
         "gross": "Importe bruto",
-        "discounts": "Descuentos"
+        "discounts": "Descuentos",
+        "roundStatusPrefix": "Estado en cocina:",
+        "roundStatus": {
+          "new": "Nueva",
+          "preparing": "En preparación",
+          "ready": "Lista"
+        }
       },
       "actions": {
         "send": "Enviar a cocina",

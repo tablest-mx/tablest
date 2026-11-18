@@ -503,7 +503,13 @@
         "needsReason": "Write the reason.",
         "reasonControl": "The reason cannot contain tabs, line breaks or other control characters.",
         "gross": "Gross amount",
-        "discounts": "Discounts"
+        "discounts": "Discounts",
+        "roundStatusPrefix": "Kitchen status:",
+        "roundStatus": {
+          "new": "New",
+          "preparing": "In preparation",
+          "ready": "Ready"
+        }
       },
       "actions": {
         "send": "Send to the kitchen",

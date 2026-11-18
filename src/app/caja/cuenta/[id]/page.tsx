@@ -5,6 +5,7 @@ import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import { isUuid } from "@/lib/catalog/service-core";
 import { requireOrderCtx } from "@/lib/orders/context";
+import { getAccountKitchen } from "@/lib/kitchen/account";
 import { boardErrorKey } from "@/lib/orders/errors";
 import { getMenu, getOrder } from "@/lib/orders/service";
 import { createServerClient } from "@/lib/supabase/server";
@@ -52,9 +53,10 @@ export default async function AccountPage({ params }: PageProps<"/caja/cuenta/[i
     // Solo deciden qué se ofrece y si se pide a un gerente; la base vuelve a exigir cada permiso.
     const checkPermission = (key: string) =>
       ctx.data.db.rpc("has_permission", { p_org: ctx.data.orgId, p_key: key });
-    const [order, menu, ...granted] = await Promise.all([
+    const [order, menu, kitchen, ...granted] = await Promise.all([
       getOrder(ctx.data, id),
       getMenu(ctx.data),
+      getAccountKitchen(ctx.data, id),
       ...ACCOUNT_PERMISSIONS.map(checkPermission),
     ]);
     const permissions = ACCOUNT_PERMISSIONS.filter((_, i) => granted[i].data === true);
@@ -89,6 +91,8 @@ export default async function AccountPage({ params }: PageProps<"/caja/cuenta/[i
         <AccountScreen
           initialOrder={order.data}
           initialMenu={menu.data}
+          // Si la lectura de cocina falla, la cuenta funciona igual: sin estados y con la impresión de siempre.
+          initialKitchen={kitchen.ok ? kitchen.data : null}
           tableName={tableName}
           canVoid={permissions.includes("sale.cancel")}
           permissions={permissions}

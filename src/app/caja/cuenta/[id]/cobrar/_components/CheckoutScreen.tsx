@@ -43,9 +43,11 @@ import {
 } from "@/lib/orders/payments";
 import type { OrderDetail, OrderPaid } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
+import { shouldAutoPrintComanda } from "@/lib/kitchen/integration";
 import { paidComandaUrl } from "@/lib/print/frame";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
+import { getAccountKitchenAction } from "../../../../kitchen-actions";
 import { getOrderAction } from "../../../../orders-actions";
 import { payOrderAction } from "../../../../checkout-actions";
 import { btn, btnPrimary, btnPrimaryXl, card, errorText, moneyText } from "../../../../_components/ui";
@@ -231,8 +233,21 @@ function CheckoutForm({
         writeStored(draftKey(orderId), null);
         setPaid(res.data);
         // Si el cobro mandó a cocina las líneas pendientes (ronda nueva), sale su comanda.
+        // En modalidad tablet no se imprime sola (llega a la pantalla de cocina): la modalidad se lee
+        // otra vez tras cobrar y, si no se puede leer, se imprime (mejor de más que perdida).
         const comanda = paidComandaUrl(res.data);
-        if (comanda) print(comanda);
+        if (comanda) {
+          void (async () => {
+            let autoPrint = true;
+            try {
+              const k = await getAccountKitchenAction(orderId);
+              if (k.ok) autoPrint = shouldAutoPrintComanda(k.data.mode);
+            } catch {
+              // sin lectura: se imprime
+            }
+            if (autoPrint) print(comanda);
+          })();
+        }
       } else {
         // Ver `payFailurePlan`: `stale` recarga (y el aviso del nuevo total se conserva),
         // `failed` repite con el mismo id, `conflict` recarga y renueva el id.

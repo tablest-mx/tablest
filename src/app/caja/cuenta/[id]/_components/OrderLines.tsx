@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
 import { orderTotals, sortLineModifiers } from "@/lib/orders/configurator";
 import type { MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
+import { roundBadge, type AccountKitchen } from "@/lib/kitchen/integration";
 import { reprintRounds } from "@/lib/print/frame";
 import { btn, btnPrimary, btnSquare, card, errorText, field, moneyText } from "../../../_components/ui";
 import type { ActionHandler, ActionKind } from "./types";
@@ -24,6 +25,7 @@ export default function OrderLines({
   order,
   groupOf,
   productOf,
+  kitchen,
   busyKind,
   onUpdate,
   onRemove,
@@ -35,6 +37,8 @@ export default function OrderLines({
   productOf: (productId: string) => MenuProduct | undefined;
   /** Nombre del grupo de cada opción (id de la opción -> grupo), del menú vigente. */
   groupOf: ReadonlyMap<string, string>;
+  /** Modalidad y estado por ronda de cocina (null si no se pudo leer): solo en modalidad tablet se muestra el estado. */
+  kitchen: AccountKitchen | null;
   /** Acción en curso (null si ninguna): cada botón solo muestra su "…ando" si es la suya. */
   busyKind: ActionKind | null;
   onUpdate: ActionHandler<[line: OrderLine, qty: number, note: string]>;
@@ -89,8 +93,11 @@ export default function OrderLines({
 
       {rounds.map((round) => (
         <section key={`round-${round}`} aria-label={t("round", { round })} className="flex flex-col gap-2">
-          <h3 className="font-semibold">
-            {t("sent")} · {t("round", { round })}
+          <h3 className="flex flex-wrap items-center gap-x-3 gap-y-1 font-semibold">
+            <span>
+              {t("sent")} · {t("round", { round })}
+            </span>
+            <RoundBadge status={roundBadge(kitchen, round)} />
           </h3>
           {reprintable.includes(round) && (
             <div>
@@ -146,6 +153,27 @@ export default function OrderLines({
         </div>
       </dl>
     </div>
+  );
+}
+
+const BADGE_STYLE = {
+  new: "border-line bg-surface text-ink",
+  preparing: "border-warn bg-due-bg text-warn-ink",
+  ready: "border-accent bg-success-bg text-accent",
+} as const;
+
+/**
+ * Estado de cocina de una ronda: siempre con texto (no solo color) y con un prefijo para lectores
+ * de pantalla ("Estado en cocina: Lista"). Sin estado (modalidad impresora), no pinta nada.
+ */
+function RoundBadge({ status }: { status: keyof typeof BADGE_STYLE | null }) {
+  const t = useTranslations("caja.account.lines");
+  if (!status) return null;
+  return (
+    <span className={`rounded-full border px-3 py-1 text-sm font-semibold ${BADGE_STYLE[status]}`} data-round-status={status}>
+      <span className="sr-only">{t("roundStatusPrefix")} </span>
+      {t(`roundStatus.${status}`)}
+    </span>
   );
 }
 

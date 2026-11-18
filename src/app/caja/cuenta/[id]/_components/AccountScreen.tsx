@@ -33,6 +33,7 @@ import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/order
 import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { usePolling } from "@/lib/orders/use-polling";
+import { shouldAutoPrintComanda, type AccountKitchen } from "@/lib/kitchen/integration";
 import { comandaUrl, cuentaUrl } from "@/lib/print/frame";
 import {
   applyDiscountAction,
@@ -40,6 +41,7 @@ import {
   removePromotionAction,
   setOrderCustomerAction,
 } from "../../../checkout-actions";
+import { getAccountKitchenAction } from "../../../kitchen-actions";
 import {
   addItemAction,
   cancelOrderAction,
@@ -81,6 +83,7 @@ const MENU_EVERY = 6;
 export default function AccountScreen({
   initialOrder,
   initialMenu,
+  initialKitchen,
   tableName,
   canVoid,
   permissions,
@@ -89,6 +92,8 @@ export default function AccountScreen({
 }: {
   initialOrder: OrderDetail;
   initialMenu: Menu;
+  /** Modalidad de cocina y estado de las rondas al cargar (null si no se pudo leer: sin estados). */
+  initialKitchen: AccountKitchen | null;
   /** Nombre de la mesa (incluso si ya está oculta); null si es para llevar. */
   tableName: string | null;
   /** Quien opera tiene `sale.cancel`: anula sin pedir a un gerente. */
@@ -111,6 +116,7 @@ export default function AccountScreen({
 
   const [order, setOrder] = useState<OrderDetail>(initialOrder);
   const [menu, setMenu] = useState<Menu>(initialMenu);
+  const [kitchen, setKitchen] = useState<AccountKitchen | null>(initialKitchen);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pollError, setPollError] = useState<OrderErrorKey | null>(null);
   const [menuError, setMenuError] = useState(false);
@@ -211,8 +217,10 @@ export default function AccountScreen({
   }, [closeConfigurator]);
 
   usePolling(async () => {
-    // Lanza ante un `!ok` para que el sondeo cuente el fallo y aplique el retroceso.
-    const r = await getOrderAction(orderId);
+    // Lanza ante un `!ok` para que el sondeo cuente el fallo y aplique el retroceso. La lectura de
+    // cocina (estado por ronda) es secundaria: si falla se conserva lo último y no cuenta como fallo.
+    const [r, k] = await Promise.all([getOrderAction(orderId), getAccountKitchenAction(orderId).catch(() => null)]);
+    if (k?.ok) setKitchen(k.data);
     if (!r.ok) {
       setPollError(boardErrorKey(r.error));
       throw new Error("refresh");
@@ -318,6 +326,26 @@ export default function AccountScreen({
     (await run("remove", () => removeItemAction({ orderId, itemId: line.id, expectedVersion: version() })))?.ok ===
     true;
 
+  /**
+   * Imprime la comanda de la ronda recién enviada SOLO si la cocina trabaja con impresora. La
+   * modalidad se lee otra vez justo después de enviar (no se confía en la que tenía la pantalla,
+   * que pudo cambiar hace unos segundos); si no se puede leer se imprime: una comanda de más es
+   * mejor que una que nadie vea. Imprimir solo lee y nunca bloquea al resto de la pantalla.
+   */
+  const printComandaIfPrinter = async (round: number) => {
+    let mode: AccountKitchen["mode"] = "printer";
+    try {
+      const k = await getAccountKitchenAction(orderId);
+      if (k.ok) {
+        mode = k.data.mode;
+        setKitchen(k.data);
+      }
+    } catch {
+      // sin lectura: se imprime
+    }
+    if (shouldAutoPrintComanda(mode)) print(comandaUrl(orderId, round));
+  };
+
   const send = async (): Promise<boolean> =>
     (
       await run(
@@ -325,7 +353,7 @@ export default function AccountScreen({
         () => sendToKitchenAction(orderId, version()),
         (d) => {
           setNotice({ kind: "sent", round: d.round });
-          print(comandaUrl(orderId, d.round));
+          void printComandaIfPrinter(d.round);
         },
       )
     )?.ok === true;
@@ -726,6 +754,7 @@ export default function AccountScreen({
             order={order}
             groupOf={groupOf}
             productOf={productOf}
+            kitchen={kitchen}
             busyKind={busyKind}
             onUpdate={updateLine}
             onRemove={removeLine}
