@@ -4,6 +4,7 @@ import { Client } from "pg";
 import { randomUUID } from "node:crypto";
 import { loadLocalEnv } from "./helpers/local-env";
 import {
+  adminClient,
   anonClient,
   cleanup,
   createOrgWithOwner,
@@ -425,6 +426,14 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
   // Cocina (0041): una fila por negocio; solo la escribe `set_kitchen_mode` (aquí, el
   // administrador). La lee cualquier miembro activo.
   await db.query("insert into public.kitchen_settings (org_id, mode) values ($1, 'screen')", [org.orgId]);
+  // Perfil del negocio (0046): una fila por negocio; solo la escribe `set_business_profile`
+  // (aquí, el administrador). La lee cualquier miembro activo. Las rutas apuntan a la carpeta
+  // del propio negocio en el bucket `business-logos` (ver "storage: logos del negocio").
+  await db.query(
+    `insert into public.business_profile (org_id, display_name, logo_path, logo_mono_path)
+     values ($1, 'Marca', $2, $3)`,
+    [org.orgId, `${org.orgId}/${randomUUID()}.webp`, `${org.orgId}/${randomUUID()}.png`],
+  );
   // Rondas de cocina (0043): solo las escriben el gancho del envío y
   // `set_kitchen_round_status` (aquí, el administrador). La ronda 1 de la cuenta sembrada,
   // en preparación; la leen quienes tienen kitchen.manage u order.manage.
@@ -1478,6 +1487,63 @@ describe("columnas del PIN por la API, incluso para el dueño", () => {
     expect(inserted.data).toBeNull();
     expect(inserted.error?.code).toBe("42501");
     expect(await pinState()).toEqual(before);
+  });
+});
+
+describe("storage: logos del negocio (bucket privado business-logos, 0046)", () => {
+  const BUCKET = "business-logos";
+  // Un archivo por negocio, subido por el servidor (clave de servicio) a su carpeta.
+  const files = new Map<string, string>();
+  const png = Buffer.from(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000" +
+      "1f15c4890000000d49444154789c6360f8cf00000301010018dd8db00000000049454e44ae426082",
+    "hex",
+  );
+  const storageAdmin = adminClient;
+
+  beforeAll(async () => {
+    for (const org of [a, b]) {
+      const path = `${org.orgId}/${randomUUID()}.png`;
+      const up = await storageAdmin().storage.from(BUCKET).upload(path, png, { contentType: "image/png" });
+      expect(up.error).toBeNull();
+      files.set(org.orgId, path);
+    }
+  });
+
+  afterAll(async () => {
+    await storageAdmin().storage.from(BUCKET).remove([...files.values()]);
+  });
+
+  const exists = async (path: string) => (await storageAdmin().storage.from(BUCKET).download(path)).data !== null;
+
+  it.each(ATTACKERS)("$label: no lee el logo del negocio atacado (salvo `dual`, que es miembro)", async (atk) => {
+    const st = atk.client().storage.from(BUCKET);
+    const path = files.get(atk.target())!;
+    const dl = await st.download(path);
+    const signed = await st.createSignedUrl(path, 60);
+    const list = await st.list(atk.target());
+    if (atk.kind === "dual") {
+      // Mesero en B: como todo miembro activo, ve el logo de B (lo muestra la caja).
+      expect(dl.error).toBeNull();
+      expect(signed.error).toBeNull();
+      return;
+    }
+    expect(dl.data).toBeNull();
+    expect(signed.data).toBeNull();
+    expect(list.data ?? []).toEqual([]);
+  });
+
+  it.each(ATTACKERS)("$label: no sube, reemplaza, mueve ni borra en la carpeta atacada", async (atk) => {
+    const st = atk.client().storage.from(BUCKET);
+    const path = files.get(atk.target())!;
+    const fresh = `${atk.target()}/${randomUUID()}.png`;
+    expect((await st.upload(fresh, png, { contentType: "image/png" })).error).not.toBeNull();
+    expect(await exists(fresh)).toBe(false);
+    expect((await st.upload(path, png, { contentType: "image/png", upsert: true })).error).not.toBeNull();
+    expect((await st.move(path, `${atk.target()}/${randomUUID()}.png`)).error).not.toBeNull();
+    const del = await st.remove([path]);
+    expect(del.data ?? []).toHaveLength(0);
+    expect(await exists(path)).toBe(true);
   });
 });
 

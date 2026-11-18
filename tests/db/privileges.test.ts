@@ -45,6 +45,8 @@ const AUTHENTICATED_FUNCTIONS = [
   "schedule_set_slot",
   "send_to_kitchen",
   "set_attendance_settings",
+  // Perfil del negocio (0046): solo dueño o gerente con correo, dentro de la función.
+  "set_business_profile",
   // Modalidad de cocina (0041): solo dueño o gerente con correo, dentro de la función.
   "set_kitchen_mode",
   // Estados de cocina (0043, atada a la sucursal en 0044): exige kitchen.manage y que la
@@ -269,6 +271,31 @@ describe("catálogo: sin concesiones inesperadas", () => {
         order by 1`,
     );
     expect(rows.map((r) => r.relname)).toEqual([]);
+  });
+
+  it("storage: las únicas políticas son de LECTURA y están en la lista cerrada (ningún cliente escribe)", async () => {
+    // Una política nueva en storage abre archivos a los clientes: exige agregarla aquí y
+    // cubrirla en la batería de aislamiento. 0046: miembros activos leen la carpeta de su
+    // negocio en `business-logos`; los buckets `catalog` y `clock-photos` no tienen ninguna.
+    const { rows } = await db.query<{ table: string; policy: string; cmd: string; roles: string }>(
+      `select tablename as "table", policyname as policy, cmd, roles::text as roles
+         from pg_policies
+        where schemaname = 'storage'
+        order by 1, 2`,
+    );
+    expect(rows).toEqual([
+      { table: "objects", policy: "business_logos_member_read", cmd: "SELECT", roles: "{authenticated}" },
+    ]);
+  });
+
+  it("storage: business-logos y clock-photos son privados", async () => {
+    const { rows } = await db.query<{ id: string; public: boolean }>(
+      "select id, public from storage.buckets where id in ('business-logos', 'clock-photos') order by id",
+    );
+    expect(rows).toEqual([
+      { id: "business-logos", public: false },
+      { id: "clock-photos", public: false },
+    ]);
   });
 
   it("anon y authenticated no pueden crear objetos en el esquema public", async () => {
