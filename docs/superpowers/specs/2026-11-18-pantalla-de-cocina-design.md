@@ -1,11 +1,11 @@
 # Pantalla de cocina — diseño
 
-Fecha: 2026-11-18 · Rama `cocina` (cortada de `main`) · Estado: pendiente de aprobación de Luis.
+Fecha: 2026-11-18 · Rama `cocina` (cortada de `main`) · Estado: APROBADO por Luis (2026-11-18) con el cambio de las dos modalidades de cocina.
 
 ## Intención
 Hoy cocina trabaja con la comanda impresa que lleva el mesero (bloque Impresión, ya en `main`). Mary Kekas piensa comprar una
 tablet para cocina más adelante: ver qué entra, qué llegó primero, qué hay que preparar y qué hay que entregar. Luis pidió dejar
-LISTA la pantalla ahora, aunque se use después. Mientras tanto, la comanda impresa sigue siendo el flujo real.
+LISTA la pantalla ahora, aunque se use después. Mientras no haya tablet, la modalidad impresora (la actual) sigue siendo el flujo real; cada negocio elige su modalidad.
 
 ## Metas
 - Pantalla `/cocina` (tablet, celular o computadora, letra grande, pantalla completa) con tarjetas por ronda enviada, la más
@@ -15,12 +15,11 @@ LISTA la pantalla ahora, aunque se use después. Mientras tanto, la comanda impr
   franja de entregadas recientes.
 - Se actualiza sola (consulta cada pocos segundos, como el resto de la app).
 - Rol de cocina: un empleado con PIN que solo ve esta pantalla (sin cobros, ventas, catálogo, equipo).
-- Interruptor por negocio "Usar pantalla de cocina" (por defecto APAGADO): mientras esté apagado, mesero y caja NO muestran
-  estados de cocina; al encenderlo, cada ronda de la cuenta muestra su estado.
+- **Modalidad de cocina por negocio (decisión de Luis):** `kitchen_mode` = `printer` (por defecto: la cocina solo tiene impresora; al enviar se imprime la comanda como hoy, no hay estados ni pantalla) o `screen` (la cocina tiene tablet: al enviar, la ronda llega a la pantalla /cocina y NO se imprime sola; mesero y caja ven el estado de cada ronda; la reimpresión manual sigue disponible). Cambiar de modalidad es un ajuste de dueño/gerente.
 
 ## No metas / antimetas
-- No reemplaza ni debilita la impresión de la comanda: enviar a cocina sigue imprimiendo igual; la pantalla es adicional.
-- Antimeta: estados "pegados" engañosos. Si nadie usa la pantalla (interruptor apagado) no se muestra ningún estado; y la
+- En modalidad impresora nada cambia: enviar a cocina imprime igual que hoy. En modalidad pantalla la comanda deja de imprimirse sola (la reimpresión manual sigue).
+- Antimeta: estados "pegados" engañosos. En modalidad impresora no se muestra ningún estado; y la
   pantalla solo lista rondas del turno abierto de la sucursal.
 - Fuera de alcance: estados por platillo, sonido de alerta, tiempos por estación (plancha/bebidas), estadísticas de tiempos,
   impresión desde la pantalla.
@@ -33,7 +32,7 @@ LISTA la pantalla ahora, aunque se use después. Mientras tanto, la comanda impr
 - Cambios de estado idempotentes y con versión/orden (dos pantallas no deben pisarse).
 
 ## Enfoques considerados
-1. **Estados por ronda en tabla propia + permiso y rol de cocina + interruptor — elegido.** Coincide con lo que ya envía el
+1. **Estados por ronda en tabla propia + permiso y rol de cocina + modalidad por negocio (impresora o tablet) — elegido.** Coincide con lo que ya envía el
    sistema (rondas), no toca `orders`/`order_items`.
 2. Solo lectura sin estados — descartado: no registra entregas y la tarjeta solo desaparecería al cobrar.
 3. Estados por platillo — descartado por exceso para una cocina de este tamaño.
@@ -43,25 +42,26 @@ LISTA la pantalla ahora, aunque se use después. Mientras tanto, la comanda impr
   version)` con PK `(order_id, round)`, FK compuesta al negocio, RLS por negocio; la fila se crea al enviar a cocina (dentro de
   `send_to_kitchen`/`pay_order`, misma transacción) o se infiere "new" si no existe. Función `set_kitchen_round_status(p_org,
   p_order, p_round, p_status, p_expected_version)` (security definer, search_path fijo, exige permiso `kitchen.manage` y
-  transiciones válidas new→preparing→ready y deshacer un paso). Ajuste `print_settings`/nueva tabla por negocio
-  `kitchen_settings(org_id, enabled boolean default false)`.
+  transiciones válidas new→preparing→ready y deshacer un paso). Nueva tabla por negocio
+  `kitchen_settings(org_id, mode text check (mode in ('printer','screen')) default 'printer')`, escritura solo dueño/gerente por función.
 - **Rol y permiso:** valor nuevo `cook` en `member_role` y permiso `kitchen.manage` (cocina, gerente, dueño). El cocinero solo
   accede a `/cocina` (rutas protegidas en `decideRoute`); cajero/mesero no cambian.
 - **Pantalla:** `/cocina` con rejilla de tarjetas (1–3 columnas según ancho), color del tiempo transcurrido (normal / > 10 min /
   > 20 min, umbrales configurables en código), botón único grande por tarjeta, franja "Entregadas" con Deshacer. Modo
   pantalla completa. Estado vacío "Sin pedidos".
-- **Mesero y caja:** si el interruptor está encendido, cada ronda en la cuenta (`OrderLines`) muestra un distintivo "Nueva / En
+- **Envío a cocina y cobro directo:** el disparo de impresión de la comanda (AccountScreen y CheckoutScreen) se decide con `kitchen_mode`: `printer` → encola la comanda; `screen` → no imprime.
+- **Mesero y caja:** en modalidad pantalla cada ronda en la cuenta (`OrderLines`) muestra un distintivo "Nueva / En
   preparación / Lista".
 - **Datos:** lectura `listKitchenBoard(ctx)` (rondas del turno abierto de la sucursal, con líneas activas y anuladas,
   `sent_at`, estado) y funciones puras de orden/colores/tiempos en `src/lib/kitchen/`.
-- **Ajustes:** interruptor en una pantalla de administración (junto a Impresión) y enlace; guía `docs/COCINA.md` (cómo
+- **Ajustes:** selector de modalidad (Impresora / Tablet) en una pantalla de administración (junto a Impresión) y enlace; guía `docs/COCINA.md` (cómo
   vincular la tablet, crear al cocinero, abrir en pantalla completa).
 
 ## Pruebas exigidas
 - Transiciones válidas/ inválidas y deshacer; versión (dos pantallas); idempotencia.
 - Aislamiento: cocina de A no ve ni cambia rondas de B; cajero/mesero sin `kitchen.manage` no cambian estados; el cocinero no
   accede a cobro, ventas, catálogo ni equipo.
-- Interruptor apagado: la cuenta no muestra estados; pantalla vacía sin rondas de turnos cerrados.
+- Modalidad impresora: la cuenta no muestra estados y sí se imprime al enviar/cobrar; modalidad pantalla: no se imprime sola, sí hay estados; pantalla vacía sin rondas de turnos cerrados.
 - Orden: la ronda más antigua primero; tiempos y colores por umbral; líneas anuladas tachadas.
 - Cobrar sin enviar (ronda creada por `pay_order`) también aparece en cocina.
 
