@@ -67,7 +67,9 @@
     "catalogLink": "Catalog",
     "teamLink": "Team",
     "devicesLink": "Devices",
-    "printLink": "Ticket printing"
+    "printLink": "Ticket printing",
+    "kitchenLink": "Kitchen screen",
+    "kitchenSettingsLink": "Kitchen: printer or tablet"
   },
   "staff": {
     "title": "Employees",
@@ -880,6 +882,36 @@
         "conflict": "Another change collided with this one. Reload the screen and try again.",
         "failed": "We could not save the change. Try again."
       }
+    },
+    "cocina": {
+      "title": "Kitchen",
+      "back": "Back to home",
+      "switchBusiness": "Switch business",
+      "intro": "Choose how this business's kitchen receives tickets.",
+      "noAccess": "Only an owner or manager signed in with email can change the kitchen mode.",
+      "loadFailed": "The kitchen mode could not be loaded. Try again.",
+      "modeLabel": "Kitchen mode",
+      "modes": {
+        "printer": {
+          "title": "Printer",
+          "hint": "When you send to the kitchen or charge, the ticket is printed. There is no kitchen screen or per-round status. This is the usual mode."
+        },
+        "screen": {
+          "title": "Tablet",
+          "hint": "Rounds reach the kitchen screen (/cocina) and the ticket is not printed on its own. Waiters and the register see whether each round is New, In preparation or Ready. Manual reprint is still available."
+        }
+      },
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Changes saved.",
+      "openScreen": "Open the kitchen screen",
+      "guide": "To link the tablet and create the cook with a PIN, follow the guide docs/COCINA.md.",
+      "errors": {
+        "invalid": "Choose Printer or Tablet.",
+        "forbidden": "Only an owner or manager signed in with email can change the kitchen mode.",
+        "unauthenticated": "Your session ended. Sign in again.",
+        "failed": "Could not save. Try again."
+      }
     }
   },
   "managerAuth": {
@@ -1691,6 +1723,71 @@
       "forbidden": "You don't have permission to manage this business's devices.",
       "not_found": "That device no longer exists.",
       "failed": "Couldn't complete that. Try again."
+    }
+  },
+  "cocina": {
+    "title": "Kitchen",
+    "back": "Back to home",
+    "switchBusiness": "Switch business",
+    "switchBranch": "Switch branch",
+    "pickBranch": "Pick the kitchen's branch.",
+    "openCount": "{count, plural, =0 {No pending orders} one {# pending order} other {# pending orders}}",
+    "settingsLink": "Kitchen settings",
+    "modePrinter": "This business uses a printer in the kitchen: tickets are printed and do not reach this screen. An owner or manager can change it in the kitchen settings.",
+    "empty": "No orders",
+    "emptyHint": "When a ticket is sent to the kitchen, it shows up here.",
+    "readySection": "Delivered",
+    "fullscreen": {
+      "enter": "Full screen",
+      "exit": "Exit full screen"
+    },
+    "card": {
+      "status": {
+        "new": "New",
+        "preparing": "In preparation",
+        "ready": "Ready"
+      },
+      "urgency": {
+        "normal": "On time",
+        "late": "Late",
+        "overdue": "Very late"
+      },
+      "round": "Round {round}",
+      "elapsed": "{minutes} min",
+      "elapsedHours": "{hours} h {minutes} min",
+      "sentAt": "Sent {time}",
+      "qtyName": "{qty} × {name}",
+      "note": "Note: {note}",
+      "voided": "Voided"
+    },
+    "actions": {
+      "start": "Start",
+      "ready": "Ready",
+      "undo": "Undo",
+      "startLabel": "Start {label}",
+      "readyLabel": "Mark {label} ready",
+      "undoLabel": "Undo {label}"
+    },
+    "notices": {
+      "changed": "Another screen changed that round. The board was refreshed.",
+      "session": "Your session or permission is no longer valid. Sign in again.",
+      "failed": "The change could not be made. The board was refreshed; try again.",
+      "offline": "No connection to the server. Retrying…",
+      "reload": "Reload",
+      "dismiss": "Dismiss notice"
+    },
+    "errors": {
+      "unauthenticated": "Your session ended. Sign in again.",
+      "no_device": "This computer is not linked as a register. An owner or manager must link it (or pick a branch).",
+      "forbidden": "Your role cannot open the kitchen screen.",
+      "stale": "Another screen changed that round. The board was refreshed.",
+      "no_open_shift": "The branch has no open shift.",
+      "shift_already_open": "A shift is already open.",
+      "open_orders": "There are open accounts.",
+      "invalid": "The order could not be read. Reload the screen.",
+      "not_found": "That round no longer exists. The board was refreshed.",
+      "conflict": "That change is no longer possible. The board was refreshed.",
+      "failed": "The kitchen could not be loaded. Try again."
     }
   }
 }

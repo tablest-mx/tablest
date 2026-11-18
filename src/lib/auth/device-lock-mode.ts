@@ -10,8 +10,14 @@
  */
 export type DeviceLockMode = "idle" | "now" | "none";
 
-export function deviceLockMode(input: { registered: boolean; signed: boolean; staff: boolean }): DeviceLockMode {
-  if (input.registered) return "idle";
+export function deviceLockMode(input: {
+  registered: boolean;
+  signed: boolean;
+  staff: boolean;
+  /** Pantalla de cocina del puesto `cook`: una tablet que debe quedar encendida y sin bloqueo. */
+  keepAwake?: boolean;
+}): DeviceLockMode {
+  if (input.registered) return input.keepAwake ? "none" : "idle";
   if (input.staff) return "now";
   return "none";
 }

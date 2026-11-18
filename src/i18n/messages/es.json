@@ -67,7 +67,9 @@
     "catalogLink": "Catálogo",
     "teamLink": "Equipo",
     "devicesLink": "Dispositivos",
-    "printLink": "Impresión de tickets"
+    "printLink": "Impresión de tickets",
+    "kitchenLink": "Pantalla de cocina",
+    "kitchenSettingsLink": "Cocina: impresora o tablet"
   },
   "staff": {
     "title": "Empleados",
@@ -880,6 +882,36 @@
         "conflict": "Otro cambio se cruzó con este. Recarga la pantalla e inténtalo de nuevo.",
         "failed": "No pudimos guardar el cambio. Inténtalo de nuevo."
       }
+    },
+    "cocina": {
+      "title": "Cocina",
+      "back": "Volver al inicio",
+      "switchBusiness": "Cambiar de negocio",
+      "intro": "Elige cómo recibe la cocina las comandas de este negocio.",
+      "noAccess": "Solo un dueño o gerente con sesión de correo puede cambiar la modalidad de la cocina.",
+      "loadFailed": "No se pudo cargar la modalidad de la cocina. Intenta de nuevo.",
+      "modeLabel": "Modalidad de la cocina",
+      "modes": {
+        "printer": {
+          "title": "Impresora",
+          "hint": "Al enviar a cocina o cobrar, la comanda se imprime. No hay pantalla de cocina ni estados por ronda. Es la modalidad de siempre."
+        },
+        "screen": {
+          "title": "Tablet",
+          "hint": "Las rondas llegan a la pantalla de cocina (/cocina) y la comanda no se imprime sola. Mesero y caja ven si cada ronda está Nueva, En preparación o Lista. La reimpresión manual sigue disponible."
+        }
+      },
+      "save": "Guardar",
+      "saving": "Guardando…",
+      "saved": "Cambios guardados.",
+      "openScreen": "Abrir la pantalla de cocina",
+      "guide": "Para vincular la tablet y crear al cocinero con PIN, sigue la guía docs/COCINA.md.",
+      "errors": {
+        "invalid": "Elige Impresora o Tablet.",
+        "forbidden": "Solo un dueño o gerente con sesión de correo puede cambiar la modalidad de la cocina.",
+        "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
+        "failed": "No se pudo guardar. Inténtalo de nuevo."
+      }
     }
   },
   "managerAuth": {
@@ -1691,6 +1723,71 @@
       "forbidden": "No tienes permiso para administrar los dispositivos de este negocio.",
       "not_found": "Ese equipo ya no existe.",
       "failed": "No se pudo completar. Intenta de nuevo."
+    }
+  },
+  "cocina": {
+    "title": "Cocina",
+    "back": "Volver al inicio",
+    "switchBusiness": "Cambiar de negocio",
+    "switchBranch": "Cambiar de sucursal",
+    "pickBranch": "Elige la sucursal de la cocina.",
+    "openCount": "{count, plural, =0 {Sin pedidos pendientes} one {# pedido pendiente} other {# pedidos pendientes}}",
+    "settingsLink": "Ajustes de cocina",
+    "modePrinter": "Este negocio usa impresora en la cocina: las comandas salen impresas y no llegan a esta pantalla. Un dueño o gerente puede cambiarlo en los ajustes de cocina.",
+    "empty": "Sin pedidos",
+    "emptyHint": "Cuando se envíe una comanda a cocina, aparece aquí.",
+    "readySection": "Entregadas",
+    "fullscreen": {
+      "enter": "Pantalla completa",
+      "exit": "Salir de pantalla completa"
+    },
+    "card": {
+      "status": {
+        "new": "Nueva",
+        "preparing": "En preparación",
+        "ready": "Lista"
+      },
+      "urgency": {
+        "normal": "A tiempo",
+        "late": "Tarde",
+        "overdue": "Muy tarde"
+      },
+      "round": "Ronda {round}",
+      "elapsed": "{minutes} min",
+      "elapsedHours": "{hours} h {minutes} min",
+      "sentAt": "Enviada {time}",
+      "qtyName": "{qty} × {name}",
+      "note": "Nota: {note}",
+      "voided": "Anulada"
+    },
+    "actions": {
+      "start": "Empezar",
+      "ready": "Lista",
+      "undo": "Deshacer",
+      "startLabel": "Empezar {label}",
+      "readyLabel": "Marcar lista {label}",
+      "undoLabel": "Deshacer {label}"
+    },
+    "notices": {
+      "changed": "Otra pantalla cambió esa ronda. Se actualizó el tablero.",
+      "session": "Tu sesión o permiso ya no es válido. Vuelve a entrar.",
+      "failed": "No se pudo hacer el cambio. Se actualizó el tablero; intenta de nuevo.",
+      "offline": "Sin conexión con el servidor. Reintentando…",
+      "reload": "Recargar",
+      "dismiss": "Cerrar aviso"
+    },
+    "errors": {
+      "unauthenticated": "Tu sesión terminó. Vuelve a entrar.",
+      "no_device": "Esta computadora no está vinculada como caja. Un dueño o gerente debe vincularla (o elegir una sucursal).",
+      "forbidden": "Tu puesto no tiene acceso a la pantalla de cocina.",
+      "stale": "Otra pantalla cambió esa ronda. Se actualizó el tablero.",
+      "no_open_shift": "La sucursal no tiene un turno abierto.",
+      "shift_already_open": "Ya hay un turno abierto.",
+      "open_orders": "Hay cuentas abiertas.",
+      "invalid": "No se pudo leer el pedido. Recarga la pantalla.",
+      "not_found": "Esa ronda ya no existe. Se actualizó el tablero.",
+      "conflict": "Ese cambio ya no es posible. Se actualizó el tablero.",
+      "failed": "No se pudo cargar la cocina. Intenta de nuevo."
     }
   }
 }

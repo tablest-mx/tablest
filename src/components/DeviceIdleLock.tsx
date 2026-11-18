@@ -17,8 +17,12 @@ import IdleLock from "./IdleLock";
  * (`lockAction` → `endSession` global → /login). El proxy ya la cierra en la siguiente
  * petición; esto cubre una pantalla que ya estaba abierta. Un dueño o gerente con correo
  * no depende del equipo y no se toca.
+ *
+ * `keepAwake` (solo la pantalla de cocina del puesto `cook`): sin bloqueo por inactividad
+ * mientras el equipo siga registrado, porque la tablet debe poder quedar encendida; el cierre
+ * inmediato por equipo eliminado se conserva. Esa pantalla no maneja dinero.
  */
-export default async function DeviceIdleLock() {
+export default async function DeviceIdleLock({ keepAwake = false }: { keepAwake?: boolean } = {}) {
   const device = await readDevice();
   let staff = false;
   let signed = device !== null;
@@ -32,7 +36,7 @@ export default async function DeviceIdleLock() {
       // Sin poder confirmar la sesión no se decide nada aquí: el proxy y cada página la exigen.
     }
   }
-  const mode = deviceLockMode({ registered: device !== null, signed, staff });
+  const mode = deviceLockMode({ registered: device !== null, signed, staff, keepAwake });
   if (mode === "none") return null;
   return <IdleLock timeoutMs={mode === "now" ? 0 : IDLE_LOCK_MS} />;
 }

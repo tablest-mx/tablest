@@ -55,6 +55,12 @@ export default async function DashboardPage() {
   );
   const showTeam = clockPerms.some((r) => canSeeTeamLink(r.data === true ? [CLOCK_VIEW_PERMISSION] : []));
 
+  // Y con la pantalla de cocina: solo con `kitchen.manage` en algún negocio propio (la pantalla y la base lo exigen de nuevo).
+  const kitchenPerms = await Promise.all(
+    (orgs ?? []).map((o) => supabase.rpc("has_permission", { p_org: o.id, p_key: "kitchen.manage" })),
+  );
+  const kitchenOrg = (orgs ?? []).find((_, i) => kitchenPerms[i]?.data === true);
+
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-5 p-4 sm:p-8">
       <DeviceIdleLock />
@@ -85,6 +91,11 @@ export default async function DashboardPage() {
           <Link href="/caja" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
             {t("registerScreenLink")}
           </Link>
+          {kitchenOrg && (
+            <Link href={`/cocina?org=${kitchenOrg.id}`} className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
+              {t("kitchenLink")}
+            </Link>
+          )}
           {catalogOrg && (
             <Link href={`/catalog?org=${catalogOrg.id}`} className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
               {t("catalogLink")}
@@ -100,6 +111,9 @@ export default async function DashboardPage() {
               </Link>
               <Link href="/settings/impresion" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                 {t("printLink")}
+              </Link>
+              <Link href="/settings/cocina" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
+                {t("kitchenSettingsLink")}
               </Link>
               <Link href="/settings/permissions"className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                 {t("permissionsLink")}
