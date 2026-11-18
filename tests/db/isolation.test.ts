@@ -410,6 +410,13 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      values ($1, $2, $3, $4, $5, '09:00', '17:00')`,
     [org.orgId, org.branchId, weekId, staffId, SEEDED_WEEK_START],
   );
+  // Dispositivos (0037): solo los crea el servidor (aquí, el administrador). Un equipo
+  // vinculado a la sucursal del negocio por su dueño.
+  await db.query("insert into public.devices (org_id, branch_id, name, linked_by) values ($1, $2, 'Caja 1', $3)", [
+    org.orgId,
+    org.branchId,
+    org.membershipId,
+  ]);
   seeded.set(org.orgId, {
     productId,
     guisadoId,
@@ -972,8 +979,10 @@ const ATTACKERS: Attacker[] = [
  */
 // Reloj checador (Bloque 4): personas, checadas y fallos de PIN de checada solo con
 // `clock.view` (o `staff.manage` para personas); las reglas de asistencia las lee cualquier miembro.
+// Dispositivos (0037): solo el dueño o gerente activo con correo.
 const NOT_READABLE_BY_PLAIN_MEMBER = new Set([
   "access_log",
+  "devices",
   "pin_authorizations",
   "pin_authorize_failures",
   "staff_members",

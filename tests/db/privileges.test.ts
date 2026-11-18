@@ -27,6 +27,8 @@ const AUTHENTICATED_FUNCTIONS = [
   "close_shift",
   "get_shift_summary",
   "has_permission",
+  // La política de `devices` (0037) la invoca con el rol de la sesión.
+  "is_device_manager",
   "is_org_owner",
   "list_present",
   "open_order",
