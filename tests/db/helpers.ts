@@ -115,7 +115,7 @@ export interface OrgMember {
  */
 export async function createOrgMember(
   orgId: string,
-  role: "manager" | "cashier" | "waiter",
+  role: "manager" | "cashier" | "waiter" | "cook",
 ): Promise<OrgMember> {
   const user = await createUser(role);
   const membership = must(

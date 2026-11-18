@@ -43,6 +43,8 @@ const AUTHENTICATED_FUNCTIONS = [
   "schedule_set_slot",
   "send_to_kitchen",
   "set_attendance_settings",
+  // Modalidad de cocina (0041): solo dueño o gerente con correo, dentro de la función.
+  "set_kitchen_mode",
   "set_member_tip_area",
   "set_order_customer",
   "set_print_config",

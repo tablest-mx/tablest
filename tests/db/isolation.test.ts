@@ -422,6 +422,9 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
   await db.query("insert into public.print_settings (org_id, width_mm, header, footer) values ($1, 58, 'Ticket', 'Gracias')", [
     org.orgId,
   ]);
+  // Cocina (0041): una fila por negocio; solo la escribe `set_kitchen_mode` (aquí, el
+  // administrador). La lee cualquier miembro activo.
+  await db.query("insert into public.kitchen_settings (org_id, mode) values ($1, 'screen')", [org.orgId]);
   seeded.set(org.orgId, {
     productId,
     guisadoId,

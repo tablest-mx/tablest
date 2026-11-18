@@ -365,6 +365,7 @@ describe("edición de permisos por rol", () => {
       "clock.export",
       "clock.view",
       "discount.apply",
+      "kitchen.manage",
       "order.manage",
       "payment.take",
       "promotion.remove",
