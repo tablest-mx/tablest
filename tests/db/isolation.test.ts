@@ -417,6 +417,11 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     org.branchId,
     org.membershipId,
   ]);
+  // Impresión (0039): una fila por negocio; solo la escribe `set_print_config` (aquí, el
+  // administrador). La lee cualquier miembro activo.
+  await db.query("insert into public.print_settings (org_id, width_mm, header, footer) values ($1, 58, 'Ticket', 'Gracias')", [
+    org.orgId,
+  ]);
   seeded.set(org.orgId, {
     productId,
     guisadoId,

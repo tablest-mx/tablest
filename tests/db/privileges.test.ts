@@ -45,6 +45,7 @@ const AUTHENTICATED_FUNCTIONS = [
   "set_attendance_settings",
   "set_member_tip_area",
   "set_order_customer",
+  "set_print_config",
   "set_tip_config",
   "shift_clocked_members",
   "staff_set_active",
