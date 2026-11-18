@@ -3,6 +3,7 @@ import { Inter, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { APP_NAME } from "@/config/app";
+import PrintNotice from "./imprimir/_components/PrintNotice";
 import "./globals.css";
 
 const inter = Inter({
@@ -35,7 +36,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full flex flex-col">
-        <NextIntlClientProvider>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider>
+          {children}
+          {/* Aviso global de impresiones fallidas: sobrevive al cambio de pantalla. */}
+          <PrintNotice />
+        </NextIntlClientProvider>
       </body>
     </html>
   );

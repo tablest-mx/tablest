@@ -120,6 +120,8 @@
     "reprintComandaLabel": "Reimprimir comanda de la ronda {round}",
     "failed": "No se pudo imprimir. No se cambió nada.",
     "retry": "Reintentar",
+    "failedMany": "No se pudieron imprimir {count} tickets. No se cambió nada.",
+    "dismiss": "Cerrar",
     "noLines": "No hay productos que imprimir en esta ronda."
   },
   "caja": {

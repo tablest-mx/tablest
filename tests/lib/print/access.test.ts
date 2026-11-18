@@ -48,6 +48,24 @@ describe("disparo de impresión: solo en el cliente", () => {
   it("usePrint no toca el documento fuera del navegador", () => {
     expect(read("src/app/imprimir/_components/usePrint.ts")).toMatch(/typeof document === "undefined"/);
   });
+  it("el gestor vive fuera de las pantallas: encola y no quita marcos al desmontar", () => {
+    const hook = read("src/app/imprimir/_components/usePrint.ts");
+    expect(hook).toContain("enqueue");
+    expect(hook).not.toMatch(/useEffect\(\s*\(\)\s*=>\s*cleanup/);
+    const manager = read("src/app/imprimir/_components/print-manager.ts");
+    expect(manager).toContain("createPrintQueue");
+    expect(manager).toMatch(/typeof document === "undefined"/);
+  });
+  it("el aviso de impresión fallida es global (layout raíz), no de una pantalla", () => {
+    expect(read("src/app/layout.tsx")).toContain("<PrintNotice");
+    for (const f of [
+      "src/app/caja/cuenta/[id]/_components/AccountScreen.tsx",
+      "src/app/caja/venta/[id]/_components/SaleReceipt.tsx",
+      "src/app/settings/impresion/_components/PrintSettingsForm.tsx",
+    ]) {
+      expect(read(f)).not.toContain("PrintFailed");
+    }
+  });
   it("TicketView imprime al montar (efecto) y se puede desactivar con autoPrint", () => {
     const src = read("src/app/imprimir/_components/TicketView.tsx");
     expect(src).toMatch(/autoPrint/);

@@ -51,7 +51,6 @@ import {
   voidItemAction,
 } from "../../../orders-actions";
 import { btn, btnLg, btnOn, btnPrimaryLg, card, errorText, moneyText } from "../../../_components/ui";
-import PrintFailed from "../../../../imprimir/_components/PrintFailed";
 import { usePrint } from "../../../../imprimir/_components/usePrint";
 import AdjustmentsPanel from "./AdjustmentsPanel";
 import CancelOrderPanel from "./CancelOrderPanel";
@@ -128,7 +127,7 @@ export default function AccountScreen({
   const [busyKind, setBusyKind] = useState<ActionKind | null>(null);
   const [guard] = useState(createBusyGuard);
   // Imprimir solo lee: se dispara DESPUÉS de que la acción terminó y sin esperarlo.
-  const { print, failed: printFailed, retry: retryPrint } = usePrint();
+  const { print } = usePrint();
 
   const busy = busyKind !== null;
   const canDiscount = permissions.includes("discount.apply");
@@ -733,7 +732,6 @@ export default function AccountScreen({
             onVoid={voidLine}
             onReprint={(round) => print(comandaUrl(orderId, round))}
           />
-          {printFailed && <PrintFailed onRetry={retryPrint} />}
           {isOpen && hasActiveLines && (
             <button type="button" className={btn} onClick={() => print(cuentaUrl(orderId))}>
               {tPrint("printAccount")}

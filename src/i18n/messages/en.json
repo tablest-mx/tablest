@@ -120,6 +120,8 @@
     "reprintComandaLabel": "Reprint kitchen ticket for round {round}",
     "failed": "Could not print. Nothing was changed.",
     "retry": "Retry",
+    "failedMany": "Could not print {count} tickets. Nothing was changed.",
+    "dismiss": "Dismiss",
     "noLines": "There is nothing to print in this round."
   },
   "caja": {

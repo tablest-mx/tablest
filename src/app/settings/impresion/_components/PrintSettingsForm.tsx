@@ -2,7 +2,6 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState, useTransition } from "react";
-import PrintFailed from "@/app/imprimir/_components/PrintFailed";
 import { usePrint } from "@/app/imprimir/_components/usePrint";
 import { btn, btnOn, btnPrimary, card, errorText, field, fieldBad } from "@/components/ui/classes";
 import { useMounted } from "@/lib/orders/use-mounted";
@@ -46,7 +45,7 @@ export default function PrintSettingsForm({ orgId, initial }: { orgId: string; i
   const [justSaved, setJustSaved] = useState(false);
   const [error, setError] = useState<SaveError | null>(null);
   const [pending, startTransition] = useTransition();
-  const { print, failed, retry } = usePrint();
+  const { print } = usePrint();
 
   const headerProblem = printTextProblem(header, MAX_PRINT_HEADER);
   const footerProblem = printTextProblem(footer, MAX_PRINT_FOOTER);
@@ -223,7 +222,6 @@ export default function PrintSettingsForm({ orgId, initial }: { orgId: string; i
           </button>
           {dirty && <p className="min-w-0 text-sm text-ink-2">{t("testNeedsSave")}</p>}
         </div>
-        {failed && <PrintFailed onRetry={retry} />}
         <p className="text-sm text-ink-2">{t("guide")}</p>
       </section>
     </div>
