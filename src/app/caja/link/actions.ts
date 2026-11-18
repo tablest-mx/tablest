@@ -3,12 +3,14 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { DEVICE_COOKIE, deviceCookieOptions, signDevice } from "@/lib/auth/device";
+import { createDevice, defaultDeviceName, normalizeDeviceName } from "@/lib/auth/devices";
 import { authorizeDeviceLink, authorizeDeviceManager, type LinkError } from "@/lib/auth/link";
 import { endSession, readDevice } from "@/lib/auth/session";
 import { createAdminClient, createServerClient } from "@/lib/supabase/server";
 
 export interface LinkState {
-  error?: LinkError;
+  /** `name`: el nombre del equipo no es válido; `failed`: no se pudo registrar el equipo. */
+  error?: LinkError | "name" | "failed";
 }
 
 async function log(orgId: string, membershipId: string, event: string): Promise<void> {
@@ -23,45 +25,107 @@ async function log(orgId: string, membershipId: string, event: string): Promise<
 }
 
 /**
+ * Borra la fila del equipo `deviceId` del negocio `orgId` (con la clave de servicio: el
+ * cliente no borra equipos). Quien llama ya comprobó que administra ese negocio.
+ * Devuelve si borró algo; no lanza.
+ */
+async function deleteDeviceRow(orgId: string, deviceId: string): Promise<boolean> {
+  try {
+    const { data, error } = await createAdminClient()
+      .from("devices")
+      .delete()
+      .eq("id", deviceId)
+      .eq("org_id", orgId)
+      .select("id");
+    if (error) {
+      console.error("borrar equipo falló", { code: error.code });
+      return false;
+    }
+    return (data ?? []).length > 0;
+  } catch {
+    console.error("borrar equipo falló");
+    return false;
+  }
+}
+
+/** Nombre por defecto para un equipo nuevo de esa sucursal ("Caja N"). */
+async function defaultNameFor(orgId: string, branchId: string): Promise<string> {
+  const { data, error } = await createAdminClient()
+    .from("devices")
+    .select("name")
+    .eq("org_id", orgId)
+    .eq("branch_id", branchId);
+  if (error) throw new Error(`nombre por defecto: ${error.code}`);
+  return defaultDeviceName(((data ?? []) as { name: string }[]).map((d) => d.name));
+}
+
+/**
  * Vincula esta computadora a una sucursal. Solo un dueño o gerente activo de ese
  * negocio con sesión de correo (se comprueba en el servidor con su sesión; lo que
- * manda el formulario no se da por bueno). Después cierra su sesión en esta
- * computadora: la caja queda en la pantalla de PIN, sin una sesión de dueño abierta.
+ * manda el formulario no se da por bueno). Registra el equipo con el nombre del
+ * formulario (sin campo: "Caja N"), firma la cookie v2 con su id y cierra su sesión en
+ * esta computadora: la caja queda en la pantalla de PIN, sin una sesión de dueño abierta.
+ *
+ * Si la computadora ya estaba vinculada (cookie válida) a un negocio que quien vincula
+ * administra, la fila anterior se borra: un equipo físico es una sola fila en la lista.
  */
 export async function linkDeviceAction(_prev: LinkState, form: FormData): Promise<LinkState> {
   const raw = form.get("target");
   const [orgId = "", branchId = ""] = typeof raw === "string" ? raw.split(":") : [];
+  const rawName = form.get("name");
+  const typedName = rawName === null ? null : normalizeDeviceName(rawName);
+  if (rawName !== null && !typedName) return { error: "name" };
 
   const supabase = await createServerClient();
   const allowed = await authorizeDeviceLink(supabase, { orgId, branchId });
   if (!allowed.ok) return { error: allowed.error };
 
-  // Registro del equipo (provisional hasta que la vinculación pida un nombre).
-  const created = await createAdminClient()
-    .from("devices")
-    .insert({ org_id: allowed.orgId, branch_id: allowed.branchId, name: "Caja", linked_by: allowed.membershipId })
-    .select("id")
-    .single<{ id: string }>();
-  if (created.error || !created.data) return { error: "invalid" };
+  const previous = await readDevice();
+
+  let deviceId: string;
+  try {
+    const name = typedName ?? (await defaultNameFor(allowed.orgId, allowed.branchId));
+    ({ id: deviceId } = await createDevice(createAdminClient(), {
+      orgId: allowed.orgId,
+      branchId: allowed.branchId,
+      membershipId: allowed.membershipId,
+      name,
+    }));
+  } catch (e) {
+    console.error("vincular equipo falló", e instanceof Error ? e.message : "error");
+    return { error: "failed" };
+  }
 
   const store = await cookies();
   store.set(
     DEVICE_COOKIE,
-    signDevice({ orgId: allowed.orgId, branchId: allowed.branchId, deviceId: created.data.id }),
+    signDevice({ orgId: allowed.orgId, branchId: allowed.branchId, deviceId }),
     deviceCookieOptions(),
   );
   await log(allowed.orgId, allowed.membershipId, "device_linked");
+
+  if (previous && previous.deviceId !== deviceId) {
+    const manager = await authorizeDeviceManager(supabase, previous.orgId);
+    if (manager.ok && (await deleteDeviceRow(manager.orgId, previous.deviceId))) {
+      await log(manager.orgId, manager.membershipId, "device_unlinked");
+    }
+  }
+
   await endSession(supabase, "local");
   redirect("/caja/unlock");
 }
 
-/** Desvincula esta computadora. Solo un dueño o gerente del negocio al que está vinculada. */
+/**
+ * Desvincula esta computadora: borra su equipo de la lista y su cookie. Solo un dueño o
+ * gerente del negocio al que está vinculada.
+ */
 export async function unlinkDeviceAction(): Promise<void> {
   const device = await readDevice();
   if (device) {
     const supabase = await createServerClient();
     const allowed = await authorizeDeviceManager(supabase, device.orgId);
     if (allowed.ok) {
+      await deleteDeviceRow(allowed.orgId, device.deviceId);
       const store = await cookies();
       store.delete(DEVICE_COOKIE);
       await log(allowed.orgId, allowed.membershipId, "device_unlinked");

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { isStaffAccount } from "@/lib/auth/accounts";
+import { defaultDeviceName } from "@/lib/auth/devices";
 import { readDevice } from "@/lib/auth/session";
 import { createServerClient } from "@/lib/supabase/server";
 import { unlinkDeviceAction } from "./actions";
@@ -32,17 +33,26 @@ export default async function LinkDevicePage() {
       .in("role", ["owner", "manager"]);
     const orgIds = (managed ?? []).map((m) => m.org_id as string);
     if (orgIds.length > 0) {
-      const [{ data: orgs }, { data: branches }] = await Promise.all([
+      const [{ data: orgs }, { data: branches }, { data: devices }] = await Promise.all([
         supabase.from("orgs").select("id, name").in("id", orgIds),
         supabase.from("branches").select("id, org_id, name").in("org_id", orgIds).order("name"),
+        // Nombres ya usados por sucursal, para sugerir "Caja N" (RLS: solo dueño/gerente).
+        supabase.from("devices").select("branch_id, name").in("org_id", orgIds),
       ]);
       const orgName = new Map((orgs ?? []).map((o) => [o.id as string, o.name as string]));
+      const namesByBranch = new Map<string, string[]>();
+      for (const d of devices ?? []) {
+        const list = namesByBranch.get(d.branch_id as string) ?? [];
+        list.push(d.name as string);
+        namesByBranch.set(d.branch_id as string, list);
+      }
       for (const b of branches ?? []) {
         options.push({
           orgId: b.org_id as string,
           branchId: b.id as string,
           orgName: orgName.get(b.org_id as string) ?? "",
           branchName: b.name as string,
+          defaultName: defaultDeviceName(namesByBranch.get(b.id as string) ?? []),
         });
       }
     }

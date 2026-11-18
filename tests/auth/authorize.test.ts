@@ -898,7 +898,8 @@ describe("comprobante de autorización para acciones futuras (ventas)", () => {
       // El límite es 200 ya recortado.
       const ok = await authorizeAction(manager.membershipId, manager.pin, PERMISSION, subject, 7, ` ${"x".repeat(200)} `);
       expect(ok.ok).toBe(true);
-    });
+      // ~20 hashes bcrypt seguidos: con la suite completa en paralelo pasa de los 5 s por omisión.
+    }, 30_000);
 
     it("el sujeto no cambia las reglas del PIN: PIN equivocado sigue sumando intento e invalid", async () => {
       at(cashier.session, a);
