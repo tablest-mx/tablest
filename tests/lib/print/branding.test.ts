@@ -8,26 +8,40 @@ import { line, order, sale } from "./fixtures";
 const read = (p: string) => readFileSync(p, "utf8");
 const URL = "https://example.test/mono.png";
 
-describe("encabezado del ticket: header de impresión > nombre comercial > nombre del negocio", () => {
-  it("un encabezado definido en Impresión manda", () => {
-    expect(ticketHeader("Taquería Centro", "Mary Kekas")).toBe("Taquería Centro");
+describe("encabezado del ticket: nombre comercial > encabezado de Impresión > nombre del negocio", () => {
+  it("el nombre comercial manda aunque haya un encabezado guardado en Impresión", () => {
+    expect(ticketHeader("Taquería Centro", "Mary Kekas", "Mary Kekas")).toBe("Taquería Centro");
+    expect(ticketHeader("  Taquería Centro  ", "Otro", "Mary Kekas")).toBe("Taquería Centro");
   });
-  it("sin encabezado (vacío o solo espacios) sale el nombre a mostrar (comercial, o el del negocio)", () => {
-    expect(ticketHeader("", "Mary Kekas")).toBe("Mary Kekas");
-    expect(ticketHeader("   ", "Mary Kekas")).toBe("Mary Kekas");
+  it("sin nombre comercial (null, vacío o solo espacios) sale el encabezado definido en Impresión", () => {
+    expect(ticketHeader(null, "Otro", "Mary Kekas")).toBe("Otro");
+    expect(ticketHeader("", "Otro", "Mary Kekas")).toBe("Otro");
+    expect(ticketHeader("   ", "  Hola  ", "Mary Kekas")).toBe("Hola");
   });
-  it("se recorta lo que sobra de espacios en el encabezado definido", () => {
-    expect(ticketHeader("  Hola  ", "x")).toBe("Hola");
+  it("sin nombre comercial ni encabezado (vacío o solo espacios) sale el nombre del negocio", () => {
+    expect(ticketHeader(null, "", "Mary Kekas")).toBe("Mary Kekas");
+    expect(ticketHeader(null, "   ", "  Mary Kekas ")).toBe("Mary Kekas");
   });
   it("el encabezado resuelto es el que sale en la cuenta y el recibo", () => {
     const base = { widthMm: 80 as const, footer: "", label: "Mesa 1", waiter: null };
     const opts = { locale: "es" as const, now: new Date("2026-11-17T18:00:00Z"), timeZone: "UTC" };
     const o = order([line()]);
-    const cuenta = buildTicket({ ...base, header: ticketHeader("", "Mary Kekas"), kind: "cuenta", order: o }, opts)!;
+    const cuenta = buildTicket({ ...base, header: ticketHeader(null, "", "Mary Kekas"), kind: "cuenta", order: o }, opts)!;
     expect(cuenta.some((l) => l.text.includes("Mary Kekas"))).toBe(true);
-    const recibo = buildTicket({ ...base, header: ticketHeader("Otro", "Mary Kekas"), kind: "recibo", sale: sale([line()]) }, opts)!;
-    expect(recibo.some((l) => l.text.includes("Otro"))).toBe(true);
+    const recibo = buildTicket(
+      { ...base, header: ticketHeader("Comercial", "Mary Kekas", "Mary Kekas"), kind: "recibo", sale: sale([line()]) },
+      opts,
+    )!;
+    expect(recibo.some((l) => l.text.includes("Comercial"))).toBe(true);
     expect(recibo.some((l) => l.text.includes("Mary Kekas"))).toBe(false);
+  });
+  it("el cargador y la vista previa de Impresión usan la misma regla con el nombre comercial", () => {
+    const load = read("src/lib/print/load.ts");
+    expect(load).toMatch(/ticketHeader\(\s*profile\.data\.commercialName/);
+    const form = read("src/app/settings/impresion/_components/PrintSettingsForm.tsx");
+    expect(form).toContain("ticketHeader(commercialName");
+    const page = read("src/app/settings/impresion/page.tsx");
+    expect(page).toContain("commercialName");
   });
 });
 

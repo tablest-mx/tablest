@@ -3,13 +3,14 @@ import type { PrintWidth } from "./config";
 import type { TicketPayload } from "./ticket";
 
 /**
- * Encabezado de la cuenta y el recibo: el que se definió en Impresión (si no está vacío) > el
- * nombre comercial > el nombre del negocio. `displayName` ya viene resuelto por el perfil del
- * negocio (nombre comercial, o el del negocio si no hay).
+ * Encabezado de la cuenta y el recibo: el nombre comercial (si el dueño lo definió) > el encabezado
+ * definido en Impresión (si no está vacío) > el nombre del negocio (`fallbackName`, ya limpio).
  */
-export function ticketHeader(configHeader: string, displayName: string): string {
+export function ticketHeader(commercialName: string | null, configHeader: string, fallbackName: string): string {
+  const commercial = (commercialName ?? "").trim();
+  if (commercial !== "") return commercial;
   const own = configHeader.trim();
-  return own !== "" ? own : displayName.trim();
+  return own !== "" ? own : fallbackName.trim();
 }
 
 /**

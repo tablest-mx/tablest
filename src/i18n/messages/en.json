@@ -717,7 +717,7 @@
       "widthHint": "Pick the width of the printer roll.",
       "widthOption": "{mm} mm ({cols} columns)",
       "headerLabel": "Ticket header",
-      "headerHint": "Business name shown at the top of the check and the receipt.",
+      "headerHint": "Shown at the top of the check and the receipt. If the business has a trade name (Settings > Business), that name is printed instead.",
       "footerLabel": "Ticket footer",
       "footerHint": "Message at the bottom of the check and the receipt, such as a thank-you.",
       "counter": "{count} of {max}",

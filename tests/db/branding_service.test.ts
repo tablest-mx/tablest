@@ -112,7 +112,7 @@ describe("getBusinessProfile", () => {
     for (const db of [a.client, cashier.client, pinManager]) {
       expect(await getBusinessProfile(ctx(db))).toEqual({
         ok: true,
-        data: { displayName: ORG_A, hasLogo: false, logoUrl: null, logoMonoUrl: null },
+        data: { displayName: ORG_A, commercialName: null, hasLogo: false, logoUrl: null, logoMonoUrl: null },
       });
     }
   });

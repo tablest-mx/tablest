@@ -69,7 +69,9 @@ acceso directo.
 
 1. Abre TableSt desde el acceso directo, entra como dueño o gerente (con correo) y ve a
    **Inicio > Impresión de tickets**.
-2. Elige el ancho, escribe el encabezado y el pie, y pulsa **Guardar**.
+2. Elige el ancho, escribe el encabezado y el pie, y pulsa **Guardar**. Si el negocio tiene nombre
+   comercial (**Ajustes > Negocio**), la cuenta y el recibo imprimen ese nombre arriba y el encabezado
+   solo se usa cuando no hay nombre comercial; la vista previa muestra lo mismo que saldrá.
 3. Pulsa **Imprimir prueba**. Debe salir un ticket con el encabezado, una fila de números del 1 al 0
    y los bordes `<` y `>`. Si ves los dos bordes completos, el ancho y los márgenes están bien.
 4. Prueba también una comanda (envía una ronda a cocina), una cuenta y un recibo.

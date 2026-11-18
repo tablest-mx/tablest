@@ -15,6 +15,7 @@ import {
   type PrintTextProblem,
   type PrintWidth,
 } from "@/lib/print/config";
+import { ticketHeader } from "@/lib/print/branding";
 import { pruebaUrl } from "@/lib/print/frame";
 import { buildTestTicket } from "@/lib/print/test-ticket";
 import { colsFor } from "@/lib/print/ticket";
@@ -27,11 +28,24 @@ type SaveError = "invalid" | "forbidden" | "unauthenticated" | "failed";
 
 /**
  * Ajustes de impresión: ancho del papel (58/80 mm), encabezado (hasta 60) y pie (hasta 120) con
- * contador y errores a la vista, vista previa con las mismas funciones que arman el ticket y botón
+ * contador y errores a la vista, vista previa con las mismas funciones (y la misma precedencia de
+ * encabezado: nombre comercial > encabezado > nombre del negocio) que arman el ticket y botón
  * de prueba (abre `/imprimir/prueba` en el marco oculto de `usePrint`). Que el botón de guardar se
  * apague es comodidad: el servidor y la base validan todo otra vez.
  */
-export default function PrintSettingsForm({ orgId, initial }: { orgId: string; initial: PrintConfig }) {
+export default function PrintSettingsForm({
+  orgId,
+  initial,
+  commercialName,
+  fallbackName,
+}: {
+  orgId: string;
+  initial: PrintConfig;
+  /** Nombre comercial guardado (Ajustes > Negocio), o null. Si existe, manda sobre el encabezado. */
+  commercialName: string | null;
+  /** Nombre del negocio (limpio): sale cuando no hay nombre comercial ni encabezado. */
+  fallbackName: string;
+}) {
   const t = useTranslations("settings.impresion");
   const locale = useLocale() === "en" ? "en" : "es";
   const mounted = useMounted();
@@ -87,7 +101,10 @@ export default function PrintSettingsForm({ orgId, initial }: { orgId: string; i
   const cols = colsFor(widthMm);
   // Antes de montar no se pinta: la hora sale en la zona del equipo, no en la del servidor.
   const lines = mounted
-    ? buildTestTicket({ widthMm, header: header.trim(), footer: footer.trim(), cols }, { locale, now })
+    ? buildTestTicket(
+        { widthMm, header: ticketHeader(commercialName, header, fallbackName), footer: footer.trim(), cols },
+        { locale, now },
+      )
     : [];
 
   const textField = (

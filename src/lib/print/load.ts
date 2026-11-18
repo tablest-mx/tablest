@@ -31,7 +31,7 @@ async function ctxFor(kind: TicketRequest["kind"]): Promise<OrderResult<OrderCtx
 }
 
 /**
- * Configuración de impresión con el encabezado resuelto (impresión > nombre comercial > negocio) y el
+ * Configuración de impresión con el encabezado resuelto (nombre comercial > impresión > negocio) y el
  * logo monocromo (URL firmada de 15 min, leída ahora). Si el perfil no se puede leer, el ticket sale
  * como antes (encabezado guardado, sin logo): un fallo de marca nunca lo rompe.
  */
@@ -45,7 +45,11 @@ async function brandedConfig(
   if (!branded) return { ok: true, data: { cfg: state.data.config, logoUrl: null } };
   const profile = await getBusinessProfile(ctx).catch(() => null);
   if (!profile || !profile.ok) return { ok: true, data: { cfg: state.data.config, logoUrl: null } };
-  const header = ticketHeader(state.data.stored ? state.data.config.header : "", profile.data.displayName);
+  const header = ticketHeader(
+    profile.data.commercialName,
+    state.data.stored ? state.data.config.header : "",
+    profile.data.displayName,
+  );
   return { ok: true, data: { cfg: { ...state.data.config, header }, logoUrl: profile.data.logoMonoUrl } };
 }
 

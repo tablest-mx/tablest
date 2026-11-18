@@ -20,6 +20,7 @@ sube el dueño). Hoy el nombre "Table St." es provisional (`src/config/app.ts`) 
 - **Datos:** nombre comercial del restaurante (por defecto el nombre del negocio) y logo opcional.
 - **Dónde se ve:** título de la pestaña (nombre del restaurante), tablero y encabezado de las pantallas de caja y de PIN (logo +
   nombre), y encabezado de los tickets (comanda no; cuenta y recibo sí, con nombre y logo).
+- **Precedencia del encabezado del ticket:** nombre comercial > encabezado definido en Impresión > nombre del negocio (la vista previa de `/settings/impresion` muestra el mismo resultado).
 - **Logo:** PNG/JPG/WebP/SVG hasta 2 MB; el servidor lo valida y normaliza con `sharp` (máx. 512 px de lado) a WebP para pantalla y
   a una versión **monocroma 1 bit** (blanco/negro con umbral y tramado) para la impresora térmica, de ancho máximo = 384 puntos
   (58 mm) / 576 (80 mm) según el papel configurado.

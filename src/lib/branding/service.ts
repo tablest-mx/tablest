@@ -113,6 +113,7 @@ export async function getBusinessProfile(ctx: BrandingCtx): Promise<OrderResult<
   const [logoUrl, logoMonoUrl] = stored.logo ? await signLogo(ctx.db, stored.logo) : [null, null];
   return ok({
     displayName: stored.name ?? fallbackBusinessName(org.data.name),
+    commercialName: stored.name,
     hasLogo: stored.logo !== null,
     logoUrl,
     logoMonoUrl,

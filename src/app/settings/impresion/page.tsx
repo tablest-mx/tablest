@@ -4,6 +4,8 @@ import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { errorText } from "@/components/ui/classes";
 import { isStaffAccount } from "@/lib/auth/accounts";
+import { fallbackBusinessName } from "@/lib/branding/names";
+import { getBusinessProfile } from "@/lib/branding/service";
 import { getPrintConfig } from "@/lib/print/config";
 import { createServerClient } from "@/lib/supabase/server";
 import PrintSettingsForm from "./_components/PrintSettingsForm";
@@ -53,6 +55,9 @@ export default async function PrintSettingsPage({ searchParams }: PageProps<"/se
   if (!org) return denied;
 
   const config = await getPrintConfig({ db: supabase, orgId: org.id });
+  // Nombre comercial (manda sobre el encabezado en el ticket); si no se puede leer, la vista previa no lo usa.
+  const profile = await getBusinessProfile({ db: supabase, orgId: org.id }).catch(() => null);
+  const commercialName = profile && profile.ok ? profile.data.commercialName : null;
 
   return shell(
     <>
@@ -75,7 +80,13 @@ export default async function PrintSettingsPage({ searchParams }: PageProps<"/se
       <p className="text-sm text-ink-2">{t("intro")}</p>
       {config.ok ? (
         // `key`: al cambiar de negocio el formulario empieza de cero con la configuración de ese negocio.
-        <PrintSettingsForm key={org.id} orgId={org.id} initial={config.data} />
+        <PrintSettingsForm
+          key={org.id}
+          orgId={org.id}
+          initial={config.data}
+          commercialName={commercialName}
+          fallbackName={fallbackBusinessName(org.name)}
+        />
       ) : (
         <p role="alert" className={errorText}>
           {t("loadFailed")}

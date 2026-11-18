@@ -717,7 +717,7 @@
       "widthHint": "Elige el ancho del rollo de la impresora.",
       "widthOption": "{mm} mm ({cols} columnas)",
       "headerLabel": "Encabezado del ticket",
-      "headerHint": "Nombre del negocio que va arriba de la cuenta y el recibo.",
+      "headerHint": "Va arriba de la cuenta y el recibo. Si el negocio tiene nombre comercial (Ajustes > Negocio), ese nombre se imprime en su lugar.",
       "footerLabel": "Pie del ticket",
       "footerHint": "Mensaje al final de la cuenta y el recibo, por ejemplo un agradecimiento.",
       "counter": "{count} de {max}",
