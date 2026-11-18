@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
+import PlatformFooter from "@/components/PlatformFooter";
 import { APP_NAME } from "@/config/app";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import {
@@ -62,6 +63,7 @@ export default async function DashboardPage() {
   const kitchenOrg = (orgs ?? []).find((_, i) => kitchenPerms[i]?.data === true);
 
   return (
+    <>
     <main className="flex flex-1 flex-col items-center justify-center gap-5 p-4 sm:p-8">
       <DeviceIdleLock />
       <h1 className="text-3xl font-semibold">{t("title", { appName: APP_NAME })}</h1>
@@ -109,6 +111,9 @@ export default async function DashboardPage() {
               <Link href="/dispositivos" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                 {t("devicesLink")}
               </Link>
+              <Link href="/settings/negocio" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
+                {t("businessLink")}
+              </Link>
               <Link href="/settings/impresion" className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
                 {t("printLink")}
               </Link>
@@ -136,5 +141,7 @@ export default async function DashboardPage() {
         </button>
       </form>
     </main>
+      <PlatformFooter />
+    </>
   );
 }

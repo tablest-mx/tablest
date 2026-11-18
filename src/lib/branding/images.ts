@@ -1,4 +1,5 @@
 import sharp from "sharp";
+import { MAX_LOGO_BYTES } from "./limits";
 
 /**
  * Logo del restaurante (Personalización, Tarea 2): valida y normaliza lo que sube el dueño en dos
@@ -19,7 +20,7 @@ import sharp from "sharp";
  *   58 mm, 576 a 80 mm) y en `MAX_MONO_HEIGHT` de alto; nunca se amplía.
  */
 
-export const MAX_LOGO_BYTES = 2 * 1024 * 1024;
+export { MAX_LOGO_BYTES };
 export const MAX_LOGO_SIDE = 512;
 /** Alto máximo de la versión de ticket, en puntos (≈ 32 mm a 203 ppp). */
 export const MAX_MONO_HEIGHT = 256;

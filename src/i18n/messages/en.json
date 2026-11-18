@@ -69,7 +69,8 @@
     "devicesLink": "Devices",
     "printLink": "Ticket printing",
     "kitchenLink": "Kitchen screen",
-    "kitchenSettingsLink": "Kitchen: printer or tablet"
+    "kitchenSettingsLink": "Kitchen: printer or tablet",
+    "businessLink": "My business: name and logo"
   },
   "staff": {
     "title": "Employees",
@@ -919,6 +920,53 @@
       "errors": {
         "invalid": "Choose Printer or Tablet.",
         "forbidden": "Only an owner or manager signed in with email can change the kitchen mode.",
+        "unauthenticated": "Your session ended. Sign in again.",
+        "failed": "Could not save. Try again."
+      }
+    },
+    "negocio": {
+      "title": "My business",
+      "back": "Back to home",
+      "switchBusiness": "Switch business",
+      "intro": "Your restaurant's name and logo appear on screens and at the top of the check and the receipt.",
+      "noAccess": "Only an owner or manager signed in with email can change the business details.",
+      "loadFailed": "The business details could not be loaded. Try again.",
+      "nameLabel": "Restaurant name",
+      "nameHint": "If you leave it empty, the name you registered the business with is used.",
+      "namePlaceholder": "{fallback}",
+      "counter": "{count} of {max}",
+      "save": "Save name",
+      "saving": "Saving…",
+      "saved": "Changes saved.",
+      "logoTitle": "Logo",
+      "logoHint": "PNG, JPG, WebP or SVG, up to {mb} MB. It is adjusted automatically for the screen and for the ticket printer.",
+      "logoChoose": "Choose image",
+      "logoReplace": "Change logo",
+      "logoRemove": "Remove logo",
+      "logoUploading": "Uploading…",
+      "logoRemoving": "Removing…",
+      "logoUploaded": "Logo updated.",
+      "logoRemoved": "Logo removed.",
+      "noLogo": "There is no logo yet.",
+      "previewTitle": "Preview",
+      "screenPreview": "On screen",
+      "ticketPreview": "On the ticket",
+      "ticketHint": "On the ticket it prints in black and white, centered above the name. On paper it may differ a little.",
+      "logoAlt": "{name} logo",
+      "logoMissing": "The image could not be displayed. Try reloading the screen.",
+      "errors": {
+        "name": {
+          "too_long": "The name cannot be longer than {max} characters.",
+          "bad_chars": "The name has characters that cannot be printed (control or invisible)."
+        },
+        "logo": {
+          "too_big": "The image is too large. The maximum is {mb} MB.",
+          "not_image": "The file is not a valid image or it is damaged.",
+          "unsupported": "That image type is not accepted. Use PNG, JPG, WebP or SVG.",
+          "empty": "The file is empty. Choose another image."
+        },
+        "invalid": "Check the details and try again.",
+        "forbidden": "Only an owner or manager signed in with email can change the business details.",
         "unauthenticated": "Your session ended. Sign in again.",
         "failed": "Could not save. Try again."
       }

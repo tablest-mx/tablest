@@ -7,6 +7,7 @@ import { getPrintConfig } from "@/lib/print/config";
 import { createAdminClient } from "@/lib/supabase/server";
 import { LogoError, MAX_LOGO_BYTES, monoWidthFor, processLogo, type LogoErrorCode } from "./images";
 import { fallbackBusinessName, normalizeBusinessName } from "./names";
+import type { BusinessProfile } from "./types";
 
 /**
  * Perfil del negocio (Personalización, Tarea 2): nombre comercial y logo.
@@ -35,15 +36,7 @@ export const LOGO_URL_TTL_SECONDS = 15 * 60;
 
 export type BrandingCtx = { db: SupabaseClient; orgId: string };
 
-export type BusinessProfile = {
-  /** Nombre comercial; sin él, el nombre del negocio. */
-  displayName: string;
-  hasLogo: boolean;
-  /** WebP ≤ 512 px para pantalla (URL firmada) o null si no hay o no se pudo firmar. */
-  logoUrl: string | null;
-  /** PNG 1 bit para el ticket (URL firmada) o null si no hay o no se pudo firmar. */
-  logoMonoUrl: string | null;
-};
+export type { BusinessProfile };
 
 /** Error de subida: los de siempre más el motivo concreto del archivo (para el mensaje). */
 export type BrandingResult<T> = { ok: true; data: T } | { ok: false; error: OrderErrorKey | LogoErrorCode };

@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import BrandLogo from "@/components/BrandLogo";
 import LocaleToggle from "@/components/LocaleToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import { APP_NAME } from "@/config/app";
@@ -18,7 +19,8 @@ export default async function LoginPage() {
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-4 sm:p-8">
-      <div className={`${authCard} text-center`}>
+      <div className={`${authCard} items-center text-center`}>
+      <BrandLogo priority />
       <h1 className="text-2xl font-semibold break-words">{t("title", { appName: APP_NAME })}</h1>
       <p className="text-sm text-ink-2">{t("hint")}</p>
       <LoginForm />

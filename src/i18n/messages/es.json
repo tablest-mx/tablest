@@ -69,7 +69,8 @@
     "devicesLink": "Dispositivos",
     "printLink": "Impresión de tickets",
     "kitchenLink": "Pantalla de cocina",
-    "kitchenSettingsLink": "Cocina: impresora o tablet"
+    "kitchenSettingsLink": "Cocina: impresora o tablet",
+    "businessLink": "Mi negocio: nombre y logo"
   },
   "staff": {
     "title": "Empleados",
@@ -919,6 +920,53 @@
       "errors": {
         "invalid": "Elige Impresora o Tablet.",
         "forbidden": "Solo un dueño o gerente con sesión de correo puede cambiar la modalidad de la cocina.",
+        "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
+        "failed": "No se pudo guardar. Inténtalo de nuevo."
+      }
+    },
+    "negocio": {
+      "title": "Mi negocio",
+      "back": "Volver al inicio",
+      "switchBusiness": "Cambiar de negocio",
+      "intro": "El nombre y el logo de tu restaurante salen en las pantallas y en el encabezado de la cuenta y el recibo.",
+      "noAccess": "Solo un dueño o gerente con sesión de correo puede cambiar los datos del negocio.",
+      "loadFailed": "No se pudieron cargar los datos del negocio. Intenta de nuevo.",
+      "nameLabel": "Nombre del restaurante",
+      "nameHint": "Si lo dejas vacío se usa el nombre con el que registraste el negocio.",
+      "namePlaceholder": "{fallback}",
+      "counter": "{count} de {max}",
+      "save": "Guardar nombre",
+      "saving": "Guardando…",
+      "saved": "Cambios guardados.",
+      "logoTitle": "Logo",
+      "logoHint": "PNG, JPG, WebP o SVG, de hasta {mb} MB. Se ajusta solo para la pantalla y para la impresora de tickets.",
+      "logoChoose": "Elegir imagen",
+      "logoReplace": "Cambiar logo",
+      "logoRemove": "Quitar logo",
+      "logoUploading": "Subiendo…",
+      "logoRemoving": "Quitando…",
+      "logoUploaded": "Logo actualizado.",
+      "logoRemoved": "Logo quitado.",
+      "noLogo": "Aún no hay logo.",
+      "previewTitle": "Vista previa",
+      "screenPreview": "En pantalla",
+      "ticketPreview": "En el ticket",
+      "ticketHint": "En el ticket sale en blanco y negro y centrado, arriba del nombre. En papel puede variar un poco.",
+      "logoAlt": "Logo de {name}",
+      "logoMissing": "No se pudo mostrar la imagen. Intenta recargar la pantalla.",
+      "errors": {
+        "name": {
+          "too_long": "El nombre no puede pasar de {max} caracteres.",
+          "bad_chars": "El nombre trae caracteres que no se pueden imprimir (control o invisibles)."
+        },
+        "logo": {
+          "too_big": "La imagen pesa demasiado. El máximo es {mb} MB.",
+          "not_image": "El archivo no es una imagen válida o está dañado.",
+          "unsupported": "Ese tipo de imagen no se acepta. Usa PNG, JPG, WebP o SVG.",
+          "empty": "El archivo está vacío. Elige otra imagen."
+        },
+        "invalid": "Revisa los datos e inténtalo de nuevo.",
+        "forbidden": "Solo un dueño o gerente con sesión de correo puede cambiar los datos del negocio.",
         "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
         "failed": "No se pudo guardar. Inténtalo de nuevo."
       }

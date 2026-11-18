@@ -1,5 +1,8 @@
 export const APP_NAME = "Table St.";
 
+/** Eslogan de la plataforma (marca, igual en todos los idiomas). */
+export const APP_TAGLINE = "Tu restaurante, bajo control.";
+
 /** Inactividad tras la que la caja se bloquea y cierra la sesión del empleado (2 minutos). */
 export const IDLE_LOCK_MS = 120_000;
 
