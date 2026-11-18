@@ -187,6 +187,40 @@ afterAll(async () => {
   await cleanup(orgIds, userIds);
 }, 60_000);
 
+describe("gancho: anular o editar después de enviar no crea ni cambia rondas", () => {
+  it("anular una línea ya enviada no dispara el gancho: misma ronda, mismo estado y versión", async () => {
+    const o = await fresh();
+    const keep = await add(o, cat.bebida, 1);
+    const gone = await add(o, cat.bebida, 2);
+    await send(o);
+    await setStatus(cook.client, o.orderId, 1, "preparing", 0);
+    const before = await rounds(o.orderId);
+    const v = await a.client.rpc("void_item", {
+      p_org: a.orgId,
+      p_order: o.orderId,
+      p_item: gone.item_id,
+      p_expected_version: o.version,
+      p_reason: "Se equivocó el mesero",
+      p_authorization: null,
+    });
+    expect(v.error, v.error?.message).toBeNull();
+    o.version = (v.data as { version: number }).version;
+    expect(await rounds(o.orderId)).toEqual(before);
+    expect(before.map((r) => [r.round, r.status, r.version])).toEqual([[1, "preparing", 1]]);
+    // La tarjeta sigue (queda una línea activa) y muestra la anulada tachada.
+    const [card] = (await boardOk(o.branch)).filter((c) => c.order_id === o.orderId);
+    expect(card.lines.map((l) => [l.item_id, l.voided])).toEqual(
+      expect.arrayContaining([
+        [keep.item_id, false],
+        [gone.item_id, true],
+      ]),
+    );
+    // Una línea nueva sin enviar tampoco crea ronda hasta que se envía.
+    await add(o, cat.bebida, 1);
+    expect(await rounds(o.orderId)).toEqual(before);
+  });
+});
+
 describe("gancho: la ronda nace al enviar o cobrar solo en modalidad screen", () => {
   it("screen: send_to_kitchen crea la ronda nueva (versión 0) en la sucursal de la cuenta", async () => {
     const o = await fresh();
