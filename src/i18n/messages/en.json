@@ -277,7 +277,7 @@
         "unauthenticated": "Your session ended. Log in again.",
         "forbidden": "You cannot link this computer to that branch.",
         "invalid": "Choose a branch.",
-        "name": "Enter a name between 1 and 60 characters.",
+        "name": "Enter a name between 1 and 60 characters, with no invisible or control characters.",
         "failed": "This computer could not be linked. Try again."
       }
     },
@@ -1630,7 +1630,7 @@
     "removeConfirm": "Remove device",
     "removing": "Removing…",
     "errors": {
-      "name": "Enter a name of 1 to 60 characters.",
+      "name": "Enter a name of 1 to 60 characters, with no invisible or control characters.",
       "forbidden": "You don't have permission to manage this business's devices.",
       "not_found": "That device no longer exists.",
       "failed": "Couldn't complete that. Try again."

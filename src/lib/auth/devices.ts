@@ -49,10 +49,22 @@ export function defaultDeviceName(existing: string[]): string {
   return `${DEFAULT_PREFIX} ${n}`;
 }
 
-/** Nombre de equipo limpio (sin espacios al borde, de 1 a 60 caracteres) o `null` si no vale. */
+/**
+ * Caracteres que no pueden ir en un nombre de equipo (igual que el check de la migración
+ * 0038): de control (U+0000–U+001F, U+007F), de ancho cero y marcas de dirección
+ * (U+200B–U+200F) y de incrustación/aislamiento de dirección (U+202A–U+202E,
+ * U+2066–U+2069). Servirían para que dos equipos se vean iguales o para voltear el texto.
+ */
+const FORBIDDEN_NAME_CHARS = /[\u0000-\u001F\u007F​-‏‪-‮⁦-⁩]/u;
+
+/**
+ * Nombre de equipo limpio (sin espacios al borde, de 1 a 60 caracteres, sin caracteres
+ * de control, invisibles ni de dirección de texto) o `null` si no vale.
+ */
 export function normalizeDeviceName(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
   const name = raw.trim();
+  if (FORBIDDEN_NAME_CHARS.test(name)) return null;
   // Caracteres (puntos de código), como `char_length` de Postgres.
   const length = [...name].length;
   return length >= 1 && length <= NAME_MAX ? name : null;

@@ -277,7 +277,7 @@
         "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
         "forbidden": "No puedes vincular esta computadora a esa sucursal.",
         "invalid": "Elige una sucursal.",
-        "name": "Escribe un nombre de 1 a 60 caracteres.",
+        "name": "Escribe un nombre de 1 a 60 caracteres, sin caracteres invisibles ni de control.",
         "failed": "No se pudo vincular esta computadora. Intenta de nuevo."
       }
     },
@@ -1630,7 +1630,7 @@
     "removeConfirm": "Eliminar equipo",
     "removing": "Eliminando…",
     "errors": {
-      "name": "Escribe un nombre de 1 a 60 caracteres.",
+      "name": "Escribe un nombre de 1 a 60 caracteres, sin caracteres invisibles ni de control.",
       "forbidden": "No tienes permiso para administrar los dispositivos de este negocio.",
       "not_found": "Ese equipo ya no existe.",
       "failed": "No se pudo completar. Intenta de nuevo."

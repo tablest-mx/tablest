@@ -52,6 +52,31 @@ describe("normalizeDeviceName", () => {
     }
   });
 
+  it("rechaza caracteres de control, de ancho cero y de dirección de texto", () => {
+    const bad = [
+      "\u0000", "\u0001", "\t", "\n", "\r", "\u001F", "\u007F",
+      "​", "‌", "‍", "‎", "‏",
+      "‪", "‫", "‬", "‭", "‮",
+      "⁦", "⁧", "⁨", "⁩",
+    ];
+    for (const ch of bad) {
+      const code = ch.codePointAt(0)!.toString(16);
+      expect(normalizeDeviceName(`Caja${ch}1`), code).toBeNull();
+      // Al borde, los que son espacio en blanco (tab, salto de línea) se recortan sin más.
+      expect(normalizeDeviceName(`${ch}Caja`), code).toBe(/\s/.test(ch) ? "Caja" : null);
+      expect(normalizeDeviceName(ch), code).toBeNull();
+    }
+    // Caso real: suplantar "Caja 1" invirtiendo el texto o con un espacio invisible.
+    expect(normalizeDeviceName("Caja ‮1")).toBeNull();
+    expect(normalizeDeviceName("Caja​ 1")).toBeNull();
+  });
+
+  it("los vecinos de esos rangos sí valen (espacio, acentos, guiones, signos)", () => {
+    for (const name of ["Caja 1", "Barra – Norte", "Caja·2", "Caja 1", "Caja‐1", "Caja⁰", "Caja ‑ 3"]) {
+      expect(normalizeDeviceName(name), name).toBe(name);
+    }
+  });
+
   it("cuenta caracteres, no unidades de UTF-16 (acentos y emoji)", () => {
     expect(normalizeDeviceName("Señal ñ")).toBe("Señal ñ");
     expect(normalizeDeviceName("☕".repeat(60))).toBe("☕".repeat(60));

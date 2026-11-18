@@ -228,6 +228,21 @@ describe("devices: escritura desde el cliente", () => {
     await expect(insertDevice(a, "  ")).rejects.toMatchObject({ code: "23514" });
   });
 
+  it("nombre: sin caracteres de control, de ancho cero ni de dirección de texto (0038)", async () => {
+    const id = await insertDevice(a, "Caja limpia");
+    for (const ch of ["\u0001", "\t", "\n", "\u001F", "\u007F", "​", "‏", "‪", "‮", "⁦", "⁩"]) {
+      const res = await a.client.from("devices").update({ name: `Caja${ch}1` }).eq("id", id);
+      expect(res.error?.code, ch.codePointAt(0)!.toString(16)).toBe("23514");
+    }
+    expect((await deviceRow(id))?.name).toBe("Caja limpia");
+    await expect(insertDevice(a, "Caja ‮1")).rejects.toMatchObject({ code: "23514" });
+    // Los vecinos de esos rangos sí valen.
+    for (const name of ["Caja 1", "Caja‐1", "Barra – Norte", "Caja ☕"]) {
+      const res = await a.client.from("devices").update({ name }).eq("id", id);
+      expect(res.error, name).toBeNull();
+    }
+  });
+
   it("dos equipos pueden llamarse igual", async () => {
     await insertDevice(a, "Caja repetida");
     await expect(insertDevice(a, "Caja repetida")).resolves.toBeTypeOf("string");
