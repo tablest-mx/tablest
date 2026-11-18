@@ -1,4 +1,4 @@
-# Requisitos previos a producción (Bloques 1, 2, 3A, 3B, 4, 5, Dispositivos e Impresión)
+# Requisitos previos a producción (Bloques 1, 2, 3A, 3B, 4, 5, Dispositivos, Impresión y Cocina)
 
 Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre paréntesis (informe de la tarea). Los informes originales viven en `.superpowers/` (no versionado).
 
@@ -76,7 +76,7 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] **Multi-sucursal (Fase 3):** las funciones de escritura del 3A que solo reciben el negocio (`add_cash_movement`, `add_item`, `update_item`, `remove_item`, `send_to_kitchen`, `void_item`, `cancel_order`) no verifican la sucursal de la caja; los permisos son por negocio. Antes de usar más de una sucursal: añadir `p_branch` y comprobarlo contra `orders.branch_id` / `shifts.branch_id` (revisión de la Tarea 7). `close_shift` ya recibe `p_branch` desde la migración 0029.
 - [ ] Borrar una sucursal o a un empleado que abrió turnos falla (sin cascada, para no perder historial de efectivo): el personal se desactiva, no se borra; el negocio completo sí se puede borrar (Tarea 2).
 - [ ] El filtro de `readDevice` solo verifica la firma de la cookie de la caja: una caja desvinculada sigue operando hasta que la cookie venza (patrón existente del Bloque 1).
-- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar). Sin pantalla de cocina. Desde Impresión (rama `impresion`, pendiente de fusionar), "Enviar a cocina" y "Cobrar" imprimen la comanda de la ronda.
+- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar; la pantalla de cocina, cada 4 s). Desde Impresión (fusionada), "Enviar a cocina" y "Cobrar" imprimen la comanda de la ronda en modalidad Impresora; la pantalla de cocina (rama `cocina`, pendiente de fusionar) es la modalidad Tablet.
 - [ ] Sondeo: hoy son 3 acciones de servidor cada 5 s por dispositivo abierto en la caja; reducirlo a UNA sola acción que devuelva mesas, cuentas abiertas y turno antes de tener muchos dispositivos.
 - [x] Comprobante de gerente atado al objetivo: resuelto en el 3A (columna `subject_id`); el diálogo de autorización muestra qué línea o cuenta se anula. Desde la migración 0022 el comprobante guarda también la versión de la cuenta vista (`subject_version`): `cancel_order` la exige igual a la versión vigente y `void_item` la compara cuando el comprobante la trae.
 - [x] Un producto activo de una categoría desactivada ya no se puede agregar a una cuenta (`add_item` y cambio de opciones en `update_item` responden `invalid`; migración 0022).
@@ -183,7 +183,7 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **Probar la cámara del checador con HTTPS en la tableta real** (`docs/PRUEBA_CAMARA_HTTPS.md`, `npm run dev:https`).
 - [ ] **Fila de otro negocio al re-vincular:** si una computadora vinculada al negocio A la vuelve a vincular el dueño o gerente de B (que no administra A), la fila de A se queda en su lista (no hay autoridad para borrarla). No da acceso (la cookie ya es de B); el dueño o gerente de A debe eliminarla desde `/dispositivos`.
 - [ ] **Primer vínculo enviado a la vez desde dos pestañas** puede crear dos filas (una sin cookie). Desde un mismo formulario no pasa. Se elimina la sobrante desde `/dispositivos`.
-- [ ] **Una consulta más por petición para sesiones de empleado:** el proxy llama a `device_exists` (consulta por llave primaria) en cada petición de una sesión con PIN; si la base falla, la sesión de empleado se cierra. Vigilar la latencia en producción.
+- [ ] **Una consulta más por petición para sesiones de empleado:** el proxy llama a `device_exists` (consulta por llave primaria) en cada petición de una sesión con PIN. Desde la rama `cocina`, un error de lectura se reintenta una vez y, si sigue, el proxy responde 503 sin cerrar la sesión (antes la cerraba). Vigilar la latencia en producción.
 - [ ] Sin verificar en navegador: `/dispositivos` a 320 px, "última vez en uso" a ojo y el cierre de la sesión de empleado tras eliminar su equipo (ver `docs/RECORRIDO_DISPOSITIVOS.md`).
 
 ## IMPRESIÓN (fusionada a `main`) — requisitos y pendientes
@@ -193,3 +193,15 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] La cola de impresión vive en la pestaña: una recarga completa o cerrar la pestaña pierde los tickets en espera (la navegación de la app no). Un ticket que tarda más de 120 s en avisar que terminó se marca fallido; reintentarlo puede imprimirlo dos veces.
 - [ ] Sin verificar en navegador tras la revisión: la cola (Enviar y Cobrar seguidos), el aviso global "No se pudo imprimir" y la marca REIMPRESA (ver `docs/RECORRIDO_IMPRESION.md`).
 - [ ] Emoji y CJK se miden con rangos aproximados (2 celdas); una fuente de impresora sin esos glifos puede dibujarlos distinto. Revisar con la impresora real si el menú los usa.
+
+## COCINA (rama `cocina`, pendiente de fusionar a `main`) — requisitos y pendientes
+
+- [ ] **Fusionar la rama `cocina`** tras su revisión; migraciones 0041 a 0045 en orden.
+- [ ] **Probar en la tablet real** (`docs/RECORRIDO_COCINA.md`): pantalla encendida, pantalla completa, red inestable, botón Bloquear, dos tablets sobre la misma ronda, 320/768 px y tema oscuro. Nada de las correcciones de la revisión se probó en navegador.
+- [ ] **Modalidad por negocio, no por sucursal:** todas las sucursales de un negocio usan Impresora o todas Tablet. Si una sucursal tiene tablet y otra impresora, hace falta modalidad por sucursal (migración).
+- [ ] **Lectura RLS amplia del cocinero:** las membresías no son por sucursal, así que un cocinero (o cualquiera con `kitchen.manage` u `order.manage`) puede leer por la API las filas de `kitchen_rounds` de todas las sucursales del negocio, y `kitchen_board(p_org, otra_sucursal)` le responde si la pide directo. La app siempre pide con la sucursal de su equipo y el CAMBIO de estado ya está atado a la sucursal (0044). Cerrarlo exige sucursal en la membresía o comprobar el equipo en la base (Fase 3, multi-sucursal).
+- [ ] **El teclado de PIN lista a los cocineros en todas las computadoras** del negocio (`list_pin_staff`): los equipos no tienen tipo (caja o cocina), así que no hay forma simple y segura de mostrar solo a quien corresponde. Un cocinero que entra en una caja solo ve `/cocina`.
+- [ ] **Tablet sin red:** no recibe rondas nuevas y no hay comanda impresa de respaldo en modalidad Tablet. Ante una caída, cambiar a Impresora o usar **Reimprimir comanda** en la caja.
+- [ ] **Inactividad del cocinero de 10 h** (`KITCHEN_IDLE_LOCK_MS`): elegida para cubrir un turno largo; ajustar si el negocio la quiere más corta.
+- [ ] **Rondas pendientes de un turno cerrado** se ofrecen 12 horas tras el cierre (0045); después dejan de verse aunque nadie las haya marcado.
+- [ ] El proxy responde **503 "no disponible"** a una sesión de empleado cuando no puede leer su puesto o su equipo (tras un reintento): es texto plano, sin la página de la app; la tablet se recupera recargando y el sondeo reintenta solo.
