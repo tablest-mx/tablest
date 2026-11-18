@@ -276,7 +276,7 @@ export default function SaleReceipt({
             type="button"
             className={btn}
             aria-label={tPrint("reprintComandaLabel", { round })}
-            onClick={() => print(comandaUrl(sale.id, round))}
+            onClick={() => print(comandaUrl(sale.id, round, { reprint: true }))}
           >
             {tPrint("reprintComandaRound", { round })}
           </button>

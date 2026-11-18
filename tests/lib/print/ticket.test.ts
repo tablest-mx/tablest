@@ -47,3 +47,11 @@ describe("buildTicket", () => {
     expect(out).toContain("#77");
   });
 });
+
+describe("buildTicket: comanda reimpresa", () => {
+  const o = order([line({ id: "a", name_snapshot: "Taco", round: 1 })]);
+  it("pasa la marca de reimpresión al armado", () => {
+    expect(text(buildTicket({ ...base, kind: "comanda", order: o, round: 1, reprint: true }, opts))).toContain("REIMPRESA");
+    expect(text(buildTicket({ ...base, kind: "comanda", order: o, round: 1, reprint: false }, opts))).not.toContain("REIMPRESA");
+  });
+});

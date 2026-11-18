@@ -730,7 +730,7 @@ export default function AccountScreen({
             onUpdate={updateLine}
             onRemove={removeLine}
             onVoid={voidLine}
-            onReprint={(round) => print(comandaUrl(orderId, round))}
+            onReprint={(round) => print(comandaUrl(orderId, round, { reprint: true }))}
           />
           {isOpen && hasActiveLines && (
             <button type="button" className={btn} onClick={() => print(cuentaUrl(orderId))}>

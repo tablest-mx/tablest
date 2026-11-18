@@ -129,3 +129,24 @@ describe("buildReceipt", () => {
     });
   }
 });
+
+describe("buildReceipt: cliente", () => {
+  const count = (hay: string, needle: string) => hay.split(needle).length - 1;
+  it("para llevar no repite el cliente (el rótulo ya lo trae)", () => {
+    const s = paid();
+    s.kind = "takeout";
+    s.table_id = null;
+    s.takeout_number = 3;
+    s.customer_name = "Ana López";
+    const out = text(buildReceipt(s, cfg, { ...ctx, label: "Para llevar 3 · Ana López" }));
+    expect(count(out, "Ana López")).toBe(1);
+    expect(out).not.toContain("Cliente:");
+  });
+  it("en mesa sí imprime el cliente, sin caracteres de dirección ni invisibles", () => {
+    const s = paid();
+    s.customer_name = "Ana‮ López​";
+    const out = text(buildReceipt(s, cfg, ctx));
+    expect(out).toContain("Cliente: Ana López");
+    expect(out).not.toMatch(/[​‮]/u);
+  });
+});

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { formatWhen } from "@/lib/orders/format-when";
 import { buildComanda } from "@/lib/print/comanda";
 import { line, order } from "./fixtures";
 
@@ -99,4 +100,48 @@ describe("buildComanda", () => {
       expect(joined).toContain("alérgico");
     });
   }
+});
+
+describe("buildComanda: hora de envío y reimpresión", () => {
+  const sentAt = "2026-11-17T18:00:00Z";
+  const o = order([line({ round: 2, sent_at: sentAt })]);
+  it("usa la hora en que se envió la ronda, no la hora actual", () => {
+    const out = text(buildComanda(o, 2, { ...base, cols: 32 }));
+    expect(out).toContain(formatWhen(sentAt, "es", "UTC"));
+    expect(out).not.toContain(formatWhen(NOW.toISOString(), "es", "UTC"));
+  });
+  it("sin hora de envío (no debería pasar) cae a la hora actual", () => {
+    const out = text(buildComanda(order([line({ round: 2, sent_at: null })]), 2, { ...base, cols: 32 }));
+    expect(out).toContain(formatWhen(NOW.toISOString(), "es", "UTC"));
+  });
+  it("marca REIMPRESA solo cuando se pide como reimpresión", () => {
+    expect(text(buildComanda(o, 2, { ...base, cols: 32, reprint: true }))).toContain("REIMPRESA");
+    expect(text(buildComanda(o, 2, { ...base, cols: 32 }))).not.toContain("REIMPRESA");
+    expect(text(buildComanda(o, 2, { ...base, locale: "en", cols: 32, reprint: true }))).toContain("REPRINT");
+  });
+});
+
+describe("textos limpios en el ticket", () => {
+  const BAD = /[\u0000-\u001F\u007F-\u009F​-‏‪-‮⁦-⁩]/u;
+  it("quita dirección de texto, ancho cero y controles de producto, opción, nota y mesero", () => {
+    const o = order([
+      line({
+        round: 1,
+        name_snapshot: "Taco‮ ⁦al⁩ pastor​\u0007",
+        note: "sin‏ cebolla‪\u0000",
+        modifiers: [mod("m1", "Queso‎ extra⁧")],
+      }),
+    ]);
+    const lines = buildComanda(o, 1, { ...base, waiter: "A‮na", label: "Mesa​ 5", cols: 32 }) ?? [];
+    for (const l of lines) expect(BAD.test(l.text), JSON.stringify(l.text)).toBe(false);
+    const out = text(lines);
+    expect(out).toContain("Taco al pastor");
+    expect(out).toContain("sin cebolla");
+    expect(out).toContain("Queso extra");
+    expect(out).toContain("Ana");
+  });
+  it("un salto de línea en la nota se vuelve espacio", () => {
+    const out = text(buildComanda(order([line({ round: 1, note: "sin\ncebolla" })]), 1, { ...base, cols: 32 }));
+    expect(out).toContain("sin cebolla");
+  });
 });

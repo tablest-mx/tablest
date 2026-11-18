@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
 import { orderTotals, sortLineModifiers } from "@/lib/orders/configurator";
 import type { MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
+import { reprintRounds } from "@/lib/print/frame";
 import { btn, btnPrimary, btnSquare, card, errorText, field, moneyText } from "../../../_components/ui";
 import type { ActionHandler, ActionKind } from "./types";
 
@@ -52,6 +53,8 @@ export default function OrderLines({
   const voided = order.lines.filter((l) => l.status === "void");
   const rounds = [...new Set(sent.map((l) => l.round ?? 0))].sort((a, b) => a - b);
   const pendingTotal = orderTotals(pending).totalCents;
+  // Solo rondas con líneas activas tienen comanda que reimprimir.
+  const reprintable = reprintRounds(order.lines);
 
   const row = (line: OrderLine, mode: Mode) => (
     <LineRow
@@ -89,7 +92,7 @@ export default function OrderLines({
           <h3 className="font-semibold">
             {t("sent")} · {t("round", { round })}
           </h3>
-          {round >= 1 && (
+          {reprintable.includes(round) && (
             <div>
               <button
                 type="button"

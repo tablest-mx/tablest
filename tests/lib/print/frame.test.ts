@@ -59,3 +59,11 @@ describe("rondas que se pueden reimprimir", () => {
     expect(reprintRounds([])).toEqual([]);
   });
 });
+
+describe("comanda reimpresa", () => {
+  it("la reimpresión lo dice en la ruta; la primera impresión no", () => {
+    expect(comandaUrl(ID, 3, { reprint: true })).toBe(`/imprimir/comanda/${ID}/3?reimpresa=1`);
+    expect(comandaUrl(ID, 3)).toBe(`/imprimir/comanda/${ID}/3`);
+    expect(paidComandaUrl({ order_id: ID, sent_round: 2 })).not.toContain("reimpresa");
+  });
+});

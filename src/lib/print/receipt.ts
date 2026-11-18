@@ -3,6 +3,7 @@ import { manualDiscount, visiblePromotions } from "@/lib/orders/account-state";
 import { formatWhen } from "@/lib/orders/format-when";
 import { receiptTotals } from "@/lib/orders/sale-view";
 import type { OrderDetail, SaleDetail } from "@/lib/orders/service";
+import { cleanCtx, cleanOrder, cleanSale } from "./clean";
 import type { PrintConfig } from "./config";
 import { LABELS, type TicketCtx, type TicketLine } from "./types";
 import { hang, rule, twoCol, wrapText } from "./wrap";
@@ -70,7 +71,9 @@ function totals(s: Sheet, order: OrderDetail) {
 }
 
 /** Cuenta del cliente (precuenta): líneas activas, totales, encabezado y pie del negocio. */
-export function buildAccount(order: OrderDetail, cfg: Cfg, ctx: TicketCtx): TicketLine[] {
+export function buildAccount(rawOrder: OrderDetail, cfg: Cfg, rawCtx: TicketCtx): TicketLine[] {
+  const order = cleanOrder(rawOrder);
+  const ctx = cleanCtx(rawCtx);
   const s = sheet(cfg.cols, ctx);
   s.head(cfg.header, ctx.label);
   s.add([s.t.account, s.when(ctx.now.toISOString())], "bold", "center");
@@ -83,16 +86,21 @@ export function buildAccount(order: OrderDetail, cfg: Cfg, ctx: TicketCtx): Tick
 
 /**
  * Recibo de una venta cobrada. Todas las cifras son las que guardó el cobro (`receiptTotals`); la
- * fecha es la del cobro, así que reimprimirlo da el mismo texto (salvo reembolsos nuevos).
+ * fecha es la del cobro, así que reimprimirlo da el mismo texto (salvo reembolsos nuevos). Los
+ * textos se limpian antes de ajustar (`clean.ts`).
  */
-export function buildReceipt(sale: SaleDetail, cfg: Cfg, ctx: TicketCtx): TicketLine[] {
+export function buildReceipt(rawSale: SaleDetail, cfg: Cfg, rawCtx: TicketCtx): TicketLine[] {
+  const sale = cleanSale(rawSale);
+  const ctx = cleanCtx(rawCtx);
   const s = sheet(cfg.cols, ctx);
   const { t, add, row, money } = s;
   const tot = receiptTotals(sale);
   s.head(cfg.header, ctx.label);
   add([`${t.folio} #${sale.folio}`], "bold", "center");
   add([s.when(sale.closed_at)], undefined, "center");
-  if (sale.customer_name?.trim()) add(hang(`${t.customer}: `, sale.customer_name, cfg.cols));
+  // Para llevar, el rótulo (`takeoutLabel`) ya trae al cliente: no se repite.
+  const takeout = sale.kind === "takeout" || sale.table_id === null;
+  if (!takeout && sale.customer_name?.trim()) add(hang(`${t.customer}: `, sale.customer_name, cfg.cols));
   s.rule();
   body(s, sale, cfg.cols);
   totals(s, sale);

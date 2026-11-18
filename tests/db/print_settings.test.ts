@@ -8,6 +8,8 @@ import {
   type OrgMember,
   type OrgWithOwner,
 } from "./helpers";
+import { openStaffSession } from "@/lib/auth/pin-access";
+import { createStaff } from "@/lib/auth/staff";
 import { getPrintConfig, savePrintConfig, type PrintCtx } from "@/lib/print/config";
 
 /**
@@ -106,6 +108,31 @@ describe("configuración de impresión", () => {
     expect(await getPrintConfig(ctx(a.client))).toEqual(before);
     // Y lo suyo sigue siendo suyo: B sin fila ve sus valores por defecto.
     expect((await getPrintConfig(ctx(b.client, b.orgId))).ok).toBe(true);
+  });
+
+  it("una cuenta interna de empleado (PIN) con rol de gerente no guarda (0040)", async () => {
+    const admin = adminClient();
+    const created = await createStaff(a.client, admin, {
+      orgId: a.orgId,
+      role: "cashier",
+      displayName: "PIN gerente impresión",
+      pin: "7302",
+    });
+    if (!created.ok) throw new Error(created.error);
+    await admin.from("memberships").update({ role: "manager" }).eq("id", created.membershipId);
+    const { data: m } = await admin.from("memberships").select("user_id").eq("id", created.membershipId).single();
+    userIds.push(m!.user_id as string);
+    const session = anonClient();
+    await openStaffSession(admin, session, m!.user_id as string);
+
+    const before = await getPrintConfig(ctx(a.client));
+    // Lee como cualquier miembro activo (la caja imprime), pero no cambia los ajustes.
+    expect(await getPrintConfig(ctx(session))).toEqual(before);
+    expect(await savePrintConfig(ctx(session), { widthMm: 58, header: "PIN", footer: "" })).toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(await getPrintConfig(ctx(a.client))).toEqual(before);
   });
 
   it("un gerente desactivado no guarda", async () => {

@@ -17,7 +17,7 @@ export type TicketPayload = PrintConfig & {
   label: string;
   waiter: string | null;
 } & (
-    | { kind: "comanda"; order: OrderDetail; round: number }
+    | { kind: "comanda"; order: OrderDetail; round: number; reprint?: boolean }
     | { kind: "cuenta"; order: OrderDetail }
     | { kind: "recibo"; sale: SaleDetail }
     | { kind: "prueba" }
@@ -31,7 +31,7 @@ export function buildTicket(
   const cols = colsFor(p.widthMm);
   const ctx = { label: p.label, waiter: p.waiter, ...opts };
   const cfg = { widthMm: p.widthMm, header: p.header, footer: p.footer, cols };
-  if (p.kind === "comanda") return buildComanda(p.order, p.round, { ...ctx, cols });
+  if (p.kind === "comanda") return buildComanda(p.order, p.round, { ...ctx, cols, reprint: p.reprint === true });
   if (p.kind === "prueba") return buildTestTicket(cfg, opts);
   if (p.kind === "cuenta") return buildAccount(p.order, cfg, ctx);
   return buildReceipt(p.sale, cfg, ctx);

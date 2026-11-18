@@ -11,7 +11,7 @@ import { getPrintConfig } from "./config";
 import type { TicketPayload } from "./ticket";
 
 export type TicketRequest =
-  | { kind: "comanda"; orderId: string; round: string }
+  | { kind: "comanda"; orderId: string; round: string; reprint?: boolean }
   | { kind: "cuenta"; orderId: string }
   | { kind: "recibo"; orderId: string }
   | { kind: "prueba"; org: string };
@@ -95,7 +95,7 @@ export async function loadTicket(req: TicketRequest): Promise<OrderResult<Ticket
 
   const waiter = await waiterName(ctx.data, order.opened_by);
   const base = { ...cfg.data, label, waiter };
-  if (req.kind === "comanda") return { ok: true, data: { ...base, kind: "comanda", order, round } };
+  if (req.kind === "comanda") return { ok: true, data: { ...base, kind: "comanda", order, round, reprint: req.reprint === true } };
   if (req.kind === "cuenta") return { ok: true, data: { ...base, kind: "cuenta", order } };
   return { ok: true, data: { ...base, kind: "recibo", sale: data.data as Extract<TicketPayload, { kind: "recibo" }>["sale"] } };
 }

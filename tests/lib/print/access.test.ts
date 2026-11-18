@@ -88,3 +88,20 @@ describe("impresión al cobrar y desde el recibo", () => {
     expect(src).toContain("comandaUrl(");
   });
 });
+
+describe("reimpresión de comanda", () => {
+  it("los botones de reimprimir piden la comanda como reimpresa; Enviar no", () => {
+    const account = read("src/app/caja/cuenta/[id]/_components/AccountScreen.tsx");
+    expect(account).toMatch(/onReprint=\{\(round\) => print\(comandaUrl\(orderId, round, \{ reprint: true \}\)\)\}/);
+    expect(account).toMatch(/print\(comandaUrl\(orderId, d\.round\)\)/);
+    const receipt = read("src/app/caja/venta/[id]/_components/SaleReceipt.tsx");
+    expect(receipt).toContain("comandaUrl(sale.id, round, { reprint: true })");
+  });
+  it("la página de la comanda lee ?reimpresa y el armado la recibe", () => {
+    expect(read("src/app/imprimir/comanda/[orderId]/[round]/page.tsx")).toContain("reimpresa");
+    expect(read("src/lib/print/load.ts")).toMatch(/reprint/);
+  });
+  it("Reimprimir comanda solo en rondas con líneas activas", () => {
+    expect(read("src/app/caja/cuenta/[id]/_components/OrderLines.tsx")).toContain("reprintRounds(order.lines)");
+  });
+});

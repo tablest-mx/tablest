@@ -6,7 +6,9 @@ export const PRINT_MESSAGE = "tablest-print";
 /** ready: el ticket se armó y va a imprimir · done: la impresión terminó · error: no hay nada que imprimir o falló. */
 export type PrintStatus = "ready" | "done" | "error";
 
-export const comandaUrl = (orderId: string, round: number) => `/imprimir/comanda/${orderId}/${round}`;
+/** Comanda de una ronda. `reprint`: la pide un botón de reimprimir (el ticket dirá REIMPRESA). */
+export const comandaUrl = (orderId: string, round: number, opts?: { reprint?: boolean }) =>
+  `/imprimir/comanda/${orderId}/${round}${opts?.reprint ? "?reimpresa=1" : ""}`;
 export const cuentaUrl = (orderId: string) => `/imprimir/cuenta/${orderId}`;
 export const reciboUrl = (orderId: string) => `/imprimir/recibo/${orderId}`;
 /** Ticket de prueba del negocio `orgId` (solo dueño o gerente con correo). */

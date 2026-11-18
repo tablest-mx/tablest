@@ -21,10 +21,12 @@ export type TicketCtx = {
   timeZone?: string;
 };
 
-export type ComandaCtx = TicketCtx & { cols: number };
+/** `reprint`: la pide un botón de reimprimir (no el envío ni el cobro): se marca REIMPRESA. */
+export type ComandaCtx = TicketCtx & { cols: number; reprint?: boolean };
 
 type Labels = {
   round: (n: number) => string;
+  reprint: string;
   waiter: string;
   note: string;
   account: string;
@@ -55,6 +57,7 @@ type Labels = {
 export const LABELS: Record<TicketLocale, Labels> = {
   es: {
     round: (n) => `Ronda ${n}`,
+    reprint: "REIMPRESA",
     waiter: "Atendió",
     note: "Nota",
     account: "CUENTA",
@@ -83,6 +86,7 @@ export const LABELS: Record<TicketLocale, Labels> = {
   },
   en: {
     round: (n) => `Round ${n}`,
+    reprint: "REPRINT",
     waiter: "Server",
     note: "Note",
     account: "CHECK",
