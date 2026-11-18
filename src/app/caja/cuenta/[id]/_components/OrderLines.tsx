@@ -27,6 +27,7 @@ export default function OrderLines({
   onUpdate,
   onRemove,
   onVoid,
+  onReprint,
 }: {
   order: OrderDetail;
   /** Producto del menú vigente por id (para ordenar las opciones de cada línea). */
@@ -38,8 +39,11 @@ export default function OrderLines({
   onUpdate: ActionHandler<[line: OrderLine, qty: number, note: string]>;
   onRemove: ActionHandler<[line: OrderLine]>;
   onVoid: ActionHandler<[line: OrderLine, reason: string]>;
+  /** Vuelve a imprimir la comanda de una ronda (solo lee; no cambia la cuenta). */
+  onReprint: (round: number) => void;
 }) {
   const t = useTranslations("caja.account.lines");
+  const tPrint = useTranslations("print");
   const locale = useLocale() === "en" ? "en" : "es";
   const open = order.status === "open";
 
@@ -85,6 +89,18 @@ export default function OrderLines({
           <h3 className="font-semibold">
             {t("sent")} · {t("round", { round })}
           </h3>
+          {round >= 1 && (
+            <div>
+              <button
+                type="button"
+                className={btn}
+                aria-label={tPrint("reprintComandaLabel", { round })}
+                onClick={() => onReprint(round)}
+              >
+                {tPrint("reprintComanda")}
+              </button>
+            </div>
+          )}
           <ul className="flex flex-col gap-2">
             {sent.filter((l) => (l.round ?? 0) === round).map((l) => row(l, "sent"))}
           </ul>

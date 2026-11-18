@@ -33,6 +33,7 @@ import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/order
 import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { usePolling } from "@/lib/orders/use-polling";
+import { comandaUrl, cuentaUrl } from "@/lib/print/frame";
 import {
   applyDiscountAction,
   removeDiscountAction,
@@ -50,6 +51,8 @@ import {
   voidItemAction,
 } from "../../../orders-actions";
 import { btn, btnLg, btnOn, btnPrimaryLg, card, errorText, moneyText } from "../../../_components/ui";
+import PrintFailed from "../../../../imprimir/_components/PrintFailed";
+import { usePrint } from "../../../../imprimir/_components/usePrint";
 import AdjustmentsPanel from "./AdjustmentsPanel";
 import CancelOrderPanel from "./CancelOrderPanel";
 import Configurator from "./Configurator";
@@ -104,6 +107,7 @@ export default function AccountScreen({
   const ta = useTranslations("caja.account.actions");
   const tauth = useTranslations("caja.account.auth");
   const tErr = useTranslations("caja.errors");
+  const tPrint = useTranslations("print");
   const locale = useLocale() === "en" ? "en" : "es";
 
   const [order, setOrder] = useState<OrderDetail>(initialOrder);
@@ -123,6 +127,8 @@ export default function AccountScreen({
   const [discountOpen, setDiscountOpen] = useState(false);
   const [busyKind, setBusyKind] = useState<ActionKind | null>(null);
   const [guard] = useState(createBusyGuard);
+  // Imprimir solo lee: se dispara DESPUÉS de que la acción terminó y sin esperarlo.
+  const { print, failed: printFailed, retry: retryPrint } = usePrint();
 
   const busy = busyKind !== null;
   const canDiscount = permissions.includes("discount.apply");
@@ -318,7 +324,10 @@ export default function AccountScreen({
       await run(
         "send",
         () => sendToKitchenAction(orderId, version()),
-        (d) => setNotice({ kind: "sent", round: d.round }),
+        (d) => {
+          setNotice({ kind: "sent", round: d.round });
+          print(comandaUrl(orderId, d.round));
+        },
       )
     )?.ok === true;
 
@@ -608,6 +617,7 @@ export default function AccountScreen({
   };
 
   const showMenuPanel = panel === "menu";
+  const hasActiveLines = order.lines.some((l) => l.status === "active");
   const noticeView = <NoticeView notice={notice} canLink={canLink} onDismiss={() => setNotice(null)} />;
   const configuringNow = isOpen ? configuring : null;
   const discountNow = isOpen && discountOpen;
@@ -721,7 +731,14 @@ export default function AccountScreen({
             onUpdate={updateLine}
             onRemove={removeLine}
             onVoid={voidLine}
+            onReprint={(round) => print(comandaUrl(orderId, round))}
           />
+          {printFailed && <PrintFailed onRetry={retryPrint} />}
+          {isOpen && hasActiveLines && (
+            <button type="button" className={btn} onClick={() => print(cuentaUrl(orderId))}>
+              {tPrint("printAccount")}
+            </button>
+          )}
           <AdjustmentsPanel
             order={order}
             busyKind={busyKind}

@@ -112,6 +112,15 @@
       "failed": "We could not save the change. Please try again."
     }
   },
+  "print": {
+    "printAccount": "Print check",
+    "printReceipt": "Print receipt",
+    "reprintComanda": "Reprint kitchen ticket",
+    "reprintComandaLabel": "Reprint kitchen ticket for round {round}",
+    "failed": "Could not print. Nothing was changed.",
+    "retry": "Retry",
+    "noLines": "There is nothing to print in this round."
+  },
   "caja": {
     "title": "Cash register",
     "takeoutWord": "Takeout",

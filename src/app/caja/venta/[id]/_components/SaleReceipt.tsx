@@ -12,8 +12,11 @@ import type { SaleDetail } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
+import { reciboUrl } from "@/lib/print/frame";
 import { getSaleAction } from "../../../checkout-actions";
 import { btn, btnPrimary, card, errorText, moneyText } from "../../../_components/ui";
+import PrintFailed from "../../../../imprimir/_components/PrintFailed";
+import { usePrint } from "../../../../imprimir/_components/usePrint";
 import RefundDialog from "./RefundDialog";
 
 const POLL_MS = 10000;
@@ -36,6 +39,8 @@ export default function SaleReceipt({
 }) {
   const t = useTranslations("caja.sale");
   const tCaja = useTranslations("caja");
+  const tPrint = useTranslations("print");
+  const { print, failed: printFailed, retry: retryPrint } = usePrint();
   const locale = useLocale() === "en" ? "en" : "es";
   const mounted = useMounted();
   const money = (cents: number) => formatCents(cents, locale);
@@ -263,6 +268,10 @@ export default function SaleReceipt({
         ) : (
           <p className="text-sm">{t("noRefundLeft")}</p>
         )}
+        <button type="button" className={btn} onClick={() => print(reciboUrl(sale.id))}>
+          {tPrint("printReceipt")}
+        </button>
+        {printFailed && <PrintFailed onRetry={retryPrint} />}
         <div className="flex flex-wrap gap-2">
           <Link href="/caja/ventas" className={`${btn} flex-1`}>
             {t("backSales")}
