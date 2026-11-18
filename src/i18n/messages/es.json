@@ -177,7 +177,6 @@
       "amount": "Importe",
       "tip": "Propina",
       "tipNone": "Sin propina",
-      "tipPercent": "{percent} %",
       "received": "Recibido",
       "exact": "Exacto",
       "keypadBack": "Borrar",
@@ -211,7 +210,7 @@
       "tipReview": "Cambió cómo se reparte la cuenta: revisa las propinas de cada pago antes de cobrar.",
       "fieldsInvalid": "Hay importes que no se entienden: corrígelos antes de cobrar.",
       "pollBlocked": "No se puede cobrar desde esta pantalla ahora: revisa el aviso de arriba.",
-      "confirm": "Confirmar cobro",
+      "confirm": "Cobrar {amount}",
       "confirming": "Cobrando…",
       "busy": "Hay un cobro en curso. Espera un momento.",
       "retryNote": "No se confirmó el cobro. Puedes repetirlo: si ya se había registrado, no se duplica.",
@@ -222,7 +221,19 @@
       "successTotal": "Total de la cuenta: {amount}",
       "successTips": "Propinas: {amount}",
       "successChange": "Cambio a devolver: {amount}",
-      "viewReceipt": "Ver recibo"
+      "viewReceipt": "Ver recibo",
+      "tipPercentAmount": "{percent} % · {amount}",
+      "addWith": {
+        "cash": "+ Efectivo",
+        "card": "+ Terminal",
+        "transfer": "+ Transferencia"
+      },
+      "rowEdit": "Editar pago {n}:",
+      "rowCash": "Recibido {received} · cambio {change}",
+      "rowCashShort": "Recibido {received} · no alcanza",
+      "rowReference": "Ref. {reference}",
+      "rowCapturing": "Capturando…",
+      "rowTip": "propina {amount}"
     },
     "unlock": {
       "title": "¿Quién atiende?",

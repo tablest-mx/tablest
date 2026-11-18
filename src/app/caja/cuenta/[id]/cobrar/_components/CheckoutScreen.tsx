@@ -7,7 +7,6 @@ import { useCallback, useRef, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
 import { createBusyGuard, pickOrder, thrownResult } from "@/lib/orders/account-state";
 import {
-  addPayment,
   checkoutSummary,
   confirmBlock,
   draftKey,
@@ -30,6 +29,7 @@ import {
   type CheckoutMode,
 } from "@/lib/orders/checkout-state";
 import { clampRow, rowAfterRemove } from "@/lib/orders/checkout-keypad";
+import { addPaymentWith, rowExpanded } from "@/lib/orders/checkout-rows";
 import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
 import { useMediaQuery } from "@/lib/design/use-media-query";
 import {
@@ -39,6 +39,7 @@ import {
   validateDraft,
   type DraftErrorCode,
   type PaymentInput,
+  type PaymentMethod,
 } from "@/lib/orders/payments";
 import type { OrderDetail, OrderPaid } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
@@ -51,6 +52,7 @@ import PaymentRow from "./PaymentRow";
 
 const POLL_MS = 5000;
 const MODES: CheckoutMode[] = ["single", "amounts", "equal"];
+const ADD_METHODS: PaymentMethod[] = ["cash", "card", "transfer"];
 const chip = "inline-flex min-h-11 items-center justify-center rounded-lg border px-3 py-2 text-base";
 const chipOn = "border-accent bg-surface text-accent shadow-[inset_0_0_0_1px_var(--accent)]";
 const chipOff = "border-line-strong bg-surface-2";
@@ -338,10 +340,10 @@ function CheckoutForm({
     setActiveRow(rowAfterRemove(row, i, draft.payments.length));
     commit(removePayment(draft, i));
   };
-  const onAdd = () => {
+  const onAdd = (method: PaymentMethod) => {
     // El pago nuevo queda activo: lo siguiente es teclear su importe.
     if (draft.payments.length < MAX_PAYMENTS) setActiveRow(draft.payments.length);
-    commit(addPayment(draft, total));
+    commit(addPaymentWith(draft, total, method));
   };
 
   const totalSection = (
@@ -445,6 +447,7 @@ function CheckoutForm({
                   tipWarned={warned.includes(i)}
                   disabled={locked}
                   active={i === row}
+                  expanded={rowExpanded(i, row, invalidFields)}
                   highlight={draft.payments.length > 1}
                   wide={wide}
                   asideSlot={keypadSlot}
@@ -457,14 +460,19 @@ function CheckoutForm({
             </ul>
 
             {byAmount && (
-              <button
-                type="button"
-                disabled={locked || draft.payments.length >= MAX_PAYMENTS}
-                className={btn}
-                onClick={onAdd}
-              >
-                {t("addPayment")}
-              </button>
+              <div role="group" aria-label={t("addPayment")} className="flex flex-wrap gap-2">
+                {ADD_METHODS.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    disabled={locked || draft.payments.length >= MAX_PAYMENTS}
+                    className={`${chip} ${chipOff} flex-1 break-words disabled:opacity-50`}
+                    onClick={() => onAdd(m)}
+                  >
+                    {t(`addWith.${m}`)}
+                  </button>
+                ))}
+              </div>
             )}
 
             <section aria-label={t("summaryTitle")} className={`${card} flex flex-col gap-1`}>
@@ -551,8 +559,9 @@ function CheckoutForm({
             )}
             {block === "poll" && <p className="text-sm">{t("pollBlocked")}</p>}
 
-            <button type="button" disabled={!canConfirm} className={btnPrimaryXl} onClick={confirm}>
-              {submitting ? t("confirming") : t("confirm")}
+            {/* El importe del botón es lo que paga el cliente (cuenta más propinas); no cambia lo que se envía. */}
+            <button type="button" disabled={!canConfirm} className={`${btnPrimaryXl} tnum`} onClick={confirm}>
+              {submitting ? t("confirming") : t("confirm", { amount: money(summary.grandCents) })}
             </button>
           </div>
         </div>

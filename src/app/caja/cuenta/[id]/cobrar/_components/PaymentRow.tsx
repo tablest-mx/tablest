@@ -1,9 +1,11 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatCents, parsePesosToCents } from "@/lib/catalog/money";
+import { paymentRowSummary } from "@/lib/orders/checkout-rows";
+import { CardIcon, CashIcon, TransferIcon, XIcon } from "@/components/ui/icons";
 import { tipFromPercent, type DraftErrorCode, type PaymentInput, type PaymentMethod } from "@/lib/orders/payments";
 import {
   fieldAfterChange,
@@ -21,6 +23,12 @@ const TIP_PERCENTS = [10, 15, 20];
 const chip = "inline-flex min-h-11 items-center justify-center rounded-lg border px-3 py-2 text-base";
 const chipOn = "border-accent bg-surface text-accent shadow-[inset_0_0_0_1px_var(--accent)]";
 const chipOff = "border-line";
+const METHOD_ICON = { cash: CashIcon, card: CardIcon, transfer: TransferIcon } as const;
+/** Fila plegada: todo el renglón es un botón que la abre (44 px como mínimo). */
+const compactBtn =
+  "flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg text-left text-ink disabled:opacity-50";
+const removeBtn =
+  "inline-flex min-h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line text-base disabled:opacity-50";
 
 const toText = (cents: number) => (cents === 0 ? "" : (cents / 100).toFixed(2));
 /** Vacío es 0; texto que no es un importe es null (no se envía al borrador). */
@@ -184,6 +192,7 @@ export default function PaymentRow({
   tipWarned,
   disabled,
   active,
+  expanded,
   highlight,
   wide,
   asideSlot,
@@ -201,6 +210,11 @@ export default function PaymentRow({
   disabled: boolean;
   /** Es la fila activa: la que tiene el teclado en pantalla. */
   active: boolean;
+  /**
+   * Se muestra completa (campos y, si es la activa, teclado). Si no, una fila compacta: forma de
+   * pago, resumen e importe; tocarla o enfocarla la hace la activa.
+   */
+  expanded: boolean;
   /** Resalta la fila activa (solo tiene sentido con más de una fila). */
   highlight: boolean;
   /** Pantalla de dos columnas: el teclado va en `asideSlot`; si no, dentro de la fila. */
@@ -261,8 +275,83 @@ export default function PaymentRow({
       : null;
   const isOn = (f: KeypadField) => active && activeField === f;
 
+  // Al abrir una fila compacta, su botón desaparece: el foco pasa al campo activo de la fila
+  // (el que recibe el teclado) para no perderse en la página.
+  const liRef = useRef<HTMLLIElement>(null);
+  const focusOnExpand = useRef(false);
+  useEffect(() => {
+    if (!expanded || !focusOnExpand.current) return;
+    focusOnExpand.current = false;
+    liRef.current?.querySelector<HTMLInputElement>('input[aria-current="true"]')?.focus();
+  }, [expanded]);
+
+  const notes = (
+    <>
+      {tipWarned && <p className="text-sm font-medium text-warn-ink">{t("tipWarn", { n })}</p>}
+      {problems.map((code) => (
+        <p key={code} className={errorText}>
+          {t("rowProblem", { n, message: t(`problems.${code}`) })}
+        </p>
+      ))}
+    </>
+  );
+
+  const removeButton = canRemove && (
+    <button
+      type="button"
+      disabled={disabled}
+      aria-label={t("removePayment", { n })}
+      className={removeBtn}
+      onClick={onRemove}
+    >
+      <XIcon />
+    </button>
+  );
+
+  if (!expanded) {
+    const money = (cents: number) => formatCents(cents, locale);
+    const s = paymentRowSummary(payment);
+    let detail =
+      s.kind === "cash"
+        ? s.changeCents === null
+          ? t("rowCashShort", { received: money(s.receivedCents) })
+          : t("rowCash", { received: money(s.receivedCents), change: money(s.changeCents) })
+        : s.kind === "reference"
+          ? t("rowReference", { reference: s.reference })
+          : t("rowCapturing");
+    if (payment.tipCents > 0) detail += ` · ${t("rowTip", { amount: money(payment.tipCents) })}`;
+    const Icon = METHOD_ICON[payment.method];
+    const open = () => {
+      focusOnExpand.current = true;
+      onActivate();
+    };
+    return (
+      <li ref={liRef} className={`${card} flex min-w-0 flex-col gap-2`}>
+        <div className="flex min-w-0 items-center gap-2">
+          {/* Abre la fila al tocarla o al llegar con Tab; el nombre dice qué pago es y qué tiene. */}
+          <button type="button" className={compactBtn} onClick={open} onFocus={open}>
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface text-ink-2">
+              <Icon />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="break-words font-semibold">
+                <span className="sr-only">{t("rowEdit", { n })} </span>
+                {t(`methods.${payment.method}`)}
+              </span>
+              <span className="tnum break-words text-sm text-ink-2">{detail}</span>
+            </span>
+            <span className="tnum shrink-0 text-base font-semibold">{money(payment.amountCents)}</span>
+          </button>
+          {removeButton}
+        </div>
+        {notes}
+      </li>
+    );
+  }
+
   return (
     <li
+      ref={liRef}
       className={`${card} flex min-w-0 flex-col gap-3 border ${highlight && active ? "border-accent" : "border-transparent"}`}
       // Tocar cualquier parte de la fila (o enfocar algo en ella) la hace la fila activa.
       onFocus={onActivate}
@@ -273,17 +362,7 @@ export default function PaymentRow({
           {t("paymentTitle", { n })}
           {!amountEditable && <span className="tnum ml-2 font-normal">· {formatCents(payment.amountCents, locale)}</span>}
         </h3>
-        {canRemove && (
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label={t("removePayment", { n })}
-            className={`${chip} ${chipOff} min-w-11 disabled:opacity-50`}
-            onClick={onRemove}
-          >
-            ✕
-          </button>
-        )}
+        {removeButton}
       </div>
 
       <div role="group" aria-label={t("methodLabel")} className="flex flex-wrap gap-2">
@@ -359,7 +438,7 @@ export default function PaymentRow({
                 onChange({ tipCents: cents });
               }}
             >
-              {t("tipPercent", { percent: pct })}
+              {t("tipPercentAmount", { percent: pct, amount: formatCents(cents, locale) })}
             </button>
           );
         })}
@@ -420,12 +499,7 @@ export default function PaymentRow({
       {/* Un solo lugar fijo para el teclado dentro de la fila: no salta al cambiar de campo. */}
       {active && !wide && <div ref={setRowSlot} className="min-w-0" />}
 
-      {tipWarned && <p className="text-sm font-medium text-warn-ink">{t("tipWarn", { n })}</p>}
-      {problems.map((code) => (
-        <p key={code} className={errorText}>
-          {t("rowProblem", { n, message: t(`problems.${code}`) })}
-        </p>
-      ))}
+      {notes}
     </li>
   );
 }

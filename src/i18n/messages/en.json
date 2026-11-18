@@ -177,7 +177,6 @@
       "amount": "Amount",
       "tip": "Tip",
       "tipNone": "No tip",
-      "tipPercent": "{percent}%",
       "received": "Received",
       "exact": "Exact",
       "keypadBack": "Delete",
@@ -211,7 +210,7 @@
       "tipReview": "How the check is split changed: review each payment's tip before charging.",
       "fieldsInvalid": "Some amounts cannot be read: fix them before charging.",
       "pollBlocked": "Payment cannot be taken from this screen right now: see the notice above.",
-      "confirm": "Confirm payment",
+      "confirm": "Charge {amount}",
       "confirming": "Charging…",
       "busy": "A payment is in progress. Wait a moment.",
       "retryNote": "The payment was not confirmed. You can repeat it: if it was already recorded, it will not be duplicated.",
@@ -222,7 +221,19 @@
       "successTotal": "Order total: {amount}",
       "successTips": "Tips: {amount}",
       "successChange": "Change to give back: {amount}",
-      "viewReceipt": "View receipt"
+      "viewReceipt": "View receipt",
+      "tipPercentAmount": "{percent}% · {amount}",
+      "addWith": {
+        "cash": "+ Cash",
+        "card": "+ Card terminal",
+        "transfer": "+ Transfer"
+      },
+      "rowEdit": "Edit payment {n}:",
+      "rowCash": "Received {received} · change {change}",
+      "rowCashShort": "Received {received} · not enough",
+      "rowReference": "Ref. {reference}",
+      "rowCapturing": "Entering…",
+      "rowTip": "tip {amount}"
     },
     "unlock": {
       "title": "Who is serving?",
