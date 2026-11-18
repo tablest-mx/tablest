@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { twoCol, wrapText } from "@/lib/print/wrap";
+import { displayWidth, hang, rule, twoCol, wrapText } from "@/lib/print/wrap";
 
 describe("wrapText", () => {
   it("texto vacío o en blanco da una lista vacía", () => {
@@ -65,5 +65,77 @@ describe("twoCol", () => {
   });
   it("en 48 columnas", () => {
     expect(twoCol("Subtotal", "$10.00", 48)[0]).toHaveLength(48);
+  });
+});
+
+describe("displayWidth: celdas que ocupa un texto", () => {
+  it("ASCII y acentos (NFC o NFD) valen una celda por letra", () => {
+    expect(displayWidth("abc")).toBe(3);
+    expect(displayWidth("café")).toBe(4);
+    expect(displayWidth("café")).toBe(4);
+    expect(displayWidth("Jalapeño")).toBe(8);
+    expect(displayWidth("q̇")).toBe(1);
+  });
+  it("emoji, CJK, hangul y ancho completo valen dos celdas", () => {
+    expect(displayWidth("🍔")).toBe(2);
+    expect(displayWidth("日本")).toBe(4);
+    expect(displayWidth("ラーメン")).toBe(8);
+    expect(displayWidth("한")).toBe(2);
+    expect(displayWidth("Ａ")).toBe(2);
+    expect(displayWidth("❤️")).toBe(2);
+    expect(displayWidth("🇲🇽")).toBe(2);
+    expect(displayWidth("👍🏽")).toBe(2);
+    expect(displayWidth("👨‍👩‍👧")).toBe(2);
+  });
+  it("de ancho cero: unión, selectores de variación y espacios invisibles", () => {
+    expect(displayWidth("‍")).toBe(0);
+    expect(displayWidth("️")).toBe(0);
+    expect(displayWidth("​")).toBe(0);
+    expect(displayWidth("")).toBe(0);
+    expect(displayWidth("❤")).toBe(1);
+  });
+});
+
+describe("ningún renglón pasa de cols celdas", () => {
+  const fits = (lines: string[], cols: number) => {
+    for (const l of lines) expect(displayWidth(l), l).toBeLessThanOrEqual(cols);
+  };
+  it("wrapText corta palabras largas de emoji y CJK por celdas, sin partir grafemas", () => {
+    expect(wrapText("🍔🍔🍔🍔🍔", 4)).toEqual(["🍔🍔", "🍔🍔", "🍔"]);
+    const cjk = wrapText("日本語のメニュー名前がとても長い", 8);
+    fits(cjk, 8);
+    expect(cjk.join("")).toBe("日本語のメニュー名前がとても長い");
+    expect(wrapText("q̇q̇q̇q̇", 2)).toEqual(["q̇q̇", "q̇q̇"]);
+    const fam = wrapText("👨‍👩‍👧👨‍👩‍👧👨‍👩‍👧", 4);
+    expect(fam).toEqual(["👨‍👩‍👧👨‍👩‍👧", "👨‍👩‍👧"]);
+  });
+  it("wrapText acomoda por celdas y entrega NFC", () => {
+    expect(wrapText("Jalapeño", 8)).toEqual(["Jalapeño"]);
+    const out = wrapText("Ramen 🍜 especial 🌶️🌶️ con 日本 extra", 10);
+    fits(out, 10);
+    expect(out.join(" ")).toBe("Ramen 🍜 especial 🌶️🌶️ con 日本 extra");
+  });
+  it("twoCol pega el importe al margen contando celdas", () => {
+    const out = twoCol("🍔🍔 Hamburguesa doble con queso y tocino", "$120.00", 32);
+    fits(out, 32);
+    expect(displayWidth(out[0])).toBe(32);
+    expect(out[0].endsWith("$120.00")).toBe(true);
+    const cjk = twoCol("ラーメンラーメンラーメンラーメン", "$9.00", 32);
+    fits(cjk, 32);
+  });
+  it("hang alinea la sangría por celdas", () => {
+    const out = hang("  * Nota: ", "sin 🌶️ por favor, la clienta es alérgica al 唐辛子 picante", 32, "    ");
+    fits(out, 32);
+    const pre = hang("日本日本日本日本日本日本日本: ", "texto", 32);
+    fits(pre, 32);
+  });
+  it("nombres largos con todo mezclado nunca pasan de 32 ni de 48", () => {
+    const name = "Súper Combo Familiar 👨‍👩‍👧 con Ｐｉｚｚａ grande 🍕🍕🍕 y refresco 日本茶 café helado";
+    for (const cols of [16, 32, 48]) {
+      fits(wrapText(name, cols), cols);
+      fits(twoCol(`2x ${name}`, "$1,234.50", cols), cols);
+      fits(hang("  + ", name, cols, "    "), cols);
+    }
+    expect(displayWidth(rule(32))).toBe(32);
   });
 });
