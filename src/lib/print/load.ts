@@ -7,7 +7,9 @@ import { fail, type OrderResult } from "@/lib/orders/errors";
 import { getOrder, getSale, type OrderCtx } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { createServerClient } from "@/lib/supabase/server";
-import { getPrintConfig } from "./config";
+import { getBusinessProfile } from "@/lib/branding/service";
+import { ticketHeader } from "./branding";
+import { getPrintConfigState, type PrintConfig } from "./config";
 import type { TicketPayload } from "./ticket";
 
 export type TicketRequest =
@@ -26,6 +28,25 @@ async function ctxFor(kind: TicketRequest["kind"]): Promise<OrderResult<OrderCtx
   const own = await requireOrderCtx("order.manage");
   if (!own.ok && own.error === "forbidden") return requireOrderCtx("payment.take");
   return own;
+}
+
+/**
+ * Configuración de impresión con el encabezado resuelto (impresión > nombre comercial > negocio) y el
+ * logo monocromo (URL firmada de 15 min, leída ahora). Si el perfil no se puede leer, el ticket sale
+ * como antes (encabezado guardado, sin logo): un fallo de marca nunca lo rompe.
+ */
+async function brandedConfig(
+  ctx: { db: OrderCtx["db"]; orgId: string },
+  /** false (comanda): ni nombre comercial ni logo, y no se lee el perfil. */
+  branded = true,
+): Promise<OrderResult<{ cfg: PrintConfig; logoUrl: string | null }>> {
+  const state = await getPrintConfigState(ctx);
+  if (!state.ok) return state;
+  if (!branded) return { ok: true, data: { cfg: state.data.config, logoUrl: null } };
+  const profile = await getBusinessProfile(ctx).catch(() => null);
+  if (!profile || !profile.ok) return { ok: true, data: { cfg: state.data.config, logoUrl: null } };
+  const header = ticketHeader(state.data.stored ? state.data.config.header : "", profile.data.displayName);
+  return { ok: true, data: { cfg: { ...state.data.config, header }, logoUrl: profile.data.logoMonoUrl } };
 }
 
 /** Quién abrió la cuenta, si se puede leer; nunca bloquea el ticket. */
@@ -53,9 +74,9 @@ async function loadTestTicket(org: string): Promise<OrderResult<TicketPayload>> 
   const db = await createServerClient();
   const allowed = await authorizeDeviceManager(db, org);
   if (!allowed.ok) return fail(allowed.error);
-  const cfg = await getPrintConfig({ db, orgId: allowed.orgId });
-  if (!cfg.ok) return cfg;
-  return { ok: true, data: { ...cfg.data, label: "", waiter: null, kind: "prueba" } };
+  const branded = await brandedConfig({ db, orgId: allowed.orgId });
+  if (!branded.ok) return branded;
+  return { ok: true, data: { ...branded.data.cfg, logoUrl: branded.data.logoUrl, label: "", waiter: null, kind: "prueba" } };
 }
 
 /** Lee todo lo que el ticket necesita (solo lectura: imprimir nunca cambia datos). */
@@ -72,7 +93,7 @@ export async function loadTicket(req: TicketRequest): Promise<OrderResult<Ticket
 
   const [data, cfg] = await Promise.all([
     req.kind === "recibo" ? getSale(ctx.data, req.orderId) : getOrder(ctx.data, req.orderId),
-    getPrintConfig({ db: ctx.data.db, orgId: ctx.data.orgId }),
+    brandedConfig({ db: ctx.data.db, orgId: ctx.data.orgId }, req.kind !== "comanda"),
   ]);
   if (!data.ok) return data;
   if (!cfg.ok) return cfg;
@@ -94,8 +115,10 @@ export async function loadTicket(req: TicketRequest): Promise<OrderResult<Ticket
   }
 
   const waiter = await waiterName(ctx.data, order.opened_by);
-  const base = { ...cfg.data, label, waiter };
+  const base = { ...cfg.data.cfg, label, waiter };
+  // La comanda no lleva logo ni nombre comercial: sale como siempre.
   if (req.kind === "comanda") return { ok: true, data: { ...base, kind: "comanda", order, round, reprint: req.reprint === true } };
-  if (req.kind === "cuenta") return { ok: true, data: { ...base, kind: "cuenta", order } };
-  return { ok: true, data: { ...base, kind: "recibo", sale: data.data as Extract<TicketPayload, { kind: "recibo" }>["sale"] } };
+  const withLogo = { ...base, logoUrl: cfg.data.logoUrl };
+  if (req.kind === "cuenta") return { ok: true, data: { ...withLogo, kind: "cuenta", order } };
+  return { ok: true, data: { ...withLogo, kind: "recibo", sale: data.data as Extract<TicketPayload, { kind: "recibo" }>["sale"] } };
 }

@@ -71,6 +71,18 @@ function logFailure(where: string, error: { code?: string; message?: string }) {
  * negocio, sin sesión o membresía inactiva): `forbidden`.
  */
 export async function getPrintConfig(ctx: PrintCtx): Promise<OrderResult<PrintConfig>> {
+  const state = await getPrintConfigState(ctx);
+  return state.ok ? ok(state.data.config) : state;
+}
+
+/**
+ * Igual que `getPrintConfig`, y dice si el negocio ya tiene configuración guardada (`stored`). Sin
+ * fila, el encabezado que se devuelve es solo el predeterminado (el nombre del negocio): quien arma
+ * el ticket puede preferir entonces el nombre comercial.
+ */
+export async function getPrintConfigState(
+  ctx: PrintCtx,
+): Promise<OrderResult<{ config: PrintConfig; stored: boolean }>> {
   const settings = await ctx.db
     .from("print_settings")
     .select("width_mm, header, footer")
@@ -89,13 +101,12 @@ export async function getPrintConfig(ctx: PrintCtx): Promise<OrderResult<PrintCo
   const row = settings.data;
   if (row) {
     return ok({
-      widthMm: row.width_mm === 58 ? 58 : 80,
-      header: row.header,
-      footer: row.footer,
+      config: { widthMm: row.width_mm === 58 ? 58 : 80, header: row.header, footer: row.footer },
+      stored: true,
     });
   }
   const name = clip(org.data.name.replace(new RegExp(FORBIDDEN_CHARS, "gu"), ""), MAX_PRINT_HEADER);
-  return ok({ widthMm: DEFAULT_PRINT_WIDTH, header: name, footer: "" });
+  return ok({ config: { widthMm: DEFAULT_PRINT_WIDTH, header: name, footer: "" }, stored: false });
 }
 
 /**

@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import BusinessMark from "@/components/BusinessMark";
 import LocaleToggle from "@/components/LocaleToggle";
 import ThemeToggle from "@/components/ThemeToggle";
+import { getBusinessProfile } from "@/lib/branding/service";
 import { listPinStaff } from "@/lib/auth/pin-access";
 import { readDevice } from "@/lib/auth/session";
 import { createAdminClient } from "@/lib/supabase/server";
@@ -29,10 +31,18 @@ export default async function UnlockPage() {
     .eq("org_id", device.orgId)
     .maybeSingle<{ name: string }>();
   const staff = branch ? await listPinStaff(admin, device.orgId) : [];
+  // Nombre comercial y logo del negocio de la caja (cookie firmada y verificada); sin ellos, solo texto.
+  const profile = branch ? await getBusinessProfile({ db: admin, orgId: device.orgId }).catch(() => null) : null;
+  const brand = profile?.ok ? profile.data : null;
 
   return (
     <main className="flex flex-1 flex-col items-center justify-center gap-4 p-4 sm:p-8">
       <div className={`${authCard} text-center`}>
+      {brand && (
+        <div className="flex justify-center">
+          <BusinessMark name={brand.displayName} logoUrl={brand.logoUrl} />
+        </div>
+      )}
       <h1 className="text-2xl font-semibold break-words">{t("title")}</h1>
       {!branch ? (
         <p role="alert" className={`${errorBox} w-full`}>

@@ -12,7 +12,8 @@
       "cashier": "Cashier",
       "waiter": "Waiter",
       "cook": "Cook"
-    }
+    },
+    "businessLogoAlt": "{name} logo"
   },
   "home": {
     "title": "Welcome to {appName}"

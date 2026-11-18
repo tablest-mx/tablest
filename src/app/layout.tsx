@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
-import { APP_NAME } from "@/config/app";
+import { pageTitle } from "@/lib/branding/names";
+import { getCurrentBranding } from "@/lib/branding/current";
 import PrintNotice from "./imprimir/_components/PrintNotice";
 import "./globals.css";
 
@@ -16,9 +17,11 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-export const metadata: Metadata = {
-  title: APP_NAME,
-};
+/** Título de la pestaña: el nombre del restaurante con sesión de negocio; si no, el de la plataforma. */
+export async function generateMetadata(): Promise<Metadata> {
+  const brand = await getCurrentBranding();
+  return { title: pageTitle(brand?.displayName) };
+}
 
 // Aplica el tema guardado antes del primer render para evitar parpadeo.
 const themeScript = `try{var t=localStorage.getItem("theme");if(t==="dark")document.documentElement.classList.add("dark")}catch(e){}`;

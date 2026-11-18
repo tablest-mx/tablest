@@ -1,3 +1,4 @@
+import { APP_NAME } from "@/config/app";
 import { printTextProblem } from "@/lib/print/config";
 
 // Nombre comercial del restaurante (Personalización). Puro, sin imports de servidor: lo usan el
@@ -24,4 +25,10 @@ export function normalizeBusinessName(raw: unknown): string | null {
  */
 export function fallbackBusinessName(orgName: string): string {
   return [...orgName.replace(FORBIDDEN_CHARS, "").trim()].slice(0, MAX_BUSINESS_NAME).join("").trim();
+}
+
+/** Título de la pestaña: el nombre del restaurante si hay sesión de negocio; si no, el de la plataforma. */
+export function pageTitle(businessName: string | null | undefined): string {
+  const name = typeof businessName === "string" ? businessName.trim() : "";
+  return name !== "" ? name : APP_NAME;
 }

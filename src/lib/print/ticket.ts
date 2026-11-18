@@ -16,6 +16,8 @@ export const colsFor = (widthMm: PrintWidth) => (widthMm === 58 ? 32 : 48);
 export type TicketPayload = PrintConfig & {
   label: string;
   waiter: string | null;
+  /** Logo monocromo (URL firmada) de la cuenta, el recibo y la prueba; la comanda nunca lo lleva. */
+  logoUrl?: string | null;
 } & (
     | { kind: "comanda"; order: OrderDetail; round: number; reprint?: boolean }
     | { kind: "cuenta"; order: OrderDetail }

@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import BusinessMark from "@/components/BusinessMark";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import PlatformFooter from "@/components/PlatformFooter";
 import { APP_NAME } from "@/config/app";
@@ -13,6 +14,7 @@ import {
   SETTINGS_PERMISSION,
   STAFF_PERMISSION,
 } from "@/lib/auth/nav-links";
+import { getBusinessProfile } from "@/lib/branding/service";
 import { canSeeCatalog, CATALOG_PERMISSION } from "@/lib/catalog/access";
 import { createServerClient } from "@/lib/supabase/server";
 import { logoutAction } from "../login/actions";
@@ -27,6 +29,10 @@ export default async function DashboardPage() {
 
   const { data: orgs } = await supabase.from("orgs").select("id, name").order("created_at");
   const hasOrg = Boolean(orgs && orgs.length > 0);
+  // Nombre comercial y logo de cada negocio; si no se pueden leer, queda el nombre del negocio.
+  const profiles = await Promise.all(
+    (orgs ?? []).map((o) => getBusinessProfile({ db: supabase, orgId: o.id }).catch(() => null)),
+  );
   // Enlace a Catálogo solo con `catalog.manage` en algún negocio propio (comodidad: las acciones lo exigen).
   const perms = await Promise.all(
     (orgs ?? []).map((o) => supabase.rpc("has_permission", { p_org: o.id, p_key: CATALOG_PERMISSION })),
@@ -69,8 +75,14 @@ export default async function DashboardPage() {
       <h1 className="text-3xl font-semibold">{t("title", { appName: APP_NAME })}</h1>
       {hasOrg ? (
         <ul className="flex flex-col gap-1">
-          {orgs!.map((o) => (
-            <li key={o.id} className="break-words">{t("business", { name: o.name })}</li>
+          {orgs!.map((o, i) => (
+            <li key={o.id} className="flex justify-center">
+              <BusinessMark
+                name={profiles[i]?.ok ? profiles[i].data.displayName : o.name}
+                logoUrl={profiles[i]?.ok ? profiles[i].data.logoUrl : null}
+                size="lg"
+              />
+            </li>
           ))}
         </ul>
       ) : (

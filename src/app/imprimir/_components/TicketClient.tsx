@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { btn } from "@/components/ui/classes";
 import { useMounted } from "@/lib/orders/use-mounted";
+import { ticketLogoUrl } from "@/lib/print/branding";
 import { buildTicket, type TicketPayload } from "@/lib/print/ticket";
 import TicketView, { notifyParent } from "./TicketView";
 import { usePrint } from "./usePrint";
@@ -36,6 +37,7 @@ export default function TicketClient({
   const lines = mounted ? buildTicket(payload, { locale, now }) : null;
   const empty = mounted && lines === null;
   const print = autoPrint && !vista;
+  const logoUrl = ticketLogoUrl(payload);
 
   useEffect(() => {
     if (empty && print) notifyParent("error");
@@ -49,7 +51,7 @@ export default function TicketClient({
       </p>
     );
   }
-  if (!vista) return <TicketView lines={lines} widthMm={payload.widthMm} autoPrint={print} />;
+  if (!vista) return <TicketView lines={lines} widthMm={payload.widthMm} autoPrint={print} logoUrl={logoUrl} />;
   return (
     <div data-ticket-vista="" className="min-h-screen bg-surface-2 print:bg-transparent px-4 py-4 text-ink">
       <div className="mx-auto mb-4 flex max-w-md flex-wrap items-center justify-between gap-3 print:hidden">
@@ -60,7 +62,7 @@ export default function TicketClient({
           </button>
         ) : null}
       </div>
-      <TicketView lines={lines} widthMm={payload.widthMm} autoPrint={false} paper />
+      <TicketView lines={lines} widthMm={payload.widthMm} autoPrint={false} paper logoUrl={logoUrl} />
     </div>
   );
 }

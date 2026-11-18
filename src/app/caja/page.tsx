@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import BusinessMark from "@/components/BusinessMark";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { IDLE_LOCK_MS } from "@/config/app";
+import { getCurrentBranding } from "@/lib/branding/current";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import { readDevice } from "@/lib/auth/session";
 import { boardErrorKey } from "@/lib/orders/errors";
@@ -44,6 +46,7 @@ export default async function CajaPage() {
     branchName = branch?.name ?? null;
   }
 
+  const brand = await getCurrentBranding();
   const ctx = await requireOrderCtx("order.manage");
   let body: React.ReactNode;
   if (!ctx.ok) {
@@ -93,7 +96,8 @@ export default async function CajaPage() {
     <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-5 p-4">
       <DeviceIdleLock />
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
+        <div className="flex min-w-0 flex-col gap-2">
+          {brand && <BusinessMark name={brand.displayName} logoUrl={brand.logoUrl} />}
           <h1 className="text-3xl font-semibold">{t("title")}</h1>
           {me && <p className="break-words">{t("signedInAs", { name: me.display_name })}</p>}
           {branchName && <p className="break-words">{t("branch", { name: branchName })}</p>}
