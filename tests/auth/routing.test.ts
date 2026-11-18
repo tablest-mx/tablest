@@ -62,8 +62,12 @@ describe("rutas del proxy", () => {
 });
 
 describe("una cuenta de empleado solo vale en una caja vinculada a su negocio", () => {
-  const staff = (pathname: string, deviceOrgId: string | null, staffOrg: string | null = ORG_A) =>
-    decideRoute({ pathname, hasUser: true, deviceOrgId, staffAccount: true, staffOrgId: staffOrg });
+  const staff = (
+    pathname: string,
+    deviceOrgId: string | null,
+    staffOrg: string | null = ORG_A,
+    deviceRegistered = true,
+  ) => decideRoute({ pathname, hasUser: true, deviceOrgId, staffAccount: true, staffOrgId: staffOrg, deviceRegistered });
   const PATHS = ["/", "/caja", "/dashboard", "/staff", "/caja/link", "/caja/unlock", "/login", "/register"];
 
   it("en la caja de su negocio pasa (y la pantalla de PIN lo manda a la caja)", () => {
@@ -83,6 +87,25 @@ describe("una cuenta de empleado solo vale en una caja vinculada a su negocio", 
   it("en una caja vinculada a OTRO negocio: se cierra la sesión", () => {
     for (const path of PATHS) {
       expect(staff(path, ORG_B), path).toEqual({ redirect: "/login", signOut: true });
+    }
+  });
+
+  it("equipo eliminado de Dispositivos (firma válida, sin fila): se cierra la sesión y va a /login", () => {
+    for (const path of PATHS) {
+      expect(staff(path, ORG_A, ORG_A, false), path).toEqual({ redirect: "/login", signOut: true });
+    }
+    // Sin la comprobación en base no se da por bueno el equipo.
+    expect(
+      decideRoute({ pathname: "/caja", hasUser: true, deviceOrgId: ORG_A, staffAccount: true, staffOrgId: ORG_A }),
+    ).toEqual({ redirect: "/login", signOut: true });
+  });
+
+  it("un equipo eliminado no afecta a una sesión con correo (dueño o gerente)", () => {
+    for (const path of ["/", "/dashboard", "/caja", "/dispositivos", "/caja/link"]) {
+      expect(
+        decideRoute({ pathname: path, hasUser: true, deviceOrgId: ORG_A, staffAccount: false, deviceRegistered: false }),
+        path,
+      ).toBeNull();
     }
   });
 
@@ -108,7 +131,14 @@ describe("/checador (reloj checador, Bloque 4)", () => {
   it("con sesión de empleado de su negocio en su caja pasa, sin cerrar la sesión", () => {
     for (const path of PATHS) {
       expect(
-        decideRoute({ pathname: path, hasUser: true, deviceOrgId: ORG_A, staffAccount: true, staffOrgId: ORG_A }),
+        decideRoute({
+          pathname: path,
+          hasUser: true,
+          deviceOrgId: ORG_A,
+          staffAccount: true,
+          staffOrgId: ORG_A,
+          deviceRegistered: true,
+        }),
         path,
       ).toBeNull();
     }

@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 import { isStaffAccount, staffOrgId } from "@/lib/auth/accounts";
 import { DEVICE_COOKIE, verifyDevice } from "@/lib/auth/device";
@@ -15,12 +15,42 @@ import { publicEnv } from "@/lib/supabase/env";
  *  2. Redirige temprano: sin sesión → /login; computadora de caja vinculada pero
  *     bloqueada → pantalla de PIN.
  *  3. Cierra la sesión de una cuenta de empleado que no esté en una caja vinculada a
- *     su propio negocio.
+ *     su propio negocio, o cuyo equipo se eliminó desde "Dispositivos" (la firma de la
+ *     cookie sigue valiendo, pero la fila ya no existe: se consulta `device_exists`).
  *
  * NO es la barrera de seguridad: cada página y cada Server Action vuelve a comprobar
  * sesión y permisos, y los datos los protege el RLS. La sesión se confirma con el
  * servidor de Auth (`getUser`), no leyendo la cookie a ciegas.
  */
+/** Cliente con clave de servicio (solo servidor). Lanza si falta la clave. */
+function adminClient(url: string): SupabaseClient {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY");
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+}
+
+/**
+ * ¿Sigue registrado ese equipo? Igual que `readDevice`: solo `true` exacto cuenta; un
+ * error cuenta como no registrado (para un empleado eso cierra la sesión). Nunca lanza.
+ */
+async function deviceRegistered(
+  url: string,
+  link: { deviceId: string; orgId: string; branchId: string },
+): Promise<boolean> {
+  try {
+    const { data, error } = await adminClient(url).rpc("device_exists", {
+      p_device: link.deviceId,
+      p_org: link.orgId,
+      p_branch: link.branchId,
+    });
+    if (error) console.error("device_exists falló", { code: error.code });
+    return !error && data === true;
+  } catch (e) {
+    console.error("device_exists falló", e instanceof Error ? e.message : "error");
+    return false;
+  }
+}
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
   const { url, anonKey } = publicEnv();
@@ -43,12 +73,21 @@ export async function proxy(request: NextRequest) {
 
   const { data } = await supabase.auth.getUser();
   const device = verifyDevice(request.cookies.get(DEVICE_COOKIE)?.value);
+  const staffAccount = isStaffAccount(data.user);
+  const staffOrg = staffOrgId(data.user);
+  // Solo para una sesión de empleado en la caja de su negocio: las demás no dependen de
+  // que el equipo siga registrado (y así no se consulta la base en cada petición).
+  const registered =
+    staffAccount && device !== null && staffOrg === device.orgId
+      ? await deviceRegistered(url, device)
+      : undefined;
   const decision = decideRoute({
     pathname: request.nextUrl.pathname,
     hasUser: Boolean(data.user),
     deviceOrgId: device?.orgId ?? null,
-    staffAccount: isStaffAccount(data.user),
-    staffOrgId: staffOrgId(data.user),
+    staffAccount,
+    staffOrgId: staffOrg,
+    deviceRegistered: registered,
   });
   if (!decision) return response;
 
@@ -61,11 +100,7 @@ export async function proxy(request: NextRequest) {
       userId
         ? {
             userId,
-            admin: () => {
-              const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-              if (!key) throw new Error("Falta SUPABASE_SERVICE_ROLE_KEY");
-              return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-            },
+            admin: () => adminClient(url),
           }
         : undefined,
     );

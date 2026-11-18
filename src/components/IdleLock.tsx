@@ -35,6 +35,8 @@ export default function IdleLock({ timeoutMs }: { timeoutMs: number }) {
     };
 
     const interval = window.setInterval(lockIfIdle, 1000);
+    // `timeoutMs` 0: la sesión ya no debe seguir abierta (equipo eliminado); se cierra ya.
+    if (timeoutMs <= 0) lockIfIdle();
     for (const name of ACTIVITY_EVENTS) window.addEventListener(name, onActivity, { passive: true });
     document.addEventListener("visibilitychange", onVisible);
     return () => {

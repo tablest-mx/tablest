@@ -26,6 +26,13 @@ export interface RouteContext {
   staffAccount?: boolean;
   /** Negocio de esa cuenta interna (`app_metadata.org_id`). */
   staffOrgId?: string | null;
+  /**
+   * El equipo de la cookie sigue registrado en la base (`device_exists`). Solo importa
+   * para una cuenta de empleado: si no es exactamente `true` (eliminado desde
+   * "Dispositivos" o no se pudo confirmar), su sesión se cierra. A una sesión con
+   * correo no le afecta.
+   */
+  deviceRegistered?: boolean;
 }
 
 export interface RouteDecision {
@@ -50,9 +57,13 @@ export function decideRoute(ctx: RouteContext): RouteDecision | null {
   // Una cuenta de empleado solo vale en una caja vinculada a SU negocio. Sin cookie
   // de vinculación válida (falta, venció, firma mala) o con la de otro negocio, la
   // sesión se cierra: un token de empleado sacado de la caja no sirve en otro lado.
+  // Tampoco vale en un equipo eliminado desde "Dispositivos" (firma válida, sin fila).
   if (hasUser && ctx.staffAccount) {
     const ownDevice =
-      deviceLinked && typeof ctx.staffOrgId === "string" && ctx.staffOrgId === deviceOrgId;
+      deviceLinked &&
+      typeof ctx.staffOrgId === "string" &&
+      ctx.staffOrgId === deviceOrgId &&
+      ctx.deviceRegistered === true;
     if (!ownDevice) return { redirect: LOGIN_PATH, signOut: true };
   }
 
