@@ -163,7 +163,7 @@
     "methods": {
       "title": "By payment method",
       "cash": "Cash",
-      "card": "Card terminal",
+      "card": "Card",
       "transfer": "Transfer",
       "sales": "Charged, without tips",
       "tips": "Tips",
@@ -175,11 +175,13 @@
       "title": "Products",
       "qty": "{count} pcs",
       "viewAll": "View all ({count} more)",
-      "uncategorized": "No category"
+      "uncategorized": "No category",
+      "note": "Before refunds; refunds are taken off by amount, not by product."
     },
     "categories": {
       "title": "Categories",
-      "qty": "{count} pcs"
+      "qty": "{count} pcs",
+      "note": "Before refunds; refunds are taken off by amount, not by product."
     },
     "staff": {
       "title": "By employee",

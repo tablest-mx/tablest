@@ -8,12 +8,15 @@ import {
   handleExportRequest,
   methodsCsv,
   MAX_EXPORT_ROWS,
+  methodLabel,
   ordersCsv,
   parseExportParams,
   refundsCsv,
 } from "@/lib/reports/export";
 import { fail, ok, type OrderResult } from "@/lib/orders/errors";
 import type { OrderSaleRow, ReportsCtx } from "@/lib/reports/service";
+import es from "@/i18n/messages/es.json";
+import en from "@/i18n/messages/en.json";
 
 const ORG = "5b0c1f0e-0000-4000-8000-000000000001";
 const BRANCH = "5b0c1f0e-0000-4000-8000-0000000000b1";
@@ -153,6 +156,18 @@ describe("CSV por tipo", () => {
     expect(cut).toHaveLength(4);
     expect(cut[3]).toBe('"AVISO: el archivo se cortó en 2 cuentas; reduce el periodo para descargar todo."');
     expect(ordersCsv([row(1)], "en", true)).toContain("NOTICE: the file was cut at 1 orders");
+  });
+  it("forma de pago: el CSV usa el MISMO término que la pantalla ('Terminal' en es, 'Card' en en)", () => {
+    for (const [lang, m] of [["es", es], ["en", en]] as const) {
+      for (const method of ["cash", "card", "transfer"] as const) {
+        expect(methodLabel(method, lang)).toBe(m.reportes.methods[method]);
+      }
+    }
+    expect(methodLabel("card", "es")).toBe("Terminal");
+    expect(methodLabel("card", "en")).toBe("Card");
+    const head = ordersCsv([row(1)], "es").split("\r\n")[0];
+    expect(head).toContain('"Pagado con terminal"');
+    expect(head).not.toMatch(/tarjeta/i);
   });
   it("reembolsos: importes y texto", () => {
     const csv = refundsCsv(

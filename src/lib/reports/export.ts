@@ -108,11 +108,15 @@ type Text = Record<ExportLang, string>;
 const t = (es: string, en: string): Text => ({ es, en });
 type Col<T> = { header: Text; value: (row: T, lang: ExportLang) => string | number | null; money?: boolean };
 
+// Mismo término que la pantalla (`reportes.methods`): "Terminal" en es y "Card" en en.
 const METHOD: Record<string, Text> = {
   cash: t("Efectivo", "Cash"),
-  card: t("Tarjeta", "Card"),
+  card: t("Terminal", "Card"),
   transfer: t("Transferencia", "Transfer"),
 };
+
+/** Nombre de la forma de pago en el CSV (el mismo de la pantalla). */
+export const methodLabel = (method: "cash" | "card" | "transfer", lang: ExportLang) => METHOD[method][lang];
 const KIND: Record<string, Text> = {
   dine_in: t("Mesa", "Dine-in"),
   takeout: t("Para llevar", "Takeout"),
@@ -136,7 +140,7 @@ const ORDER_COLS: Col<OrderSaleRow>[] = [
   { header: t("Subtotal sin IVA", "Subtotal before VAT"), value: (r) => r.subtotalCents, money: true },
   { header: t("Propina", "Tip"), value: (r) => r.tipCents, money: true },
   { header: t("Pagado en efectivo", "Paid in cash"), value: (r) => r.cashCents, money: true },
-  { header: t("Pagado con tarjeta", "Paid by card"), value: (r) => r.cardCents, money: true },
+  { header: t("Pagado con terminal", "Paid by card"), value: (r) => r.cardCents, money: true },
   { header: t("Pagado por transferencia", "Paid by transfer"), value: (r) => r.transferCents, money: true },
   { header: t("Número de pagos", "Number of payments"), value: (r) => r.paymentsCount },
   { header: t("Número de reembolsos", "Number of refunds"), value: (r) => r.refundsCount },

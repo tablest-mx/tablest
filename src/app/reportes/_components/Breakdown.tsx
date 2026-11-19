@@ -110,6 +110,7 @@ export function ProductsBlock({ rows }: { rows: ProductRow[] }) {
   const { top, rest } = splitTop(rows, TOP_PRODUCTS);
   return (
     <Block id="rep-products" title={t("title")}>
+      <p className="text-sm text-ink-2">{t("note")}</p>
       <ItemList items={top.map(toItem)} />
       {rest.length > 0 && (
         <details className="min-w-0">
@@ -128,6 +129,7 @@ export function CategoriesBlock({ rows }: { rows: CategoryRow[] }) {
   const locale = useLocale() === "en" ? "en" : "es";
   return (
     <Block id="rep-categories" title={t("categories.title")}>
+      <p className="text-sm text-ink-2">{t("categories.note")}</p>
       <ItemList
         items={rows.map((r) => ({
           key: r.categoryId ?? "none",

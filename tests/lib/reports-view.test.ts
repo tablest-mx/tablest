@@ -340,6 +340,20 @@ describe("comparación del periodo en curso", () => {
   });
 });
 
+describe("productos y categorías: antes de reembolsos (G4)", () => {
+  it("nota en es y en, y la pantalla la muestra en ambos bloques", () => {
+    expect(es.reportes.products.note).toBe(
+      "Antes de reembolsos; los reembolsos se descuentan por monto, no por producto.",
+    );
+    expect(en.reportes.products.note).toBe("Before refunds; refunds are taken off by amount, not by product.");
+    const src = readFileSync(path.resolve(__dirname, "../../src/app/reportes/_components/Breakdown.tsx"), "utf8");
+    expect(src).toContain('t("note")'); // bloque de productos
+    expect(src).toContain('t("categories.note")');
+    expect(es.reportes.categories.note).toBe(es.reportes.products.note);
+    expect(en.reportes.categories.note).toBe(en.reportes.products.note);
+  });
+});
+
 describe("mensajes de /reportes", () => {
   it("cada error de la capa de cuentas tiene texto en es y en", () => {
     for (const m of [es, en]) {

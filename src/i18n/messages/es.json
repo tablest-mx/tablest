@@ -175,11 +175,13 @@
       "title": "Productos",
       "qty": "{count} pzas",
       "viewAll": "Ver todos ({count} más)",
-      "uncategorized": "Sin categoría"
+      "uncategorized": "Sin categoría",
+      "note": "Antes de reembolsos; los reembolsos se descuentan por monto, no por producto."
     },
     "categories": {
       "title": "Categorías",
-      "qty": "{count} pzas"
+      "qty": "{count} pzas",
+      "note": "Antes de reembolsos; los reembolsos se descuentan por monto, no por producto."
     },
     "staff": {
       "title": "Por empleado",
