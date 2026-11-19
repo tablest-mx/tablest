@@ -265,6 +265,92 @@ describe("CSV de reembolsos: cobro original en hora local (G7)", () => {
   });
 });
 
+describe("casos que faltaban (G9)", () => {
+  let cat: KitchenCatalog;
+  let s1: Sale; // 2 bebidas (7000) por terminal; reembolso de 2000 en EFECTIVO
+  let free: string; // producto de precio 0
+  beforeAll(async () => {
+    cat = await seedKitchenCatalog(a.orgId);
+    s1 = await sale(cat, [{ product: cat.bebida, qty: 2 }], (t) => [card(t)]);
+    await refundOf(s1, 2000, "cash");
+    const { data: tax } = await admin.from("taxes").select("id").eq("org_id", a.orgId).eq("name", "IVA 16 %").single<{ id: string }>();
+    const { data: prod, error } = await admin
+      .from("products")
+      .insert({ org_id: a.orgId, category_id: (await admin.from("products").select("category_id").eq("id", cat.bebida).single<{ category_id: string }>()).data!.category_id, tax_id: tax!.id, name: "Cortesía", base_price_cents: 0, active: true })
+      .select("id")
+      .single<{ id: string }>();
+    if (error) throw new Error(error.message);
+    free = prod!.id;
+  }, 90_000);
+
+  it("reembolso con otra forma de pago: neto negativo en esa forma y todo cuadra con el resumen", async () => {
+    const r = NOW_RANGE();
+    const methods = (await report("methods", r.from, r.to, s1.branch)).rows as J[];
+    const by = Object.fromEntries(methods.map((m) => [m.method as string, m]));
+    expect(by.card).toMatchObject({ payments_count: 1, sales_cents: 7000, refunds_cents: 0, net_sales_cents: 7000 });
+    expect(by.cash).toMatchObject({ payments_count: 0, sales_cents: 0, refunds_count: 1, refunds_cents: 2000, net_sales_cents: -2000, collected_cents: -2000 });
+    const summary = await report("summary", r.from, r.to, s1.branch);
+    expect(summary).toMatchObject({ sales_cents: 7000, refunds_cents: 2000, net_sales_cents: 5000 });
+    expect(methods.reduce((t, m) => t + Number(m.net_sales_cents), 0)).toBe(5000);
+    // La gráfica por día: el neto del día también es 5000 (reembolso en su día).
+    const daily = (await report("daily", r.from, r.to, s1.branch)).rows as J[];
+    expect(daily.reduce((t, d) => t + Number(d.net_sales_cents), 0)).toBe(5000);
+  });
+
+  it("producto que cambia de categoría después de la venta: cuenta en su categoría ACTUAL (regla de 0048)", async () => {
+    const r = NOW_RANGE();
+    const before = (await report("categories", r.from, r.to, s1.branch)).rows as J[];
+    expect(before).toEqual([expect.objectContaining({ name: "Antojitos", qty: 2, net_cents: 7000 })]);
+    const { data: c2 } = await admin.from("categories").insert({ org_id: a.orgId, name: "Bebidas", sort_order: 2 }).select("id").single<{ id: string }>();
+    await admin.from("products").update({ category_id: c2!.id }).eq("id", cat.bebida);
+    const after = (await report("categories", r.from, r.to, s1.branch)).rows as J[];
+    expect(after).toEqual([expect.objectContaining({ category_id: c2!.id, name: "Bebidas", qty: 2, net_cents: 7000 })]);
+    const products = (await report("products", r.from, r.to, s1.branch)).rows as J[];
+    expect(products[0]).toMatchObject({ category_name: "Bebidas", net_cents: 7000 });
+    // Productos y categorías siguen siendo ANTES de reembolsos (el resumen sí los resta).
+    expect(after.reduce((t, x) => t + Number(x.net_cents), 0)).toBe(7000);
+  });
+
+  it("cuenta con total 0 y sin pagos: cuenta como cuenta, sin pagos ni importes", async () => {
+    const z = await sale(cat, [{ product: free, qty: 1 }], []);
+    const r = NOW_RANGE();
+    const summary = await report("summary", r.from, r.to, z.branch);
+    expect(summary).toMatchObject({ orders_count: 1, sales_cents: 0, net_sales_cents: 0, average_ticket_cents: 0 });
+    const methods = (await report("methods", r.from, r.to, z.branch)).rows as J[];
+    expect(methods.every((m) => m.payments_count === 0 && m.sales_cents === 0)).toBe(true);
+    const page = await a.client.rpc("sales_orders_page", {
+      p_org: a.orgId,
+      p_branch: z.branch,
+      p_from: r.from.toISOString(),
+      p_to: r.to.toISOString(),
+      p_after_closed_at: null,
+      p_after_id: null,
+      p_limit: 10,
+    });
+    expect(page.error).toBeNull();
+    expect((page.data as { rows: J[] }).rows).toEqual([
+      expect.objectContaining({ total_cents: 0, payments_count: 0, cash_cents: 0, card_cents: 0, transfer_cents: 0 }),
+    ]);
+    const products = (await report("products", r.from, r.to, z.branch)).rows as J[];
+    expect(products).toEqual([expect.objectContaining({ product_id: free, qty: 1, net_cents: 0 })]);
+  });
+
+  it("CSV de cuentas: cliente con espacio inicial o tipo fecha llega protegido", async () => {
+    const into = { branch: s1.branch, shift: s1.shift };
+    await sale(cat, [{ product: cat.bebida, qty: 1 }], (t) => [card(t)], "3/4", into);
+    await sale(cat, [{ product: cat.bebida, qty: 1 }], (t) => [card(t)], " =1+1", into);
+    const res = await handleExportRequest(
+      new URL(`http://localhost/reportes/export?kind=ordenes&org=${a.orgId}&branch=${s1.branch}`),
+      (org, br) => reportsCtxFrom(a.client, null, org, br),
+    );
+    const text = await res.text();
+    expect(text).toContain(`"'3/4"`);
+    // `open_order` puede recortar el espacio; con o sin él, sale con apóstrofo.
+    expect(text).toMatch(/"' ?=1\+1"/);
+    expect(text).toContain(",35.00,"); // el importe sigue siendo número
+  });
+});
+
 describe("daily en una zona con cambio de horario a las 00:00 (G2)", () => {
   beforeAll(async () => {
     await pg.query("update public.branches set timezone = $1 where id = $2", [SCL, a.branchId]);
