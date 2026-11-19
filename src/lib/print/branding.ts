@@ -1,5 +1,4 @@
 // Marca del restaurante en el ticket (Personalización, Tarea 4). Puro: sin servidor ni navegador.
-import type { PrintWidth } from "./config";
 import type { TicketPayload } from "./ticket";
 
 /**
@@ -26,15 +25,20 @@ export function ticketLogoUrl(p: TicketPayload): string | null {
 
 /** Puntos por milímetro de una impresora térmica de 203 ppp. */
 const DOTS_PER_MM = 8;
-/** Zona imprimible en puntos: 48 mm a 58 mm de papel (384) y 72 mm a 80 mm (576). */
-const MAX_DOTS: Record<PrintWidth, number> = { 58: 384, 80: 576 };
+/**
+ * Ancho máximo del logo en puntos: 384 (48 mm), la zona imprimible de 58 mm. El servidor ya genera
+ * la versión monocroma a lo sumo de ese ancho, así que cabe igual en 58 y en 80 mm (centrado).
+ */
+const MAX_LOGO_DOTS = 384;
 
 /**
  * Ancho en milímetros con el que se imprime un logo de `naturalWidth` puntos: su tamaño real
- * (un punto de la imagen = un punto de la impresora) sin pasar de la zona imprimible del papel
- * actual. null si el ancho no es un número usable (se deja al CSS con `max-width: 100%`).
+ * (un punto de la imagen = un punto de la impresora), sin depender del papel. Un logo subido antes
+ * de este tope (hasta 576 puntos, cuando se generaba al ancho de 80 mm) se limita a 48 mm: se ve
+ * más chico y conviene volver a subirlo. null si el ancho no es un número usable (se deja al CSS
+ * con `max-width: 100%`).
  */
-export function logoWidthMm(naturalWidth: number, widthMm: PrintWidth): number | null {
+export function logoWidthMm(naturalWidth: number): number | null {
   if (!Number.isFinite(naturalWidth) || naturalWidth <= 0) return null;
-  return Math.min(naturalWidth, MAX_DOTS[widthMm]) / DOTS_PER_MM;
+  return Math.min(naturalWidth, MAX_LOGO_DOTS) / DOTS_PER_MM;
 }

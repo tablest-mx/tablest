@@ -3,9 +3,8 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { authorizeDeviceManager } from "@/lib/auth/link";
 import { fail, mapRpcError, ok, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
-import { getPrintConfig } from "@/lib/print/config";
 import { createAdminClient } from "@/lib/supabase/server";
-import { LogoError, MAX_LOGO_BYTES, monoWidthFor, processLogo, type LogoErrorCode } from "./images";
+import { LogoError, MAX_LOGO_BYTES, processLogo, type LogoErrorCode } from "./images";
 import { createLimiter } from "./limiter";
 import { fallbackBusinessName, normalizeBusinessName } from "./names";
 import type { BusinessProfile } from "./types";
@@ -297,14 +296,10 @@ export async function uploadBusinessLogo(ctx: BrandingCtx, file: File): Promise<
   if (!allowed.ok) return allowed;
   const actx = allowed.data;
 
-  // Ancho del papel actual; si no se puede leer, 384 (cabe en los dos papeles).
-  const print = await getPrintConfig(actx);
-  const maxMonoWidth = print.ok ? monoWidthFor(print.data.widthMm) : 384;
-
   let processed: { color: Buffer; mono: Buffer };
   try {
     const input = Buffer.from(await (f as File).arrayBuffer());
-    processed = await logoSlots(() => processLogo(input, { maxMonoWidth }));
+    processed = await logoSlots(() => processLogo(input));
   } catch (e) {
     return e instanceof LogoError ? { ok: false, error: e.code } : fail("failed");
   }

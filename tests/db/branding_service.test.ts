@@ -175,7 +175,7 @@ describe("saveBusinessName", () => {
 });
 
 describe("uploadBusinessLogo / removeBusinessLogo", () => {
-  it("sube las dos versiones, las sirve con URL firmada de corta duración y respeta 80 mm", async () => {
+  it("sube las dos versiones, las sirve con URL firmada de corta duración; mono ≤ 384 aun con 80 mm", async () => {
     expect(LOGO_URL_TTL_SECONDS).toBeLessThanOrEqual(3600);
     expect(await uploadBusinessLogo(ctx(a.client), await pngLogo())).toEqual({ ok: true, data: null });
     const r = await row();
@@ -193,11 +193,10 @@ describe("uploadBusinessLogo / removeBusinessLogo", () => {
     const mono = await fetch(profile.logoMonoUrl!);
     const meta = await sharp(Buffer.from(await mono.arrayBuffer())).metadata();
     expect(meta.format).toBe("png");
-    expect(meta.width).toBeLessThanOrEqual(576);
-    expect(meta.width).toBeGreaterThan(384);
+    expect(meta.width).toBe(384); // 1200×300 → 384×96, aunque el papel sea de 80 mm
   });
 
-  it("con papel de 58 mm la versión monocroma no pasa de 384 puntos", async () => {
+  it("cambiar el papel no cambia la versión monocroma (siempre ≤ 384 puntos)", async () => {
     data(await savePrintConfig({ db: a.client, orgId: a.orgId }, { widthMm: 58, header: "", footer: "" }));
     expect((await uploadBusinessLogo(ctx(manager.client), await pngLogo(3000, 300))).ok).toBe(true);
     const profile = data(await getBusinessProfile(ctx(a.client)));

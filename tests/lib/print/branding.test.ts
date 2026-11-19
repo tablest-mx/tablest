@@ -71,17 +71,19 @@ describe("logo en el ticket", () => {
     const b = buildTicket({ ...base, header: "X", logoUrl: null, kind: "cuenta", order: o }, opts);
     expect(a).toEqual(b);
   });
-  it("el ancho nunca pasa del papel: 384 puntos a 58 mm y 576 a 80 mm (8 puntos por mm)", () => {
-    expect(logoWidthMm(300, 58)).toBe(300 / 8);
-    expect(logoWidthMm(576, 58)).toBe(48);
-    expect(logoWidthMm(9999, 80)).toBe(72);
-    expect(logoWidthMm(100, 80)).toBe(12.5);
-    // 48 mm y 72 mm son la zona imprimible de 32 y 48 columnas de 1,5 mm.
-    expect(logoWidthMm(9999, 58)).toBe(colsFor(58) * 1.5);
-    expect(logoWidthMm(9999, 80)).toBe(colsFor(80) * 1.5);
+  it("tamaño natural (8 puntos por mm) hasta 384 puntos = 48 mm, igual en 58 y 80 mm", () => {
+    expect(logoWidthMm(300)).toBe(300 / 8);
+    expect(logoWidthMm(384)).toBe(48);
+    expect(logoWidthMm(100)).toBe(12.5);
+    // Un logo viejo de 576 puntos (antes se generaba al ancho de 80 mm) se limita a 48 mm.
+    expect(logoWidthMm(576)).toBe(48);
+    expect(logoWidthMm(9999)).toBe(48);
+    // 48 mm es la zona imprimible de 58 mm (32 columnas de 1,5 mm): cabe en los dos papeles.
+    expect(logoWidthMm(9999)).toBe(colsFor(58) * 1.5);
+    expect(logoWidthMm(9999)).toBeLessThan(colsFor(80) * 1.5);
   });
   it("un ancho absurdo (0, negativo, NaN) no rompe: sin ancho propio", () => {
-    for (const w of [0, -5, Number.NaN, Infinity]) expect(logoWidthMm(w, 80)).toBeNull();
+    for (const w of [0, -5, Number.NaN, Infinity]) expect(logoWidthMm(w)).toBeNull();
   });
 });
 

@@ -23,7 +23,7 @@ export function notifyParent(status: PrintStatus) {
  * el servidor lo apagan con `autoPrint={false}`. El ticket nunca cambia datos.
  *
  * `logoUrl` (cuenta y recibo): logo monocromo centrado arriba. Se imprime a su tamaño real en puntos
- * (8 por mm, sin pasar de la zona imprimible del papel) y sin suavizar (`image-rendering: pixelated`).
+ * (8 por mm, a lo sumo 384 = 48 mm, igual en 58 y 80 mm) y sin suavizar (`image-rendering: pixelated`).
  * La impresión espera a que la imagen cargue (hasta `LOGO_WAIT_MS`); si falla o tarda, el ticket sale
  * solo con texto: nunca se queda sin imprimir por el logo.
  */
@@ -102,7 +102,7 @@ ${paper ? `.ticket-paper { width: ${widthMm}mm; box-sizing: border-box; margin: 
               className="ticket-logo"
               style={logo.mm ? { width: `${logo.mm}mm` } : undefined}
               onLoad={(e) =>
-                setLogo({ state: "ready", mm: logoWidthMm(e.currentTarget.naturalWidth, widthMm) })
+                setLogo({ state: "ready", mm: logoWidthMm(e.currentTarget.naturalWidth) })
               }
               onError={() => setLogo({ state: "failed", mm: null })}
             />

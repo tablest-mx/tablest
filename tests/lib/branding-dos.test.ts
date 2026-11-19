@@ -11,7 +11,7 @@ import { createLimiter } from "@/lib/branding/limiter";
  */
 
 async function code(input: Buffer): Promise<string> {
-  const err = await processLogo(input, { maxMonoWidth: 384 }).then(
+  const err = await processLogo(input).then(
     () => null,
     (e: unknown) => e,
   );
@@ -56,7 +56,7 @@ describe("processLogo: contenedores comprimidos", () => {
 describe("processLogo: SVG debe ser texto que empieza con '<'", () => {
   it("BOM UTF-8 y espacios antes de '<' se admiten", async () => {
     const svg = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from(`\n  ${svgOf('<rect width="100" height="100"/>')}`)]);
-    const out = await processLogo(svg, { maxMonoWidth: 384 });
+    const out = await processLogo(svg);
     expect((await sharp(out.color).metadata()).format).toBe("webp");
   });
 
@@ -81,7 +81,7 @@ describe("processLogo: SVG grandes o costosos", () => {
     const svg = Buffer.from(svgOf('<rect width="1" height="1"/>'.repeat(15_000)));
     expect(svg.length).toBeLessThan(MAX_SVG_BYTES);
     const t0 = Date.now();
-    const out = await processLogo(svg, { maxMonoWidth: 384 });
+    const out = await processLogo(svg);
     expect((await sharp(out.color).metadata()).format).toBe("webp");
     expect(Date.now() - t0).toBeLessThan(5000);
   }, 15_000);

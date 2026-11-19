@@ -23,12 +23,16 @@ import { rasterizeSvg, SvgRasterError } from "./svg-raster";
  *   `timeout` de sharp. La concurrencia la limita el servicio (`createLimiter`).
  * - Color: WebP de a lo sumo 512 px de lado, con transparencia, sin metadatos (EXIF aplicado).
  * - Mono: PNG de 1 bit (paleta blanco/negro) para la impresora térmica: transparencia → blanco,
- *   escala de grises y tramado de Atkinson (umbral 128). Cabe en el ancho del papel (384 puntos a
- *   58 mm, 576 a 80 mm) y en `MAX_MONO_HEIGHT` de alto; nunca se amplía.
+ *   escala de grises y tramado de Atkinson (umbral 128). SIEMPRE a lo sumo `MAX_MONO_WIDTH` (384
+ *   puntos = 48 mm, la zona imprimible de 58 mm) y `MAX_MONO_HEIGHT` de alto; nunca se amplía.
+ *   Así no depende del papel: si el dueño cambia de 80 a 58 mm el logo no se remuestrea (muaré);
+ *   en 80 mm sale centrado a su ancho natural.
  */
 
 export { MAX_LOGO_BYTES };
 export const MAX_LOGO_SIDE = 512;
+/** Ancho máximo de la versión de ticket, en puntos (48 mm a 203 ppp): cabe en papel de 58 y de 80 mm. */
+export const MAX_MONO_WIDTH = 384;
 /** Alto máximo de la versión de ticket, en puntos (≈ 32 mm a 203 ppp). */
 export const MAX_MONO_HEIGHT = 256;
 /** Tope de píxeles al decodificar (5000 × 5000): de sobra para un logo, lejos de agotar memoria. */
@@ -40,7 +44,6 @@ export const PROCESS_TIMEOUT_SECONDS = 5;
 /** Formatos raster admitidos; el SVG llega aquí ya rasterizado a PNG. */
 const RASTER_FORMATS = new Set(["jpeg", "png", "webp"]);
 
-export type MonoWidth = 384 | 576;
 export type LogoErrorCode = "too_big" | "not_image" | "unsupported" | "empty";
 
 export class LogoError extends Error {
@@ -50,10 +53,6 @@ export class LogoError extends Error {
   }
 }
 
-/** Ancho máximo de la versión monocroma según el papel: 58 mm → 384 puntos, 80 mm → 576. */
-export function monoWidthFor(widthMm: 58 | 80): MonoWidth {
-  return widthMm === 58 ? 384 : 576;
-}
 
 /** ¿Parece XML/SVG con declaraciones de entidades? (se mira solo si empieza con `<`). */
 function hasXmlEntities(input: Buffer): boolean {
@@ -120,17 +119,12 @@ function isTimeout(e: unknown): boolean {
  * Una sola decodificación: la imagen se lee una vez a lo sumo a 512 px (orientación EXIF aplicada)
  * y de ese mapa de píxeles salen la versión de color y la monocroma.
  */
-export async function processLogo(
-  input: Buffer,
-  opts: { maxMonoWidth: MonoWidth },
-): Promise<{ color: Buffer; mono: Buffer }> {
+export async function processLogo(input: Buffer): Promise<{ color: Buffer; mono: Buffer }> {
   if (!Buffer.isBuffer(input) || input.length === 0) throw new LogoError("empty");
   if (input.length > MAX_LOGO_BYTES) throw new LogoError("too_big");
   if (isCompressed(input)) throw new LogoError("unsupported");
-  const maxMonoWidth: MonoWidth = opts.maxMonoWidth === 384 ? 384 : 576;
-
-  // Lado al que se decodifica una sola vez: alcanza para el color (512) y para el ticket.
-  const decodeSide = Math.max(MAX_LOGO_SIDE, maxMonoWidth);
+  // Lado al que se decodifica una sola vez: alcanza para el color (512) y para el ticket (384).
+  const decodeSide = MAX_LOGO_SIDE;
   let source = input;
   if (startsAsMarkup(input)) {
     if (input.length > MAX_SVG_BYTES) throw new LogoError("too_big");
@@ -176,7 +170,7 @@ export async function processLogo(
     const gray = await sharp(decoded.data, raw)
       .timeout({ seconds: PROCESS_TIMEOUT_SECONDS })
       .flatten({ background: "#ffffff" }) // transparencia → papel blanco
-      .resize({ width: maxMonoWidth, height: MAX_MONO_HEIGHT, fit: "inside", withoutEnlargement: true })
+      .resize({ width: MAX_MONO_WIDTH, height: MAX_MONO_HEIGHT, fit: "inside", withoutEnlargement: true })
       .toColourspace("b-w")
       .extractChannel(0)
       .raw()

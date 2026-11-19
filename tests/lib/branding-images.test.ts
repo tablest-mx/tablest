@@ -12,7 +12,7 @@ import {
   MAX_LOGO_BYTES,
   MAX_LOGO_SIDE,
   MAX_MONO_HEIGHT,
-  monoWidthFor,
+  MAX_MONO_WIDTH,
   processLogo,
 } from "@/lib/branding/images";
 import { MAX_BUSINESS_NAME, normalizeBusinessName } from "@/lib/branding/names";
@@ -55,8 +55,8 @@ async function monoValues(mono: Buffer): Promise<Set<number>> {
   return new Set(raw);
 }
 
-async function rejects(input: Buffer, maxMonoWidth: 384 | 576 = 576): Promise<string> {
-  const err = await processLogo(input, { maxMonoWidth }).then(
+async function rejects(input: Buffer): Promise<string> {
+  const err = await processLogo(input).then(
     () => null,
     (e: unknown) => e,
   );
@@ -78,12 +78,12 @@ async function expectMono(mono: Buffer, maxWidth: number) {
 }
 
 describe("processLogo: formatos válidos", () => {
-  it("PNG grande: color WebP ≤ 512 px y mono PNG 1 bit ≤ 576", async () => {
-    const out = await processLogo(await rgb(1200, 600, "#08B1AA").png().toBuffer(), { maxMonoWidth: 576 });
+  it("PNG grande: color WebP ≤ 512 px y mono PNG 1 bit ≤ 384", async () => {
+    const out = await processLogo(await rgb(1200, 600, "#08B1AA").png().toBuffer());
     const color = await sharp(out.color).metadata();
     expect([color.format, color.width, color.height]).toEqual(["webp", MAX_LOGO_SIDE, 256]);
-    const mono = await expectMono(out.mono, 576);
-    expect(mono.width).toBe(512); // 576 de ancho haría 288 de alto: el tope de alto manda
+    const mono = await expectMono(out.mono, 384);
+    expect([mono.width, mono.height]).toEqual([384, 192]);
   });
 
   it("JPG y WebP también", async () => {
@@ -91,32 +91,32 @@ describe("processLogo: formatos válidos", () => {
       await rgb(300, 200, "#20272B").jpeg().toBuffer(),
       await rgb(300, 200, "#20272B").webp().toBuffer(),
     ]) {
-      const out = await processLogo(buf, { maxMonoWidth: 384 });
+      const out = await processLogo(buf);
       expect((await sharp(out.color).metadata()).format).toBe("webp");
       await expectMono(out.mono, 384);
     }
   });
 
-  it("el ancho de la versión monocroma respeta 58 mm (384) y 80 mm (576)", async () => {
+  it("la versión monocroma mide SIEMPRE a lo sumo 384 puntos (cabe en 58 y en 80 mm sin escalar)", async () => {
+    expect(MAX_MONO_WIDTH).toBe(384);
     const wide = await rgb(3000, 300, "#000000").png().toBuffer();
-    expect((await expectMono((await processLogo(wide, { maxMonoWidth: 384 })).mono, 384)).width).toBe(384);
-    expect((await expectMono((await processLogo(wide, { maxMonoWidth: 576 })).mono, 576)).width).toBe(576);
+    expect((await expectMono((await processLogo(wide)).mono, 384)).width).toBe(384);
   });
 
   it("un logo muy alto no pasa del alto máximo del ticket", async () => {
     const tall = await rgb(200, 4000, "#000000").png().toBuffer();
-    const meta = await expectMono((await processLogo(tall, { maxMonoWidth: 576 })).mono, 576);
+    const meta = await expectMono((await processLogo(tall)).mono, 384);
     expect(meta.height).toBe(MAX_MONO_HEIGHT);
   });
 
   it("un logo pequeño no se amplía", async () => {
-    const out = await processLogo(await rgb(64, 32, "#000000").png().toBuffer(), { maxMonoWidth: 576 });
+    const out = await processLogo(await rgb(64, 32, "#000000").png().toBuffer());
     expect((await sharp(out.color).metadata()).width).toBe(64);
     expect((await sharp(out.mono).metadata()).width).toBe(64);
   });
 
   it("transparencia → fondo blanco en la versión monocroma; la de color conserva el canal alfa", async () => {
-    const clear = await processLogo(await rgba(100, 100, 0).png().toBuffer(), { maxMonoWidth: 384 });
+    const clear = await processLogo(await rgba(100, 100, 0).png().toBuffer());
     expect(await monoValues(clear.mono)).toEqual(new Set([255]));
     expect((await sharp(clear.color).metadata()).hasAlpha).toBe(true);
 
@@ -125,7 +125,7 @@ describe("processLogo: formatos válidos", () => {
       .composite([{ input: await rgb(50, 50, "#000000").png().toBuffer(), left: 25, top: 25 }])
       .png()
       .toBuffer();
-    const out = await processLogo(logo, { maxMonoWidth: 384 });
+    const out = await processLogo(logo);
     const { data, info } = await sharp(out.mono).toColourspace("b-w").raw().toBuffer({ resolveWithObject: true });
     expect(info.width).toBe(100);
     expect(data[0]).toBe(255);
@@ -134,17 +134,17 @@ describe("processLogo: formatos válidos", () => {
   });
 
   it("blanco y negro puros se conservan; un gris intermedio se trama (mezcla de 0 y 255)", async () => {
-    const black = await processLogo(await rgb(40, 40, "#000000").png().toBuffer(), { maxMonoWidth: 384 });
+    const black = await processLogo(await rgb(40, 40, "#000000").png().toBuffer());
     expect(await monoValues(black.mono)).toEqual(new Set([0]));
-    const white = await processLogo(await rgb(40, 40, "#ffffff").png().toBuffer(), { maxMonoWidth: 384 });
+    const white = await processLogo(await rgb(40, 40, "#ffffff").png().toBuffer());
     expect(await monoValues(white.mono)).toEqual(new Set([255]));
-    const gray = await processLogo(await rgb(40, 40, "#555555").png().toBuffer(), { maxMonoWidth: 384 });
+    const gray = await processLogo(await rgb(40, 40, "#555555").png().toBuffer());
     expect(await monoValues(gray.mono)).toEqual(new Set([0, 255]));
   });
 
   it("aplica la orientación EXIF y quita los metadatos", async () => {
     const rotated = await rgb(200, 100, "#000000").jpeg().withMetadata({ orientation: 6 }).toBuffer();
-    const out = await processLogo(rotated, { maxMonoWidth: 576 });
+    const out = await processLogo(rotated);
     const meta = await sharp(out.color).metadata();
     expect([meta.width, meta.height]).toEqual([100, 200]);
     expect(meta.exif).toBeUndefined();
@@ -180,7 +180,7 @@ describe("processLogo: SVG", () => {
 
   it("se rasteriza: nunca sale SVG, el lado mayor queda en 512 aunque el SVG sea chico", async () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10"/></svg>';
-    const out = await processLogo(Buffer.from(svg), { maxMonoWidth: 384 });
+    const out = await processLogo(Buffer.from(svg));
     const color = await sharp(out.color).metadata();
     expect([color.format, color.width, color.height]).toEqual(["webp", 512, 256]);
     const mono = await expectMono(out.mono, 384);
@@ -191,7 +191,7 @@ describe("processLogo: SVG", () => {
   it("un SVG con dimensiones absurdas se rasteriza a tamaño normal (no agota memoria)", async () => {
     const svg =
       '<svg xmlns="http://www.w3.org/2000/svg" width="200000" height="100000"><rect width="200000" height="100000"/></svg>';
-    const out = await processLogo(Buffer.from(svg), { maxMonoWidth: 576 });
+    const out = await processLogo(Buffer.from(svg));
     expect((await sharp(out.color).metadata()).width).toBe(512);
   });
 
@@ -206,7 +206,7 @@ describe("processLogo: SVG", () => {
       <use href="${base}/sprite.svg#a"/>
       <foreignObject width="50" height="50"><iframe xmlns="http://www.w3.org/1999/xhtml" src="${base}/frame"/></foreignObject>
     </svg>`;
-    const out = await processLogo(Buffer.from(svg), { maxMonoWidth: 384 });
+    const out = await processLogo(Buffer.from(svg));
     await new Promise((r) => setTimeout(r, 200));
     expect(hits).toBe(0);
     // Nada se dibujó: ni la imagen local en negro (file:) ni la remota.
@@ -229,7 +229,7 @@ describe("processLogo: SVG", () => {
     const svg =
       '<?xml version="1.0"?><!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">' +
       '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>';
-    const out = await processLogo(Buffer.from(svg), { maxMonoWidth: 384 });
+    const out = await processLogo(Buffer.from(svg));
     expect((await sharp(out.color).metadata()).format).toBe("webp");
     expect(hits).toBe(0);
   });
@@ -238,7 +238,7 @@ describe("processLogo: SVG", () => {
 describe("processLogo: rechazos", () => {
   it("vacío", async () => {
     expect(await rejects(Buffer.alloc(0))).toBe("empty");
-    const err = await processLogo("no soy un buffer" as unknown as Buffer, { maxMonoWidth: 384 }).catch((e) => e);
+    const err = await processLogo("no soy un buffer" as unknown as Buffer).catch((e) => e);
     expect((err as LogoError).code).toBe("empty");
   });
 
@@ -277,12 +277,6 @@ describe("processLogo: rechazos", () => {
   });
 });
 
-describe("monoWidthFor", () => {
-  it("58 mm → 384 puntos, 80 mm → 576", () => {
-    expect(monoWidthFor(58)).toBe(384);
-    expect(monoWidthFor(80)).toBe(576);
-  });
-});
 
 describe("normalizeBusinessName", () => {
   it("recorta y acepta hasta 60 caracteres (con acentos)", () => {
