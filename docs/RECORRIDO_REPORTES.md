@@ -1,6 +1,6 @@
 # Recorrido: Reportes de ventas
 
-Rama `reportes` (pendiente de fusionar a `main`). Reglas en `docs/REPORTES.md`.
+Fusionado a `main` (2026-11-19). Reglas en `docs/REPORTES.md`.
 
 ## Qué se hizo
 
