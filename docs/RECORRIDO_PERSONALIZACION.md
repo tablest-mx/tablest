@@ -1,6 +1,6 @@
 # Recorrido de Personalización (nombre comercial y logo del restaurante)
 
-Fecha: 2026-11-18 · Rama `personalizacion`, **pendiente de fusionar a `main`** · Diseño
+Fecha: 2026-11-18 · Fusionada a `main` (2026-11-19) · Diseño
 `docs/superpowers/specs/2026-11-19-personalizacion-design.md` y plan
 `docs/superpowers/plans/2026-11-19-personalizacion.md` (el plan dice que la versión de ticket se
 genera a 384 o 576 puntos según el papel: ya no es así, ver hallazgo 4).

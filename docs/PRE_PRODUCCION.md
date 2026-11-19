@@ -206,7 +206,7 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **Rondas pendientes de un turno cerrado** se ofrecen 12 horas tras el cierre (0045); después dejan de verse aunque nadie las haya marcado.
 - [ ] El proxy responde **503 "no disponible"** a una sesión de empleado cuando no puede leer su puesto o su equipo (tras un reintento): es texto plano, sin la página de la app; la tablet se recupera recargando y el sondeo reintenta solo.
 
-## PERSONALIZACIÓN (rama `personalizacion`, pendiente de fusionar) — requisitos y pendientes
+## PERSONALIZACIÓN (fusionada a `main`) — requisitos y pendientes
 
 - [ ] **Fusionar a `main`** tras la verificación en navegador (`docs/RECORRIDO_PERSONALIZACION.md`); migración 0046.
 - [ ] **Probar el logo con la impresora real** (58 y 80 mm): nada se ha impreso en papel.
