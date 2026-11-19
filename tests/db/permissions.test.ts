@@ -369,6 +369,7 @@ describe("edición de permisos por rol", () => {
       "order.manage",
       "payment.take",
       "promotion.remove",
+      "reports.view",
       "sale.cancel",
       "sale.refund",
       "schedule.manage",

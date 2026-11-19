@@ -41,6 +41,9 @@ const AUTHENTICATED_FUNCTIONS = [
   "remove_discount",
   "remove_item",
   "remove_promotion",
+  // Reportes de ventas (0048): solo leen; exigen reports.view y que la sucursal sea del negocio.
+  "sales_orders_page",
+  "sales_report",
   "schedule_copy_week",
   "schedule_set_slot",
   "send_to_kitchen",
@@ -259,6 +262,42 @@ describe("catálogo: sin concesiones inesperadas", () => {
         order by 1`,
     );
     expect(rows.map((r) => r.proname)).toEqual([...AUTHENTICATED_FUNCTIONS].sort());
+  });
+
+  it("reportes de ventas (0048): security definer, search_path vacío, estables y solo authenticated las ejecuta", async () => {
+    const { rows } = await db.query<{
+      fn: string;
+      definer: boolean;
+      volatility: string;
+      config: string[] | null;
+      anon: boolean;
+      authenticated: boolean;
+      public_acl: boolean;
+    }>(
+      `select p.oid::regprocedure::text as fn, p.prosecdef as definer, p.provolatile::text as volatility,
+              p.proconfig as config,
+              has_function_privilege('anon', p.oid, 'execute') as anon,
+              has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+              coalesce(p.proacl::text ~ '[{,]=X', true) as public_acl
+         from pg_proc p
+        where p.pronamespace = 'public'::regnamespace
+          and p.proname in ('sales_report', 'sales_orders_page', '_sales_report_check')
+        order by 1`,
+    );
+    expect(rows.map((r) => r.fn)).toEqual([
+      "_sales_report_check(uuid,uuid,timestamp with time zone,timestamp with time zone)",
+      "sales_orders_page(uuid,uuid,timestamp with time zone,timestamp with time zone,timestamp with time zone,uuid,integer)",
+      "sales_report(uuid,uuid,timestamp with time zone,timestamp with time zone,text)",
+    ]);
+    for (const r of rows) {
+      expect(r.definer, r.fn).toBe(true);
+      expect(r.volatility, r.fn).toBe("s");
+      expect(r.config, r.fn).toEqual(['search_path=""']);
+      expect(r.anon, r.fn).toBe(false);
+      expect(r.public_acl, r.fn).toBe(false);
+      // La interna de validación no se expone; las dos públicas sí, solo a authenticated.
+      expect(r.authenticated, r.fn).toBe(!r.fn.startsWith("_"));
+    }
   });
 
   it("authenticated no puede truncar ni crear disparadores o referencias en ninguna tabla", async () => {

@@ -1419,6 +1419,59 @@ describe("funciones auxiliares por la API", () => {
   });
 });
 
+describe("reportes de ventas por la API (0048)", () => {
+  // Rango que contiene la venta cobrada que siembra `seedOrgData` en cada negocio.
+  const range = () => ({
+    p_from: new Date(Date.now() - 86_400_000).toISOString(),
+    p_to: new Date(Date.now() + 86_400_000).toISOString(),
+  });
+  const branchOf = (orgId: string) => (orgId === a.orgId ? a.branchId : b.branchId);
+  const KINDS = ["summary", "daily", "methods", "products", "categories", "staff", "shifts", "refunds"];
+  const calls = (org: string, branch: string): [string, Record<string, unknown>][] => [
+    ...KINDS.map((kind): [string, Record<string, unknown>] => [
+      "sales_report",
+      { p_org: org, p_branch: branch, ...range(), p_kind: kind },
+    ]),
+    [
+      "sales_orders_page",
+      { p_org: org, p_branch: branch, ...range(), p_after_closed_at: null, p_after_id: null, p_limit: 1000 },
+    ],
+  ];
+
+  it("control positivo: el dueño ve las ventas de su negocio, y solo las suyas", async () => {
+    for (const org of [a, b]) {
+      const summary = await org.client.rpc("sales_report", { p_org: org.orgId, p_branch: org.branchId, ...range(), p_kind: "summary" });
+      expect(summary.error, summary.error?.message).toBeNull();
+      expect((summary.data as { orders_count: number }).orders_count).toBe(1);
+      const page = await org.client.rpc("sales_orders_page", calls(org.orgId, org.branchId).at(-1)![1]);
+      expect(page.error, page.error?.message).toBeNull();
+      const ids = (page.data as { rows: { order_id: string }[] }).rows.map((r) => r.order_id);
+      expect(ids).toEqual([seededOf(org.orgId).saleOrderId]);
+    }
+  });
+
+  it.each(ATTACKERS)("$label: no lee ningún reporte del negocio atacado", async (atk) => {
+    const target = atk.target();
+    for (const [fn, args] of calls(target, branchOf(target))) {
+      const res = await atk.client().rpc(fn, args);
+      expect(res.data, `${fn} ${String(args.p_kind ?? "")}`).toBeNull();
+      expect(res.error?.code, `${fn} ${String(args.p_kind ?? "")}: "${res.error?.message}"`).toBe("42501");
+      if (atk.kind !== "anon") expect(res.error?.message).toBe("forbidden");
+    }
+  });
+
+  it.each(ATTACKERS.filter((x) => x.home))(
+    "$label: tampoco con su propio negocio y la sucursal del atacado",
+    async (atk) => {
+      for (const [fn, args] of calls(atk.home!(), branchOf(atk.target()))) {
+        const res = await atk.client().rpc(fn, args);
+        expect(res.data, fn).toBeNull();
+        expect(res.error?.message, fn).toBe("forbidden");
+      }
+    },
+  );
+});
+
 describe("columnas del PIN por la API, incluso para el dueño", () => {
   const PIN_COLUMNS = ["pin_hash", "pin_locked_until", "pin_failed_attempts"];
   const KNOWN_HASH = `hash-conocido-${randomUUID()}`;

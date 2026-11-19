@@ -25,6 +25,7 @@ const SEEDED_PERMISSIONS = [
   "order.manage",
   "payment.take",
   "promotion.remove",
+  "reports.view",
   "sale.cancel",
   "sale.refund",
   "schedule.manage",
@@ -305,8 +306,8 @@ describe("políticas (humo, transacción revertida)", () => {
     expect(rows).toEqual([
       { role: "cashier", n: 3 },
       { role: "cook", n: 1 },
-      { role: "manager", n: 14 },
-      { role: "owner", n: 15 },
+      { role: "manager", n: 15 },
+      { role: "owner", n: 16 },
       { role: "waiter", n: 1 },
     ]);
   });

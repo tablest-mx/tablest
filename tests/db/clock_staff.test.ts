@@ -94,8 +94,8 @@ describe("permisos del reloj", () => {
       expect(owner, key).toContain(key);
       expect(manager, key).toContain(key);
     }
-    expect(owner).toHaveLength(15);
-    expect(manager).toHaveLength(14);
+    expect(owner).toHaveLength(16);
+    expect(manager).toHaveLength(15);
     expect(manager).not.toContain("settings.manage");
     expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "shift.manage"]);
     expect(await permsOf(a.orgId, "waiter")).toEqual(["order.manage"]);
