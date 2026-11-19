@@ -30,10 +30,12 @@ describe("marca de la plataforma", () => {
       "src/app/settings/layout.tsx",
       "src/app/catalog/layout.tsx",
       "src/app/equipo/layout.tsx",
-      "src/app/dashboard/page.tsx",
+      "src/app/dashboard/layout.tsx",
     ]) {
-      expect(read(f), f).toContain("<PlatformFooter");
+      // El pie lo pone el marco compartido (AdminFrame), una sola vez por sección.
+      expect(read(f), f).toContain("<AdminFrame");
     }
+    expect(read("src/components/shell/AdminFrame.tsx")).toContain("<PlatformFooter");
     expect(read("src/components/PlatformFooter.tsx")).toContain("APP_TAGLINE");
   });
   it("el logo grande no se pinta con clases de color de marca sueltas", () => {
@@ -77,7 +79,8 @@ describe("/settings/negocio: sesión y acceso", () => {
     expect(form).toContain('accept="');
   });
   it("el tablero enlaza a la pantalla", () => {
-    expect(read("src/app/dashboard/page.tsx")).toContain("/settings/negocio");
+    // Desde el menú por rol (y como acceso rápido del tablero).
+    expect(read("src/lib/nav/menu.ts")).toContain("/settings/negocio");
   });
   it("las acciones con archivos caben en el límite de Server Actions", () => {
     expect(read("next.config.ts")).toMatch(/bodySizeLimit:\s*"(?:[3-9]|\d\d+)mb"/);

@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, type KeyboardEvent } from "react";
 import { btnSquare } from "@/components/ui/classes";
+import { cn } from "@/components/ui/cn";
 import { XIcon } from "@/components/ui/icons";
 import { useDialogFocus } from "@/components/useDialogFocus";
 import type { NavGroup } from "@/lib/nav/menu";
@@ -13,11 +14,13 @@ function DrawerPanel({
   pathname,
   controls,
   onClose,
+  always,
 }: {
   nav: NavGroup[];
   pathname: string;
   controls: NavControls;
   onClose: () => void;
+  always?: boolean;
 }) {
   const t = useTranslations();
   // Foco al panel al abrir, atrapado dentro, y de vuelta al botón de menú al cerrar.
@@ -40,7 +43,7 @@ function DrawerPanel({
   }
 
   return (
-    <div className="fixed inset-0 z-50 xl:hidden">
+    <div className={cn("fixed inset-0 z-50", !always && "xl:hidden")}>
       <div className="shell-backdrop absolute inset-0 bg-black/50" aria-hidden="true" onClick={onClose} />
       <div
         ref={ref}
@@ -73,6 +76,8 @@ export default function MobileDrawer({
   pathname: string;
   controls: NavControls;
   onClose: () => void;
+  /** También en pantallas anchas (caja no tiene barra lateral fija). */
+  always?: boolean;
 }) {
   return open ? <DrawerPanel {...rest} /> : null;
 }

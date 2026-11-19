@@ -39,7 +39,7 @@ const EXTRA_PREFIXES: Record<string, readonly string[]> = {
 export function isItemActive(pathname: string, item: Pick<NavItem, "id" | "href">): boolean {
   const path = cleanPath(pathname);
   if (item.id === "caja") return path === "/caja" || EXTRA_PREFIXES.caja.some((p) => under(path, p));
-  return under(path, item.href) || (EXTRA_PREFIXES[item.id] ?? []).some((p) => under(path, p));
+  return under(path, cleanPath(item.href)) || (EXTRA_PREFIXES[item.id] ?? []).some((p) => under(path, p));
 }
 
 /** Definición del ítem de menú al que pertenece la ruta, si existe. */

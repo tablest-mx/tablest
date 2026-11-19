@@ -1,11 +1,6 @@
-import PlatformFooter from "@/components/PlatformFooter";
+import AdminFrame from "@/components/shell/AdminFrame";
 
-/** Marco común de los ajustes: cada pantalla sigue pidiendo su sesión y permisos; aquí solo el pie de marca. */
+/** Marco común de los ajustes: cada pantalla sigue pidiendo su sesión y permisos; aquí solo el shell de administración. */
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      {children}
-      <PlatformFooter />
-    </>
-  );
+  return <AdminFrame>{children}</AdminFrame>;
 }

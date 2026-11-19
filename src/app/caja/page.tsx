@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import BusinessMark from "@/components/BusinessMark";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
+import CajaMenu from "@/components/shell/CajaMenu";
 import { IDLE_LOCK_MS } from "@/config/app";
 import { getCurrentBranding } from "@/lib/branding/current";
 import { isStaffAccount } from "@/lib/auth/accounts";
@@ -102,11 +103,14 @@ export default async function CajaPage() {
           {me && <p className="break-words">{t("signedInAs", { name: me.display_name })}</p>}
           {branchName && <p className="break-words">{t("branch", { name: branchName })}</p>}
         </div>
-        <form action={lockAction}>
-          <button type="submit" className={btn}>
-            {t("switchUser")}
-          </button>
-        </form>
+        <div className="flex items-center gap-2">
+          <CajaMenu />
+          <form action={lockAction}>
+            <button type="submit" className={btn}>
+              {t("switchUser")}
+            </button>
+          </form>
+        </div>
       </header>
       {body}
       {device && (

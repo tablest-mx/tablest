@@ -71,7 +71,15 @@
     "kitchenLink": "Pantalla de cocina",
     "kitchenSettingsLink": "Cocina: impresora o tablet",
     "businessLink": "Mi negocio: nombre y logo",
-    "reportsLink": "Reportes de ventas"
+    "reportsLink": "Reportes de ventas",
+    "quickTitle": "Accesos rápidos",
+    "todayTitle": "Hoy en {branch}",
+    "todayTitleShort": "Hoy",
+    "todaySales": "Ventas de hoy",
+    "todayOrders": "Cuentas cobradas",
+    "openAccounts": "Cuentas abiertas",
+    "figuresUnavailable": "No se pudieron cargar las cifras del día. Intenta de nuevo en un momento.",
+    "noAccessYet": "Tu puesto aún no tiene pantallas disponibles. Pide al dueño que revise tus permisos."
   },
   "reportes": {
     "title": "Reportes de ventas",

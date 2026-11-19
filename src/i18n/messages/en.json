@@ -71,7 +71,15 @@
     "kitchenLink": "Kitchen screen",
     "kitchenSettingsLink": "Kitchen: printer or tablet",
     "businessLink": "My business: name and logo",
-    "reportsLink": "Sales reports"
+    "reportsLink": "Sales reports",
+    "quickTitle": "Quick access",
+    "todayTitle": "Today at {branch}",
+    "todayTitleShort": "Today",
+    "todaySales": "Sales today",
+    "todayOrders": "Paid accounts",
+    "openAccounts": "Open accounts",
+    "figuresUnavailable": "Today's figures could not be loaded. Try again in a moment.",
+    "noAccessYet": "Your role has no screens available yet. Ask the owner to review your permissions."
   },
   "reportes": {
     "title": "Sales reports",

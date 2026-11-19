@@ -46,7 +46,16 @@ export type NavInput = {
   /** Cuenta con correo (no una cuenta interna de PIN). */
   hasEmailSession: boolean;
   kitchenMode: "printer" | "screen";
+  /** Negocio actual: las pantallas que eligen negocio con `?org=` lo reciben en su enlace. */
+  orgId?: string | null;
 };
+
+/** Pantallas que leen `?org=` para elegir negocio (las demás usan el de la sesión). */
+const ORG_SCOPED = new Set([
+  "reportes", "productos", "categorias", "opciones", "impuestos", "promociones", "mesas",
+  "cocina", "negocio", "impresion", "ajustes-cocina", "dispositivos", "permisos", "pin-autorizacion",
+]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Permisos de caja y cocina que no tienen constante en `nav-links.ts`. */
 const ORDER_PERMISSION = "order.manage";
@@ -120,11 +129,12 @@ export function buildNav(input: NavInput): NavGroup[] {
     email: input.hasEmailSession === true,
     kitchenMode: input.kitchenMode,
   };
+  const org = typeof input.orgId === "string" && UUID.test(input.orgId) ? input.orgId.toLowerCase() : null;
   const out: NavGroup[] = [];
   for (const g of GROUPS) {
     const items: NavItem[] = NAV_DEFS.filter((d) => d.group === g.id && d.show(ctx)).map((d) => ({
       id: d.id,
-      href: d.href,
+      href: org && ORG_SCOPED.has(d.id) ? `${d.href}?org=${org}` : d.href,
       labelKey: `nav.items.${d.id}`,
       icon: d.icon,
     }));
