@@ -87,7 +87,8 @@ export default function Sidebar({
   nav: NavGroup[];
   pathname: string;
   controls: NavControls;
-  onOpenPanel: () => void;
+  /** Abre el panel completo; recibe el grupo pulsado para dejarlo desplegado. */
+  onOpenPanel: (groupId?: string) => void;
 }) {
   const wide = useMediaQuery("(min-width: 80rem)");
   return (
@@ -97,7 +98,7 @@ export default function Sidebar({
         pathname={pathname}
         controls={controls}
         responsive
-        onGroupClick={wide ? undefined : () => onOpenPanel()}
+        onGroupClick={wide ? undefined : (id) => onOpenPanel(id)}
       />
     </aside>
   );

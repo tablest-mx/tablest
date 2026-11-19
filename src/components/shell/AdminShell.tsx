@@ -40,7 +40,11 @@ export default function AdminShell({
       >
         {t("nav.skipToContent")}
       </a>
-      <Sidebar nav={nav} pathname={pathname} controls={controls} onOpenPanel={() => setPanelOpen(true)} />
+      <Sidebar nav={nav} pathname={pathname} controls={controls} onOpenPanel={(groupId) => {
+          // La franja de iconos abre el panel con el grupo pulsado ya desplegado.
+          if (groupId && !controls.isOpen(groupId)) controls.toggle(groupId);
+          setPanelOpen(true);
+        }} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar
           crumbs={crumbs}
