@@ -11,20 +11,58 @@
  * transacción con los disparadores apagados solo en ella (el mismo método de `sales_reports.test.ts`).
  *
  * Idempotente por marca: cada turno cerrado lleva la nota `demo-ventas:YYYY-MM-DD`; un día con esa
- * marca no se vuelve a generar, así que correrlo dos veces no duplica nada. Para empezar de nuevo,
- * reinicia la base local (`npx supabase db reset`) y vuelve a sembrar.
+ * marca no se vuelve a generar, así que correrlo dos veces no duplica nada. La marca se pone AL
+ * FINAL, en la transacción que fija las horas: un día que falla a medias no queda marcado, su turno
+ * se cierra con la nota `demo-ventas-fallido:YYYY-MM-DD` (nunca queda abierto) y el error lo dice.
+ * Para empezar de nuevo, reinicia la base local (`npx supabase db reset`) y vuelve a sembrar.
+ *
+ * La base debe ser local también por la URL de Postgres (`SUPABASE_DB_URL`): se lee con
+ * `pg-connection-string` y se rechaza `?host=`/`?hostaddr=`. Los reembolsos de una venta del mismo
+ * día caen al menos 5 minutos después de su cobro.
  */
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { Client } from "pg";
+import { parse as parseConnectionString } from "pg-connection-string";
 import { addDays, localDate, localMidnight } from "../../src/lib/reports/periods";
 import { assertLocalSupabaseUrl, loadSeedEnv, type SeedEnv } from "./marykekas";
 import * as D from "./marykekas.data";
 
 export const DEMO_MARK = "demo-ventas:";
+/** Nota del turno de un día que falló a medias (no cuenta como generado; la siguiente corrida lo rehace). */
+export const DEMO_FAILED = "demo-ventas-fallido:";
 const DEFAULT_DB_URL = "postgresql://postgres:postgres@127.0.0.1:54322/postgres";
+const LOCAL_DB_HOSTS = new Set(["127.0.0.1", "localhost", "::1", "[::1]"]);
+
+/**
+ * La URL de la base debe ser de ESTA máquina. Se lee con el mismo intérprete de `pg`
+ * (`pg-connection-string`): `?host=` o `?hostaddr=` en la consulta cambian el servidor real aunque
+ * la URL diga 127.0.0.1, así que se rechazan siempre; el anfitrión que resulta debe ser local.
+ */
+export function assertLocalDbUrl(dbUrl: string): void {
+  const refuse = (why: string) =>
+    new Error(`La base (SUPABASE_DB_URL) ${why}. El seed solo corre contra Supabase local.`);
+  let query = "";
+  let host: string | null = null;
+  try {
+    const q = dbUrl.indexOf("?");
+    query = q >= 0 ? dbUrl.slice(q + 1) : "";
+    host = parseConnectionString(dbUrl).host;
+  } catch {
+    throw refuse("no es una URL válida");
+  }
+  for (const key of new URLSearchParams(query).keys()) {
+    if (["host", "hostaddr"].includes(key.toLowerCase())) throw refuse(`trae "${key}=" en la consulta`);
+  }
+  if (!/^postgres(ql)?:\/\//i.test(dbUrl) || !host || !LOCAL_DB_HOSTS.has(host.toLowerCase())) {
+    throw refuse(`apunta a "${host ?? "?"}"`);
+  }
+}
+
+/** Pasos de un día en los que una prueba puede simular una falla. */
+export type DemoStep = "afterSales" | "afterClose";
 
 type J = Record<string, unknown>;
 
@@ -128,7 +166,19 @@ function minutesToInstant(date: string, tz: string, minutes: number): Date {
   return new Date(localMidnight(date, tz).getTime() + minutes * 60_000);
 }
 
-type Sold = { orderId: string; method: Pay["method"]; amount: number };
+/** Último minuto del día en que puede caer un reembolso (21:45). */
+const LAST_REFUND_MINUTE = 21 * 60 + 45;
+
+/**
+ * Minuto (local) del reembolso de `sale` hecho el día `date`: el sorteado, pero si la venta es del
+ * mismo día, nunca antes de 5 minutos después de su cobro (y a lo más a las 21:45).
+ */
+export function refundMinute(drawn: number, sale: { date: string; closedAt: number }, date: string): number {
+  if (sale.date !== date) return drawn;
+  return Math.min(Math.max(drawn, sale.closedAt + 5), LAST_REFUND_MINUTE);
+}
+
+type Sold = { orderId: string; method: Pay["method"]; amount: number; date: string; closedAt: number };
 
 type DayCtx = {
   admin: SupabaseClient;
@@ -142,6 +192,8 @@ type DayCtx = {
   drinks: { id: string; name: string }[];
   guisados: string[];
   complementos: string[];
+  /** Solo pruebas: lanza en un paso del día para simular una falla a medias. */
+  fault?: (date: string, step: DemoStep) => void;
 };
 
 async function orderState(c: DayCtx, orderId: string): Promise<{ version: number; total: number }> {
@@ -152,21 +204,91 @@ async function orderState(c: DayCtx, orderId: string): Promise<{ version: number
   return { version: r.version, total: r.total_cents };
 }
 
-/** Un día completo: turno, ventas, cancelaciones, reembolsos y corte. Devuelve cifras para el resumen. */
-async function runDay(
-  c: DayCtx,
-  date: string,
-  weekIndex: number,
-  carry: Sold[],
-): Promise<{ orders: number; cancelled: number; refunds: number; salesCents: number; sold: Sold[] }> {
+type DayResult = { orders: number; cancelled: number; refunds: number; salesCents: number; sold: Sold[] };
+
+/**
+ * Un día completo: turno, ventas, cancelaciones, reembolsos y corte. Devuelve cifras para el
+ * resumen. La marca `demo-ventas:fecha` se pone SOLO al final, en la misma transacción que fija las
+ * horas: un día a medias nunca queda marcado. Si algo falla, el turno se cierra con la nota
+ * `demo-ventas-fallido:fecha` (no queda turno abierto que bloquee la caja) y se avisa claramente.
+ */
+async function runDay(c: DayCtx, date: string, weekIndex: number, carry: Sold[]): Promise<DayResult> {
+  const owner = c.actors[0];
+  const shift = (
+    await rpc<{ shift_id: string }>(owner, "open_shift", { p_org: c.org, p_branch: c.branch, p_opening_cash_cents: 150000 })
+  ).shift_id;
+  try {
+    return await runDayIn(c, date, weekIndex, carry, shift);
+  } catch (e) {
+    const why = e instanceof Error ? e.message : "error";
+    let cleanup: string;
+    try {
+      await abandonShift(c, shift, date);
+      cleanup = `Su turno quedó cerrado con la nota "${DEMO_FAILED}${date}" y el día NO se marcó como generado: la siguiente corrida lo rehace.`;
+    } catch (inner) {
+      cleanup = `No pude cerrar su turno (${shift}): ${inner instanceof Error ? inner.message : "error"}. Ciérralo desde la caja antes de volver a correr.`;
+    }
+    throw new Error(
+      `El día ${date} falló a medias (${why}). ${cleanup} Las ventas que alcanzó a registrar siguen en la base con la hora real; para empezar limpio reinicia la base local (npx supabase db reset) y vuelve a sembrar.`,
+    );
+  }
+}
+
+/** Deja un turno de un día fallido cerrado y con la nota de fallido (cancela cuentas abiertas si hay). */
+async function abandonShift(c: DayCtx, shift: string, date: string): Promise<void> {
+  const owner = c.actors[0];
+  const state = must(
+    await c.admin.from("shifts").select("status").eq("id", shift).single<{ status: string }>(),
+    "leer turno",
+  );
+  if (state.status === "open") {
+    const pending = must(
+      await c.admin.from("orders").select("id").eq("org_id", c.org).eq("branch_id", c.branch).eq("status", "open"),
+      "cuentas abiertas",
+    ) as { id: string }[];
+    for (const o of pending) {
+      await rpc(owner, "cancel_order", {
+        p_org: c.org,
+        p_order: o.id,
+        p_expected_version: (await orderState(c, o.id)).version,
+        p_reason: "Demostración fallida",
+        p_authorization: null,
+      });
+    }
+    const summary = await rpc<{ methods: Record<string, { expected_cents: number }> }>(owner, "get_shift_summary", {
+      p_org: c.org,
+      p_branch: c.branch,
+      p_shift: shift,
+    });
+    const counted = (m: string) => Math.max(0, summary.methods[m].expected_cents);
+    await rpc(owner, "close_shift", {
+      p_org: c.org,
+      p_branch: c.branch,
+      p_shift: shift,
+      p_counted_cash_cents: counted("cash"),
+      p_counted_card_cents: counted("card"),
+      p_counted_transfer_cents: counted("transfer"),
+      p_note: `${DEMO_FAILED}${date}`,
+      p_tip_members: [],
+    });
+  } else {
+    await c.pg.query("begin");
+    try {
+      await c.pg.query("set local session_replication_role = replica");
+      await c.pg.query("update public.shifts set note = $2 where id = $1", [shift, `${DEMO_FAILED}${date}`]);
+      await c.pg.query("commit");
+    } catch (e) {
+      await c.pg.query("rollback");
+      throw e;
+    }
+  }
+}
+
+async function runDayIn(c: DayCtx, date: string, weekIndex: number, carry: Sold[], shift: string): Promise<DayResult> {
   const r = prng(`${DEMO_MARK}${date}`);
   const owner = c.actors[0];
   const actor = () => pick(r, c.actors);
   const total = ordersForDay(date, weekIndex, r);
-
-  const shift = (
-    await rpc<{ shift_id: string }>(owner, "open_shift", { p_org: c.org, p_branch: c.branch, p_opening_cash_cents: 150000 })
-  ).shift_id;
 
   // Horas de cobro: de 09:40 a 21:30, en orden (los folios y los instantes crecen juntos).
   const slots = Array.from({ length: total }, () => int(r, 9 * 60 + 40, 21 * 60 + 30)).sort((a, b) => a - b);
@@ -253,7 +375,9 @@ async function runDay(
     salesCents += state.total;
     const at = slots[i];
     paid.push({ orderId, openedAt: at - int(r, 8, 35), closedAt: at });
-    if (payments.length === 1) sold.push({ orderId, method: payments[0].method, amount: payments[0].amount_cents });
+    if (payments.length === 1) {
+      sold.push({ orderId, method: payments[0].method, amount: payments[0].amount_cents, date, closedAt: at });
+    }
   }
 
   // Reembolsos: de una venta de hoy o, a veces, de un día anterior.
@@ -276,7 +400,8 @@ async function runDay(
         p_request_id: randomUUID(),
       })
     ).refund_id;
-    refundAt.push({ id, at: int(r, 14 * 60, 21 * 60 + 45) });
+    // Nunca antes de la venta: si es de hoy, al menos 5 minutos después de su cobro.
+    refundAt.push({ id, at: refundMinute(int(r, 14 * 60, LAST_REFUND_MINUTE), target, date) });
     refunds++;
   }
 
@@ -294,7 +419,9 @@ async function runDay(
     ).movement_id;
   }
 
-  // Corte: casi siempre cuadra; algunos días el efectivo sobra o falta un poco.
+  c.fault?.(date, "afterSales");
+
+  // Corte: casi siempre cuadra; algunos días el efectivo sobra o falta un poco. Sin la marca todavía.
   const summary = await rpc<{ methods: Record<string, { expected_cents: number }> }>(owner, "get_shift_summary", {
     p_org: c.org,
     p_branch: c.branch,
@@ -308,11 +435,14 @@ async function runDay(
     p_counted_cash_cents: counted("cash", chance(r, 0.25) ? pick(r, [-5000, -2000, 1000, 2000]) : 0),
     p_counted_card_cents: counted("card"),
     p_counted_transfer_cents: counted("transfer"),
-    p_note: `${DEMO_MARK}${date}`,
+    p_note: null,
     p_tip_members: [],
   });
 
-  // Horas fijas del día, en UNA transacción con los disparadores apagados solo en ella.
+  c.fault?.(date, "afterClose");
+
+  // Horas fijas del día y la marca de "generado", en UNA transacción con los disparadores apagados
+  // solo en ella: o queda todo (día completo y marcado) o nada.
   const at = (minutes: number) => minutesToInstant(date, c.tz, minutes).toISOString();
   await c.pg.query("begin");
   try {
@@ -323,7 +453,12 @@ async function runDay(
     }
     for (const x of refundAt) await c.pg.query("update public.refunds set created_at = $2 where id = $1", [x.id, at(x.at)]);
     if (movement) await c.pg.query("update public.cash_movements set created_at = $2 where id = $1", [movement, at(12 * 60)]);
-    await c.pg.query("update public.shifts set opened_at = $2, closed_at = $3 where id = $1", [shift, at(9 * 60), at(22 * 60)]);
+    await c.pg.query("update public.shifts set opened_at = $2, closed_at = $3, note = $4 where id = $1", [
+      shift,
+      at(9 * 60),
+      at(22 * 60),
+      `${DEMO_MARK}${date}`,
+    ]);
     await c.pg.query("commit");
   } catch (e) {
     await c.pg.query("rollback");
@@ -335,12 +470,20 @@ async function runDay(
 // ------------------------------------------------------------------ ejecución
 
 export async function seedDemoSales(
-  opts: { env?: SeedEnv; dbUrl?: string; weeks?: number; today?: Date; log?: (m: string) => void } = {},
+  opts: {
+    env?: SeedEnv;
+    dbUrl?: string;
+    weeks?: number;
+    today?: Date;
+    log?: (m: string) => void;
+    /** Solo pruebas: simula una falla en un paso del día. */
+    fault?: (date: string, step: DemoStep) => void;
+  } = {},
 ): Promise<DemoSummary> {
   const env = opts.env ?? loadSeedEnv();
   assertLocalSupabaseUrl(env.url);
   const dbUrl = opts.dbUrl ?? process.env.SUPABASE_DB_URL ?? readDotEnvLocal().SUPABASE_DB_URL ?? DEFAULT_DB_URL;
-  assertLocalSupabaseUrl(dbUrl.replace(/^postgres(ql)?:/, "http:"));
+  assertLocalDbUrl(dbUrl);
   const weeks = opts.weeks ?? 6;
   if (!Number.isInteger(weeks) || weeks < 1 || weeks > 26) throw new Error("weeks debe ser un entero de 1 a 26.");
   const log = opts.log ?? ((m: string) => console.log(m));
@@ -385,6 +528,15 @@ export async function seedDemoSales(
   // Un turno abierto bloquearía el de la demostración: se avisa en vez de tocarlo.
   const open = must(await admin.from("shifts").select("id").eq("org_id", org).eq("branch_id", branch).eq("status", "open"), "turnos");
   if (open.length > 0) throw new Error("Hay un turno abierto en la sucursal: ciérralo antes de generar las ventas de demostración.");
+  const failed = must(
+    await admin.from("shifts").select("note").eq("org_id", org).eq("branch_id", branch).like("note", `${DEMO_FAILED}%`),
+    "días fallidos",
+  ) as { note: string }[];
+  if (failed.length > 0) {
+    log(
+      `  Aviso: ${failed.length} día(s) de demostración fallaron a medias antes (${failed.map((f) => f.note.slice(DEMO_FAILED.length)).join(", ")}); sus ventas parciales siguen en la base. Para empezar limpio: npx supabase db reset y vuelve a sembrar.`,
+    );
+  }
 
   // Días ya generados (por la nota del corte).
   const marked = must(
@@ -415,6 +567,7 @@ export async function seedDemoSales(
     must(await admin.from("dining_tables").select("id").eq("org_id", org).eq("branch_id", branch), "mesas") as { id: string }[]
   ).map((t) => t.id);
   const ctxBase = {
+    fault: opts.fault,
     admin,
     actors,
     org,

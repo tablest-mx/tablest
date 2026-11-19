@@ -2,7 +2,8 @@ import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { seedMaryKekas, type SeedEnv } from "../../scripts/seed/marykekas";
-import { DEMO_MARK, ordersForDay, planPayments, seedDemoSales } from "../../scripts/seed/demo-sales";
+import { Client } from "pg";
+import { DEMO_FAILED, DEMO_MARK, ordersForDay, planPayments, seedDemoSales } from "../../scripts/seed/demo-sales";
 import { getSalesReport } from "@/lib/reports/service";
 import { adminClient, cleanup } from "./helpers";
 import { loadLocalEnv } from "./helpers/local-env";
@@ -22,6 +23,16 @@ const env: SeedEnv = {
   ownerPassword: randomUUID(),
 };
 const quiet = { log: () => {} };
+
+async function pgQuery(sql: string, params: unknown[]) {
+  const pg = new Client({ connectionString: local.dbUrl });
+  await pg.connect();
+  try {
+    return await pg.query(sql, params);
+  } finally {
+    await pg.end();
+  }
+}
 let orgId = "";
 let userId = "";
 
@@ -51,6 +62,9 @@ describe("ventas de demostración", () => {
     await expect(seedDemoSales({ env, dbUrl: "postgresql://u:p@db.abc.supabase.co:5432/postgres", ...quiet })).rejects.toThrow(
       /solo corre contra Supabase local/,
     );
+    await expect(
+      seedDemoSales({ env, dbUrl: "postgresql://u:p@127.0.0.1:54322/postgres?host=db.abc.supabase.co", ...quiet }),
+    ).rejects.toThrow(/solo corre contra Supabase local/);
   });
 
   it("genera una semana, no duplica al repetirse y cuadra con los cortes", async () => {
@@ -88,4 +102,71 @@ describe("ventas de demostración", () => {
       expect(m.salesCents).toBe(fromShifts);
     }
   }, 240_000);
+
+  it("un día que falla a medias no queda marcado ni deja turno abierto; la siguiente corrida lo rehace", async () => {
+    const admin = adminClient();
+    const branch = (await admin.from("branches").select("id").eq("org_id", orgId).single<{ id: string }>()).data!.id;
+    // Otras fechas (dos semanas antes) para no chocar con la prueba anterior.
+    const today = new Date(Date.now() - 14 * 86_400_000);
+    const marks = async () =>
+      ((await admin.from("shifts").select("note").eq("org_id", orgId).like("note", `${DEMO_MARK}%`)).data ?? []).length;
+    const before = await marks();
+    let days: string[] = [];
+
+    // 1) Falla con el turno abierto (después de las ventas, antes del corte) en el 2.º día.
+    await expect(
+      seedDemoSales({
+        env,
+        weeks: 1,
+        today,
+        ...quiet,
+        fault: (date, step) => {
+          if (!days.includes(date)) days.push(date);
+          if (days.length === 2 && step === "afterSales") throw new Error("falla simulada");
+        },
+      }),
+    ).rejects.toThrow(/falló a medias/);
+    expect(await marks()).toBe(before + 1);
+    const open = await admin.from("shifts").select("id").eq("org_id", orgId).eq("branch_id", branch).eq("status", "open");
+    expect(open.data).toEqual([]);
+    const failed = await admin.from("shifts").select("note, status").eq("org_id", orgId).like("note", `${DEMO_FAILED}%`);
+    expect(failed.data).toEqual([{ note: `${DEMO_FAILED}${days[1]}`, status: "closed" }]);
+
+    // 2) Falla después del corte (antes de fijar horas y marca) en el 4.º día.
+    days = [];
+    await expect(
+      seedDemoSales({
+        env,
+        weeks: 1,
+        today,
+        ...quiet,
+        fault: (date, step) => {
+          if (!days.includes(date)) days.push(date);
+          if (days.length === 3 && step === "afterClose") throw new Error("falla simulada");
+        },
+      }),
+    ).rejects.toThrow(/falló a medias/);
+    expect(await marks()).toBe(before + 3);
+
+    // 3) Sin falla: completa lo que falta y la marca queda SOLO en días completos.
+    const last = await seedDemoSales({ env, weeks: 1, today, ...quiet });
+    expect(last.daysSkipped).toBe(3);
+    expect(last.daysCreated).toBe(4);
+    expect(await marks()).toBe(before + 7);
+    // Cada turno marcado tiene sus horas ya fijadas en su día (cerró a las 22:00 local, no "ahora").
+    const marked = await admin.from("shifts").select("note, closed_at").eq("org_id", orgId).like("note", `${DEMO_MARK}%`);
+    for (const s of marked.data as { note: string; closed_at: string }[]) {
+      expect(new Date(s.closed_at).getTime()).toBeLessThan(Date.now() - 86_400_000 / 2);
+    }
+  }, 300_000);
+
+  it("ningún reembolso de demostración es anterior a su venta", async () => {
+    const { rows } = await pgQuery(
+      `select count(*)::int as n
+         from public.refunds r join public.orders o on o.id = r.order_id
+        where o.org_id = $1 and r.created_at < o.closed_at`,
+      [orgId],
+    );
+    expect(rows[0].n).toBe(0);
+  });
 });
