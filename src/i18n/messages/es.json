@@ -2015,6 +2015,26 @@
       "failed": "No se pudo cargar la cocina. Intenta de nuevo."
     }
   },
+  "menuView": {
+    "title": "Menú",
+    "intro": "Consulta la carta: productos, precios y opciones. Es solo de lectura; para vender, abre una cuenta en Caja.",
+    "categories": "Categorías",
+    "empty": "Aún no hay productos activos en la carta. Un dueño o gerente los agrega en el Catálogo.",
+    "emptyCategory": "Esta categoría no tiene productos activos.",
+    "photoAlt": "Foto de {name}",
+    "from": "desde {amount}",
+    "details": "Ver opciones de {name}",
+    "close": "Cerrar",
+    "noOptions": "Este producto no tiene opciones: se vende tal cual.",
+    "readOnly": "Solo consulta",
+    "failed": "No se pudo leer la carta. Intenta de nuevo.",
+    "noBusiness": "No hay un negocio vinculado a tu sesión.",
+    "required": "Obligatorio",
+    "otherOptions": "Otras opciones",
+    "unavailableOption": "No disponible",
+    "basePrice": "Precio",
+    "tapHint": "Toca un producto para ver sus opciones."
+  },
   "nav": {
     "label": "Navegación principal",
     "home": "Inicio",
@@ -2036,6 +2056,7 @@
       "caja": "Caja",
       "ventas": "Ventas del turno",
       "turno": "Turno de caja",
+      "menu": "Menú",
       "reportes": "Reportes de ventas",
       "productos": "Productos",
       "categorias": "Categorías",

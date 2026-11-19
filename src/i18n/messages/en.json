@@ -2015,6 +2015,26 @@
       "failed": "The kitchen could not be loaded. Try again."
     }
   },
+  "menuView": {
+    "title": "Menu",
+    "intro": "Browse the menu: products, prices and options. Read-only; to sell, open a tab in Register.",
+    "categories": "Categories",
+    "empty": "There are no active products on the menu yet. An owner or manager adds them in the Catalog.",
+    "emptyCategory": "This category has no active products.",
+    "photoAlt": "Photo of {name}",
+    "from": "from {amount}",
+    "details": "See options for {name}",
+    "close": "Close",
+    "noOptions": "This product has no options: it is sold as is.",
+    "readOnly": "View only",
+    "failed": "The menu could not be loaded. Try again.",
+    "noBusiness": "No business is linked to your session.",
+    "required": "Required",
+    "otherOptions": "Other options",
+    "unavailableOption": "Unavailable",
+    "basePrice": "Price",
+    "tapHint": "Tap a product to see its options."
+  },
   "nav": {
     "label": "Main navigation",
     "home": "Home",
@@ -2036,6 +2056,7 @@
       "caja": "Register",
       "ventas": "Shift sales",
       "turno": "Cash shift",
+      "menu": "Menu",
       "reportes": "Sales reports",
       "productos": "Products",
       "categorias": "Categories",

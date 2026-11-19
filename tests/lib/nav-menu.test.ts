@@ -26,7 +26,7 @@ describe("buildNav", () => {
     expect(ids(nav)).toEqual(["ventas", "reportes", "catalogo", "equipo", "cocina", "ajustes"]);
     expect(hrefs(nav)).toEqual(
       expect.arrayContaining([
-        "/caja", "/caja/ventas", "/caja/turno", "/reportes", "/catalog/products", "/catalog/tables",
+        "/caja", "/caja/ventas", "/caja/turno", "/menu", "/reportes", "/catalog/products", "/catalog/tables",
         "/equipo/presentes", "/equipo/empleados", "/cocina", "/settings/negocio", "/settings/impresion",
         "/settings/cocina", "/dispositivos", "/settings/tips", "/settings/permissions", "/settings/authorization-pin",
       ]),
@@ -71,11 +71,25 @@ describe("buildNav", () => {
   it("cajero: solo Ventas con lo permitido", () => {
     const nav = build("cashier", ["order.manage", "payment.take", "shift.manage"], { hasEmailSession: false });
     expect(ids(nav)).toEqual(["ventas"]);
-    expect(hrefs(nav)).toEqual(["/caja", "/caja/ventas", "/caja/turno"]);
+    expect(hrefs(nav)).toEqual(["/caja", "/caja/ventas", "/caja/turno", "/menu"]);
   });
 
   it("mesero sin payment.take ni shift.manage solo ve Caja", () => {
-    expect(hrefs(build("waiter", ["order.manage"], { hasEmailSession: false }))).toEqual(["/caja"]);
+    expect(hrefs(build("waiter", ["order.manage"], { hasEmailSession: false }))).toEqual(["/caja", "/menu"]);
+  });
+
+  it("Menú (carta de solo lectura) está en Ventas para dueño, gerente, cajero y mesero", () => {
+    for (const role of ["owner", "manager", "cashier", "waiter"] as const) {
+      const ventas = build(role, ["order.manage"], { hasEmailSession: false }).find((g) => g.id === "ventas");
+      expect(ventas?.items.map((i) => i.id), role).toContain("menu");
+      expect(ventas?.items.find((i) => i.id === "menu")).toMatchObject({ href: "/menu", labelKey: "nav.items.menu" });
+    }
+  });
+
+  it("Menú no aparece al cocinero ni a quien no tiene ningún permiso de ventas", () => {
+    expect(hrefs(build("cook", ALL, { hasEmailSession: false }))).not.toContain("/menu");
+    expect(hrefs(build("cashier", [], { hasEmailSession: false }))).not.toContain("/menu");
+    expect(hrefs(build("cashier", ["reports.view"], { hasEmailSession: false }))).not.toContain("/menu");
   });
 
   it("cajero, mesero y cocina nunca reciben grupos de administración aunque tengan el permiso", () => {

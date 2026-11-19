@@ -62,6 +62,9 @@ const ORDER_PERMISSION = "order.manage";
 const PAYMENT_PERMISSION = "payment.take";
 const KITCHEN_PERMISSION = "kitchen.manage";
 
+/** Puestos que trabajan en Ventas y pueden consultar la carta. */
+const SALES_ROLES: readonly MemberRole[] = ["owner", "manager", "cashier", "waiter"];
+
 export type GroupId = "ventas" | "reportes" | "catalogo" | "equipo" | "cocina" | "ajustes";
 
 /** Orden y datos fijos de los grupos. */
@@ -83,6 +86,8 @@ export const NAV_DEFS: readonly Def[] = [
   { id: "caja", href: "/caja", icon: "cash", group: "ventas", show: (c) => c.has(ORDER_PERMISSION) },
   { id: "ventas", href: "/caja/ventas", icon: "receipt", group: "ventas", show: (c) => c.has(PAYMENT_PERMISSION) },
   { id: "turno", href: "/caja/turno", icon: "shift", group: "ventas", show: (c) => c.has(SHIFT_PERMISSION) },
+  // Carta de solo lectura: para quien trabaja en Ventas (dueño, gerente, cajero, mesero) y tiene algún permiso de caja.
+  { id: "menu", href: "/menu", icon: "list", group: "ventas", show: (c) => SALES_ROLES.includes(c.role) && (c.has(ORDER_PERMISSION) || c.has(PAYMENT_PERMISSION) || c.has(SHIFT_PERMISSION)) },
 
   // Los reportes son solo para cuentas con correo (la base rechaza a las de PIN).
   { id: "reportes", href: "/reportes", icon: "chart", group: "reportes", show: (c) => c.admin && c.email && c.has(REPORTS_PERMISSION) },

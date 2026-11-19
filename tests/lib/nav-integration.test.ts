@@ -74,7 +74,7 @@ describe("menú seguro", () => {
 
   it("un cajero solo ve las pantallas de caja y un cocinero solo la cocina", () => {
     const cashier = buildNavSafe(base({ role: "cashier", hasEmailSession: false, permissions: ["order.manage", "payment.take"] }));
-    expect(hrefs(cashier)).toEqual(["/caja", "/caja/ventas"]);
+    expect(hrefs(cashier)).toEqual(["/caja", "/caja/ventas", "/menu"]);
     const cook = buildNavSafe(base({ role: "cook", hasEmailSession: false, permissions: ["kitchen.manage"] }), ORG);
     expect(hrefs(cook)).toEqual([`/cocina?org=${ORG}`]);
   });
