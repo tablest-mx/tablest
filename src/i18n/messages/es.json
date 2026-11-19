@@ -197,7 +197,8 @@
       "dias": "Resumen por día",
       "productos": "Por producto",
       "pagos": "Por forma de pago",
-      "reembolsos": "Reembolsos"
+      "reembolsos": "Reembolsos",
+      "truncated": "Este periodo tiene {count} cuentas: el archivo de ventas por cuenta se cortará en {max} (lo dice en su primera línea). Reduce el periodo para descargar todo."
     },
     "shifts": {
       "title": "Cortes de turno",

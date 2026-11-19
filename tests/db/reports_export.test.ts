@@ -101,7 +101,8 @@ describe("ruta de descarga contra la base", () => {
     expect(res.headers.get("X-Truncated")).toBe("1");
     const lines = (await res.text()).split("\r\n");
     expect(lines).toHaveLength(3);
-    expect(lines[2]).toContain("AVISO");
+    expect(lines[0]).toContain("AVISO"); // primera línea del archivo
+    expect(lines[1]).toContain('"Folio"');
   });
   it("sin sesión, cajero, y otro negocio: nada de datos", async () => {
     const anon = await get(anonClient(), q("ordenes"));

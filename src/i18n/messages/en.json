@@ -197,7 +197,8 @@
       "dias": "Daily summary",
       "productos": "By product",
       "pagos": "By payment method",
-      "reembolsos": "Refunds"
+      "reembolsos": "Refunds",
+      "truncated": "This period has {count} accounts: the sales-by-account file will be cut at {max} (its first line says so). Narrow the period to download everything."
     },
     "shifts": {
       "title": "Shift closings",

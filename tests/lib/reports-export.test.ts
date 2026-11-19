@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import {
   buildExportFile,
   dailyCsv,
   EXPORT_KINDS,
   exportFilename,
   exportHref,
+  exportWillTruncate,
   handleExportRequest,
   methodsCsv,
   MAX_EXPORT_ROWS,
@@ -150,12 +153,28 @@ describe("CSV por tipo", () => {
     expect(csv).toContain(`"'=HYPERLINK(""http://x"")"`);
     expect(csv).toContain(`"'+SUMA(A1)"`);
   });
-  it("sin filas: solo el encabezado; con corte, un aviso al final", () => {
+  it("sin filas: solo el encabezado; con corte, el aviso es la PRIMERA línea (tras el BOM)", () => {
     expect(ordersCsv([], "es").split("\r\n")).toHaveLength(1);
     const cut = ordersCsv([row(1), row(2)], "es", true).split("\r\n");
     expect(cut).toHaveLength(4);
-    expect(cut[3]).toBe('"AVISO: el archivo se cortó en 2 cuentas; reduce el periodo para descargar todo."');
-    expect(ordersCsv([row(1)], "en", true)).toContain("NOTICE: the file was cut at 1 orders");
+    expect(cut[0]).toBe('﻿"AVISO: el archivo se cortó en 2 cuentas; reduce el periodo para descargar todo."');
+    expect(cut[1]).toContain('"Folio"');
+    expect(ordersCsv([row(1)], "en", true).split("\r\n")[0]).toContain("NOTICE: the file was cut at 1 orders");
+  });
+  it("mesa y cliente que Excel volvería fecha van protegidos; importes y folio siguen siendo números", () => {
+    const line = ordersCsv([row(1, { tableName: "1-2", customerName: "3/4", openedByName: " =x" })], "es").split("\r\n")[1];
+    expect(line).toContain(`"'1-2"`);
+    expect(line).toContain(`"'3/4"`);
+    expect(line).toContain(`"' =x"`);
+    expect(line.startsWith("1,")).toBe(true);
+    expect(line).toContain(",93.96,");
+  });
+  it("¿se cortará la descarga de cuentas? (aviso en pantalla)", () => {
+    expect(exportWillTruncate(MAX_EXPORT_ROWS)).toBe(false);
+    expect(exportWillTruncate(MAX_EXPORT_ROWS + 1)).toBe(true);
+    for (const m of [es, en]) expect(m.reportes.export.truncated).toContain("{count}");
+    const src = readFileSync(path.resolve(__dirname, "../../src/app/reportes/_components/ExportLinks.tsx"), "utf8");
+    expect(src).toContain("exportWillTruncate(");
   });
   it("forma de pago: el CSV usa el MISMO término que la pantalla ('Terminal' en es, 'Card' en en)", () => {
     for (const [lang, m] of [["es", es], ["en", en]] as const) {
@@ -179,6 +198,7 @@ describe("CSV por tipo", () => {
           orderId: "o",
           folio: 3,
           orderClosedAt: "2026-11-04T19:00:00Z",
+          orderClosedAtLocal: "2026-11-04T14:00:00",
           method: "cash",
           amountCents: 1000,
           tipCents: 100,
@@ -192,7 +212,10 @@ describe("CSV por tipo", () => {
     );
     const line = csv.split("\r\n")[1];
     expect(line).toContain('"Efectivo",10.00,1.00,1.38,"Cliente, inconforme"');
-    expect(line.endsWith(',"2026-11-04T19:00:00Z"')).toBe(true);
+    // El cobro original va en hora LOCAL, como la del reembolso (nada de UTC mezclado).
+    expect(line.endsWith(',"2026-11-04T14:00:00"')).toBe(true);
+    expect(csv.split("\r\n")[0]).toContain('"Cobro original (local)"');
+    expect(csv).not.toContain("UTC");
   });
 });
 

@@ -106,7 +106,13 @@ export const exportFilename = (kind: ExportKind, fromDate: string, toDate: strin
 
 type Text = Record<ExportLang, string>;
 const t = (es: string, en: string): Text => ({ es, en });
-type Col<T> = { header: Text; value: (row: T, lang: ExportLang) => string | number | null; money?: boolean };
+type Col<T> = {
+  header: Text;
+  value: (row: T, lang: ExportLang) => string | number | null;
+  money?: boolean;
+  /** Texto escrito por una persona: protegido de la conversión a fecha o número de la hoja. */
+  freeText?: boolean;
+};
 
 // Mismo término que la pantalla (`reportes.methods`): "Terminal" en es y "Card" en en.
 const METHOD: Record<string, Text> = {
@@ -126,11 +132,11 @@ const ORDER_COLS: Col<OrderSaleRow>[] = [
   { header: t("Folio", "Receipt no."), value: (r) => r.folio },
   { header: t("Fecha y hora (local)", "Date and time (local)"), value: (r) => r.closedAtLocal },
   { header: t("Tipo", "Type"), value: (r, l) => KIND[r.kind][l] },
-  { header: t("Mesa", "Table"), value: (r) => r.tableName },
+  { header: t("Mesa", "Table"), value: (r) => r.tableName, freeText: true },
   { header: t("Número para llevar", "Takeout number"), value: (r) => r.takeoutNumber },
-  { header: t("Cliente", "Customer"), value: (r) => r.customerName },
-  { header: t("Abrió", "Opened by"), value: (r) => r.openedByName },
-  { header: t("Cobró", "Charged by"), value: (r) => r.closedByName },
+  { header: t("Cliente", "Customer"), value: (r) => r.customerName, freeText: true },
+  { header: t("Abrió", "Opened by"), value: (r) => r.openedByName, freeText: true },
+  { header: t("Cobró", "Charged by"), value: (r) => r.closedByName, freeText: true },
   { header: t("Importe bruto", "Gross amount"), value: (r) => r.grossCents, money: true },
   { header: t("Promociones", "Promotions"), value: (r) => r.promotionsCents, money: true },
   { header: t("Descuento manual", "Manual discount"), value: (r) => r.manualDiscountCents, money: true },
@@ -161,8 +167,8 @@ const DAY_COLS: Col<DailyPoint>[] = [
 ];
 
 const PRODUCT_COLS: Col<ProductRow>[] = [
-  { header: t("Producto", "Product"), value: (r) => r.name },
-  { header: t("Categoría", "Category"), value: (r) => r.categoryName },
+  { header: t("Producto", "Product"), value: (r) => r.name, freeText: true },
+  { header: t("Categoría", "Category"), value: (r) => r.categoryName, freeText: true },
   { header: t("Cantidad", "Quantity"), value: (r) => r.qty },
   { header: t("Cuentas", "Orders"), value: (r) => r.ordersCount },
   { header: t("Importe bruto", "Gross amount"), value: (r) => r.grossCents, money: true },
@@ -190,14 +196,19 @@ const REFUND_COLS: Col<RefundRow>[] = [
   { header: t("Importe", "Amount"), value: (r) => r.amountCents, money: true },
   { header: t("Propina", "Tip"), value: (r) => r.tipCents, money: true },
   { header: t("IVA incluido", "VAT included"), value: (r) => r.taxCents, money: true },
-  { header: t("Motivo", "Reason"), value: (r) => r.reason },
-  { header: t("Hizo el reembolso", "Refunded by"), value: (r) => r.createdByName },
-  { header: t("Autorizó", "Authorized by"), value: (r) => r.authorizedByName },
-  { header: t("Cobro original (UTC)", "Original sale (UTC)"), value: (r) => r.orderClosedAt },
+  { header: t("Motivo", "Reason"), value: (r) => r.reason, freeText: true },
+  { header: t("Hizo el reembolso", "Refunded by"), value: (r) => r.createdByName, freeText: true },
+  { header: t("Autorizó", "Authorized by"), value: (r) => r.authorizedByName, freeText: true },
+  { header: t("Cobro original (local)", "Original sale (local)"), value: (r) => r.orderClosedAtLocal },
 ];
 
 function columnsFor<T>(cols: Col<T>[], lang: ExportLang): CsvColumn<T>[] {
-  return cols.map((c) => ({ header: c.header[lang], value: (r: T) => c.value(r, lang), money: c.money }));
+  return cols.map((c) => ({
+    header: c.header[lang],
+    value: (r: T) => c.value(r, lang),
+    money: c.money,
+    freeText: c.freeText,
+  }));
 }
 
 const NOTE_TRUNCATED: Text = t(
@@ -205,7 +216,10 @@ const NOTE_TRUNCATED: Text = t(
   "NOTICE: the file was cut at {n} orders; narrow the period to download everything.",
 );
 
-/** CSV de las cuentas cobradas. `truncated` agrega el aviso al final del archivo. */
+/** ¿La descarga de cuentas de un periodo con `ordersCount` cuentas se cortaría? (aviso en pantalla) */
+export const exportWillTruncate = (ordersCount: number, maxRows = MAX_EXPORT_ROWS) => ordersCount > maxRows;
+
+/** CSV de las cuentas cobradas. `truncated` pone el aviso como PRIMERA línea del archivo. */
 export function ordersCsv(rows: OrderSaleRow[], lang: ExportLang, truncated = false): string {
   return withNote(toCsv(columnsFor(ORDER_COLS, lang), rows), truncated, lang, rows.length);
 }
@@ -216,7 +230,10 @@ export const refundsCsv = (rows: RefundRow[], lang: ExportLang) => toCsv(columns
 
 function withNote(csv: string, truncated: boolean, lang: ExportLang, n: number): string {
   if (!truncated) return csv;
-  return `${csv}\r\n${csvText(NOTE_TRUNCATED[lang].replace("{n}", String(n)))}`;
+  // El aviso va arriba, donde se ve al abrir el archivo (después del BOM y antes del encabezado).
+  const BOM = "\uFEFF";
+  const body = csv.startsWith(BOM) ? csv.slice(BOM.length) : csv;
+  return `${BOM}${csvText(NOTE_TRUNCATED[lang].replace("{n}", String(n)))}\r\n${body}`;
 }
 
 // ------------------------------------------------------------------ armado del archivo

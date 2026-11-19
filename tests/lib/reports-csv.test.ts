@@ -46,6 +46,38 @@ describe("toCsv", () => {
     expect(csvText("normal = bien")).toBe('"normal = bien"');
   });
 
+  it("fórmula con espacios delante también lleva apóstrofo", () => {
+    expect(csvText(" =1+1")).toBe(`"' =1+1"`);
+    expect(csvText("   @SUM(A1)")).toBe(`"'   @SUM(A1)"`);
+    expect(csvText(" hola")).toBe('" hola"');
+  });
+
+  it("texto libre que Excel volvería fecha o número lleva apóstrofo (mesa '1-2', cliente '3/4')", () => {
+    type T = { mesa: string | null; fecha: string; cents: number };
+    const c: CsvColumn<T>[] = [
+      { header: "Mesa", value: (r) => r.mesa, freeText: true },
+      { header: "Fecha", value: (r) => r.fecha },
+      { header: "Importe", value: (r) => r.cents, money: true },
+    ];
+    for (const [input, out] of [
+      ["1-2", `"'1-2"`],
+      ["3/4", `"'3/4"`],
+      ["1/2/2026", `"'1/2/2026"`],
+      ["12:30", `"'12:30"`],
+      ["007", `"'007"`],
+      ["1.10", `"'1.10"`],
+      ["1E5", `"'1E5"`],
+      [" 3-4 ", `"' 3-4 "`],
+      ["Mesa 1-2", '"Mesa 1-2"'],
+      ["Terraza", '"Terraza"'],
+    ] as const) {
+      const line = toCsv(c, [{ mesa: input, fecha: "2026-11-04", cents: -1500 }]).split("\r\n")[1];
+      expect(line, input).toBe(`${out},"2026-11-04",-15.00`);
+    }
+    // Las columnas que no son texto libre (fechas del sistema) y los importes no se tocan.
+    expect(toCsv(c, [{ mesa: null, fecha: "2026-11-04", cents: 123450 }])).toContain(',"2026-11-04",1234.50');
+  });
+
   it("producto con fórmula no se ejecuta en el archivo", () => {
     const out = toCsv(cols, [{ name: '=HYPERLINK("http://evil","clic")', cents: 100, qty: 1 }]);
     expect(out).toContain(`"'=HYPERLINK(""http://evil"",""clic"")"`);

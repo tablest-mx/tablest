@@ -139,6 +139,8 @@ export type RefundRow = {
   orderId: string;
   folio: number | null;
   orderClosedAt: string | null;
+  /** Cobro original en hora local de la sucursal ('YYYY-MM-DDTHH24:MI:SS', 0050). */
+  orderClosedAtLocal: string | null;
   method: PaymentMethod;
   amountCents: number;
   tipCents: number;
@@ -390,6 +392,7 @@ const PARSERS: { [K in ReportKind]: (data: unknown) => ReportMap[K] } = {
       orderId: str(r, "order_id"),
       folio: optInt(r, "folio"),
       orderClosedAt: optStr(r, "order_closed_at"),
+      orderClosedAtLocal: optStr(r, "order_closed_at_local"),
       method: method(r, "method"),
       amountCents: int(r, "amount_cents"),
       tipCents: int(r, "tip_cents"),

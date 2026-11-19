@@ -972,6 +972,7 @@ describe("refunds", () => {
         order_id: id.o.O1,
         folio: 2,
         order_closed_at: expect.any(String),
+        order_closed_at_local: "2026-11-01T00:01:00", // 0050: hora local del cobro original
         method: "card",
         amount_cents: 1500,
         tip_cents: 0,

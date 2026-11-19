@@ -10,6 +10,7 @@ import { createStaff } from "@/lib/auth/staff";
 import { reportOrgIdsFor, reportsCtxFrom } from "@/lib/reports/context";
 import { handleExportRequest } from "@/lib/reports/export";
 import { localMidnight, resolvePeriod } from "@/lib/reports/periods";
+import { addOk, freshOrder, seedKitchenCatalog, type KitchenCatalog } from "./helpers/orders";
 
 /**
  * Reportes de ventas, correcciones de la revisión: lo que se prueba contra la base real.
@@ -165,6 +166,102 @@ describe("reports.view: solo cuentas con correo (G6)", () => {
     expect(await reportOrgIdsFor(pinCook)).toEqual([]);
     // Sin caja vinculada la cuenta interna ni siquiera tiene contexto (401); con ella, 403.
     expect([401, 403]).toContain(await exportStatus(pinCook));
+  });
+});
+
+// ---------------------------------------------------------------- ventas reales "ahora"
+
+/** Rango alrededor de ahora (las ventas del fixture se cobran en el momento). */
+const NOW_RANGE = () => ({ from: new Date(Date.now() - 86_400_000), to: new Date(Date.now() + 86_400_000) });
+
+type Sale = { branch: string; orderId: string; version: number; shift: string };
+
+/** Cuenta para llevar en una sucursal nueva con turno abierto; cobrada con `payments`. */
+async function sale(
+  cat: KitchenCatalog,
+  items: { product: string; qty: number }[],
+  payments: J[] | ((total: number) => J[]),
+  customer: string | null = null,
+  into?: { branch: string; shift: string },
+): Promise<Sale> {
+  let o: Sale;
+  if (into) {
+    const res = await a.client.rpc("open_order", {
+      p_org: a.orgId,
+      p_branch: into.branch,
+      p_kind: "takeout",
+      p_table: null,
+      p_customer_name: customer,
+    });
+    if (res.error) throw new Error(`open_order: ${res.error.message}`);
+    const d = res.data as { order_id: string; version: number };
+    o = { branch: into.branch, shift: into.shift, orderId: d.order_id, version: d.version };
+  } else {
+    const f = await freshOrder(a);
+    // Sucursal nueva: la cuenta la abre `freshOrder` sin cliente (para un cliente, usar `into`).
+    if (customer !== null) throw new Error("cliente: usa `into`");
+    o = { branch: f.branch, shift: f.shift, orderId: f.orderId, version: f.version };
+  }
+  for (const it of items) await addOk(a.orgId, a.client, o, it.product, it.qty, []);
+  const total = (await pg.query<{ t: number }>("select total_cents as t from public.orders where id = $1", [o.orderId])).rows[0].t;
+  const pay = await a.client.rpc("pay_order", {
+    p_org: a.orgId,
+    p_branch: o.branch,
+    p_order: o.orderId,
+    p_expected_version: o.version,
+    p_payments: typeof payments === "function" ? payments(total) : payments,
+    p_request_id: randomUUID(),
+  });
+  if (pay.error) throw new Error(`pay_order: ${pay.error.message}`);
+  return o;
+}
+
+async function refundOf(o: Sale, amount: number, method: string): Promise<void> {
+  const r = await a.client.rpc("refund_order", {
+    p_org: a.orgId,
+    p_branch: o.branch,
+    p_order: o.orderId,
+    p_amount_cents: amount,
+    p_tip_cents: 0,
+    p_method: method,
+    p_reason: "Prueba",
+    p_request_id: randomUUID(),
+  });
+  if (r.error) throw new Error(`refund_order: ${r.error.message}`);
+}
+
+const card = (amount: number) => ({ method: "card", amount_cents: amount, tip_cents: 0, received_cents: null, reference: null });
+
+describe("CSV de reembolsos: cobro original en hora local (G7)", () => {
+  let cat: KitchenCatalog;
+  let o: Sale;
+  beforeAll(async () => {
+    cat = await seedKitchenCatalog(a.orgId);
+    o = await sale(cat, [{ product: cat.bebida, qty: 2 }], (t) => [card(t)]);
+    await refundOf(o, 1000, "card");
+  }, 60_000);
+
+  it("sales_report refunds trae order_closed_at_local en la zona de la sucursal", async () => {
+    const r = NOW_RANGE();
+    const rows = (await report("refunds", r.from, r.to, o.branch)).rows as J[];
+    expect(rows).toHaveLength(1);
+    const { rows: exp } = await pg.query<{ local: string }>(
+      `select to_char(o.closed_at at time zone b.timezone, 'YYYY-MM-DD"T"HH24:MI:SS') as local
+         from public.orders o join public.branches b on b.id = o.branch_id where o.id = $1`,
+      [o.orderId],
+    );
+    expect(rows[0].order_closed_at_local).toBe(exp[0].local);
+  });
+
+  it("el CSV de reembolsos usa la hora local del cobro original", async () => {
+    const res = await handleExportRequest(
+      new URL(`http://localhost/reportes/export?kind=reembolsos&org=${a.orgId}&branch=${o.branch}`),
+      (org, br) => reportsCtxFrom(a.client, null, org, br),
+    );
+    expect(res.status).toBe(200);
+    const lines = (await res.text()).split("\r\n");
+    expect(lines[0]).toContain('"Cobro original (local)"');
+    expect(lines[1]).toMatch(/,"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}"$/);
   });
 });
 

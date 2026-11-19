@@ -202,7 +202,7 @@ export default async function ReportsPage({
         </>
       )}
       {shifts ? <ShiftCuts shifts={shifts} timezone={tz} /> : sectionError}
-      <ExportLinks orgId={org.id} branchId={chosen.id} params={params} />
+      <ExportLinks orgId={org.id} branchId={chosen.id} params={params} ordersCount={summary.ordersCount} />
     </>,
   );
 }
