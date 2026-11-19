@@ -43,7 +43,8 @@ export function ProductTile({
       <span
         aria-hidden={photoUrl ? undefined : true}
         className={cn(
-          "grid h-14 w-full place-items-center overflow-hidden rounded-lg bg-surface text-3xl font-semibold leading-none",
+          "grid w-full place-items-center overflow-hidden rounded-lg bg-surface text-3xl font-semibold leading-none",
+          photoUrl ? "aspect-[4/3]" : "h-14",
           selected ? "text-accent" : "text-ink-3",
         )}
       >
