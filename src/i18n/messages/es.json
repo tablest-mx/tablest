@@ -12,8 +12,7 @@
       "cashier": "Cajero",
       "waiter": "Mesero",
       "cook": "Cocina"
-    },
-    "businessLogoAlt": "Logo de {name}"
+    }
   },
   "home": {
     "title": "Bienvenido a {appName}"

@@ -21,6 +21,7 @@
   --due-bg: #fdefd6;
   --success-bg: #e3f1ed;
   --danger-bg: #fdecea;
+  --logo-bg: #ffffff;
 }
 
 .dark {
@@ -41,6 +42,7 @@
   --due-bg: #3a2b0f;
   --success-bg: #16302b;
   --danger-bg: #3a1714;
+  --logo-bg: #ffffff;
 }
 
 @theme inline {
@@ -61,6 +63,8 @@
   --color-due-bg: var(--due-bg);
   --color-success-bg: var(--success-bg);
   --color-danger-bg: var(--danger-bg);
+  /* Fondo de logos de restaurante: blanco en los dos temas (un logo oscuro no desaparece). */
+  --color-logo-bg: var(--logo-bg);
   --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: var(--font-geist-mono);
 }

@@ -46,5 +46,8 @@ Una sola tarjeta `rounded-xl bg-surface-2 p-5`, centrada, `max-w-[380px]` (clase
 - **Entrar/Registrar:** primario `min-h-14 text-base` a ancho completo (`authSubmit`).
 - **Errores:** `errorBox` (fondo `danger-bg`, `rounded-lg`), siempre con `role="alert"`.
 
+## Logo del restaurante
+Siempre dentro de un contenedor `rounded-lg bg-logo-bg p-1` (token `logo-bg`: blanco en los dos temas), como el logo de la plataforma: un logo oscuro con transparencia no desaparece en el tema oscuro. Junto al nombre en texto es decorativo (`alt=""`); solo en la vista previa del formulario lleva `alt` con el nombre.
+
 ## Siguiente paso
 Rehacer las 5 pantallas del estilo A con estos tokens como **estilo D (A + Kyte)** y, con su visto bueno, pasar al sistema de diseño real (variables CSS en Tailwind + componentes base).

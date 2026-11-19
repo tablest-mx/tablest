@@ -39,7 +39,7 @@ export default function BusinessForm({
   const t = useTranslations("settings.negocio");
   const uid = useId();
   const fallback = fallbackBusinessName(orgName);
-  const nameOf = (p: BusinessProfile) => (p.displayName === fallback ? "" : p.displayName);
+  const nameOf = (p: BusinessProfile) => p.commercialName ?? "";
 
   const [profile, setProfile] = useState(initial);
   const [name, setName] = useState(nameOf(initial));
@@ -215,13 +215,16 @@ export default function BusinessForm({
           <h3 className="text-sm font-semibold">{t("screenPreview")}</h3>
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             {profile.logoUrl && !broken.color ? (
-              // eslint-disable-next-line @next/next/no-img-element -- URL firmada externa del almacenamiento
-              <img
-                src={profile.logoUrl}
-                alt={logoAlt}
-                onError={() => setBroken((b) => ({ ...b, color: true }))}
-                className="size-16 shrink-0 rounded-lg object-contain"
-              />
+              // Fondo claro fijo, como en las pantallas: un logo oscuro transparente no desaparece.
+              <div className="size-16 shrink-0 rounded-lg bg-logo-bg p-1">
+                {/* eslint-disable-next-line @next/next/no-img-element -- URL firmada externa del almacenamiento */}
+                <img
+                  src={profile.logoUrl}
+                  alt={logoAlt}
+                  onError={() => setBroken((b) => ({ ...b, color: true }))}
+                  className="size-full object-contain"
+                />
+              </div>
             ) : null}
             <p className="min-w-0 break-words text-xl font-semibold">{shownName}</p>
           </div>
