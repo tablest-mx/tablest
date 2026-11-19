@@ -76,6 +76,26 @@ describe("loadReports: comparación del periodo en curso", () => {
     expect(prev.to).toBe(period.previous.to.toISOString());
   });
 
+  it("un solo `to` = min(fin del periodo, ahora) en TODAS las lecturas del periodo actual", async () => {
+    const calls: Call[] = [];
+    const period = resolvePeriod("week", "2026-11-18", CUN);
+    const now = new Date("2026-11-18T20:30:00.000Z");
+    await loadReports(fakeCtx(calls), period, now);
+    const current = calls.filter((c) => c.from === period.from.toISOString());
+    expect(current.map((c) => c.kind).sort()).toEqual(
+      ["categories", "daily", "methods", "products", "shifts", "staff", "summary"].sort(),
+    );
+    expect(new Set(current.map((c) => c.to))).toEqual(new Set([now.toISOString()]));
+  });
+
+  it("periodo terminado: todas las lecturas hasta el fin del periodo", async () => {
+    const calls: Call[] = [];
+    const period = resolvePeriod("week", "2026-11-05", CUN);
+    await loadReports(fakeCtx(calls), period, new Date("2026-11-18T20:30:00.000Z"));
+    const current = calls.filter((c) => c.from === period.from.toISOString());
+    expect(new Set(current.map((c) => c.to))).toEqual(new Set([period.to.toISOString()]));
+  });
+
   it("el tramo anterior nunca pasa del fin del periodo anterior (mes largo contra mes corto)", async () => {
     const calls: Call[] = [];
     const period = resolvePeriod("month", "2026-03-31", CUN); // marzo; anterior febrero (28 días)

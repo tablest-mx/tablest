@@ -191,7 +191,8 @@ export type ReportWindow = {
 };
 
 /**
- * Rangos de lectura de un periodo con un solo reloj (`now`, fijo por petición). Si el periodo sigue
+ * Rangos de lectura de un periodo con un solo reloj (`now`, fijo por petición). El actual va de
+ * `from` a min(`to`, `now`): todas las secciones (y el CSV) usan ese mismo límite. Si el periodo sigue
  * en curso (from < now < to), la comparación es contra el MISMO tramo transcurrido del periodo
  * anterior: de `previous.from` a `previous.from + (now − from)` (sin pasar de `previous.to`), para
  * no comparar unos días contra una semana o un mes completos.
@@ -204,7 +205,8 @@ export function reportWindow(period: Period, now: Date): ReportWindow {
     ? new Date(Math.min(period.previous.from.getTime() + (at - from), period.previous.to.getTime()))
     : period.previous.to;
   return {
-    current: { from: period.from, to: period.to },
+    // Periodo en curso: todo se lee hasta `now` (el mismo instante para todas las secciones).
+    current: { from: period.from, to: partial ? new Date(at) : period.to },
     previous: { from: period.previous.from, to: prevTo },
     partial,
   };

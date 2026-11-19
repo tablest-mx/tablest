@@ -86,7 +86,9 @@ describe("ruta de descarga contra la base", () => {
     expect(pagos).toContain('"Payment method"');
     expect(pagos).toContain('"Cash",2,140.00');
     const dias = (await (await get(a.client, q("dias"))).text()).split("\r\n");
-    expect(dias.length).toBeGreaterThanOrEqual(8); // encabezado + 7 días de la semana
+    // Semana en curso: se lee hasta ahora (G5), así que van del lunes a hoy (1 a 7 días).
+    expect(dias.length).toBeGreaterThanOrEqual(2);
+    expect(dias.length).toBeLessThanOrEqual(8);
     expect(dias.join("\n")).toContain("140.00");
     const productos = await (await get(a.client, q("productos"))).text();
     expect(productos).toContain('"Producto"');

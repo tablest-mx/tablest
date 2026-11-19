@@ -11,6 +11,7 @@ import {
   isTimeZone,
   localDate,
   MAX_CUSTOM_DAYS,
+  reportWindow,
   resolvePeriod,
   type PeriodKind,
 } from "./periods";
@@ -273,7 +274,8 @@ export async function buildExportFile(
     return fail("invalid");
   }
   if (daysBetween(period.fromDate, period.toDate) + 1 > MAX_EXPORT_DAYS) return fail("invalid");
-  const range = { from: period.from, to: period.to };
+  // Mismo límite que la pantalla: min(fin del periodo, `now`), fijo para todas las páginas.
+  const range = reportWindow(period, now).current;
   const filename = exportFilename(params.kind, period.fromDate, period.toDate);
   const { lang } = params;
 

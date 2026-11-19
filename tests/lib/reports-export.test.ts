@@ -258,6 +258,14 @@ describe("buildExportFile", () => {
     expect(first.p_from).toBe("2026-11-02T05:00:00.000Z");
     expect(first.p_to).toBe("2026-11-09T05:00:00.000Z");
   });
+  it("periodo en curso: todas las páginas se leen hasta el mismo instante (ahora), no hasta el fin", async () => {
+    const { ctx, rpc } = fakeCtx(2500);
+    const r = await buildExportFile(ctx, params("kind=ordenes&p=week&d=2026-11-18"), NOW);
+    expect(r.ok && r.data.filename).toBe("ventas-ordenes-2026-11-16-2026-11-22.csv");
+    const tos = rpc.mock.calls.map((c) => (c[1] as Record<string, string>).p_to);
+    expect(tos.length).toBe(3);
+    expect(new Set(tos)).toEqual(new Set([NOW.toISOString()]));
+  });
   it("sin `d`, el periodo es el de hoy en la zona de la sucursal", async () => {
     const { ctx } = fakeCtx(1);
     const r = await buildExportFile(ctx, params("kind=dias&p=month"), NOW);
