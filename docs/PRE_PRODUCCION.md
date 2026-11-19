@@ -1,4 +1,4 @@
-# Requisitos previos a producción (Bloques 1, 2, 3A, 3B, 4, 5, Dispositivos, Impresión y Cocina)
+# Requisitos previos a producción (Bloques 1, 2, 3A, 3B, 4, 5, Dispositivos, Impresión, Cocina y Personalización)
 
 Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre paréntesis (informe de la tarea). Los informes originales viven en `.superpowers/` (no versionado).
 
@@ -207,6 +207,12 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] El proxy responde **503 "no disponible"** a una sesión de empleado cuando no puede leer su puesto o su equipo (tras un reintento): es texto plano, sin la página de la app; la tablet se recupera recargando y el sondeo reintenta solo.
 
 ## PERSONALIZACIÓN (rama `personalizacion`, pendiente de fusionar) — requisitos y pendientes
+
+- [ ] **Fusionar a `main`** tras la verificación en navegador (`docs/RECORRIDO_PERSONALIZACION.md`); migración 0046.
+- [ ] **Probar el logo con la impresora real** (58 y 80 mm): nada se ha impreso en papel.
+- [ ] **URL firmada del logo de 15 min** (2 min en la pantalla de PIN): una pantalla abierta más tiempo conserva la imagen cargada; una carga nueva falla y queda solo el texto. Si molesta, refrescar la URL o servir el logo por una ruta de app con control de acceso.
+- [ ] **SVG en el alojado:** se rasteriza en un proceso hijo de Node (`src/lib/branding/svg-raster.ts`, corte duro a 5 s) que carga `sharp` desde `node_modules` del directorio de trabajo. Confirmar que el runtime permite lanzar procesos y que `sharp` está ahí (si no, todo SVG sale `not_image`; PNG/JPG/WebP siguen funcionando).
+- [ ] Logos subidos antes de la corrección (versión de ticket de 576 puntos, solo en bases locales de esta rama) se imprimen limitados a 48 mm: volver a subirlos.
 
 - [ ] **Huérfanos del bucket `business-logos`:** si falla un borrado en Storage al reemplazar o quitar el logo (o la compensación de una subida), el archivo queda sin fila. Barrido: `node scripts/brand/sweep-orphans.mjs` (solo lista; `--delete` borra; `--org=<uuid>` acota; no toca archivos de menos de `--min-age-minutes`, 60 por defecto, para no borrar subidas en curso). Usa la clave de servicio de `.env.local` o del entorno. Programarlo (p. ej. semanal) en el alojado.
 - [ ] **No existe flujo para eliminar un negocio.** Cuando exista, debe borrar la carpeta `<org_id>/` del bucket `business-logos` (la fila de `business_profile` se va sola por `on delete cascade`, los archivos NO). Mientras tanto, el barrido los reporta como `org_missing` y los borra con `--delete`.
