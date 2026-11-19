@@ -172,6 +172,15 @@
       "accounts": "{count} cuentas",
       "tips": "Propinas: {amount}"
     },
+    "export": {
+      "title": "Descargar CSV",
+      "hint": "Archivos para Excel y contabilidad, del periodo que estás viendo (hasta 50,000 cuentas por archivo).",
+      "ordenes": "Ventas por cuenta",
+      "dias": "Resumen por día",
+      "productos": "Por producto",
+      "pagos": "Por forma de pago",
+      "reembolsos": "Reembolsos"
+    },
     "shifts": {
       "title": "Cortes de turno",
       "none": "No hubo cortes de turno en este periodo.",

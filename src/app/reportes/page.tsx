@@ -12,6 +12,7 @@ import { isEmptySummary, parsePeriodParams, periodTitle, type PeriodParams } fro
 import { createServerClient } from "@/lib/supabase/server";
 import { CategoriesBlock, KindsBlock, MethodsBlock, ProductsBlock, StaffBlock } from "./_components/Breakdown";
 import DailyChart from "./_components/DailyChart";
+import ExportLinks from "./_components/ExportLinks";
 import PeriodBar from "./_components/PeriodBar";
 import ShiftCuts from "./_components/ShiftCuts";
 import SummaryCards from "./_components/SummaryCards";
@@ -203,6 +204,7 @@ export default async function ReportsPage({
         </>
       )}
       {shifts ? <ShiftCuts shifts={shifts} timezone={tz} /> : sectionError}
+      <ExportLinks orgId={org.id} branchId={chosen.id} params={params} />
     </>,
   );
 }

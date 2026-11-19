@@ -172,6 +172,15 @@
       "accounts": "{count} accounts",
       "tips": "Tips: {amount}"
     },
+    "export": {
+      "title": "Download CSV",
+      "hint": "Files for Excel and accounting, for the period you are viewing (up to 50,000 orders per file).",
+      "ordenes": "Sales by order",
+      "dias": "Daily summary",
+      "productos": "By product",
+      "pagos": "By payment method",
+      "reembolsos": "Refunds"
+    },
     "shifts": {
       "title": "Shift closings",
       "none": "There were no shift closings in this period.",
