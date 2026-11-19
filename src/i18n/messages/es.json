@@ -127,6 +127,14 @@
       "up": "Subió {percent} % contra el periodo anterior",
       "down": "Bajó {percent} % contra el periodo anterior",
       "flat": "Sin cambio contra el periodo anterior",
+      "upPartial": "Subió {percent} % contra el mismo tramo del periodo anterior",
+      "downPartial": "Bajó {percent} % contra el mismo tramo del periodo anterior",
+      "flatPartial": "Sin cambio contra el mismo tramo del periodo anterior",
+      "partial": {
+        "week": "Comparado con el mismo tramo de la semana anterior",
+        "month": "Comparado con el mismo tramo del mes anterior",
+        "custom": "Comparado con el mismo tramo del rango anterior"
+      },
       "note": "Ventas netas: lo cobrado sin propinas y con descuentos, menos los reembolsos hechos en el periodo. El IVA ya viene incluido en los precios.",
       "cancelled": "Cuentas canceladas (no cuentan): {count}"
     },

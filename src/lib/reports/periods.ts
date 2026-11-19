@@ -181,6 +181,35 @@ export function resolvePeriod(
   throw new RangeError("periodo inválido");
 }
 
+export type ReportWindow = {
+  /** Rango que se lee del periodo que se ve. */
+  current: { from: Date; to: Date };
+  /** Rango contra el que se compara: el periodo anterior completo o, si el actual sigue en curso, su mismo tramo. */
+  previous: { from: Date; to: Date };
+  /** ¿El periodo contiene `now` (sigue en curso)? */
+  partial: boolean;
+};
+
+/**
+ * Rangos de lectura de un periodo con un solo reloj (`now`, fijo por petición). Si el periodo sigue
+ * en curso (from < now < to), la comparación es contra el MISMO tramo transcurrido del periodo
+ * anterior: de `previous.from` a `previous.from + (now − from)` (sin pasar de `previous.to`), para
+ * no comparar unos días contra una semana o un mes completos.
+ */
+export function reportWindow(period: Period, now: Date): ReportWindow {
+  const at = now.getTime();
+  const from = period.from.getTime();
+  const partial = at > from && at < period.to.getTime();
+  const prevTo = partial
+    ? new Date(Math.min(period.previous.from.getTime() + (at - from), period.previous.to.getTime()))
+    : period.previous.to;
+  return {
+    current: { from: period.from, to: period.to },
+    previous: { from: period.previous.from, to: prevTo },
+    partial,
+  };
+}
+
 /**
  * Ancla del periodo anterior (`-1`) o siguiente (`1`) para los botones de la barra: semana ±7 días,
  * mes ±1 mes (primer día). El rango libre se mueve por su propia longitud (devuelve su `custom`).

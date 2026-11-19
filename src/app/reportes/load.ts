@@ -1,5 +1,5 @@
 import { fail, type OrderResult } from "@/lib/orders/errors";
-import type { Period } from "@/lib/reports/periods";
+import { reportWindow, type Period } from "@/lib/reports/periods";
 import {
   getSalesReport,
   type CategoryRow,
@@ -21,15 +21,19 @@ export type ReportsSnapshot = {
   categories: OrderResult<CategoryRow[]>;
   staff: OrderResult<StaffRow[]>;
   shifts: OrderResult<ShiftCut[]>;
+  /** El periodo sigue en curso: la comparación es contra el mismo tramo del anterior. */
+  partial: boolean;
 };
 
 /**
  * Lee todas las secciones del periodo (y el resumen del anterior) con el contexto de reportes; la
- * base exige `reports.view` en cada llamada. Cada sección responde por separado: si una falla, el
- * resto se muestra y esa dice que no cargó.
+ * base exige `reports.view` en cada llamada. `now` es el reloj de la petición (uno solo para todas
+ * las lecturas). Cada sección responde por separado: si una falla, el resto se muestra y esa dice
+ * que no cargó.
  */
-export async function loadReports(ctx: ReportsCtx, period: Period): Promise<ReportsSnapshot> {
-  const range = { from: period.from, to: period.to };
+export async function loadReports(ctx: ReportsCtx, period: Period, now: Date): Promise<ReportsSnapshot> {
+  const win = reportWindow(period, now);
+  const range = win.current;
   const safe = <T,>(p: Promise<OrderResult<T>>): Promise<OrderResult<T>> =>
     p.catch((e) => {
       console.error("reportes: lectura falló", e instanceof Error ? e.message : "error");
@@ -37,7 +41,7 @@ export async function loadReports(ctx: ReportsCtx, period: Period): Promise<Repo
     });
   const [summary, previous, daily, methods, products, categories, staff, shifts] = await Promise.all([
     safe(getSalesReport(ctx, "summary", range)),
-    safe(getSalesReport(ctx, "summary", { from: period.previous.from, to: period.previous.to })),
+    safe(getSalesReport(ctx, "summary", win.previous)),
     safe(getSalesReport(ctx, "daily", range)),
     safe(getSalesReport(ctx, "methods", range)),
     safe(getSalesReport(ctx, "products", range)),
@@ -45,5 +49,5 @@ export async function loadReports(ctx: ReportsCtx, period: Period): Promise<Repo
     safe(getSalesReport(ctx, "staff", range)),
     safe(getSalesReport(ctx, "shifts", range)),
   ]);
-  return { summary, previous, daily, methods, products, categories, staff, shifts };
+  return { summary, previous, daily, methods, products, categories, staff, shifts, partial: win.partial };
 }

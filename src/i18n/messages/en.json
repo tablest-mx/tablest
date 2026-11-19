@@ -127,6 +127,14 @@
       "up": "Up {percent}% from the previous period",
       "down": "Down {percent}% from the previous period",
       "flat": "No change from the previous period",
+      "upPartial": "Up {percent}% from the same stretch of the previous period",
+      "downPartial": "Down {percent}% from the same stretch of the previous period",
+      "flatPartial": "No change from the same stretch of the previous period",
+      "partial": {
+        "week": "Compared with the same stretch of the previous week",
+        "month": "Compared with the same stretch of the previous month",
+        "custom": "Compared with the same stretch of the previous range"
+      },
       "note": "Net sales: what was charged, without tips and after discounts, minus the refunds made in the period. VAT is already included in the prices.",
       "cancelled": "Cancelled accounts (not counted): {count}"
     },

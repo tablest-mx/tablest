@@ -131,7 +131,9 @@ export default async function ReportsPage({
 
   const tz = chosen.timezone;
   if (!isTimeZone(tz)) return problem(t("errors.failed"));
-  const today = localDate(new Date(), tz);
+  // Un solo reloj por petición: "hoy", el tramo comparado y todas las lecturas usan este instante.
+  const now = new Date();
+  const today = localDate(now, tz);
   const params: PeriodParams = parsePeriodParams(sp, today);
   let period: Period;
   try {
@@ -147,7 +149,7 @@ export default async function ReportsPage({
     );
   }
 
-  const data = await loadReports(ctx.data, period);
+  const data = await loadReports(ctx.data, period, now);
   const ok = <T,>(r: OrderResult<T>): T | null => (r.ok ? r.data : null);
   const summary = ok(data.summary);
   const previous = ok(data.previous);
@@ -191,7 +193,7 @@ export default async function ReportsPage({
         </section>
       ) : (
         <>
-          <SummaryCards summary={summary} previous={previous} />
+          <SummaryCards summary={summary} previous={previous} kind={params.kind} partial={data.partial} />
           {!previous && sectionError}
           {daily ? <DailyChart rows={daily} /> : sectionError}
           <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">

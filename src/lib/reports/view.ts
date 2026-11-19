@@ -137,6 +137,13 @@ export function summaryCards(cur: SummaryReport, prev: SummaryReport | null, loc
   ];
 }
 
+/**
+ * Clave (bajo `reportes.summary`) del rótulo de la comparación: si el periodo sigue en curso se
+ * compara contra el mismo tramo del anterior y se dice en pantalla; si ya terminó, null.
+ */
+export const comparisonNoteKey = (kind: PeriodKind, partial: boolean): `partial.${PeriodKind}` | null =>
+  partial ? `partial.${kind}` : null;
+
 /** ¿El periodo no tiene movimiento (ni ventas ni reembolsos)? Pantalla de "sin ventas". */
 export const isEmptySummary = (s: SummaryReport) => s.ordersCount === 0 && s.refundsCount === 0;
 

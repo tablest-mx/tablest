@@ -4,6 +4,7 @@ import { decideRoute, REPORTS_PATH } from "@/lib/auth/routing";
 import type { SummaryReport } from "@/lib/reports/service";
 import {
   barLayout,
+  comparisonNoteKey,
   compactMoney,
   dayAxisLabel,
   formatDelta,
@@ -224,6 +225,23 @@ describe("etiquetas", () => {
     expect(top).toEqual([1, 2, 3]);
     expect(rest).toEqual([4, 5]);
     expect(splitTop([1], 10)).toEqual({ top: [1], rest: [] });
+  });
+});
+
+describe("comparación del periodo en curso", () => {
+  it("rótulo: mismo tramo del periodo anterior solo cuando el periodo sigue en curso", () => {
+    expect(comparisonNoteKey("week", true)).toBe("partial.week");
+    expect(comparisonNoteKey("month", true)).toBe("partial.month");
+    expect(comparisonNoteKey("custom", true)).toBe("partial.custom");
+    expect(comparisonNoteKey("week", false)).toBeNull();
+  });
+  it("los rótulos existen en es y en", () => {
+    for (const m of [es, en]) {
+      const s = m.reportes.summary as unknown as { partial: Record<string, string> } & Record<string, unknown>;
+      for (const k of ["week", "month", "custom"]) expect(typeof s.partial[k], k).toBe("string");
+      for (const k of ["upPartial", "downPartial", "flatPartial"]) expect(typeof s[k], k).toBe("string");
+    }
+    expect(es.reportes.summary.partial.week).toBe("Comparado con el mismo tramo de la semana anterior");
   });
 });
 
