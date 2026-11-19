@@ -1999,5 +1999,52 @@
       "conflict": "That change is no longer possible. The board was refreshed.",
       "failed": "The kitchen could not be loaded. Try again."
     }
+  },
+  "nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "menu": "Menu",
+    "userMenu": "User menu",
+    "breadcrumb": "Location",
+    "skipToContent": "Skip to content",
+    "groups": {
+      "ventas": "Sales",
+      "reportes": "Reports",
+      "catalogo": "Catalog",
+      "equipo": "Team",
+      "cocina": "Kitchen",
+      "ajustes": "Settings"
+    },
+    "items": {
+      "caja": "Register",
+      "ventas": "Shift sales",
+      "turno": "Cash shift",
+      "reportes": "Sales reports",
+      "productos": "Products",
+      "categorias": "Categories",
+      "opciones": "Options",
+      "impuestos": "Taxes",
+      "promociones": "Promotions",
+      "mesas": "Tables",
+      "presentes": "Clocked in",
+      "checadas": "Clock entries",
+      "horarios": "Schedules",
+      "resumen": "Summary",
+      "empleados": "Employees",
+      "cocina": "Kitchen screen",
+      "negocio": "My business",
+      "impresion": "Ticket printing",
+      "ajustes-cocina": "Kitchen: printer or tablet",
+      "dispositivos": "Devices",
+      "propinas": "Tips",
+      "permisos": "Permissions by role",
+      "pin-autorizacion": "Authorization PIN"
+    },
+    "crumbs": {
+      "new": "New",
+      "detail": "Detail"
+    }
   }
 }

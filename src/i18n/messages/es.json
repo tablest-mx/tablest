@@ -1999,5 +1999,52 @@
       "conflict": "Ese cambio ya no es posible. Se actualizó el tablero.",
       "failed": "No se pudo cargar la cocina. Intenta de nuevo."
     }
+  },
+  "nav": {
+    "label": "Navegación principal",
+    "home": "Inicio",
+    "openMenu": "Abrir menú",
+    "closeMenu": "Cerrar menú",
+    "menu": "Menú",
+    "userMenu": "Menú de usuario",
+    "breadcrumb": "Ubicación",
+    "skipToContent": "Saltar al contenido",
+    "groups": {
+      "ventas": "Ventas",
+      "reportes": "Reportes",
+      "catalogo": "Catálogo",
+      "equipo": "Equipo",
+      "cocina": "Cocina",
+      "ajustes": "Ajustes"
+    },
+    "items": {
+      "caja": "Caja",
+      "ventas": "Ventas del turno",
+      "turno": "Turno de caja",
+      "reportes": "Reportes de ventas",
+      "productos": "Productos",
+      "categorias": "Categorías",
+      "opciones": "Opciones",
+      "impuestos": "Impuestos",
+      "promociones": "Promociones",
+      "mesas": "Mesas",
+      "presentes": "Presentes",
+      "checadas": "Checadas",
+      "horarios": "Horarios",
+      "resumen": "Resumen",
+      "empleados": "Empleados",
+      "cocina": "Pantalla de cocina",
+      "negocio": "Mi negocio",
+      "impresion": "Impresión de tickets",
+      "ajustes-cocina": "Cocina: impresora o tablet",
+      "dispositivos": "Dispositivos",
+      "propinas": "Propinas",
+      "permisos": "Permisos por puesto",
+      "pin-autorizacion": "PIN de autorización"
+    },
+    "crumbs": {
+      "new": "Nuevo",
+      "detail": "Detalle"
+    }
   }
 }
