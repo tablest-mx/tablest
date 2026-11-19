@@ -70,21 +70,38 @@ export function normalizeDeviceName(raw: unknown): string | null {
   return length >= 1 && length <= NAME_MAX ? name : null;
 }
 
+/** El equipo que se quería reemplazar ya lo reemplazó otra petición (índice único de 0047). */
+export class DuplicateLinkError extends Error {
+  constructor() {
+    super("createDevice: ya reemplazado");
+    this.name = "DuplicateLinkError";
+  }
+}
+
 /**
  * Registra un equipo. Quien llama ya autorizó la vinculación (`authorizeDeviceLink`).
+ * `replacesDeviceId` es el equipo anterior de esta computadora (si lo había): solo una fila
+ * puede reemplazarlo, y un segundo intento lanza `DuplicateLinkError` (doble envío).
  * Lanza si el nombre no vale o si la base lo rechaza (p. ej. sucursal de otro negocio).
  */
 export async function createDevice(
   admin: SupabaseClient,
-  input: { orgId: string; branchId: string; membershipId: string; name: string },
+  input: { orgId: string; branchId: string; membershipId: string; name: string; replacesDeviceId?: string | null },
 ): Promise<{ id: string }> {
   const name = normalizeDeviceName(input.name);
   if (!name) throw new Error("createDevice: nombre inválido");
   const { data, error } = await admin
     .from("devices")
-    .insert({ org_id: input.orgId, branch_id: input.branchId, linked_by: input.membershipId, name })
+    .insert({
+      org_id: input.orgId,
+      branch_id: input.branchId,
+      linked_by: input.membershipId,
+      name,
+      replaces_device_id: input.replacesDeviceId ?? null,
+    })
     .select("id")
     .single<{ id: string }>();
+  if (error?.code === "23505") throw new DuplicateLinkError();
   if (error || !data) throw new Error(`createDevice: ${error?.code ?? "sin datos"}`);
   return { id: data.id };
 }

@@ -241,6 +241,57 @@ describe("vincular", () => {
     expect(verifyDevice(req.jar.get(DEVICE_COOKIE))?.deviceId).toBe(rows[0].id);
   });
 
+  it("segundo envío con la cookie vieja cuando el primero ya reemplazó el equipo: no crea otra fila (determinista)", async () => {
+    const old = await createDevice(admin, {
+      orgId: a.orgId,
+      branchId: a.branchId,
+      membershipId: a.membershipId,
+      name: "Antes del reenvío",
+    });
+    const oldCookie = signDevice({ orgId: a.orgId, branchId: a.branchId, deviceId: old.id });
+    req.jar.set(DEVICE_COOKIE, oldCookie);
+    req.session = await freshOwnerSession(a);
+    await expectRedirect(
+      linkDeviceAction({}, form({ target: `${a.orgId}:${branchA2}`, name: "Reenvío" })),
+      "/caja/unlock",
+    );
+    const firstCookie = req.jar.get(DEVICE_COOKIE);
+    // El segundo envío salió del mismo navegador con la cookie vieja (la fila ya no existe).
+    req.jar.set(DEVICE_COOKIE, oldCookie);
+    req.session = await freshOwnerSession(a);
+    await expectRedirect(
+      linkDeviceAction({}, form({ target: `${a.orgId}:${branchA2}`, name: "Reenvío" })),
+      "/caja/unlock",
+    );
+    const { rows } = await db.query<{ id: string }>(
+      "select id from public.devices where org_id = $1 and branch_id = $2 and name = 'Reenvío'",
+      [a.orgId, branchA2],
+    );
+    expect(rows).toHaveLength(1);
+    expect(verifyDevice(firstCookie)?.deviceId).toBe(rows[0].id);
+  });
+
+  it("re-vincular con una cookie cuya fila borró un administrador sí crea el equipo nuevo", async () => {
+    const gone = await createDevice(admin, {
+      orgId: a.orgId,
+      branchId: a.branchId,
+      membershipId: a.membershipId,
+      name: "Borrada a mano",
+    });
+    await admin.from("devices").delete().eq("id", gone.id);
+    req.jar.set(DEVICE_COOKIE, signDevice({ orgId: a.orgId, branchId: a.branchId, deviceId: gone.id }));
+    req.session = await freshOwnerSession(a);
+    await expectRedirect(
+      linkDeviceAction({}, form({ target: `${a.orgId}:${a.branchId}`, name: "Tras borrar" })),
+      "/caja/unlock",
+    );
+    const { rows } = await db.query<{ id: string }>(
+      "select id from public.devices where org_id = $1 and name = 'Tras borrar'",
+      [a.orgId],
+    );
+    expect(rows).toHaveLength(1);
+  });
+
   it("una computadora vinculada a un negocio que quien vincula no administra: esa fila se queda (no hay autoridad para borrarla)", async () => {
     const foreign = await createDevice(admin, {
       orgId: b.orgId,

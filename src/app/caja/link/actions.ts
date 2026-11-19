@@ -2,8 +2,8 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { DEVICE_COOKIE, deviceCookieOptions, signDevice } from "@/lib/auth/device";
-import { createDevice, defaultDeviceName, deviceLogDetail, normalizeDeviceName } from "@/lib/auth/devices";
+import { DEVICE_COOKIE, deviceCookieOptions, signDevice, verifyDevice } from "@/lib/auth/device";
+import { createDevice, defaultDeviceName, DuplicateLinkError, deviceLogDetail, normalizeDeviceName } from "@/lib/auth/devices";
 import { authorizeDeviceLink, authorizeDeviceManager, type LinkError } from "@/lib/auth/link";
 import { endSession, readDevice } from "@/lib/auth/session";
 import { createAdminClient, createServerClient } from "@/lib/supabase/server";
@@ -82,7 +82,9 @@ async function defaultNameFor(orgId: string, branchId: string): Promise<string> 
  * administra, la fila anterior se borra: un equipo físico es una sola fila en la lista.
  * Un doble envío no deja filas huérfanas: el formulario desactiva el botón mientras
  * envía (y React encola los envíos del mismo formulario) y, al re-vincular, solo el
- * envío que logra borrar la fila anterior crea la nueva.
+ * envío que logra borrar la fila anterior crea la nueva. Y si el segundo envío llega con la
+ * cookie vieja cuando la fila ya no existe, la nueva fila lleva `replaces_device_id` (único
+ * por negocio, migración 0047): la segunda inserción choca y no crea nada.
  */
 export async function linkDeviceAction(_prev: LinkState, form: FormData): Promise<LinkState> {
   const raw = form.get("target");
@@ -101,6 +103,9 @@ export async function linkDeviceAction(_prev: LinkState, form: FormData): Promis
   // fila no se puede borrar (no hay autoridad) y se queda en la lista de ese negocio
   // hasta que su dueño o gerente la elimine (ver docs/RECORRIDO_DISPOSITIVOS.md).
   const previous = await readDevice();
+  // Equipo que esta cookie nombra (aunque su fila ya no exista): solo una fila nueva puede reemplazarlo.
+  const cookieLink = verifyDevice((await cookies()).get(DEVICE_COOKIE)?.value);
+  const replacesDeviceId = cookieLink && cookieLink.orgId === allowed.orgId ? cookieLink.deviceId : null;
   let unlinked: { orgId: string; membershipId: string; device: { id: string; name: string } } | null = null;
   if (previous) {
     const manager = await authorizeDeviceManager(supabase, previous.orgId);
@@ -120,8 +125,14 @@ export async function linkDeviceAction(_prev: LinkState, form: FormData): Promis
       branchId: allowed.branchId,
       membershipId: allowed.membershipId,
       name,
+      replacesDeviceId,
     }));
   } catch (e) {
+    if (e instanceof DuplicateLinkError) {
+      // Otro envío simultáneo ya reemplazó este equipo y fijará su cookie: este no crea nada.
+      if (unlinked) await log(unlinked.orgId, unlinked.membershipId, "device_unlinked", unlinked.device);
+      redirect("/caja/unlock");
+    }
     console.error("vincular equipo falló", e instanceof Error ? e.message : "error");
     if (unlinked) {
       // La fila anterior ya no existe: esta computadora queda sin vincular (se reintenta).
