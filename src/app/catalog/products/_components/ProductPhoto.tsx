@@ -2,6 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useRef, useState, useTransition } from "react";
+import { fileInput } from "@/components/ui/classes";
 import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { removeProductImage, setProductImage } from "../../image-actions";
 import { btn, errorText, type Res } from "./ui";
@@ -63,7 +64,7 @@ export default function ProductPhoto({
           accept="image/jpeg,image/png,image/webp"
           aria-label={t("choose")}
           disabled={pending}
-          className="max-w-full text-sm"
+          className={fileInput}
           onChange={(e) => upload(e.target.files?.[0])}
         />
         <span className="text-xs text-ink-3" role={pending ? "status" : undefined}>

@@ -4,6 +4,13 @@
 export const btn =
   "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50";
 /**
+ * `<input type="file">` a la vista: su botón nativo ("Elegir archivo", ~20 px) se pinta como `btn`
+ * con `file:` (44 px de alto, borde y esquinas de la escala). El input sigue siendo el control real:
+ * teclado, lector de pantalla y subida no cambian.
+ */
+export const fileInput =
+  "min-h-11 max-w-full text-sm text-ink-2 file:mr-3 file:min-h-11 file:cursor-pointer file:rounded-lg file:border file:border-solid file:border-line file:bg-surface-2 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-ink disabled:opacity-50 disabled:file:cursor-not-allowed";
+/**
  * Botón cuadrado de 44 px (−/+): como `btn` pero sin `px-*`. En Tailwind 4 no basta con añadir
  * `px-0` detrás de `btn`: gana la utilidad que va después en el CSS generado, no en `className`.
  */

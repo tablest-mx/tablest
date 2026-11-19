@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { fileInput } from "@/components/ui/classes";
 import { catalogErrorKey } from "@/lib/catalog/error-key";
 import { useRef, useState, useTransition } from "react";
 import {
@@ -219,7 +220,7 @@ export default function CategoriesManager({ orgId, categories }: { orgId: string
                     accept="image/jpeg,image/png,image/webp"
                     aria-label={t("image.choose", { name: c.name })}
                     disabled={pending}
-                    className="max-w-full text-sm"
+                    className={fileInput}
                     onChange={(e) => upload(c, e.target.files?.[0])}
                   />
                   <span className="text-xs text-ink-3" role={pending ? "status" : undefined}>
