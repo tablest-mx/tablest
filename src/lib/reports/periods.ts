@@ -1,0 +1,204 @@
+// Periodos de los reportes de ventas: semana (lunes a domingo), mes calendario o rango libre, SIEMPRE
+// en la zona horaria de la sucursal y nunca en la del equipo o la del servidor. Módulo puro (solo
+// `Intl`, sin servidor ni React): el instante de cada medianoche local se calcula con la zona dada.
+// Los límites son [from, to): `to` es la medianoche local del día siguiente al último (exclusivo),
+// como `sales_report` en la base.
+
+export type PeriodKind = "week" | "month" | "custom";
+
+export type Period = {
+  /** Primer instante del periodo (medianoche local, inclusive). */
+  from: Date;
+  /** Primer instante después del periodo (medianoche local del día siguiente al último, exclusivo). */
+  to: Date;
+  /** Texto neutro "YYYY-MM-DD – YYYY-MM-DD" (mes: "YYYY-MM"); la pantalla lo formatea a su idioma. */
+  label: string;
+  /** Primer y último día local del periodo (ambos inclusive), "YYYY-MM-DD". */
+  fromDate: string;
+  toDate: string;
+  /** Periodo anterior equivalente: la semana pasada, el mes pasado o los mismos días justo antes. */
+  previous: { from: Date; to: Date; fromDate: string; toDate: string };
+};
+
+/** Rango libre más largo, en días (el límite de la base es 400: el periodo anterior también cabe). */
+export const MAX_CUSTOM_DAYS = 366;
+
+const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const DAY_MS = 86_400_000;
+
+type Ymd = { y: number; m: number; d: number };
+
+function parseYmd(s: unknown): Ymd | null {
+  if (typeof s !== "string") return null;
+  const m = DATE.exec(s);
+  if (!m) return null;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  if (y < 1970 || y > 2999) return null;
+  const t = new Date(Date.UTC(y, mo - 1, d));
+  if (t.getUTCFullYear() !== y || t.getUTCMonth() !== mo - 1 || t.getUTCDate() !== d) return null;
+  return { y, m: mo, d };
+}
+
+/** ¿Es una fecha de calendario "YYYY-MM-DD" real (febrero 30 no lo es)? */
+export const isDateString = (s: unknown): s is string => parseYmd(s) !== null;
+
+const utcOf = (s: string) => {
+  const p = parseYmd(s)!;
+  return Date.UTC(p.y, p.m - 1, p.d);
+};
+const fmt = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+
+/** Suma (o resta) días de calendario a "YYYY-MM-DD". */
+export const addDays = (date: string, days: number) => fmt(utcOf(date) + days * DAY_MS);
+
+/** Días de calendario entre dos fechas (`b - a`). */
+export const daysBetween = (a: string, b: string) => Math.round((utcOf(b) - utcOf(a)) / DAY_MS);
+
+/** Primer día del mes de `date`, desplazado `months` meses. */
+function addMonths(date: string, months: number): string {
+  const p = parseYmd(date)!;
+  return fmt(Date.UTC(p.y, p.m - 1 + months, 1));
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function zoneFormatter(tz: string): Intl.DateTimeFormat {
+  let f = formatters.get(tz);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      hourCycle: "h23",
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "numeric",
+      second: "numeric",
+    });
+    formatters.set(tz, f);
+  }
+  return f;
+}
+
+/** Desfase de la zona respecto de UTC (ms, positivo al este) en un instante. */
+function offsetAt(ms: number, tz: string): number {
+  const parts = zoneFormatter(tz).formatToParts(new Date(ms));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"), get("second"));
+  return asUtc - Math.floor(ms / 1000) * 1000;
+}
+
+/** Instante de la medianoche local de `date` en la zona `tz`. */
+export function localMidnight(date: string, tz: string): Date {
+  const wall = utcOf(date);
+  let guess = wall - offsetAt(wall, tz);
+  // Si el desfase cambia entre la suposición y el resultado (horario de verano), se corrige una vez.
+  const again = wall - offsetAt(guess, tz);
+  if (again !== guess) guess = again;
+  return new Date(guess);
+}
+
+/** Fecha local "YYYY-MM-DD" de un instante en la zona `tz` (para "hoy" de la sucursal). */
+export function localDate(at: Date, tz: string): string {
+  const parts = zoneFormatter(tz).formatToParts(at);
+  const get = (type: string) => parts.find((p) => p.type === type)!.value;
+  return `${get("year").padStart(4, "0")}-${get("month").padStart(2, "0")}-${get("day").padStart(2, "0")}`;
+}
+
+/** ¿Es una zona horaria que `Intl` conoce? */
+export function isTimeZone(tz: unknown): tz is string {
+  if (typeof tz !== "string" || tz === "") return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Lunes de la semana (lunes a domingo) que contiene `date`. */
+export function mondayOf(date: string): string {
+  const dow = new Date(utcOf(date)).getUTCDay(); // 0 = domingo
+  return addDays(date, -((dow + 6) % 7));
+}
+
+function build(fromDate: string, toDate: string, prevFrom: string, prevTo: string, tz: string, label: string): Period {
+  // `to` = medianoche local del día siguiente al último día.
+  return {
+    from: localMidnight(fromDate, tz),
+    to: localMidnight(addDays(toDate, 1), tz),
+    label,
+    fromDate,
+    toDate,
+    previous: {
+      from: localMidnight(prevFrom, tz),
+      to: localMidnight(addDays(prevTo, 1), tz),
+      fromDate: prevFrom,
+      toDate: prevTo,
+    },
+  };
+}
+
+/**
+ * Periodo que contiene `anchor` ("YYYY-MM-DD", día local de la sucursal), en la zona `tz`.
+ * Semana: lunes a domingo. Mes: calendario. Rango libre (`custom`): de `custom.from` a `custom.to`
+ * (ambos días inclusive, hasta 366 días); su periodo anterior son los mismos días justo antes.
+ * Entrada inválida (fecha inexistente, zona desconocida, rango invertido o demasiado largo): lanza.
+ */
+export function resolvePeriod(
+  kind: PeriodKind,
+  anchor: string,
+  tz: string,
+  custom?: { from: string; to: string },
+): Period {
+  if (!isTimeZone(tz)) throw new RangeError("zona horaria inválida");
+  if (kind === "custom") {
+    if (!custom || !isDateString(custom.from) || !isDateString(custom.to)) throw new RangeError("rango inválido");
+    const days = daysBetween(custom.from, custom.to) + 1;
+    if (days < 1 || days > MAX_CUSTOM_DAYS) throw new RangeError("rango inválido");
+    return build(
+      custom.from,
+      custom.to,
+      addDays(custom.from, -days),
+      addDays(custom.from, -1),
+      tz,
+      `${custom.from} – ${custom.to}`,
+    );
+  }
+  if (!isDateString(anchor)) throw new RangeError("fecha inválida");
+  if (kind === "week") {
+    const monday = mondayOf(anchor);
+    const sunday = addDays(monday, 6);
+    return build(monday, sunday, addDays(monday, -7), addDays(monday, -1), tz, `${monday} – ${sunday}`);
+  }
+  if (kind === "month") {
+    const first = addMonths(anchor, 0);
+    const last = addDays(addMonths(anchor, 1), -1);
+    const prevFirst = addMonths(anchor, -1);
+    return build(first, last, prevFirst, addDays(first, -1), tz, first.slice(0, 7));
+  }
+  throw new RangeError("periodo inválido");
+}
+
+/**
+ * Ancla del periodo anterior (`-1`) o siguiente (`1`) para los botones de la barra: semana ±7 días,
+ * mes ±1 mes (primer día). El rango libre se mueve por su propia longitud (devuelve su `custom`).
+ */
+export function shiftAnchor(
+  kind: PeriodKind,
+  anchor: string,
+  direction: -1 | 1,
+  custom?: { from: string; to: string },
+): { anchor: string; custom?: { from: string; to: string } } {
+  if (kind === "custom") {
+    if (!custom || !isDateString(custom.from) || !isDateString(custom.to)) throw new RangeError("rango inválido");
+    const days = daysBetween(custom.from, custom.to) + 1;
+    return {
+      anchor,
+      custom: { from: addDays(custom.from, direction * days), to: addDays(custom.to, direction * days) },
+    };
+  }
+  if (!isDateString(anchor)) throw new RangeError("fecha inválida");
+  return { anchor: kind === "week" ? addDays(anchor, direction * 7) : addMonths(anchor, direction) };
+}
