@@ -30,6 +30,7 @@ import {
   BUSINESS_LOGO_BUCKET,
   LOGO_URL_TTL_SECONDS,
   DEVICE_LOGO_URL_TTL_SECONDS,
+  getBusinessDisplayName,
   getBusinessProfile,
   getDeviceBrand,
   removeBusinessLogo,
@@ -305,6 +306,20 @@ function signedTtl(url: string): number {
   const payload = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString("utf8")) as { exp: number; iat: number };
   return payload.exp - payload.iat;
 }
+
+describe("getBusinessDisplayName (título de la pestaña)", () => {
+  it("devuelve solo el nombre, sin tocar Storage; otro negocio o sin sesión: null", async () => {
+    let storage = 0;
+    const spy = new Proxy(a.client, {
+      get: (t, p, r) => (p === "storage" && storage++, Reflect.get(t, p, r)),
+    });
+    const { data: r } = await adminClient().from("business_profile").select("display_name").eq("org_id", a.orgId).single();
+    expect(await getBusinessDisplayName(ctx(spy))).toBe(r!.display_name ?? ORG_A);
+    expect(storage).toBe(0);
+    expect(await getBusinessDisplayName(ctx(b.client))).toBeNull();
+    expect(await getBusinessDisplayName(ctx(anonClient()))).toBeNull();
+  });
+});
 
 describe("getDeviceBrand (pantalla de PIN, sin sesión: clave de servicio)", () => {
   it("lee solo nombre y logo de color; firma SOLO el color y con vida corta (120 s)", async () => {

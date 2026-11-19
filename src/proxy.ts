@@ -5,6 +5,7 @@ import { isStaffAccount, staffOrgId } from "@/lib/auth/accounts";
 import { DEVICE_COOKIE, verifyDevice } from "@/lib/auth/device";
 import { kitchenAccessFor, readDeviceRegistered, readStaffRole } from "@/lib/auth/route-facts";
 import { decideRoute, isKitchenPath } from "@/lib/auth/routing";
+import { BRAND_PATH_HEADER } from "@/lib/branding/title";
 import { closeAuthSession } from "@/lib/auth/signout";
 import { authCookieOptions } from "@/lib/supabase/cookie-options";
 import { publicEnv } from "@/lib/supabase/env";
@@ -31,6 +32,8 @@ function adminClient(url: string): SupabaseClient {
 }
 
 export async function proxy(request: NextRequest) {
+  // Ruta pedida para el título de la pestaña (layout raíz). Siempre se pisa: el cliente no la elige.
+  request.headers.set(BRAND_PATH_HEADER, request.nextUrl.pathname);
   let response = NextResponse.next({ request });
   const { url, anonKey } = publicEnv();
 

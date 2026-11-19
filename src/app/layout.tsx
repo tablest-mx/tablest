@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { Inter, Geist_Mono } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
-import { pageTitle } from "@/lib/branding/names";
-import { getCurrentBranding } from "@/lib/branding/current";
+import { headers } from "next/headers";
+import { getCurrentBusinessName } from "@/lib/branding/current";
+import { BRAND_PATH_HEADER, resolveTitle } from "@/lib/branding/title";
 import PrintNotice from "./imprimir/_components/PrintNotice";
 import "./globals.css";
 
@@ -17,10 +18,14 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-/** Título de la pestaña: el nombre del restaurante con sesión de negocio; si no, el de la plataforma. */
+/**
+ * Título de la pestaña: en las pantallas del negocio, su nombre (solo el nombre: sin firmar logos);
+ * en `/`, login, registro, PIN y tickets, el de la plataforma sin consultar la base. La ruta la
+ * pone el proxy en `BRAND_PATH_HEADER`.
+ */
 export async function generateMetadata(): Promise<Metadata> {
-  const brand = await getCurrentBranding();
-  return { title: pageTitle(brand?.displayName) };
+  const pathname = (await headers()).get(BRAND_PATH_HEADER);
+  return { title: await resolveTitle(pathname, getCurrentBusinessName) };
 }
 
 // Aplica el tema guardado antes del primer render para evitar parpadeo.

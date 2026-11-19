@@ -159,6 +159,28 @@ export async function getDeviceBrand(
   }
 }
 
+/**
+ * Solo el nombre a mostrar (para el título de la pestaña): sin firmar URLs ni tocar Storage. Con la
+ * sesión de quien llama; null si el negocio no es visible o la lectura falla. Nunca lanza.
+ */
+export async function getBusinessDisplayName(ctx: BrandingCtx): Promise<string | null> {
+  try {
+    const [profile, org] = await Promise.all([
+      ctx.db
+        .from("business_profile")
+        .select("display_name")
+        .eq("org_id", ctx.orgId)
+        .maybeSingle<{ display_name: string | null }>(),
+      ctx.db.from("orgs").select("name").eq("id", ctx.orgId).maybeSingle<{ name: string }>(),
+    ]);
+    if (profile.error || org.error || !org.data) return null;
+    const name = profile.data?.display_name;
+    return typeof name === "string" ? name : fallbackBusinessName(org.data.name);
+  } catch {
+    return null;
+  }
+}
+
 async function readStored(ctx: BrandingCtx): Promise<OrderResult<Stored>> {
   const { data, error } = await ctx.db
     .from("business_profile")

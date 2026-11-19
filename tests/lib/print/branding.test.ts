@@ -117,7 +117,7 @@ describe("título de la pestaña", () => {
   it("el layout raíz usa generateMetadata con el nombre del negocio y no falla sin sesión", () => {
     const src = read("src/app/layout.tsx");
     expect(src).toContain("generateMetadata");
-    expect(src).toContain("pageTitle");
+    expect(src).toContain("resolveTitle");
     const cur = read("src/lib/branding/current.ts");
     expect(cur).toMatch(/try\s*{/);
   });
