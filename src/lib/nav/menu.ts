@@ -51,7 +51,7 @@ export type NavInput = {
 };
 
 /** Pantallas que leen `?org=` para elegir negocio (las demás usan el de la sesión). */
-const ORG_SCOPED = new Set([
+export const ORG_SCOPED: ReadonlySet<string> = new Set([
   "reportes", "productos", "categorias", "opciones", "impuestos", "promociones", "mesas",
   "cocina", "negocio", "impresion", "ajustes-cocina", "dispositivos", "permisos", "pin-autorizacion",
 ]);

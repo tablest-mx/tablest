@@ -1,17 +1,14 @@
 import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
 import { btn, btnPrimary, field } from "@/components/ui/classes";
 import { shiftAnchor, type Period, type PeriodKind } from "@/lib/reports/periods";
 import { hasNextPeriod, periodHeading, periodTitle, reportHref, type PeriodParams } from "@/lib/reports/view";
-
-const pill = (active: boolean) =>
-  `inline-flex min-h-11 max-w-full items-center justify-center break-words rounded-full border px-4 text-sm font-semibold ${
-    active ? "border-accent text-accent" : "border-line text-ink"
-  }`;
+import KeepSeriesLink from "./KeepSeriesLink";
+import NavSelect from "./NavSelect";
 
 /**
- * Barra de periodo: Semana / Mes / Rango, anterior y siguiente, y el título del periodo. Todo son
- * enlaces (la URL manda: `?p=week&d=YYYY-MM-DD`); el rango libre es un formulario GET. Sin JavaScript.
+ * Barra de periodo: menú desplegable Semana / Mes / Rango, anterior y siguiente, y el título del
+ * periodo. La URL manda (`?p=week&d=YYYY-MM-DD`): el menú navega al elegir y anterior/siguiente son
+ * enlaces; el rango libre es un formulario GET. La serie de la gráfica (`?s=`) se conserva al navegar.
  */
 export default function PeriodBar({
   orgId,
@@ -59,29 +56,29 @@ export default function PeriodBar({
 
   return (
     <section aria-label={t("nav")} className="flex min-w-0 flex-col gap-3">
-      <nav aria-label={t("nav")} className="flex flex-wrap gap-2">
-        {kinds.map((k) => (
-          <Link key={k.kind} href={href(k.target)} aria-current={params.kind === k.kind ? "page" : undefined} className={pill(params.kind === k.kind)}>
-            {k.label}
-          </Link>
-        ))}
-      </nav>
+      <div className="flex flex-wrap gap-3">
+        <NavSelect
+          label={t("nav")}
+          options={kinds.map((k) => ({ href: href(k.target), label: k.label }))}
+          value={href(kinds.find((k) => k.kind === params.kind)?.target ?? kinds[0].target)}
+        />
+      </div>
 
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {prev ? (
-          <Link href={href(prev)} className={btn} rel="prev">
+          <KeepSeriesLink href={href(prev)} className={btn} rel="prev">
             <span aria-hidden="true">‹&nbsp;</span>
             {t("prev")}
-          </Link>
+          </KeepSeriesLink>
         ) : null}
         <h2 className="min-w-0 flex-1 basis-40 break-words text-center text-lg font-semibold">
           {periodHeading(params.kind, period.fromDate, period.toDate, locale)}
         </h2>
         {next ? (
-          <Link href={href(next)} className={btn} rel="next">
+          <KeepSeriesLink href={href(next)} className={btn} rel="next">
             {t("next")}
             <span aria-hidden="true">&nbsp;›</span>
-          </Link>
+          </KeepSeriesLink>
         ) : (
           <span aria-disabled="true" className={`${btn} opacity-50`}>
             {t("next")}

@@ -87,7 +87,7 @@
     "intro": "Lo vendido por semana o por mes, comparado con el periodo anterior. Los días se cuentan en la zona horaria de la sucursal.",
     "back": "Volver al inicio",
     "switchBusiness": "Cambiar de negocio",
-    "switchBranch": "Cambiar de sucursal",
+    "pickBranchShort": "Elige una sucursal",
     "pickBranch": "Elige una sucursal para ver sus reportes.",
     "noAccess": "Los reportes son solo para el dueño y los gerentes con correo.",
     "sectionFailed": "No pudimos cargar esta sección. Inténtalo de nuevo.",
@@ -145,23 +145,28 @@
         "custom": "Comparado con el mismo tramo del rango anterior"
       },
       "note": "Ventas netas: lo cobrado sin propinas y con descuentos, menos los reembolsos hechos en el periodo. El IVA ya viene incluido en los precios.",
-      "cancelled": "Cuentas canceladas (no cuentan): {count}"
+      "cancelled": "Cuentas canceladas (no cuentan): {count}",
+      "hint": "Toca una tarjeta para ver su gráfica por día."
     },
     "daily": {
-      "title": "Ventas netas por día",
-      "titleWeek": "Ventas netas por semana",
-      "titleMonth": "Ventas netas por mes",
       "groupedWeek": "El periodo es largo: cada barra es una semana (lunes a domingo, recortada al periodo).",
       "groupedMonth": "El periodo es largo: cada barra es un mes (recortado al periodo).",
-      "chart": "Gráfica de barras de las ventas netas de cada día. Total del periodo: {total}.",
-      "chartWeek": "Gráfica de barras de las ventas netas de cada semana. Total del periodo: {total}.",
-      "chartMonth": "Gráfica de barras de las ventas netas de cada mes. Total del periodo: {total}.",
+      "chart": "Gráfica de barras de {series} por día. Total del periodo: {total}.",
+      "chartWeek": "Gráfica de barras de {series} por semana. Total del periodo: {total}.",
+      "chartMonth": "Gráfica de barras de {series} por mes. Total del periodo: {total}.",
       "dateWeek": "Semana",
       "dateMonth": "Mes",
       "table": "Ver como tabla",
       "date": "Día",
       "net": "Ventas netas",
-      "orders": "Cuentas"
+      "orders": "Cuentas",
+      "perDay": "{series} por día",
+      "perWeek": "{series} por semana",
+      "perMonth": "{series} por mes",
+      "readoutHint": "Toca o pasa el puntero sobre una barra, o usa las flechas, para ver su valor.",
+      "readout": "{label} · {series}: {value}",
+      "roleDescription": "gráfica de barras interactiva",
+      "barsLabel": "Barras de la gráfica"
     },
     "kinds": {
       "title": "En mesa y para llevar",
@@ -224,7 +229,8 @@
       "uncounted": "Sin contar",
       "tips": "Propinas del corte: {amount}",
       "note": "Nota: {note}"
-    }
+    },
+    "branchLabel": "Sucursal"
   },
   "staff": {
     "title": "Empleados",

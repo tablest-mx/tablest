@@ -15,6 +15,7 @@ vi.mock("@/i18n/actions", () => ({ setLocale: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
   usePathname: () => "/reportes",
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 const nav = buildNav({

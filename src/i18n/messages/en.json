@@ -87,7 +87,7 @@
     "intro": "What was sold by week or by month, compared with the previous period. Days are counted in the time zone of the branch.",
     "back": "Back to home",
     "switchBusiness": "Switch business",
-    "switchBranch": "Switch branch",
+    "pickBranchShort": "Choose a branch",
     "pickBranch": "Pick a branch to see its reports.",
     "noAccess": "Reports are only for the owner and managers who sign in with an email.",
     "sectionFailed": "We could not load this section. Try again.",
@@ -145,23 +145,28 @@
         "custom": "Compared with the same stretch of the previous range"
       },
       "note": "Net sales: what was charged, without tips and after discounts, minus the refunds made in the period. VAT is already included in the prices.",
-      "cancelled": "Cancelled accounts (not counted): {count}"
+      "cancelled": "Cancelled accounts (not counted): {count}",
+      "hint": "Tap a card to see its chart by day."
     },
     "daily": {
-      "title": "Net sales by day",
-      "titleWeek": "Net sales by week",
-      "titleMonth": "Net sales by month",
       "groupedWeek": "This is a long period: each bar is one week (Monday to Sunday, clipped to the period).",
       "groupedMonth": "This is a long period: each bar is one month (clipped to the period).",
-      "chart": "Bar chart of each day's net sales. Period total: {total}.",
-      "chartWeek": "Bar chart of each week's net sales. Period total: {total}.",
-      "chartMonth": "Bar chart of each month's net sales. Period total: {total}.",
+      "chart": "Bar chart of {series} per day. Period total: {total}.",
+      "chartWeek": "Bar chart of {series} per week. Period total: {total}.",
+      "chartMonth": "Bar chart of {series} per month. Period total: {total}.",
       "dateWeek": "Week",
       "dateMonth": "Month",
       "table": "View as table",
       "date": "Day",
       "net": "Net sales",
-      "orders": "Accounts"
+      "orders": "Accounts",
+      "perDay": "{series} per day",
+      "perWeek": "{series} per week",
+      "perMonth": "{series} per month",
+      "readoutHint": "Tap or hover a bar, or use the arrow keys, to see its value.",
+      "readout": "{label} · {series}: {value}",
+      "roleDescription": "interactive bar chart",
+      "barsLabel": "Chart bars"
     },
     "kinds": {
       "title": "Dine-in and takeout",
@@ -224,7 +229,8 @@
       "uncounted": "Not counted",
       "tips": "Closing tips: {amount}",
       "note": "Note: {note}"
-    }
+    },
+    "branchLabel": "Branch"
   },
   "staff": {
     "title": "Employees",
