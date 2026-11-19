@@ -3,9 +3,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { canSeeReportsLink, REPORTS_PERMISSION } from "@/lib/auth/nav-links";
 import { decideRoute, REPORTS_PATH } from "@/lib/auth/routing";
-import type { SummaryReport } from "@/lib/reports/service";
+import { addDays } from "@/lib/reports/periods";
+import type { DailyPoint, SummaryReport } from "@/lib/reports/service";
 import {
   barLayout,
+  bucketAxisLabel,
+  bucketLongLabel,
+  CHART_MIN_WIDTH_PX,
+  chartBuckets,
+  chartSpacing,
   comparisonNoteKey,
   compactMoney,
   dayAxisLabel,
@@ -199,6 +205,80 @@ describe("barLayout (escala de la gráfica)", () => {
     expect(l.bars[1].bottomPct + l.bars[1].heightPct).toBeCloseTo(l.zeroPct, 5);
     expect(l.bars[1].bottomPct).toBeGreaterThanOrEqual(0);
     expect(l.ticks.some((t) => t.value === -50000)).toBe(true);
+  });
+});
+
+describe("gráfica con rangos largos (no se desborda a 320 px)", () => {
+  const days = (from: string, n: number): DailyPoint[] =>
+    Array.from({ length: n }, (_, i) => ({
+      date: addDays(from, i),
+      ordersCount: 1,
+      salesCents: 100 + i,
+      taxCents: 0,
+      discountCents: 0,
+      tipsCents: 0,
+      refundsCents: 0,
+      refundsTipsCents: 0,
+      netSalesCents: 100 + i,
+    }));
+  const total = (rows: { netSalesCents: number }[]) => rows.reduce((s, r) => s + r.netSalesCents, 0);
+
+  it("hasta 62 días: un día por barra", () => {
+    for (const n of [1, 7, 31, 62]) {
+      const r = chartBuckets(days("2026-11-01", n));
+      expect(r.granularity).toBe("day");
+      expect(r.buckets).toHaveLength(n);
+    }
+  });
+  it("de 63 a 186 días: por semana (lunes a domingo, recortada al periodo); conserva las sumas", () => {
+    const rows = days("2026-11-04", 100); // miércoles
+    const r = chartBuckets(rows);
+    expect(r.granularity).toBe("week");
+    expect(r.buckets[0]).toMatchObject({ key: "2026-11-02", from: "2026-11-04", to: "2026-11-08" });
+    expect(r.buckets[1]).toMatchObject({ key: "2026-11-09", from: "2026-11-09", to: "2026-11-15" });
+    expect(r.buckets.length).toBeLessThanOrEqual(16);
+    expect(total(r.buckets)).toBe(total(rows));
+    expect(r.buckets.reduce((s, b) => s + b.ordersCount, 0)).toBe(100);
+  });
+  it("366 días: por mes, a lo más 13 barras", () => {
+    const rows = days("2025-11-18", 366);
+    const r = chartBuckets(rows);
+    expect(r.granularity).toBe("month");
+    expect(r.buckets.length).toBeLessThanOrEqual(13);
+    expect(r.buckets[0]).toMatchObject({ key: "2025-11", from: "2025-11-18", to: "2025-11-30" });
+    expect(total(r.buckets)).toBe(total(rows));
+  });
+  it("toda cantidad posible de barras cabe en 256 px útiles (320 − márgenes) con ≥ 2 px por barra", () => {
+    for (const n of [1, 7, 31, 62, 63, 120, 186, 187, 366]) {
+      const count = chartBuckets(days("2026-01-01", n)).buckets.length;
+      const { gapPx } = chartSpacing(count);
+      expect(count * 2 + (count - 1) * gapPx, `n=${n}`).toBeLessThanOrEqual(CHART_MIN_WIDTH_PX);
+    }
+    expect(chartSpacing(31).gapPx).toBe(4);
+    expect(chartSpacing(32)).toMatchObject({ gapPx: 0, gapClass: "gap-0" });
+  });
+  it("etiquetas claras por semana y por mes", () => {
+    const week = { key: "2026-11-16", from: "2026-11-16", to: "2026-11-22", netSalesCents: 0, ordersCount: 0 };
+    expect(bucketLongLabel(week, "week", "es")).toBe("16–22 de nov");
+    expect(bucketAxisLabel(week, "week", 14, "es")).toBe("16");
+    const month = { key: "2026-11", from: "2026-11-01", to: "2026-11-30", netSalesCents: 0, ordersCount: 0 };
+    expect(bucketLongLabel(month, "month", "es")).toBe("noviembre de 2026");
+    expect(bucketAxisLabel(month, "month", 12, "es")).toBe("nov");
+    expect(bucketAxisLabel(month, "month", 12, "en")).toBe("Nov");
+  });
+  it("textos de la gráfica agrupada en es y en", () => {
+    for (const m of [es, en]) {
+      const d = m.reportes.daily as Record<string, string>;
+      for (const s of ["Week", "Month"]) {
+        for (const k of ["title", "grouped", "chart", "date"]) expect(typeof d[`${k}${s}`], `${k}${s}`).toBe("string");
+      }
+    }
+  });
+  it("la gráfica usa la agrupación y la separación de la lógica (sin gap fijo)", () => {
+    const src = readFileSync(path.resolve(__dirname, "../../src/app/reportes/_components/DailyChart.tsx"), "utf8");
+    expect(src).toContain("chartBuckets(");
+    expect(src).toContain("chartSpacing(");
+    expect(src).not.toMatch(/\bgap-1\b/);
   });
 });
 

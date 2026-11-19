@@ -6,9 +6,10 @@ import {
   daysBetween,
   isDateString,
   MAX_CUSTOM_DAYS,
+  mondayOf,
   type PeriodKind,
 } from "./periods";
-import type { SummaryReport } from "./service";
+import type { DailyPoint, SummaryReport } from "./service";
 
 export type ReportsLocale = "es" | "en";
 const tag = (locale: ReportsLocale) => (locale === "es" ? "es-MX" : "en-US");
@@ -206,6 +207,86 @@ export function barLayout(values: number[]): BarLayout {
   }
   if (bottom < 0) ticks.push({ value: bottom, pct: 0 });
   return { bars, zeroPct, ticks };
+}
+
+// ------------------------------------------------------------------ agrupación de la gráfica
+
+/** Hasta cuántos días la gráfica va día por día; más allá, por semana. */
+export const CHART_DAY_LIMIT = 62;
+/** Hasta cuántos días la gráfica va por semana; más allá, por mes. */
+export const CHART_WEEK_LIMIT = 186;
+
+export type ChartGranularity = "day" | "week" | "month";
+export type ChartBucket = {
+  /** Clave estable: el día, el lunes de la semana o "YYYY-MM". */
+  key: string;
+  /** Primer y último día del periodo que caen en la barra (inclusive). */
+  from: string;
+  to: string;
+  netSalesCents: number;
+  ordersCount: number;
+};
+
+/** Granularidad de la gráfica según cuántos días tiene el periodo. */
+export const chartGranularity = (days: number): ChartGranularity =>
+  days <= CHART_DAY_LIMIT ? "day" : days <= CHART_WEEK_LIMIT ? "week" : "month";
+
+/**
+ * Barras de la gráfica: un día por barra hasta 62 días; por semana (lunes a domingo, recortada al
+ * periodo) hasta 186; por mes más allá. Las sumas se conservan (centavos enteros): la suma de las
+ * barras es la suma de los días.
+ */
+export function chartBuckets(rows: DailyPoint[]): { granularity: ChartGranularity; buckets: ChartBucket[] } {
+  const granularity = chartGranularity(rows.length);
+  const keyOf = (date: string) =>
+    granularity === "day" ? date : granularity === "week" ? mondayOf(date) : date.slice(0, 7);
+  const buckets: ChartBucket[] = [];
+  for (const r of rows) {
+    const key = keyOf(r.date);
+    const last = buckets[buckets.length - 1];
+    if (last && last.key === key) {
+      last.to = r.date;
+      last.netSalesCents += r.netSalesCents;
+      last.ordersCount += r.ordersCount;
+    } else {
+      buckets.push({ key, from: r.date, to: r.date, netSalesCents: r.netSalesCents, ordersCount: r.ordersCount });
+    }
+  }
+  return { granularity, buckets };
+}
+
+/** Ancho útil mínimo de la gráfica: 320 px de pantalla − 2 × 16 de margen − 2 × 16 de relleno. */
+export const CHART_MIN_WIDTH_PX = 256;
+
+/**
+ * Separación entre barras y margen de cada barra: con más de 31 barras, sin separación y con
+ * margen mínimo, para que quepan en 320 px sin barra de desplazamiento horizontal.
+ */
+export function chartSpacing(count: number): { gapClass: string; gapPx: number; insetClass: string } {
+  return count > 31
+    ? { gapClass: "gap-0", gapPx: 0, insetClass: "inset-x-[6%]" }
+    : { gapClass: "gap-1", gapPx: 4, insetClass: "inset-x-[12%]" };
+}
+
+/** Etiqueta del eje de una barra. */
+export function bucketAxisLabel(b: ChartBucket, granularity: ChartGranularity, count: number, locale: ReportsLocale): string {
+  if (granularity === "day") return dayAxisLabel(b.from, count, locale);
+  if (granularity === "week") return String(utcNoon(b.from).getUTCDate());
+  return new Intl.DateTimeFormat(tag(locale), { month: "short", timeZone: "UTC" })
+    .format(utcNoon(b.from))
+    .replace(".", "");
+}
+
+/** Texto de la barra en la tabla alternativa: "lun 2 nov", "16–22 de nov" o "noviembre de 2026". */
+export function bucketLongLabel(b: ChartBucket, granularity: ChartGranularity, locale: ReportsLocale): string {
+  if (granularity === "day") return dayLongLabel(b.from, locale);
+  if (granularity === "month") {
+    return new Intl.DateTimeFormat(tag(locale), { month: "long", year: "numeric", timeZone: "UTC" }).format(
+      utcNoon(b.from),
+    );
+  }
+  const f = new Intl.DateTimeFormat(tag(locale), { day: "numeric", month: "short", timeZone: "UTC" });
+  return (b.from === b.to ? f.format(utcNoon(b.from)) : f.formatRange(utcNoon(b.from), utcNoon(b.to))).replace(/\./g, "");
 }
 
 /** Cada cuántas barras se escribe la etiqueta del eje, para que no se encimen (máx. ~8 etiquetas). */
