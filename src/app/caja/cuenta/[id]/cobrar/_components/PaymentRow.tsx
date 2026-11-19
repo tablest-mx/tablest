@@ -278,11 +278,23 @@ export default function PaymentRow({
   // Al abrir una fila compacta, su botón desaparece: el foco pasa al campo activo de la fila
   // (el que recibe el teclado) para no perderse en la página.
   const liRef = useRef<HTMLLIElement>(null);
-  const focusOnExpand = useRef(false);
+  // "last": se llegó hacia atrás con Shift+Tab; el foco va al último campo de la fila, no al activo.
+  const focusOnExpand = useRef<false | "active" | "last">(false);
   useEffect(() => {
-    if (!expanded || !focusOnExpand.current) return;
+    const mode = focusOnExpand.current;
+    if (!expanded || !mode) return;
     focusOnExpand.current = false;
-    liRef.current?.querySelector<HTMLInputElement>('input[aria-current="true"]')?.focus();
+    const li = liRef.current;
+    if (!li) return;
+    if (mode === "last") {
+      const inputs = li.querySelectorAll<HTMLInputElement>("input:not(:disabled)");
+      const last = inputs[inputs.length - 1];
+      if (last) {
+        last.focus();
+        return;
+      }
+    }
+    li.querySelector<HTMLInputElement>('input[aria-current="true"]')?.focus();
   }, [expanded]);
 
   const notes = (
@@ -321,15 +333,32 @@ export default function PaymentRow({
           : t("rowCapturing");
     if (payment.tipCents > 0) detail += ` · ${t("rowTip", { amount: money(payment.tipCents) })}`;
     const Icon = METHOD_ICON[payment.method];
-    const open = () => {
-      focusOnExpand.current = true;
+    const open = (backwards = false) => {
+      focusOnExpand.current = backwards ? "last" : "active";
       onActivate();
+    };
+    // Con teclado (focus-visible), si el foco venía de algo que está DESPUÉS de esta fila,
+    // se llegó con Shift+Tab: la fila se abre en su último campo.
+    const openOnFocus = (e: React.FocusEvent<HTMLButtonElement>) => {
+      let keyboard = false;
+      try {
+        keyboard = e.currentTarget.matches(":focus-visible");
+      } catch {
+        keyboard = false;
+      }
+      const from = e.relatedTarget;
+      const backwards =
+        keyboard &&
+        from instanceof Node &&
+        !!liRef.current &&
+        (liRef.current.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      open(backwards);
     };
     return (
       <li ref={liRef} className={`${card} flex min-w-0 flex-col gap-2`}>
         <div className="flex min-w-0 items-center gap-2">
           {/* Abre la fila al tocarla o al llegar con Tab; el nombre dice qué pago es y qué tiene. */}
-          <button type="button" className={compactBtn} onClick={open} onFocus={open}>
+          <button type="button" className={compactBtn} onClick={() => open()} onFocus={openOnFocus}>
             <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-surface text-ink-2">
               <Icon />
             </span>
