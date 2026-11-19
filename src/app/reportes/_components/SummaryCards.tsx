@@ -1,4 +1,6 @@
 import { useLocale, useTranslations } from "next-intl";
+import CountUp from "@/components/motion/CountUp";
+import Reveal from "@/components/motion/Reveal";
 import { formatCents } from "@/lib/catalog/money";
 import type { SummaryReport } from "@/lib/reports/service";
 import type { PeriodKind } from "@/lib/reports/periods";
@@ -44,10 +46,12 @@ export default function SummaryCards({
       </h2>
       {previous && noteKey ? <p className="text-sm font-medium text-ink-2">{t(noteKey)}</p> : null}
       <ul className="grid min-w-0 grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4">
-        {cards.map((c) => (
-          <li key={c.key} className="flex min-w-0 flex-col gap-1 rounded-xl bg-surface-2 p-4">
+        {cards.map((c, i) => (
+          <Reveal as="li" index={i} key={c.key} className="flex min-w-0 flex-col gap-1 rounded-xl bg-surface-2 p-4">
             <p className="text-sm text-ink-2">{t(c.key)}</p>
-            <p className="tnum break-words text-2xl font-semibold">{show(c)}</p>
+            <p className="break-words text-2xl font-semibold">
+              <CountUp value={c.value} kind={c.money ? "money" : "count"} />
+            </p>
             {previous ? (
               c.delta.direction === "none" ? (
                 <p className="text-sm text-ink-3">{t("noBase")}</p>
@@ -63,7 +67,7 @@ export default function SummaryCards({
                 </p>
               )
             ) : null}
-          </li>
+          </Reveal>
         ))}
       </ul>
       <p className="text-sm text-ink-2">{t("note")}</p>

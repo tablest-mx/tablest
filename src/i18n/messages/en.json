@@ -5,6 +5,7 @@
     "theme": "Theme",
     "themeToggle": "Switch between light and dark theme",
     "language": "Language",
+    "loading": "Loading…",
     "register": "Register my business",
     "roles": {
       "owner": "Owner",

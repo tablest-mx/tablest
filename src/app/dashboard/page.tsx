@@ -1,10 +1,11 @@
-import { getLocale, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import BusinessMark from "@/components/BusinessMark";
+import CountUp from "@/components/motion/CountUp";
+import Reveal from "@/components/motion/Reveal";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { APP_NAME } from "@/config/app";
 import { REPORTS_PERMISSION, STAFF_PERMISSION } from "@/lib/auth/nav-links";
-import { formatCents } from "@/lib/catalog/money";
 import { loadShell } from "@/lib/nav/load-shell";
 import { quickLinksFor } from "@/lib/nav/shell";
 import { createServerClient } from "@/lib/supabase/server";
@@ -21,7 +22,6 @@ const tile =
 export default async function DashboardPage() {
   const t = await getTranslations("dashboard");
   const tAll = await getTranslations();
-  const locale = (await getLocale()) === "en" ? "en" : "es";
   const shell = await loadShell();
   const { orgId, role, permissions, hasEmailSession, business } = shell;
 
@@ -62,15 +62,21 @@ export default async function DashboardPage() {
                 <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <div className="rounded-xl border border-line bg-surface-2 p-4">
                     <dt className="text-sm text-ink-2">{t("todaySales")}</dt>
-                    <dd className="tnum text-2xl font-semibold text-ink">{formatCents(figures.salesCents, locale)}</dd>
+                    <dd className="text-2xl font-semibold text-ink">
+                      <CountUp value={figures.salesCents} kind="money" />
+                    </dd>
                   </div>
                   <div className="rounded-xl border border-line bg-surface-2 p-4">
                     <dt className="text-sm text-ink-2">{t("todayOrders")}</dt>
-                    <dd className="tnum text-2xl font-semibold text-ink">{figures.ordersCount}</dd>
+                    <dd className="text-2xl font-semibold text-ink">
+                      <CountUp value={figures.ordersCount} kind="count" />
+                    </dd>
                   </div>
                   <div className="rounded-xl border border-line bg-surface-2 p-4">
                     <dt className="text-sm text-ink-2">{t("openAccounts")}</dt>
-                    <dd className="tnum text-2xl font-semibold text-ink">{figures.openAccounts}</dd>
+                    <dd className="text-2xl font-semibold text-ink">
+                      <CountUp value={figures.openAccounts} kind="count" />
+                    </dd>
                   </div>
                 </dl>
               ) : (
@@ -87,12 +93,12 @@ export default async function DashboardPage() {
               <p className="text-base text-ink-2">{t("noAccessYet")}</p>
             ) : (
               <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {quick.map((q) => (
-                  <li key={q.id}>
+                {quick.map((q, i) => (
+                  <Reveal as="li" index={i} key={q.id}>
                     <Link href={q.href} className={tile}>
                       {tAll(q.labelKey)}
                     </Link>
-                  </li>
+                  </Reveal>
                 ))}
                 {extras.map((e) => (
                   <li key={e.href}>

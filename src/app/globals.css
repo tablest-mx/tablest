@@ -131,6 +131,28 @@ html:has([data-sticky-bars]) {
   .shell-chevron {
     transition: transform 150ms ease-out;
   }
+  /* Entrada de cada pantalla del marco de administracion, de las tarjetas/listas (escalonadas, paso de
+     30 ms y tope de 6 escalones: 180 ms) y del esqueleto de carga. Sin la preferencia, nada de esto existe. */
+  .page-enter {
+    animation: motion-rise 180ms ease-out;
+  }
+  .reveal {
+    animation: motion-rise 200ms ease-out both;
+    animation-delay: calc(var(--reveal-i, 0) * 30ms);
+  }
+  .skeleton {
+    animation: shell-fade-in 200ms ease-out;
+  }
+  @keyframes motion-rise {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
   @keyframes shell-slide-in {
     from {
       transform: translateX(-100%);

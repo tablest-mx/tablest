@@ -50,7 +50,10 @@ export default function AdminShell({
           onOpenMenu={() => setPanelOpen(true)}
         />
         <div id="contenido" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
-          {children}
+          {/* Con key por ruta, cada pantalla entra con un fundido corto (solo sin "reducir movimiento"). */}
+          <div key={pathname} className="page-enter flex min-w-0 flex-1 flex-col">
+            {children}
+          </div>
         </div>
       </div>
       <MobileDrawer
