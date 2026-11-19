@@ -1,0 +1,65 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { usePathname } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import { activeGroupId } from "@/lib/nav/active";
+import { breadcrumbsFor } from "@/lib/nav/breadcrumbs";
+import type { NavGroup } from "@/lib/nav/menu";
+import MobileDrawer from "./MobileDrawer";
+import Sidebar from "./Sidebar";
+import TopBar from "./TopBar";
+import { useNavState } from "./useNavState";
+
+/**
+ * Marco de las pantallas de administración: barra lateral (o panel deslizante), barra superior y
+ * el contenido. El menú ya llega filtrado por permisos desde el servidor (`buildNav`).
+ */
+export default function AdminShell({
+  nav,
+  business,
+  user,
+  children,
+}: {
+  nav: NavGroup[];
+  business: { name: string; logoUrl: string | null };
+  user: { name: string; roleLabel: string };
+  children: ReactNode;
+}) {
+  const t = useTranslations();
+  const pathname = usePathname() ?? "";
+  const controls = useNavState(activeGroupId(pathname));
+  const [panelOpen, setPanelOpen] = useState(false);
+  const crumbs = breadcrumbsFor(pathname).map((c) => ({ label: t(c.labelKey), href: c.href }));
+
+  return (
+    <div className="flex min-h-dvh w-full flex-1">
+      <a
+        href="#contenido"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-4 focus:text-sm focus:font-semibold focus:text-ink"
+      >
+        {t("nav.skipToContent")}
+      </a>
+      <Sidebar nav={nav} pathname={pathname} controls={controls} onOpenPanel={() => setPanelOpen(true)} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <TopBar
+          crumbs={crumbs}
+          business={business}
+          user={user}
+          menuOpen={panelOpen}
+          onOpenMenu={() => setPanelOpen(true)}
+        />
+        <div id="contenido" tabIndex={-1} className="flex min-w-0 flex-1 flex-col outline-none">
+          {children}
+        </div>
+      </div>
+      <MobileDrawer
+        open={panelOpen}
+        nav={nav}
+        pathname={pathname}
+        controls={controls}
+        onClose={() => setPanelOpen(false)}
+      />
+    </div>
+  );
+}

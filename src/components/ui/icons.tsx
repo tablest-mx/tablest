@@ -28,3 +28,25 @@ export const MoonIcon = base("M20 14A8 8 0 0110 4a8 8 0 1010 10z");
 export const CashIcon = base("M5 6h14a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5z");
 export const CardIcon = base("M5 5h14a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2zM3 10h18");
 export const TransferIcon = base("M4 8h15l-4-4M20 16H5l4 4");
+
+// Íconos del menú de navegación (trazo propio, 24x24).
+export const HomeIcon = base("M4 11l8-7 8 7M6 10v10h12V10M10 20v-5h4v5");
+export const ChevronDownIcon = base("M6 9l6 6 6-6");
+export const UserIcon = base("M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6");
+export const LogoutIcon = base("M10 4H5v16h5M15 8l5 4-5 4M20 12H9");
+export const ShiftIcon = base("M4 7h16v12H4zM8 7V4h8v3M4 12h16");
+export const ChartIcon = base("M4 20V11M10 20V5M16 20v-6M3 20h18");
+export const BoxIcon = base("M12 3l8 4v10l-8 4-8-4V7zM4 7l8 4 8-4M12 11v10");
+export const TagIcon = base("M3 12V4h8l10 10-8 8zM7.5 8.5h.01");
+export const ListIcon = base("M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01");
+export const PercentIcon = base("M19 5L5 19M7 9a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z");
+export const CalendarIcon = base("M4 6h16v14H4zM4 10h16M8 3v4M16 3v4");
+export const SummaryIcon = base("M5 4h14v16H5zM9 9h6M9 13h6M9 17h3");
+export const KitchenIcon = base("M7 3v8M5 3v4a2 2 0 004 0V3M7 11v10M17 3c-2 2-2 6 0 8v10");
+export const StoreIcon = base("M4 9l1-5h14l1 5M4 9a2.5 2.5 0 005 0 2.5 2.5 0 006 0 2.5 2.5 0 005 0M5 12v8h14v-8");
+export const PrinterIcon = base("M7 9V3h10v6M7 17H5a1 1 0 01-1-1v-6a1 1 0 011-1h14a1 1 0 011 1v6a1 1 0 01-1 1h-2M7 14h10v7H7z");
+export const DeviceIcon = base("M7 3h10a1 1 0 011 1v16a1 1 0 01-1 1H7a1 1 0 01-1-1V4a1 1 0 011-1zM11 18h2");
+export const CoinsIcon = base("M12 4a7 4 0 100 8 7 4 0 000-8zM5 8v4c0 2.2 3.1 4 7 4s7-1.8 7-4V8M5 12v4c0 2.2 3.1 4 7 4s7-1.8 7-4v-4");
+export const ShieldIcon = base("M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4");
+export const KeyIcon = base("M15 8a4 4 0 100 .01M11.5 10.5L4 18v3h3l1-1v-2h2l1-1v-2");
+export const SalesIcon = base("M3 6h18l-2 9H5zM7 20h.01M17 20h.01M3 6L2 3");

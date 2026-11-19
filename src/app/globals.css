@@ -114,3 +114,37 @@ html:has([data-sticky-bars]) {
     scroll-padding-top: 0;
   }
 }
+
+/* Movimiento del menu y la barra superior. Solo transform/opacity, <= 250 ms y unicamente si la
+   persona no pidio "reducir movimiento": sin esa preferencia no hay ninguna animacion. */
+@media (prefers-reduced-motion: no-preference) {
+  .shell-drawer {
+    animation: shell-slide-in 220ms ease-out;
+  }
+  .shell-backdrop {
+    animation: shell-fade-in 200ms ease-out;
+  }
+  .shell-popover,
+  .shell-group-items {
+    animation: shell-fade-in 150ms ease-out;
+  }
+  .shell-chevron {
+    transition: transform 150ms ease-out;
+  }
+  @keyframes shell-slide-in {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(0);
+    }
+  }
+  @keyframes shell-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
