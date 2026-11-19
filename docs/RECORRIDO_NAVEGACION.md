@@ -75,8 +75,8 @@ Sin corregir (lo reporto):
    `/staff` los botones "PIN nuevo" miden 26 x 44 px en teléfono, y el control de subir imagen de categorías
    18 x 44 px. Son objetivos táctiles chicos de pantallas de administración, ya heredados; conviene una pasada
    de accesibilidad aparte.
-5. En el catálogo, Productos aparece dos veces con `aria-current="page"` (el enlace del menú y otro de la pantalla
-   misma); no estorba, pero un lector de pantalla lo anuncia doble.
+5. En el catálogo, Productos aparece dos veces con `aria-current="page"` (el enlace del menú y otro elemento
+   que no se identificó); un lector de pantalla puede anunciarlo doble.
 6. Con el emulador de la ventana, el tamaño vuelve a 351 px tras cada navegación completa (limitación de la
    herramienta, no de la aplicación).
 
