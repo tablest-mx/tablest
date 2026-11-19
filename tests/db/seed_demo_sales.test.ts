@@ -155,8 +155,15 @@ describe("ventas de demostración", () => {
     expect(await marks()).toBe(before + 7);
     // Cada turno marcado tiene sus horas ya fijadas en su día (cerró a las 22:00 local, no "ahora").
     const marked = await admin.from("shifts").select("note, closed_at").eq("org_id", orgId).like("note", `${DEMO_MARK}%`);
-    for (const s of marked.data as { note: string; closed_at: string }[]) {
-      expect(new Date(s.closed_at).getTime()).toBeLessThan(Date.now() - 86_400_000 / 2);
+    // Solo los días de ESTA prueba (hace dos semanas): los de la prueba anterior terminan "ayer" a las
+    // 22:00 locales, que según la hora del día aún puede estar en el futuro y no dice nada de esta regla.
+    const cutoff = new Date(today.getTime() + 86_400_000).toISOString().slice(0, 10);
+    const mine = (marked.data as { note: string; closed_at: string }[]).filter(
+      (s) => s.note.slice(DEMO_MARK.length) <= cutoff,
+    );
+    expect(mine.length).toBe(7);
+    for (const s of mine) {
+      expect(new Date(s.closed_at).getTime()).toBeLessThan(Date.now() - 7 * 86_400_000);
     }
   }, 300_000);
 
