@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@/lib/supabase/server";
 import { resolveSessionContext } from "./context";
 import type { DeviceLink } from "./device";
+import { isGrantable } from "./permission-rules";
 import { EDITABLE_ROLES, ROLES, type MemberRole } from "./roles";
 import { readDevice } from "./session";
 
@@ -93,7 +94,13 @@ export async function loadPermissionMatrix(
   };
 }
 
-export type PermissionEditError = "unauthenticated" | "forbidden" | "owner_locked" | "invalid" | "failed";
+export type PermissionEditError =
+  | "unauthenticated"
+  | "forbidden"
+  | "owner_locked"
+  | "not_allowed"
+  | "invalid"
+  | "failed";
 export type PermissionEditResult = { ok: true } | { ok: false; error: PermissionEditError };
 
 const fail = (error: PermissionEditError) => ({ ok: false as const, error });
@@ -128,6 +135,8 @@ export async function setRolePermission(
   const allowed = await caller.rpc("has_permission", { p_org: input.orgId, p_key: "settings.manage" });
   if (allowed.error || allowed.data !== true) return fail("forbidden");
   if (input.role === "owner") return fail("owner_locked");
+  // reports.view y similares: solo puestos con correo (la base también lo rechaza).
+  if (input.enabled && !isGrantable(input.role, input.permissionKey)) return fail("not_allowed");
 
   const known = await caller
     .from("permissions")

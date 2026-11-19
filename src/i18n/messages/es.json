@@ -939,12 +939,17 @@
         },
         "schedule": {
           "manage": "Armar horarios y reglas de asistencia"
+        },
+        "reports": {
+          "view": "Ver reportes de ventas"
         }
       },
+      "emailOnly": "Ver reportes de ventas es solo para dueño y gerentes (cuentas con correo); no se puede dar a cajero, mesero ni cocina, que entran con PIN.",
       "errors": {
         "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
         "forbidden": "No tienes permiso para cambiar eso.",
         "owner_locked": "Los permisos del dueño no se pueden cambiar.",
+        "not_allowed": "Ese permiso no se puede dar a un puesto que entra con PIN.",
         "invalid": "Ese permiso o ese puesto no existe.",
         "failed": "No pudimos guardar el cambio. Inténtalo de nuevo."
       }

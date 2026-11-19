@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import type { PermissionEditError } from "@/lib/auth/permissions";
+import { EMAIL_ONLY_PERMISSIONS, isGrantable } from "@/lib/auth/permission-rules";
 import { ROLES, type MemberRole } from "@/lib/auth/roles";
 import { setRolePermissionAction } from "./actions";
 
@@ -69,23 +70,32 @@ export default function PermissionsGrid({ orgId, permissions, granted }: Props) 
               <th scope="row" className="py-2 font-normal">
                 {name(key)}
               </th>
-              {ROLES.map((role) => (
-                <td key={role} className="py-2 text-center">
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5"
-                    aria-label={t("toggleLabel", { role: tRoles(role), permission: name(key) })}
-                    checked={role === "owner" ? true : state.has(`${role}:${key}`)}
-                    disabled={role === "owner" || pending}
-                    onChange={(e) => toggle(role, key, e.target.checked)}
-                  />
-                </td>
-              ))}
+              {ROLES.map((role) => {
+                const has = state.has(`${role}:${key}`);
+                // Solo puestos con correo (reports.view): no se puede marcar; si quedó marcado, sí se quita.
+                const blocked = !isGrantable(role, key) && !has;
+                return (
+                  <td key={role} className="py-2 text-center">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5"
+                      aria-label={t("toggleLabel", { role: tRoles(role), permission: name(key) })}
+                      title={blocked ? t("emailOnly") : undefined}
+                      checked={role === "owner" ? true : has}
+                      disabled={role === "owner" || blocked || pending}
+                      onChange={(e) => toggle(role, key, e.target.checked)}
+                    />
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>
       </table>
       <p className="text-sm text-ink-2">{t("ownerFixed")}</p>
+      {permissions.some((key) => EMAIL_ONLY_PERMISSIONS.includes(key)) && (
+        <p className="text-sm text-ink-2">{t("emailOnly")}</p>
+      )}
       {error ? (
         <p role="alert" className="text-sm text-danger">
           {t(`errors.${error}`)}

@@ -939,12 +939,17 @@
         },
         "schedule": {
           "manage": "Build schedules and attendance rules"
+        },
+        "reports": {
+          "view": "View sales reports"
         }
       },
+      "emailOnly": "Viewing sales reports is only for the owner and managers (accounts with an email); it cannot be given to cashiers, waiters or kitchen staff, who sign in with a PIN.",
       "errors": {
         "unauthenticated": "Your session ended. Log in again.",
         "forbidden": "You do not have permission to change that.",
         "owner_locked": "The owner's permissions cannot be changed.",
+        "not_allowed": "That permission cannot be given to a role that signs in with a PIN.",
         "invalid": "That permission or role does not exist.",
         "failed": "We could not save the change. Try again."
       }

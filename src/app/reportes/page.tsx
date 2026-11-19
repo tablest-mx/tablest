@@ -6,7 +6,7 @@ import { errorText } from "@/components/ui/classes";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import { readDevice } from "@/lib/auth/session";
 import { orderErrorKey, type OrderResult } from "@/lib/orders/errors";
-import { requireReportsCtx } from "@/lib/reports/context";
+import { reportOrgIdsFor, requireReportsCtx } from "@/lib/reports/context";
 import { isTimeZone, localDate, resolvePeriod, type Period } from "@/lib/reports/periods";
 import { isEmptySummary, parsePeriodParams, periodTitle, type PeriodParams } from "@/lib/reports/view";
 import { createServerClient } from "@/lib/supabase/server";
@@ -21,8 +21,9 @@ import { loadReports } from "./load";
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 
 /**
- * Reportes de ventas. Solo dueño o gerente con sesión de correo (una cuenta de empleado no entra) y
- * con `reports.view`; la base lo exige otra vez en cada lectura. Negocio y sucursal se eligen con
+ * Reportes de ventas. Solo cuentas con correo (una cuenta de empleado con PIN no entra) y con
+ * `reports.view` en el negocio (`reportOrgIdsFor`, el mismo criterio de la descarga); la base lo
+ * exige otra vez en cada lectura. Negocio y sucursal se eligen con
  * `?org=` y `?branch=` solo entre los propios; el periodo, con `?p=week|month|custom&d=YYYY-MM-DD`
  * (rango libre: `&from=&to=`). Los días se cuentan en la zona horaria de la SUCURSAL, no en la del equipo.
  */
@@ -58,13 +59,8 @@ export default async function ReportsPage({
 
   if (isStaffAccount(auth.user)) return problem(t("noAccess"));
 
-  const { data: managed } = await supabase
-    .from("memberships")
-    .select("org_id")
-    .eq("user_id", auth.user.id)
-    .eq("active", true)
-    .in("role", ["owner", "manager"]);
-  const orgIds = [...new Set((managed ?? []).map((m) => m.org_id as string))];
+  // Mismo criterio que la descarga y la base: cuenta con correo + `reports.view` en el negocio.
+  const orgIds = await reportOrgIdsFor(supabase);
   if (orgIds.length === 0) return problem(t("noAccess"));
   const { data: orgs } = await supabase.from("orgs").select("id, name").in("id", orgIds).order("name");
   const orgList = (orgs ?? []) as { id: string; name: string }[];
