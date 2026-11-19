@@ -32,7 +32,7 @@ usa esos mismos). Los PIN salen de `scripts/seed/marykekas.data.ts`.
 
 | Rol | Pantallas | Puede | No puede |
 |---|---|---|---|
-| **Dueño** | Todo el inicio: Empleados, Equipo, Caja, Pantalla de cocina, Catálogo, Vincular caja, Dispositivos, Mi negocio, Impresión, Cocina (impresora o tablet), Permisos, Propinas, Mi PIN de autorización | Todo, incluidos los ajustes del negocio y las propinas | Nada queda fuera |
+| **Dueño** | Todo el inicio: Reportes de ventas, Empleados, Equipo, Caja, Pantalla de cocina, Catálogo, Vincular caja, Dispositivos, Mi negocio, Impresión, Cocina (impresora o tablet), Permisos, Propinas, Mi PIN de autorización | Todo, incluidos los ajustes del negocio y las propinas | Nada queda fuera |
 | **Gerente** | Igual que el dueño, sin **Propinas** | Administrar empleados, catálogo, equipo, dispositivos, impresión, cocina y nombre y logo; firmar descuentos y reembolsos con su PIN de autorización | Configurar propinas (permiso `settings.manage`, solo del dueño) |
 | **Cajero** | `/caja`: mesas, cuentas, ventas y turno | Abrir y cerrar turno, abrir cuentas, enviar a cocina, cobrar | Catálogo, empleados, ajustes, pantalla de cocina |
 | **Mesero** | `/caja`: mesas y cuentas | Abrir cuentas, agregar productos, enviar a cocina | Cobrar, abrir turno, catálogo, ajustes |
@@ -110,3 +110,23 @@ También puedes ver `/cocina` como dueño o gerente (enlace **Pantalla de cocina
    comercial ni logo). Para los tickets usa `?vista=1`.
 4. Precedencia del encabezado del ticket: **nombre comercial** > encabezado de Impresión > nombre del negocio.
    Quita el nombre comercial para ver que vuelve a salir el encabezado de Impresión.
+
+## Probar los reportes de ventas
+
+Reglas completas: [`REPORTES.md`](REPORTES.md).
+
+1. Con los datos de prueba ya cargados (`npm run seed:marykekas`), genera ventas de demostración (SOLO local):
+
+   ```bash
+   set -a; . scripts/seed/seed.env.example; . ./.env.local; set +a
+   npm run seed:demo-ventas        # 6 semanas hasta ayer
+   npm run seed:demo-ventas -- 2   # opcional: otro número de semanas (1 a 26)
+   ```
+
+   No duplica días ya generados. Se detiene si hay un turno abierto en la sucursal o si la base no es local.
+   Si un día falla a medias, su turno queda cerrado con la nota `demo-ventas-fallido:…` y conviene
+   `npx supabase db reset` y volver a sembrar.
+2. Entra a `/login` como **dueño** o **gerente** y abre **Reportes de ventas** (`/reportes`). Elige Semana, Mes o
+   Rango; en la semana o el mes en curso la comparación es contra el mismo tramo del periodo anterior.
+3. Al final están los cinco CSV del periodo que estás viendo (cuentas, días, productos, formas de pago, reembolsos).
+4. Cajero, mesero y cocinero (PIN) **no** ven reportes, y `reports.view` no se les puede dar en Permisos.

@@ -1,4 +1,4 @@
-# Requisitos previos a producción (Bloques 1, 2, 3A, 3B, 4, 5, Dispositivos, Impresión, Cocina y Personalización)
+# Requisitos previos a producción (Bloques 1, 2, 3A, 3B, 4, 5, Dispositivos, Impresión, Cocina, Personalización y Reportes)
 
 Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre paréntesis (informe de la tarea). Los informes originales viven en `.superpowers/` (no versionado).
 
@@ -219,3 +219,14 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **No existe flujo para eliminar un negocio.** Cuando exista, debe borrar la carpeta `<org_id>/` del bucket `business-logos` (la fila de `business_profile` se va sola por `on delete cascade`, los archivos NO). Mientras tanto, el barrido los reporta como `org_missing` y los borra con `--delete`.
 - [ ] **Lectura del bucket por cualquier miembro activo (decisión: se mantiene).** La política `business_logos_member_read` (0046) deja a todo miembro activo (también cajero, mesero y cocinero con PIN) leer, firmar y LISTAR la carpeta `<org_id>/` de su propio negocio: ve los nombres de los archivos de su logo (y de huérfanos, si los hay). No se restringió a dueño/gerente porque la caja, el tablero y los tickets firman la URL del logo con la sesión del cajero o mesero: restringirla obligaría a firmar con la clave de servicio en todas esas pantallas (más superficie de la clave, al revés de la corrección del PIN). El contenido es el logo del propio negocio. Prueba: `tests/db/brand_sweep.test.ts` (cajero y mesero firman y descargan; otro negocio no lista).
 - [ ] El comentario de 0046 (líneas 20-22) dice que el logo se firma siempre con la sesión del usuario; la excepción es la pantalla de PIN, que no tiene sesión y firma solo el logo de color por 120 s con la clave de servicio (`getDeviceBrand`). La migración no se editó (ya aplicada); el comentario correcto está en `src/lib/branding/service.ts`.
+
+## REPORTES DE VENTAS (rama `reportes`, pendiente de fusionar) — requisitos y pendientes
+
+- [ ] **Migraciones 0048, 0049 y 0050 en orden.** 0049 **borra** las filas que daban `reports.view` a cajero, mesero o cocina (no debería haber ninguna: nunca se sembraron) y agrega un disparador que impide darlo a esos puestos; avisar al dueño si alguna vez lo había marcado.
+- [ ] **Abrir cada CSV en Excel real** (Windows y Mac) antes de dárselo a contabilidad: BOM y acentos, importes como número, fechas ISO locales, el apóstrofo de las celdas protegidas ("'1-2", "'3/4", "'=…") y el aviso de corte en la primera línea. Solo se probó con pruebas automáticas y en el navegador.
+- [ ] **Periodo en curso:** la comparación es contra el mismo tramo del periodo anterior (no contra el periodo completo) y la gráfica y el CSV por día llegan hasta hoy. Explicarlo a Mary al mostrar la pantalla.
+- [ ] **Categoría actual:** productos y categorías usan la categoría ACTUAL del producto; si se mueve un producto de categoría, sus ventas pasadas se ven en la nueva. Productos y categorías van antes de reembolsos (la pantalla lo dice).
+- [ ] **Tope del CSV de cuentas: 50,000 por archivo** (aviso en pantalla y en la primera línea del archivo). Un mes de Mary queda muy por debajo.
+- [ ] **`npm run seed:demo-ventas` es SOLO local** (rechaza URLs de Supabase o Postgres que no sean de esta máquina, también con `?host=`/`?hostaddr=`). Nunca correrlo en el alojado. Si un día falló a medias (turno con nota `demo-ventas-fallido:`), reiniciar la base local.
+- [ ] `pg-connection-string` quedó como dependencia de desarrollo explícita (la usa la guarda del seed; ya venía con `pg`).
+- [ ] Sin probar con impresora: los reportes no se imprimen (no hay ticket de corte de periodo).
