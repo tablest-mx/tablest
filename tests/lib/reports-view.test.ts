@@ -1,0 +1,237 @@
+import { describe, expect, it } from "vitest";
+import { canSeeReportsLink, REPORTS_PERMISSION } from "@/lib/auth/nav-links";
+import { decideRoute, REPORTS_PATH } from "@/lib/auth/routing";
+import type { SummaryReport } from "@/lib/reports/service";
+import {
+  barLayout,
+  compactMoney,
+  dayAxisLabel,
+  formatDelta,
+  hasNextPeriod,
+  isEmptySummary,
+  labelEvery,
+  niceCeil,
+  parsePeriodParams,
+  periodTitle,
+  reportHref,
+  splitTop,
+  summaryCards,
+} from "@/lib/reports/view";
+import es from "@/i18n/messages/es.json";
+import en from "@/i18n/messages/en.json";
+import { ORDER_ERROR_KEYS } from "@/lib/orders/errors";
+
+const TODAY = "2026-11-18";
+const ORG = "5b0c1f0e-0000-4000-8000-000000000001";
+
+describe("ruta /reportes (decideRoute)", () => {
+  const base = { pathname: REPORTS_PATH, deviceOrgId: null };
+  it("sin sesión, al login", () => {
+    expect(decideRoute({ ...base, hasUser: false })).toEqual({ redirect: "/login" });
+  });
+  it("dueño o gerente con correo: pasa (la página y la base exigen el permiso)", () => {
+    expect(decideRoute({ ...base, hasUser: true })).toBeNull();
+    expect(decideRoute({ ...base, pathname: "/reportes/export", hasUser: true })).toBeNull();
+  });
+  it("cajero y mesero con PIN vuelven a la caja; cocina, a /cocina", () => {
+    const staff = { ...base, hasUser: true, staffAccount: true, staffOrgId: ORG, deviceOrgId: ORG, deviceRegistered: true };
+    expect(decideRoute({ ...staff, staffRole: "cashier" })).toEqual({ redirect: "/caja" });
+    expect(decideRoute({ ...staff, staffRole: "waiter" })).toEqual({ redirect: "/caja" });
+    expect(decideRoute({ ...staff, staffRole: "cook" })).toEqual({ redirect: "/cocina" });
+  });
+  it("el enlace solo se muestra con reports.view", () => {
+    expect(REPORTS_PERMISSION).toBe("reports.view");
+    expect(canSeeReportsLink(["reports.view"])).toBe(true);
+    expect(canSeeReportsLink(["kitchen.manage"])).toBe(false);
+    expect(canSeeReportsLink([])).toBe(false);
+  });
+});
+
+describe("parsePeriodParams", () => {
+  it("por omisión, la semana de hoy", () => {
+    expect(parsePeriodParams({}, TODAY)).toEqual({ kind: "week", anchor: TODAY });
+  });
+  it("semana y mes con ancla", () => {
+    expect(parsePeriodParams({ p: "week", d: "2026-11-02" }, TODAY)).toEqual({ kind: "week", anchor: "2026-11-02" });
+    expect(parsePeriodParams({ p: "month", d: "2026-10-15" }, TODAY)).toEqual({ kind: "month", anchor: "2026-10-15" });
+  });
+  it("rango libre válido", () => {
+    expect(parsePeriodParams({ p: "custom", from: "2026-11-01", to: "2026-11-10" }, TODAY)).toEqual({
+      kind: "custom",
+      anchor: "2026-11-10",
+      custom: { from: "2026-11-01", to: "2026-11-10" },
+    });
+  });
+  it("lo inválido cae a la semana de hoy", () => {
+    expect(parsePeriodParams({ p: "year", d: "2026-11-02" }, TODAY).kind).toBe("week");
+    expect(parsePeriodParams({ p: "week", d: "2026-02-30" }, TODAY)).toEqual({ kind: "week", anchor: TODAY });
+    expect(parsePeriodParams({ p: "week", d: ["2026-11-02", "x"] }, TODAY).anchor).toBe("2026-11-02");
+    expect(parsePeriodParams({ p: "custom", from: "2026-11-10", to: "2026-11-01" }, TODAY)).toEqual({ kind: "week", anchor: TODAY });
+    expect(parsePeriodParams({ p: "custom", from: "2025-01-01", to: "2026-11-01" }, TODAY).kind).toBe("week");
+    expect(parsePeriodParams({ p: "custom" }, TODAY).kind).toBe("week");
+  });
+});
+
+describe("reportHref / hasNextPeriod", () => {
+  it("conserva negocio y sucursal", () => {
+    expect(reportHref("o1", "b1", { kind: "week", anchor: "2026-11-02" })).toBe("/reportes?org=o1&branch=b1&p=week&d=2026-11-02");
+    expect(reportHref("o1", null, { kind: "month", anchor: "2026-11-01" })).toBe("/reportes?org=o1&p=month&d=2026-11-01");
+    expect(reportHref("o1", "b1", { kind: "custom", anchor: "x", custom: { from: "2026-11-01", to: "2026-11-07" } })).toBe(
+      "/reportes?org=o1&branch=b1&p=custom&from=2026-11-01&to=2026-11-07",
+    );
+  });
+  it("no hay siguiente cuando el periodo incluye hoy o el futuro", () => {
+    expect(hasNextPeriod("2026-11-15", TODAY)).toBe(true);
+    expect(hasNextPeriod("2026-11-18", TODAY)).toBe(false);
+    expect(hasNextPeriod("2026-11-22", TODAY)).toBe(false);
+  });
+});
+
+describe("formatDelta", () => {
+  it("sube y baja con flecha en texto, además del color", () => {
+    expect(formatDelta(112, 100, true, "es")).toMatchObject({ text: "▲ 12 %", direction: "up", tone: "good" });
+    expect(formatDelta(112, 100, true, "en").text).toBe("▲ 12%");
+    expect(formatDelta(50, 100, true, "es")).toMatchObject({ text: "▼ 50 %", direction: "down", tone: "bad" });
+  });
+  it("en reembolsos subir es malo; neutral no juzga", () => {
+    expect(formatDelta(150, 100, false, "es").tone).toBe("bad");
+    expect(formatDelta(50, 100, false, "es").tone).toBe("good");
+    expect(formatDelta(150, 100, null, "es").tone).toBe("neutral");
+  });
+  it("sin cambio y sin base", () => {
+    expect(formatDelta(100, 100, true, "es")).toMatchObject({ text: "= 0 %", direction: "flat", tone: "neutral" });
+    expect(formatDelta(100.2, 100, true, "es").direction).toBe("flat");
+    expect(formatDelta(100, 0, true, "es")).toMatchObject({ text: "", direction: "none" });
+    expect(formatDelta(0, 0, true, "es").direction).toBe("none");
+  });
+  it("cambios enormes se topan", () => {
+    expect(formatDelta(1_000_000, 100, true, "es").text).toBe("▲ 999+ %");
+  });
+});
+
+const summary = (over: Partial<SummaryReport> = {}): SummaryReport => ({
+  timezone: "America/Cancun",
+  ordersCount: 0,
+  grossCents: 0,
+  promotionsCents: 0,
+  manualDiscountCents: 0,
+  discountCents: 0,
+  salesCents: 0,
+  taxCents: 0,
+  tipsCents: 0,
+  refundsCount: 0,
+  refundsCents: 0,
+  refundsTaxCents: 0,
+  refundsTipsCents: 0,
+  netSalesCents: 0,
+  netTaxCents: 0,
+  netTipsCents: 0,
+  averageTicketCents: 0,
+  cancelledCount: 0,
+  byKind: { dineIn: { ordersCount: 0, salesCents: 0 }, takeout: { ordersCount: 0, salesCents: 0 } },
+  ...over,
+});
+
+describe("summaryCards", () => {
+  it("compara contra el periodo anterior con los importes del neto", () => {
+    const cards = summaryCards(
+      summary({ ordersCount: 10, netSalesCents: 112000, averageTicketCents: 11200, refundsCents: 3000 }),
+      summary({ ordersCount: 10, netSalesCents: 100000, averageTicketCents: 10000, refundsCents: 1000 }),
+      "es",
+    );
+    expect(cards.map((c) => c.key)).toEqual(["net", "orders", "average", "tax", "tips", "discounts", "refunds"]);
+    const by = Object.fromEntries(cards.map((c) => [c.key, c]));
+    expect(by.net.delta.text).toBe("▲ 12 %");
+    expect(by.orders.delta.direction).toBe("flat");
+    expect(by.orders.money).toBe(false);
+    expect(by.refunds.delta).toMatchObject({ text: "▲ 200 %", tone: "bad" });
+    expect(by.tax.delta.direction).toBe("none");
+  });
+  it("periodo vacío: sin base, sin errores", () => {
+    const cards = summaryCards(summary(), summary(), "es");
+    expect(cards.every((c) => c.delta.direction === "none")).toBe(true);
+    expect(isEmptySummary(summary())).toBe(true);
+    expect(isEmptySummary(summary({ ordersCount: 1 }))).toBe(false);
+    expect(isEmptySummary(summary({ refundsCount: 1 }))).toBe(false);
+  });
+});
+
+describe("barLayout (escala de la gráfica)", () => {
+  it("niceCeil redondea a 1, 2, 5 por potencia de diez", () => {
+    expect([0, -5, 1, 3, 7, 12, 23, 51, 99900].map(niceCeil)).toEqual([0, 0, 1, 5, 10, 20, 50, 100, 100000]);
+  });
+
+  it("días en cero miden cero; el mayor llega cerca del tope", () => {
+    const l = barLayout([0, 50000, 0, 25000, 0, 0, 100000]);
+    expect(l.zeroPct).toBe(0);
+    expect(l.bars.map((b) => b.heightPct)).toEqual([0, 50, 0, 25, 0, 0, 100]);
+    expect(l.bars.every((b) => b.bottomPct === 0 && !b.negative)).toBe(true);
+    expect(l.ticks.map((t) => t.value)).toEqual([0, 50000, 100000]);
+    expect(l.ticks.map((t) => t.pct)).toEqual([0, 50, 100]);
+  });
+
+  it("la escala siempre parte de cero: la proporción es fiel, no relativa al mínimo", () => {
+    const l = barLayout([90000, 100000]);
+    expect(l.bars[0].heightPct).toBe(90);
+    expect(l.bars[1].heightPct).toBe(100);
+  });
+
+  it("todo en cero: sin barras y sin dividir entre cero", () => {
+    const l = barLayout([0, 0, 0]);
+    expect(l.bars.every((b) => b.heightPct === 0)).toBe(true);
+    expect(l.ticks).toEqual([{ value: 0, pct: 0 }]);
+    expect(barLayout([]).bars).toEqual([]);
+  });
+
+  it("un día con poca venta sigue visible", () => {
+    const l = barLayout([1, 1_000_000]);
+    expect(l.bars[0].heightPct).toBeGreaterThanOrEqual(1.5);
+  });
+
+  it("día con reembolsos mayores que las ventas baja de la línea del cero", () => {
+    const l = barLayout([100000, -50000]);
+    expect(l.zeroPct).toBeCloseTo(33.333, 2);
+    expect(l.bars[1].negative).toBe(true);
+    expect(l.bars[1].bottomPct + l.bars[1].heightPct).toBeCloseTo(l.zeroPct, 5);
+    expect(l.bars[1].bottomPct).toBeGreaterThanOrEqual(0);
+    expect(l.ticks.some((t) => t.value === -50000)).toBe(true);
+  });
+});
+
+describe("etiquetas", () => {
+  it("el eje no se llena: a lo más ~8 etiquetas", () => {
+    expect(labelEvery(7)).toBe(1);
+    expect(labelEvery(8)).toBe(1);
+    expect(labelEvery(31)).toBe(4);
+    expect(Math.ceil(366 / labelEvery(366))).toBeLessThanOrEqual(8);
+  });
+  it("semana con día de la semana; periodos largos solo el día", () => {
+    expect(dayAxisLabel("2026-11-02", 7, "es")).toBe("lun 2");
+    expect(dayAxisLabel("2026-11-02", 7, "en")).toBe("Mon 2");
+    expect(dayAxisLabel("2026-11-02", 30, "es")).toBe("2");
+  });
+  it("título del periodo", () => {
+    expect(periodTitle("month", "2026-11-01", "2026-11-30", "es").toLowerCase()).toContain("noviembre");
+    expect(periodTitle("week", "2026-11-02", "2026-11-08", "es")).toMatch(/2.*8.*nov.*2026/);
+    expect(periodTitle("week", "2026-11-02", "2026-11-02", "en")).toContain("Nov");
+  });
+  it("importe corto no pierde el signo ni truena en cero", () => {
+    expect(compactMoney(0, "es")).toMatch(/0/);
+    expect(compactMoney(-150000, "en")).toContain("-");
+  });
+  it("top N con el resto aparte", () => {
+    const { top, rest } = splitTop([1, 2, 3, 4, 5], 3);
+    expect(top).toEqual([1, 2, 3]);
+    expect(rest).toEqual([4, 5]);
+    expect(splitTop([1], 10)).toEqual({ top: [1], rest: [] });
+  });
+});
+
+describe("mensajes de /reportes", () => {
+  it("cada error de la capa de cuentas tiene texto en es y en", () => {
+    for (const m of [es, en]) {
+      const errors = m.reportes.errors as Record<string, string>;
+      for (const key of ORDER_ERROR_KEYS) expect(typeof errors[key], key).toBe("string");
+    }
+  });
+});

@@ -70,7 +70,124 @@
     "printLink": "Ticket printing",
     "kitchenLink": "Kitchen screen",
     "kitchenSettingsLink": "Kitchen: printer or tablet",
-    "businessLink": "My business: name and logo"
+    "businessLink": "My business: name and logo",
+    "reportsLink": "Sales reports"
+  },
+  "reportes": {
+    "title": "Sales reports",
+    "intro": "What was sold by week or by month, compared with the previous period. Days are counted in the time zone of the branch.",
+    "back": "Back to home",
+    "switchBusiness": "Switch business",
+    "switchBranch": "Switch branch",
+    "pickBranch": "Pick a branch to see its reports.",
+    "noAccess": "Reports are only for the owner and managers who sign in with an email.",
+    "sectionFailed": "We could not load this section. Try again.",
+    "errors": {
+      "unauthenticated": "Your session ended. Sign in again.",
+      "no_device": "Pick a branch to see its reports.",
+      "forbidden": "You do not have permission to see the reports of this business.",
+      "stale": "The data changed. Reload the screen.",
+      "no_open_shift": "There is no open shift.",
+      "shift_already_open": "A shift is already open.",
+      "open_orders": "There are open accounts.",
+      "invalid": "That period is not valid. Pick a week, a month or a range of up to 366 days.",
+      "not_found": "We could not find what you asked for.",
+      "conflict": "That could not be completed. Try again.",
+      "failed": "We could not load the reports. Try again in a moment."
+    },
+    "period": {
+      "nav": "Period",
+      "week": "Week",
+      "month": "Month",
+      "custom": "Range",
+      "prev": "Previous",
+      "next": "Next",
+      "from": "From",
+      "to": "To",
+      "apply": "Show range",
+      "customHint": "Up to 366 days.",
+      "previous": "Previous period: {range}",
+      "timezone": "Time zone: {tz}"
+    },
+    "empty": {
+      "title": "No sales in this period",
+      "body": "There are no paid accounts or refunds in {range}. Try another week or month."
+    },
+    "summary": {
+      "title": "Summary",
+      "net": "Net sales",
+      "orders": "Accounts",
+      "average": "Average ticket",
+      "tax": "VAT included",
+      "tips": "Tips",
+      "discounts": "Discounts",
+      "refunds": "Refunds",
+      "previous": "Before: {amount}",
+      "noBase": "Nothing to compare with",
+      "up": "Up {percent}% from the previous period",
+      "down": "Down {percent}% from the previous period",
+      "flat": "No change from the previous period",
+      "note": "Net sales: what was charged, without tips and after discounts, minus the refunds made in the period. VAT is already included in the prices.",
+      "cancelled": "Cancelled accounts (not counted): {count}"
+    },
+    "daily": {
+      "title": "Net sales by day",
+      "chart": "Bar chart of each day's net sales. Period total: {total}.",
+      "table": "View as table",
+      "date": "Day",
+      "net": "Net sales",
+      "orders": "Accounts"
+    },
+    "kinds": {
+      "title": "Dine-in and takeout",
+      "dineIn": "Dine-in",
+      "takeout": "Takeout",
+      "orders": "{count} accounts"
+    },
+    "methods": {
+      "title": "By payment method",
+      "cash": "Cash",
+      "card": "Card terminal",
+      "transfer": "Transfer",
+      "sales": "Charged, without tips",
+      "tips": "Tips",
+      "refunds": "Refunds",
+      "net": "Net",
+      "payments": "{count} payments"
+    },
+    "products": {
+      "title": "Products",
+      "qty": "{count} pcs",
+      "viewAll": "View all ({count} more)",
+      "uncategorized": "No category"
+    },
+    "categories": {
+      "title": "Categories",
+      "qty": "{count} pcs"
+    },
+    "staff": {
+      "title": "By employee",
+      "opened": "Opened",
+      "closed": "Charged",
+      "accounts": "{count} accounts",
+      "tips": "Tips: {amount}"
+    },
+    "shifts": {
+      "title": "Shift closings",
+      "none": "There were no shift closings in this period.",
+      "openedAt": "Opened",
+      "closedAt": "Closed",
+      "by": "by {name}",
+      "sales": "{count} sales",
+      "refundsCount": "{count} refunds",
+      "opening": "Opening cash",
+      "expected": "Expected",
+      "counted": "Counted",
+      "difference": "Difference",
+      "uncounted": "Not counted",
+      "tips": "Closing tips: {amount}",
+      "note": "Note: {note}"
+    }
   },
   "staff": {
     "title": "Employees",

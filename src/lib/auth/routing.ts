@@ -16,6 +16,8 @@ export const REGISTER_SCREEN_PATH = "/caja";
 export const CLOCK_PATH = "/checador";
 /** Pantalla de cocina: la única del puesto `cook`. */
 export const KITCHEN_PATH = "/cocina";
+/** Reportes de ventas: solo dueño y gerente con correo (la página y la base vuelven a exigir `reports.view`). */
+export const REPORTS_PATH = "/reportes";
 /** Inicio de una sesión con correo (dueño, gerente). */
 export const HOME_PATH = "/dashboard";
 
@@ -116,6 +118,11 @@ export function decideRoute(ctx: RouteContext): RouteDecision | null {
   // inicio (empleado con PIN: la caja; cuenta con correo: el panel).
   if (hasUser && samePath(pathname, KITCHEN_PATH) && ctx.kitchenAccess !== true) {
     return { redirect: ctx.staffAccount ? kitchenHome(ctx.staffRole) : HOME_PATH };
+  }
+
+  // /reportes es solo de cuentas con correo: un empleado con PIN (cajero, mesero) vuelve a su inicio.
+  if (hasUser && ctx.staffAccount && samePath(pathname, REPORTS_PATH)) {
+    return { redirect: kitchenHome(ctx.staffRole) };
   }
 
   if (samePath(pathname, PIN_PATH)) {

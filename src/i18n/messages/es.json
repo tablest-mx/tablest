@@ -70,7 +70,124 @@
     "printLink": "Impresión de tickets",
     "kitchenLink": "Pantalla de cocina",
     "kitchenSettingsLink": "Cocina: impresora o tablet",
-    "businessLink": "Mi negocio: nombre y logo"
+    "businessLink": "Mi negocio: nombre y logo",
+    "reportsLink": "Reportes de ventas"
+  },
+  "reportes": {
+    "title": "Reportes de ventas",
+    "intro": "Lo vendido por semana o por mes, comparado con el periodo anterior. Los días se cuentan en la zona horaria de la sucursal.",
+    "back": "Volver al inicio",
+    "switchBusiness": "Cambiar de negocio",
+    "switchBranch": "Cambiar de sucursal",
+    "pickBranch": "Elige una sucursal para ver sus reportes.",
+    "noAccess": "Los reportes son solo para el dueño y los gerentes con correo.",
+    "sectionFailed": "No pudimos cargar esta sección. Inténtalo de nuevo.",
+    "errors": {
+      "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
+      "no_device": "Elige una sucursal para ver sus reportes.",
+      "forbidden": "No tienes permiso para ver los reportes de este negocio.",
+      "stale": "Los datos cambiaron. Recarga la pantalla.",
+      "no_open_shift": "No hay un turno abierto.",
+      "shift_already_open": "Ya hay un turno abierto.",
+      "open_orders": "Hay cuentas abiertas.",
+      "invalid": "El periodo pedido no es válido. Elige una semana, un mes o un rango de hasta 366 días.",
+      "not_found": "No encontramos lo que pediste.",
+      "conflict": "No se pudo completar. Inténtalo de nuevo.",
+      "failed": "No pudimos cargar los reportes. Inténtalo de nuevo en un momento."
+    },
+    "period": {
+      "nav": "Periodo",
+      "week": "Semana",
+      "month": "Mes",
+      "custom": "Rango",
+      "prev": "Anterior",
+      "next": "Siguiente",
+      "from": "Desde",
+      "to": "Hasta",
+      "apply": "Ver rango",
+      "customHint": "Hasta 366 días.",
+      "previous": "Periodo anterior: {range}",
+      "timezone": "Zona horaria: {tz}"
+    },
+    "empty": {
+      "title": "Sin ventas en este periodo",
+      "body": "No hay cuentas cobradas ni reembolsos en {range}. Prueba con otra semana o con otro mes."
+    },
+    "summary": {
+      "title": "Resumen",
+      "net": "Ventas netas",
+      "orders": "Cuentas",
+      "average": "Ticket promedio",
+      "tax": "IVA incluido",
+      "tips": "Propinas",
+      "discounts": "Descuentos",
+      "refunds": "Reembolsos",
+      "previous": "Antes: {amount}",
+      "noBase": "Sin base de comparación",
+      "up": "Subió {percent} % contra el periodo anterior",
+      "down": "Bajó {percent} % contra el periodo anterior",
+      "flat": "Sin cambio contra el periodo anterior",
+      "note": "Ventas netas: lo cobrado sin propinas y con descuentos, menos los reembolsos hechos en el periodo. El IVA ya viene incluido en los precios.",
+      "cancelled": "Cuentas canceladas (no cuentan): {count}"
+    },
+    "daily": {
+      "title": "Ventas netas por día",
+      "chart": "Gráfica de barras de las ventas netas de cada día. Total del periodo: {total}.",
+      "table": "Ver como tabla",
+      "date": "Día",
+      "net": "Ventas netas",
+      "orders": "Cuentas"
+    },
+    "kinds": {
+      "title": "En mesa y para llevar",
+      "dineIn": "En mesa",
+      "takeout": "Para llevar",
+      "orders": "{count} cuentas"
+    },
+    "methods": {
+      "title": "Por forma de pago",
+      "cash": "Efectivo",
+      "card": "Terminal",
+      "transfer": "Transferencia",
+      "sales": "Cobrado, sin propina",
+      "tips": "Propinas",
+      "refunds": "Reembolsos",
+      "net": "Neto",
+      "payments": "{count} pagos"
+    },
+    "products": {
+      "title": "Productos",
+      "qty": "{count} pzas",
+      "viewAll": "Ver todos ({count} más)",
+      "uncategorized": "Sin categoría"
+    },
+    "categories": {
+      "title": "Categorías",
+      "qty": "{count} pzas"
+    },
+    "staff": {
+      "title": "Por empleado",
+      "opened": "Abrió",
+      "closed": "Cobró",
+      "accounts": "{count} cuentas",
+      "tips": "Propinas: {amount}"
+    },
+    "shifts": {
+      "title": "Cortes de turno",
+      "none": "No hubo cortes de turno en este periodo.",
+      "openedAt": "Abrió",
+      "closedAt": "Cerró",
+      "by": "por {name}",
+      "sales": "{count} ventas",
+      "refundsCount": "{count} reembolsos",
+      "opening": "Fondo",
+      "expected": "Esperado",
+      "counted": "Contado",
+      "difference": "Diferencia",
+      "uncounted": "Sin contar",
+      "tips": "Propinas del corte: {amount}",
+      "note": "Nota: {note}"
+    }
   },
   "staff": {
     "title": "Empleados",

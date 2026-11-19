@@ -34,3 +34,11 @@ export const CLOCK_VIEW_PERMISSION = "clock.view";
 export function canSeeTeamLink(permissions: string[]): boolean {
   return has(permissions, CLOCK_VIEW_PERMISSION);
 }
+
+/** Permiso que abre los reportes de ventas. */
+export const REPORTS_PERMISSION = "reports.view";
+
+/** El enlace "Reportes" solo se muestra con `reports.view`. */
+export function canSeeReportsLink(permissions: string[]): boolean {
+  return has(permissions, REPORTS_PERMISSION);
+}

@@ -7,10 +7,12 @@ import PlatformFooter from "@/components/PlatformFooter";
 import { APP_NAME } from "@/config/app";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import {
+  canSeeReportsLink,
   canSeeStaffLink,
   canSeeTeamLink,
   canSeeTipsLink,
   CLOCK_VIEW_PERMISSION,
+  REPORTS_PERMISSION,
   SETTINGS_PERMISSION,
   STAFF_PERMISSION,
 } from "@/lib/auth/nav-links";
@@ -68,6 +70,14 @@ export default async function DashboardPage() {
   );
   const kitchenOrg = (orgs ?? []).find((_, i) => kitchenPerms[i]?.data === true);
 
+  // Y con Reportes de ventas: solo con `reports.view` (la pantalla y la base lo exigen de nuevo).
+  const reportsPerms = await Promise.all(
+    (orgs ?? []).map((o) => supabase.rpc("has_permission", { p_org: o.id, p_key: REPORTS_PERMISSION })),
+  );
+  const reportsOrg = (orgs ?? []).find((_, i) =>
+    canSeeReportsLink(reportsPerms[i]?.data === true ? [REPORTS_PERMISSION] : []),
+  );
+
   return (
     <>
     <main className="flex flex-1 flex-col items-center justify-center gap-5 p-4 sm:p-8">
@@ -108,6 +118,11 @@ export default async function DashboardPage() {
           {kitchenOrg && (
             <Link href={`/cocina?org=${kitchenOrg.id}`} className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
               {t("kitchenLink")}
+            </Link>
+          )}
+          {reportsOrg && !isStaffAccount(auth.user) && (
+            <Link href={`/reportes?org=${reportsOrg.id}`} className="flex min-h-20 items-center rounded-xl bg-surface-2 p-4 text-base font-semibold text-ink">
+              {t("reportsLink")}
             </Link>
           )}
           {catalogOrg && (
