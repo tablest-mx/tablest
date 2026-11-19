@@ -1,6 +1,6 @@
 # Recorrido de la pantalla de cocina
 
-Fecha: 2026-11-18 · Rama `cocina`, **pendiente de fusionar a `main`** · Diseño
+Fecha: 2026-11-18 · Rama `cocina`, **fusionada a `main`** · Diseño
 `docs/superpowers/specs/2026-11-18-pantalla-de-cocina-design.md` y plan
 `docs/superpowers/plans/2026-11-18-pantalla-de-cocina.md` · Guía para el dueño `docs/COCINA.md`.
 

@@ -1,6 +1,6 @@
 # Recorrido de Impresión (comanda, cuenta y recibo)
 
-Fecha: 2026-11-18 · Rama `impresion`, **pendiente de fusionar a `main`** · Diseño
+Fecha: 2026-11-18 · Rama `impresion`, **fusionada a `main`** · Diseño
 `docs/superpowers/specs/2026-11-17-impresion-design.md` y plan `docs/superpowers/plans/2026-11-17-impresion.md` · Guía de la caja
 `docs/IMPRESION_CAJA.md`.
 

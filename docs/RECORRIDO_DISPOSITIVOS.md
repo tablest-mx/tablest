@@ -48,6 +48,7 @@ Fecha: 2026-11-17 · Fusionado a `main` · Spec
   esa computadora, la fila anterior **se queda** en la lista del primer negocio (quien vincula no tiene autoridad para
   borrarla). La cookie ya apunta al nuevo negocio, así que esa fila no da acceso; el dueño o gerente del primer
   negocio la ve con su "última vez en uso" detenida y debe eliminarla desde `/dispositivos`.
+- **(Re-vincular con doble envío: resuelto en la rama `piloto`, migración 0047, `replaces_device_id` único.)**
 - **Primer vínculo con doble envío desde dos pestañas a la vez**: sin fila anterior no hay nada que reclamar, así que
   dos pestañas que envían exactamente a la vez pueden crear dos filas (una queda sin cookie). Desde un mismo
   formulario no pasa (botón desactivado y envíos encolados; tras el primero la sesión ya se cerró). La fila sobrante

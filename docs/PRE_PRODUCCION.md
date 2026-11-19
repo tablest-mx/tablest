@@ -76,7 +76,7 @@ Lista consolidada de lo que debe resolverse antes de publicar. Fuente entre par�
 - [ ] **Multi-sucursal (Fase 3):** las funciones de escritura del 3A que solo reciben el negocio (`add_cash_movement`, `add_item`, `update_item`, `remove_item`, `send_to_kitchen`, `void_item`, `cancel_order`) no verifican la sucursal de la caja; los permisos son por negocio. Antes de usar más de una sucursal: añadir `p_branch` y comprobarlo contra `orders.branch_id` / `shifts.branch_id` (revisión de la Tarea 7). `close_shift` ya recibe `p_branch` desde la migración 0029.
 - [ ] Borrar una sucursal o a un empleado que abrió turnos falla (sin cascada, para no perder historial de efectivo): el personal se desactiva, no se borra; el negocio completo sí se puede borrar (Tarea 2).
 - [ ] El filtro de `readDevice` solo verifica la firma de la cookie de la caja: una caja desvinculada sigue operando hasta que la cookie venza (patrón existente del Bloque 1).
-- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar; la pantalla de cocina, cada 4 s). Desde Impresión (fusionada), "Enviar a cocina" y "Cobrar" imprimen la comanda de la ronda en modalidad Impresora; la pantalla de cocina (rama `cocina`, pendiente de fusionar) es la modalidad Tablet.
+- [ ] Sin Realtime: las pantallas consultan cada pocos segundos (`src/lib/orders/poll.ts` es el único punto a cambiar; la pantalla de cocina, cada 4 s). Desde Impresión (fusionada), "Enviar a cocina" y "Cobrar" imprimen la comanda de la ronda en modalidad Impresora; la pantalla de cocina (fusionada a `main`) es la modalidad Tablet.
 - [ ] Sondeo: hoy son 3 acciones de servidor cada 5 s por dispositivo abierto en la caja; reducirlo a UNA sola acción que devuelva mesas, cuentas abiertas y turno antes de tener muchos dispositivos.
 - [x] Comprobante de gerente atado al objetivo: resuelto en el 3A (columna `subject_id`); el diálogo de autorización muestra qué línea o cuenta se anula. Desde la migración 0022 el comprobante guarda también la versión de la cuenta vista (`subject_version`): `cancel_order` la exige igual a la versión vigente y `void_item` la compara cuando el comprobante la trae.
 - [x] Un producto activo de una categoría desactivada ya no se puede agregar a una cuenta (`add_item` y cambio de opciones en `update_item` responden `invalid`; migración 0022).
@@ -182,7 +182,8 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **Re-vincular cada equipo una vez** después de desplegar: las cookies de vinculación v1 ya no valen (la v2 lleva el id del equipo). Hasta re-vincularla, la computadora queda en "vincula esta computadora".
 - [ ] **Probar la cámara del checador con HTTPS en la tableta real** (`docs/PRUEBA_CAMARA_HTTPS.md`, `npm run dev:https`).
 - [ ] **Fila de otro negocio al re-vincular:** si una computadora vinculada al negocio A la vuelve a vincular el dueño o gerente de B (que no administra A), la fila de A se queda en su lista (no hay autoridad para borrarla). No da acceso (la cookie ya es de B); el dueño o gerente de A debe eliminarla desde `/dispositivos`.
-- [ ] **Primer vínculo enviado a la vez desde dos pestañas** puede crear dos filas (una sin cookie). Desde un mismo formulario no pasa. Se elimina la sobrante desde `/dispositivos`.
+- [x] **Doble envío al RE-vincular:** resuelto en la rama `piloto` (migración 0047, `replaces_device_id` único por negocio): el segundo envío con la cookie vieja ya no crea otra fila.
+- [ ] **Primer vínculo (sin cookie previa) enviado a la vez desde dos pestañas** aún puede crear dos filas (una sin cookie): no hay equipo anterior que reclamar. Desde un mismo formulario no pasa. Se elimina la sobrante desde `/dispositivos`.
 - [ ] **Una consulta más por petición para sesiones de empleado:** el proxy llama a `device_exists` (consulta por llave primaria) en cada petición de una sesión con PIN. Desde la rama `cocina`, un error de lectura se reintenta una vez y, si sigue, el proxy responde 503 sin cerrar la sesión (antes la cerraba). Vigilar la latencia en producción.
 - [ ] Sin verificar en navegador: `/dispositivos` a 320 px, "última vez en uso" a ojo y el cierre de la sesión de empleado tras eliminar su equipo (ver `docs/RECORRIDO_DISPOSITIVOS.md`).
 
@@ -208,7 +209,7 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 
 ## PERSONALIZACIÓN (fusionada a `main`) — requisitos y pendientes
 
-- [ ] **Fusionar a `main`** tras la verificación en navegador (`docs/RECORRIDO_PERSONALIZACION.md`); migración 0046.
+- [x] Fusionado a `main` tras la verificación en navegador (`docs/RECORRIDO_PERSONALIZACION.md`); migración 0046.
 - [ ] **Probar el logo con la impresora real** (58 y 80 mm): nada se ha impreso en papel.
 - [ ] **URL firmada del logo de 15 min** (2 min en la pantalla de PIN): una pantalla abierta más tiempo conserva la imagen cargada; una carga nueva falla y queda solo el texto. Si molesta, refrescar la URL o servir el logo por una ruta de app con control de acceso.
 - [ ] **SVG en el alojado:** se rasteriza en un proceso hijo de Node (`src/lib/branding/svg-raster.ts`, corte duro a 5 s) que carga `sharp` desde `node_modules` del directorio de trabajo. Confirmar que el runtime permite lanzar procesos y que `sharp` está ahí (si no, todo SVG sale `not_image`; PNG/JPG/WebP siguen funcionando).

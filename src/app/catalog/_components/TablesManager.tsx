@@ -16,7 +16,7 @@ const btn =
   "inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface-2 px-4 py-2 text-sm font-semibold text-ink disabled:opacity-50";
 // Las flechas de orden son solo un símbolo: sin `min-w-11` quedan angostas para un dedo.
 const arrowBtn = `${btn} min-w-11`;
-const input = "min-h-11 min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-base";
+const input = "min-h-11 rounded-lg border border-line-strong bg-surface px-3 py-2 text-base";
 
 /**
  * Mesas de una sucursal: crear, renombrar, ordenar y activar/desactivar. Nunca se borran (las
