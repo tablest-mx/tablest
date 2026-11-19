@@ -93,7 +93,7 @@ describe("pantallas de ticket: logo sin romper la impresión", () => {
     expect(src).toMatch(/image-rendering:\s*pixelated|imageRendering:\s*"pixelated"/);
     expect(src).toContain("onLoad");
     expect(src).toContain("onError");
-    expect(src).toContain("logoWidthMm");
+    expect(src).toContain("logoEvent");
     expect(src).toMatch(/window\.print\(\)/);
   });
   it("TicketClient pasa el logo del ticket (también en la vista previa)", () => {

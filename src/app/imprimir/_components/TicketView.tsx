@@ -1,14 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { logoWidthMm } from "@/lib/print/branding";
 import type { PrintWidth } from "@/lib/print/config";
 import { PRINT_MESSAGE, type PrintStatus } from "@/lib/print/frame";
+import { initialLogoState, logoEvent, logoWaitMs, readyToPrint, type LogoEvent } from "@/lib/print/logo-wait";
 import { colsFor } from "@/lib/print/ticket";
 import type { TicketLine } from "@/lib/print/types";
-
-/** Cuánto se espera al logo antes de imprimir sin él (la imagen puede tardar o no llegar). */
-const LOGO_WAIT_MS = 5000;
 
 /** Avisa al marco oculto que abrió el ticket (si lo hay). Mismo origen: nunca "*". */
 export function notifyParent(status: PrintStatus) {
@@ -24,8 +21,8 @@ export function notifyParent(status: PrintStatus) {
  *
  * `logoUrl` (cuenta y recibo): logo monocromo centrado arriba. Se imprime a su tamaño real en puntos
  * (8 por mm, a lo sumo 384 = 48 mm, igual en 58 y 80 mm) y sin suavizar (`image-rendering: pixelated`).
- * La impresión espera a que la imagen cargue (hasta `LOGO_WAIT_MS`); si falla o tarda, el ticket sale
- * solo con texto: nunca se queda sin imprimir por el logo.
+ * La impresión espera a que la imagen cargue (hasta `LOGO_WAIT_MS`, lógica en `lib/print/logo-wait`);
+ * si falla o tarda, el ticket sale solo con texto: nunca se queda sin imprimir por el logo.
  */
 export default function TicketView({
   lines,
@@ -44,18 +41,17 @@ export default function TicketView({
 }) {
   const cols = colsFor(widthMm);
   const printed = useRef(false);
-  const [logo, setLogo] = useState<{ state: "loading" | "ready" | "failed"; mm: number | null }>({
-    state: logoUrl ? "loading" : "failed",
-    mm: null,
-  });
-  const waitingForLogo = logo.state === "loading";
+  const [logo, setLogo] = useState(() => initialLogoState(logoUrl));
+  const dispatch = (e: LogoEvent) => setLogo((s) => logoEvent(s, e));
+  const waitingForLogo = !readyToPrint(logo);
+  const waitMs = logoWaitMs(logo);
 
   // Si el logo no responde a tiempo, se sigue sin él.
   useEffect(() => {
-    if (!waitingForLogo) return;
-    const id = setTimeout(() => setLogo({ state: "failed", mm: null }), LOGO_WAIT_MS);
+    if (waitMs === null) return;
+    const id = setTimeout(() => setLogo((s) => logoEvent(s, { type: "timeout" })), waitMs);
     return () => clearTimeout(id);
-  }, [waitingForLogo]);
+  }, [waitMs]);
 
   useEffect(() => {
     if (!autoPrint || waitingForLogo) return;
@@ -101,10 +97,8 @@ ${paper ? `.ticket-paper { width: ${widthMm}mm; box-sizing: border-box; margin: 
               data-ticket-logo=""
               className="ticket-logo"
               style={logo.mm ? { width: `${logo.mm}mm` } : undefined}
-              onLoad={(e) =>
-                setLogo({ state: "ready", mm: logoWidthMm(e.currentTarget.naturalWidth) })
-              }
-              onError={() => setLogo({ state: "failed", mm: null })}
+              onLoad={(e) => dispatch({ type: "load", naturalWidth: e.currentTarget.naturalWidth })}
+              onError={() => dispatch({ type: "error" })}
             />
           ) : null}
           {lines.map((l, i) => (
