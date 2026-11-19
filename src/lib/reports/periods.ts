@@ -89,14 +89,28 @@ function offsetAt(ms: number, tz: string): number {
   return asUtc - Math.floor(ms / 1000) * 1000;
 }
 
-/** Instante de la medianoche local de `date` en la zona `tz`. */
+/**
+ * Primer instante del día local `date` en la zona `tz` (su medianoche). Si ese día el reloj salta
+ * de 00:00 a 01:00 (Santiago, La Habana), la medianoche no existe y el primer instante es el del
+ * salto: se prueban los desfases de antes y de después del día y se toma el primer candidato cuyo
+ * día local sea `date` (en el salto solo el mayor lo es; si el 00:00 se repite, el primero).
+ */
 export function localMidnight(date: string, tz: string): Date {
   const wall = utcOf(date);
-  let guess = wall - offsetAt(wall, tz);
-  // Si el desfase cambia entre la suposición y el resultado (horario de verano), se corrige una vez.
-  const again = wall - offsetAt(guess, tz);
-  if (again !== guess) guess = again;
-  return new Date(guess);
+  const candidates = [
+    wall - offsetAt(wall - DAY_MS / 2, tz),
+    wall - offsetAt(wall + DAY_MS / 2, tz),
+    wall - offsetAt(wall, tz),
+  ];
+  const valid = candidates.filter((c) => localDate(new Date(c), tz) === date);
+  if (valid.length === 0) {
+    // Sin candidato válido (no debería pasar): la corrección clásica de una vuelta.
+    let guess = wall - offsetAt(wall, tz);
+    const again = wall - offsetAt(guess, tz);
+    if (again !== guess) guess = again;
+    return new Date(guess);
+  }
+  return new Date(Math.min(...valid));
 }
 
 /** Fecha local "YYYY-MM-DD" de un instante en la zona `tz` (para "hoy" de la sucursal). */

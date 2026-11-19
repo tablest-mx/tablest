@@ -140,6 +140,38 @@ describe("independencia de la zona del equipo", () => {
   });
 });
 
+describe("cambio de horario a las 00:00 (la medianoche no existe ese día)", () => {
+  const SCL = "America/Santiago"; // 2026-09-06 00:00 → 01:00 (−04 → −03)
+  const HAV = "America/Havana"; // 2026-03-08 00:00 → 01:00 (−05 → −04)
+  it("Santiago: el primer instante del 6 de sept es la 01:00 local, no las 23:00 del día 5", () => {
+    const m = localMidnight("2026-09-06", SCL);
+    expect(iso(m)).toBe("2026-09-06T04:00:00.000Z");
+    expect(localDate(m, SCL)).toBe("2026-09-06");
+    expect(localDate(new Date(m.getTime() - 1), SCL)).toBe("2026-09-05");
+  });
+  it("La Habana: el primer instante del 8 de marzo es la 01:00 local", () => {
+    const m = localMidnight("2026-03-08", HAV);
+    expect(iso(m)).toBe("2026-03-08T05:00:00.000Z");
+    expect(localDate(m, HAV)).toBe("2026-03-08");
+    expect(localDate(new Date(m.getTime() - 1), HAV)).toBe("2026-03-07");
+  });
+  it("días vecinos y el cambio de vuelta no se mueven", () => {
+    expect(iso(localMidnight("2026-09-05", SCL))).toBe("2026-09-05T04:00:00.000Z");
+    expect(iso(localMidnight("2026-09-07", SCL))).toBe("2026-09-07T03:00:00.000Z");
+    expect(iso(localMidnight("2026-04-05", SCL))).toBe("2026-04-05T04:00:00.000Z");
+    expect(iso(localMidnight("2026-11-01", HAV))).toBe("2026-11-01T04:00:00.000Z");
+  });
+  it("un periodo que empieza ese día abarca solo días locales del periodo", () => {
+    const p = resolvePeriod("custom", "2026-09-06", SCL, { from: "2026-09-06", to: "2026-09-06" });
+    expect(localDate(p.from, SCL)).toBe("2026-09-06");
+    expect(localDate(new Date(p.to.getTime() - 1), SCL)).toBe("2026-09-06");
+    // La semana anterior a la del 7 de sept termina justo donde empieza el 7.
+    const w = resolvePeriod("week", "2026-09-07", SCL);
+    expect(iso(w.previous.to)).toBe(iso(w.from));
+    expect(localDate(w.previous.from, SCL)).toBe("2026-08-31");
+  });
+});
+
 describe("ayudantes", () => {
   it("mondayOf y addDays", () => {
     expect(mondayOf("2026-11-08")).toBe("2026-11-02");

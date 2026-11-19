@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { canSeeReportsLink, REPORTS_PERMISSION } from "@/lib/auth/nav-links";
 import { decideRoute, REPORTS_PATH } from "@/lib/auth/routing";
 import type { SummaryReport } from "@/lib/reports/service";
@@ -13,6 +15,7 @@ import {
   labelEvery,
   niceCeil,
   parsePeriodParams,
+  periodHeading,
   periodTitle,
   reportHref,
   splitTop,
@@ -215,6 +218,18 @@ describe("etiquetas", () => {
     expect(periodTitle("month", "2026-11-01", "2026-11-30", "es").toLowerCase()).toContain("noviembre");
     expect(periodTitle("week", "2026-11-02", "2026-11-08", "es")).toMatch(/2.*8.*nov.*2026/);
     expect(periodTitle("week", "2026-11-02", "2026-11-02", "en")).toContain("Nov");
+  });
+  it("título sin mayúsculas indebidas ('De Nov De'): solo la primera letra del encabezado", () => {
+    expect(periodTitle("week", "2026-11-16", "2026-11-22", "es")).toBe("16–22 de nov de 2026");
+    expect(periodTitle("month", "2026-11-01", "2026-11-30", "es")).toBe("noviembre de 2026");
+    expect(periodHeading("week", "2026-11-16", "2026-11-22", "es")).toBe("16–22 de nov de 2026");
+    expect(periodHeading("month", "2026-11-01", "2026-11-30", "es")).toBe("Noviembre de 2026");
+    expect(periodHeading("month", "2026-11-01", "2026-11-30", "en")).toBe("November 2026");
+    expect(periodHeading("week", "2026-11-16", "2026-11-22", "en")).toMatch(/^Nov 16\s?–\s?22, 2026$/);
+  });
+  it("el encabezado no usa la clase CSS `capitalize` (pondría 'De Nov De')", () => {
+    const src = readFileSync(path.resolve(__dirname, "../../src/app/reportes/_components/PeriodBar.tsx"), "utf8");
+    expect(src).not.toMatch(/\bcapitalize\b/);
   });
   it("importe corto no pierde el signo ni truena en cero", () => {
     expect(compactMoney(0, "es")).toMatch(/0/);

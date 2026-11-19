@@ -246,6 +246,16 @@ export function periodTitle(kind: PeriodKind, fromDate: string, toDate: string, 
   return fromDate === toDate ? f.format(utcNoon(fromDate)) : f.formatRange(utcNoon(fromDate), utcNoon(toDate));
 }
 
+/**
+ * Título del periodo para el encabezado: como `periodTitle`, con SOLO la primera letra en
+ * mayúscula ("Noviembre de 2026", "16–22 de nov de 2026"). Nunca `text-transform: capitalize`,
+ * que pondría "De Nov De".
+ */
+export function periodHeading(kind: PeriodKind, fromDate: string, toDate: string, locale: ReportsLocale): string {
+  const s = periodTitle(kind, fromDate, toDate, locale);
+  return s.charAt(0).toLocaleUpperCase(tag(locale)) + s.slice(1);
+}
+
 /** Importe corto para etiquetas de la gráfica ("$1.2 K"); SOLO para mostrar. */
 export function compactMoney(cents: number, locale: ReportsLocale): string {
   return new Intl.NumberFormat(tag(locale), {

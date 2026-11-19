@@ -2,7 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { btn, btnPrimary, field } from "@/components/ui/classes";
 import { shiftAnchor, type Period, type PeriodKind } from "@/lib/reports/periods";
-import { hasNextPeriod, periodTitle, reportHref, type PeriodParams } from "@/lib/reports/view";
+import { hasNextPeriod, periodHeading, periodTitle, reportHref, type PeriodParams } from "@/lib/reports/view";
 
 const pill = (active: boolean) =>
   `inline-flex min-h-11 max-w-full items-center justify-center break-words rounded-full border px-4 text-sm font-semibold ${
@@ -74,8 +74,8 @@ export default function PeriodBar({
             {t("prev")}
           </Link>
         ) : null}
-        <h2 className="min-w-0 flex-1 basis-40 break-words text-center text-lg font-semibold capitalize">
-          {periodTitle(params.kind, period.fromDate, period.toDate, locale)}
+        <h2 className="min-w-0 flex-1 basis-40 break-words text-center text-lg font-semibold">
+          {periodHeading(params.kind, period.fromDate, period.toDate, locale)}
         </h2>
         {next ? (
           <Link href={href(next)} className={btn} rel="next">
