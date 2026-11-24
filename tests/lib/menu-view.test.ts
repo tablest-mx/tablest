@@ -84,7 +84,7 @@ describe("Menú en la navegación", () => {
 describe("pantalla Menú: solo lectura y segura", () => {
   const page = read("src/app/menu/page.tsx");
   it("exige sesión y que el menú de su puesto incluya Menú; no usa service_role ni acciones", () => {
-    expect(page).toContain("loadShell");
+    expect(page).toContain("loadActiveShell");
     expect(page).toContain('"menu"');
     expect(page).not.toMatch(/service_role|createAdminClient|"use server"/);
   });

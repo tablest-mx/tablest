@@ -55,8 +55,13 @@ export type DailyPoint = {
   discountCents: number;
   tipsCents: number;
   refundsCents: number;
+  /** IVA reembolsado ese día (0051). */
+  refundsTaxCents: number;
   refundsTipsCents: number;
   netSalesCents: number;
+  /** IVA del día menos el reembolsado: lo que suma la tarjeta de IVA (
+etTaxCents). */
+  netTaxCents: number;
 };
 
 export type MethodRow = {
@@ -315,8 +320,10 @@ const PARSERS: { [K in ReportKind]: (data: unknown) => ReportMap[K] } = {
       discountCents: int(r, "discount_cents"),
       tipsCents: int(r, "tips_cents"),
       refundsCents: int(r, "refunds_cents"),
+      refundsTaxCents: int(r, "refunds_tax_cents"),
       refundsTipsCents: int(r, "refunds_tips_cents"),
       netSalesCents: int(r, "net_sales_cents"),
+      netTaxCents: int(r, "net_tax_cents"),
     })),
   methods: (data) =>
     rowsOf(data).map((r) => ({

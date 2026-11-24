@@ -70,7 +70,8 @@ Sin corregir (lo reporto):
 3. `/staff` (Empleados con cuenta y PIN, enlace "Empleados" del Inicio) pertenece al grupo Equipo para el menú,
    pero no tiene miga de pan ni elemento activo en la barra lateral, y el menú solo enlaza a
    `/equipo/empleados` (otra pantalla, "personas que checan", que también se llama Empleados). Requiere decidir
-   si `/staff` entra al menú con nombre propio; es de diseño, no un arreglo menor.
+   si `/staff` entra al menú con nombre propio; es de diseño, no un arreglo menor. (Rama
+   `ajustes-navegacion`: se dejó fuera del menú y ahora tiene miga "Equipo › Cuentas y PIN".)
 4. Casillas nativas de 20 x 20 px en Permisos, Propinas, Impresión y Cocina, y de 24 x 24 px en Horarios; en
    `/staff` los botones "PIN nuevo" miden 26 x 44 px en teléfono, y el control de subir imagen de categorías
    18 x 44 px. Son objetivos táctiles chicos de pantallas de administración, ya heredados; conviene una pasada

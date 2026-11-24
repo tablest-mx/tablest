@@ -3,11 +3,10 @@ import { renderToString } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import es from "@/i18n/messages/es.json";
-import MobileDrawer from "@/components/shell/MobileDrawer";
-import Sidebar from "@/components/shell/Sidebar";
+import AdminShell from "@/components/shell/AdminShell";
 import TopBar from "@/components/shell/TopBar";
-import { buildNav } from "@/lib/nav/menu";
 import { currentOrgFrom, hrefWithOrg } from "@/lib/nav/org";
+import { NAV_PERMISSION_KEYS, shellOrgFrom, type ShellData } from "@/lib/nav/shell";
 
 const mock = vi.hoisted(() => ({ search: "" }));
 vi.mock("@/app/login/actions", () => ({ logoutAction: vi.fn() }));
@@ -67,60 +66,64 @@ describe("hrefWithOrg", () => {
   });
 });
 
-describe("el menú conserva el negocio actual al navegar (dueño de varios negocios)", () => {
-  // El menú se armó con el negocio A (el primero), pero la pantalla abierta es del negocio B.
-  const nav = buildNav({
-    role: "owner",
-    permissions: ["order.manage", "payment.take", "shift.manage", "reports.view", "catalog.manage", "clock.view", "staff.manage", "settings.manage", "kitchen.manage"],
+describe("el marco usa el menú del negocio que se ve (?org= propio)", () => {
+  const ALL = [...NAV_PERMISSION_KEYS];
+  const one = (orgId: string, role: "owner" | "cashier", permissions: string[], name: string) =>
+    shellOrgFrom({
+      orgId,
+      role,
+      permissions,
+      hasEmailSession: true,
+      kitchenMode: "screen",
+      business: { name, logoUrl: null },
+      user: { name: "Luis", roleLabel: role === "owner" ? "Dueño" : "Cajero" },
+    });
+  // Cajero en A (negocio por omisión) y dueño en B.
+  const data: ShellData = {
+    orgs: [one(A, "cashier", ["order.manage", "payment.take"], "Negocio A"), one(B, "owner", ALL, "Negocio B")],
+    defaultOrgId: A,
     hasEmailSession: true,
-    kitchenMode: "screen",
-    orgId: A,
-  });
-  const controls = { isOpen: () => true, toggle: vi.fn() };
+    fallbackUser: { name: "luis@example.com", roleLabel: "" },
+  };
   const render = (el: unknown, props: Record<string, unknown>) =>
     renderToString(h(NextIntlClientProvider, { locale: "es", messages: es, children: h(el as never, props) }));
 
-  it("sin ?org= en la dirección, el menú sigue con el negocio con el que se armó", () => {
-    const html = render(Sidebar, { nav, pathname: "/catalog/products", controls, onOpenPanel: vi.fn() });
-    expect(html).toContain(`href="/reportes?org=${A}"`);
-    expect(html).not.toContain(B);
+  it("sin ?org= queda el menú de cajero de A", () => {
+    const html = render(AdminShell, { data, children: null });
+    expect(html).toContain('href="/caja"');
+    expect(html).not.toContain("/reportes");
+    expect(html).toContain("Negocio A");
   });
 
-  it("con ?org=B en la dirección, catálogo, reportes y ajustes apuntan a B", () => {
+  it("con ?org=B el menú, el negocio y el puesto son los de dueño en B", () => {
     mock.search = `org=${B}`;
-    const html = render(Sidebar, { nav, pathname: "/catalog/products", controls, onOpenPanel: vi.fn() });
+    const html = render(AdminShell, { data, children: null });
     expect(html).toContain(`href="/reportes?org=${B}"`);
     expect(html).toContain(`href="/catalog/categories?org=${B}"`);
-    expect(html).toContain(`href="/settings/negocio?org=${B}"`);
-    expect(html).not.toContain(A);
-    // Lo que no depende del negocio no cambia.
-    expect(html).toContain('href="/caja"');
-    expect(html).toContain('href="/equipo/presentes"');
-  });
-
-  it("el panel deslizante hace lo mismo", () => {
-    mock.search = `org=${B}`;
-    const html = render(MobileDrawer, { open: true, nav, pathname: "/reportes", controls, onClose: vi.fn() });
-    expect(html).toContain(`href="/reportes?org=${B}"`);
+    expect(html).toContain("Negocio B");
     expect(html).not.toContain(A);
   });
 
-  it("la miga de pan también conserva el negocio", () => {
-    mock.search = `org=${B}`;
+  it("un ?org= ajeno o falso se ignora: menú de A, sin permisos de nadie más", () => {
+    for (const bad of ["33333333-3333-4333-8333-333333333333", encodeURIComponent('"><script>')]) {
+      mock.search = `org=${bad}`;
+      const html = render(AdminShell, { data, children: null });
+      expect(html).not.toContain("/reportes");
+      expect(html).not.toContain("script>");
+      expect(html).not.toContain("33333333");
+      expect(html).toContain("Negocio A");
+    }
+  });
+
+  it("la miga de pan conserva el negocio activo", () => {
     const html = render(TopBar, {
       crumbs: [{ label: "Catálogo" }, { label: "Productos", href: "/catalog/products" }, { label: "Detalle" }],
       business: { name: "Mary Kekas", logoUrl: null },
       user: { name: "Luis", roleLabel: "Dueño" },
+      orgId: B,
       menuOpen: false,
       onOpenMenu: vi.fn(),
     });
     expect(html).toContain(`href="/catalog/products?org=${B}"`);
-  });
-
-  it("un ?org= falso en la dirección no se cuela en los enlaces", () => {
-    mock.search = `org=${encodeURIComponent('"><script>')}`;
-    const html = render(Sidebar, { nav, pathname: "/reportes", controls, onOpenPanel: vi.fn() });
-    expect(html).not.toContain("script");
-    expect(html).toContain(`href="/reportes?org=${A}"`);
   });
 });

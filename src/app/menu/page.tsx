@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import CajaMenu from "@/components/shell/CajaMenu";
 import { btn, errorText } from "@/components/ui/classes";
-import { loadShell } from "@/lib/nav/load-shell";
+import { loadActiveShell } from "@/lib/nav/load-shell";
 import { getMenu } from "@/lib/orders/service";
 import { createServerClient } from "@/lib/supabase/server";
 import MenuBrowser from "./_components/MenuBrowser";
@@ -17,7 +17,7 @@ import MenuBrowser from "./_components/MenuBrowser";
 export default async function MenuPage() {
   const t = await getTranslations("menuView");
   const tCaja = await getTranslations("caja");
-  const shell = await loadShell(); // sin sesión redirige a /login
+  const shell = await loadActiveShell(); // sin sesión redirige a /login; negocio por omisión
   const admin = shell.role === "owner" || shell.role === "manager";
   const allowed = shell.nav.some((g) => g.items.some((i) => i.id === "menu"));
 

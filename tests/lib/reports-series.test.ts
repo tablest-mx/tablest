@@ -27,16 +27,18 @@ const day = (date: string, over: Partial<DailyPoint> = {}): DailyPoint => ({
   discountCents: 0,
   tipsCents: 0,
   refundsCents: 0,
+  refundsTaxCents: 0,
   refundsTipsCents: 0,
   netSalesCents: 0,
+  netTaxCents: 0,
   ...over,
 });
 
 const DAILY: DailyPoint[] = [
-  day("2026-11-02", { ordersCount: 3, salesCents: 10000, taxCents: 1379, discountCents: 500, tipsCents: 1200, refundsCents: 0, refundsTipsCents: 0, netSalesCents: 10000 }),
+  day("2026-11-02", { ordersCount: 3, salesCents: 10000, taxCents: 1379, discountCents: 500, tipsCents: 1200, refundsCents: 0, refundsTipsCents: 0, netSalesCents: 10000, netTaxCents: 1379 }),
   day("2026-11-03"),
-  day("2026-11-04", { ordersCount: 2, salesCents: 5001, taxCents: 690, discountCents: 0, tipsCents: 300, refundsCents: 2000, refundsTipsCents: 100, netSalesCents: 3001 }),
-  day("2026-11-05", { ordersCount: 0, salesCents: 0, refundsCents: 4000, netSalesCents: -4000 }),
+  day("2026-11-04", { ordersCount: 2, salesCents: 5001, taxCents: 690, discountCents: 0, tipsCents: 300, refundsCents: 2000, refundsTaxCents: 276, refundsTipsCents: 100, netSalesCents: 3001, netTaxCents: 414 }),
+  day("2026-11-05", { ordersCount: 0, salesCents: 0, refundsCents: 4000, refundsTaxCents: 552, netSalesCents: -4000, netTaxCents: -552 }),
 ];
 
 describe("claves y parámetro ?s=", () => {
@@ -99,7 +101,8 @@ describe("seriesFor", () => {
   });
 
   it("tax, tips, discounts, refunds", () => {
-    expect(values("tax")).toEqual([1379, 0, 690, 0]);
+    // IVA neto del día: el cobrado menos el reembolsado (igual que la tarjeta de IVA del resumen).
+    expect(values("tax")).toEqual([1379, 0, 414, -552]);
     expect(values("tips")).toEqual([1200, 0, 200, 0]); // propina neta: cobrada − reembolsada
     expect(values("discounts")).toEqual([500, 0, 0, 0]);
     expect(values("refunds")).toEqual([0, 0, 2000, 4000]);
@@ -120,6 +123,11 @@ describe("seriesTotal y seriesBuckets", () => {
     expect(seriesTotal(DAILY, "orders")).toBe(5);
     expect(seriesTotal(DAILY, "average")).toBe(Math.floor((15001 + 2) / 5)); // (15001 + 5/2) / 5 en enteros
     expect(seriesTotal([], "average")).toBe(0);
+    // Con reembolsos, el total del IVA es el neto: el mismo número que la tarjeta (net_tax_cents).
+    const cobrado = DAILY.reduce((s, d) => s + d.taxCents, 0);
+    const reembolsado = DAILY.reduce((s, d) => s + d.refundsTaxCents, 0);
+    expect(seriesTotal(DAILY, "tax")).toBe(cobrado - reembolsado);
+    expect(seriesTotal(DAILY, "tax")).toBe(1241);
   });
 
   it("hasta 62 días va día por día con el valor de la serie", () => {
@@ -131,7 +139,7 @@ describe("seriesTotal y seriesBuckets", () => {
 
   function longPeriod(days: number): DailyPoint[] {
     return Array.from({ length: days }, (_, i) =>
-      day(addDays("2026-01-05", i), { ordersCount: 2, salesCents: 1001, netSalesCents: 1001, tipsCents: 100, refundsTipsCents: 10, taxCents: 138 }),
+      day(addDays("2026-01-05", i), { ordersCount: 2, salesCents: 1001, netSalesCents: 1001, tipsCents: 100, refundsTipsCents: 10, taxCents: 138, refundsTaxCents: 14, netTaxCents: 124 }),
     );
   }
 

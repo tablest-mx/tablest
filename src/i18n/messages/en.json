@@ -86,6 +86,8 @@
     "title": "Sales reports",
     "intro": "What was sold by week or by month, compared with the previous period. Days are counted in the time zone of the branch.",
     "back": "Back to home",
+    "go": "Go",
+    "goTo": "Go: {label}",
     "switchBusiness": "Switch business",
     "pickBranchShort": "Choose a branch",
     "pickBranch": "Pick a branch to see its reports.",
@@ -2080,7 +2082,8 @@
     },
     "crumbs": {
       "new": "New",
-      "detail": "Detail"
+      "detail": "Detail",
+      "staff": "Accounts and PINs"
     }
   }
 }

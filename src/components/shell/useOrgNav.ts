@@ -2,22 +2,19 @@
 
 import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
-import type { NavGroup } from "@/lib/nav/menu";
-import { currentOrgFrom, hrefWithOrg } from "@/lib/nav/org";
+import { currentOrgFrom } from "@/lib/nav/org";
+import { activeShell, type ActiveShell, type ShellData } from "@/lib/nav/shell";
 
-/**
- * Negocio de la dirección actual (`?org=`) o null. El menú del servidor trae enlaces con un solo
- * negocio; con esto el cliente conserva el que se está viendo (dueño de varios negocios).
- */
+/** Negocio de la dirección actual (`?org=`, solo si es un UUID) o null. */
 export function useCurrentOrg(): string | null {
   return currentOrgFrom(useSearchParams());
 }
 
-/** El menú con los enlaces de las pantallas por negocio apuntando al negocio actual. */
-export function useOrgNav(nav: NavGroup[]): NavGroup[] {
+/**
+ * El shell del negocio que se ve: el de `?org=` si quien mira opera en él; si no, el negocio por
+ * omisión. Se recalcula al navegar (los layouts del servidor no se vuelven a pintar).
+ */
+export function useActiveShell(data: ShellData): ActiveShell {
   const org = useCurrentOrg();
-  return useMemo(
-    () => (org ? nav.map((g) => ({ ...g, items: g.items.map((i) => ({ ...i, href: hrefWithOrg(i.href, org) })) })) : nav),
-    [nav, org],
-  );
+  return useMemo(() => activeShell(data, org), [data, org]);
 }

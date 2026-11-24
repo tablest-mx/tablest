@@ -86,6 +86,8 @@
     "title": "Reportes de ventas",
     "intro": "Lo vendido por semana o por mes, comparado con el periodo anterior. Los días se cuentan en la zona horaria de la sucursal.",
     "back": "Volver al inicio",
+    "go": "Ir",
+    "goTo": "Ir: {label}",
     "switchBusiness": "Cambiar de negocio",
     "pickBranchShort": "Elige una sucursal",
     "pickBranch": "Elige una sucursal para ver sus reportes.",
@@ -2080,7 +2082,8 @@
     },
     "crumbs": {
       "new": "Nuevo",
-      "detail": "Detalle"
+      "detail": "Detalle",
+      "staff": "Cuentas y PIN"
     }
   }
 }

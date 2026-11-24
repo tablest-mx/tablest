@@ -2,12 +2,13 @@ import { useLocale, useTranslations } from "next-intl";
 import { btn, btnPrimary, field } from "@/components/ui/classes";
 import { shiftAnchor, type Period, type PeriodKind } from "@/lib/reports/periods";
 import { hasNextPeriod, periodHeading, periodTitle, reportHref, type PeriodParams } from "@/lib/reports/view";
+import KeepSeriesInput from "./KeepSeriesInput";
 import KeepSeriesLink from "./KeepSeriesLink";
 import NavSelect from "./NavSelect";
 
 /**
  * Barra de periodo: menú desplegable Semana / Mes / Rango, anterior y siguiente, y el título del
- * periodo. La URL manda (`?p=week&d=YYYY-MM-DD`): el menú navega al elegir y anterior/siguiente son
+ * periodo. La URL manda (`?p=week&d=YYYY-MM-DD`): el menú navega al confirmar (Ir o Enter) y anterior/siguiente son
  * enlaces; el rango libre es un formulario GET. La serie de la gráfica (`?s=`) se conserva al navegar.
  */
 export default function PeriodBar({
@@ -92,6 +93,7 @@ export default function PeriodBar({
           <input type="hidden" name="org" value={orgId} />
           <input type="hidden" name="branch" value={branchId} />
           <input type="hidden" name="p" value="custom" />
+          <KeepSeriesInput />
           <label className="flex min-w-0 grow basis-36 flex-col gap-1 text-sm font-medium">
             {t("from")}
             <input type="date" name="from" required defaultValue={period.fromDate} max={today} className={field} />

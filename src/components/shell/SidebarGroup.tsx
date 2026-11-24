@@ -33,7 +33,8 @@ export default function SidebarGroup({
   const t = useTranslations();
   const Icon = NAV_ICONS[group.icon];
   const label = t(group.labelKey);
-  const listId = `nav-group-${group.id}`;
+  // La barra fija y el panel pueden estar en el DOM a la vez: ids distintos para cada uno.
+  const listId = `${responsive ? "nav-group" : "nav-panel-group"}-${group.id}`;
   return (
     <li>
       <button

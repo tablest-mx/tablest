@@ -27,6 +27,8 @@ const AUTHENTICATED_FUNCTIONS = [
   "close_shift",
   "get_shift_summary",
   "has_permission",
+  // Menú del shell (0052): puesto y permisos de quien llama en cada uno de SUS negocios.
+  "nav_context",
   // La política de `devices` (0037) la invoca con el rol de la sesión.
   "is_device_manager",
   "is_org_owner",
@@ -298,6 +300,34 @@ describe("catálogo: sin concesiones inesperadas", () => {
       // La interna de validación no se expone; las dos públicas sí, solo a authenticated.
       expect(r.authenticated, r.fn).toBe(!r.fn.startsWith("_"));
     }
+  });
+
+  it("menú del shell (0052): nav_context es security definer, search_path vacío, estable y solo authenticated", async () => {
+    const { rows } = await db.query<{
+      fn: string;
+      definer: boolean;
+      volatility: string;
+      config: string[] | null;
+      anon: boolean;
+      authenticated: boolean;
+      public_acl: boolean;
+    }>(
+      `select p.oid::regprocedure::text as fn, p.prosecdef as definer, p.provolatile::text as volatility,
+              p.proconfig as config,
+              has_function_privilege('anon', p.oid, 'execute') as anon,
+              has_function_privilege('authenticated', p.oid, 'execute') as authenticated,
+              coalesce(p.proacl::text ~ '[{,]=X', true) as public_acl
+         from pg_proc p
+        where p.pronamespace = 'public'::regnamespace and p.proname = 'nav_context'`,
+    );
+    expect(rows.map((r) => r.fn)).toEqual(["nav_context(text[])"]);
+    const r = rows[0];
+    expect(r.definer).toBe(true);
+    expect(r.volatility).toBe("s");
+    expect(r.config).toEqual(['search_path=""']);
+    expect(r.anon).toBe(false);
+    expect(r.public_acl).toBe(false);
+    expect(r.authenticated).toBe(true);
   });
 
   it("authenticated no puede truncar ni crear disparadores o referencias en ninguna tabla", async () => {

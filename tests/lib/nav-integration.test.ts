@@ -127,7 +127,7 @@ describe("integración del shell en el código", () => {
     expect(frame).not.toMatch(/<main\b/);
     const loader = read("src/lib/nav/load-shell.ts");
     expect(loader).toContain("cache(");
-    expect(loader).toContain("MINIMAL_NAV");
+    expect(loader).toContain("orgs: []");
     expect(loader).toMatch(/catch/);
     expect(loader).toContain("redirect(\"/login\")");
     expect(read("src/components/shell/AdminShell.tsx")).not.toMatch(/<main\b/);
@@ -170,9 +170,11 @@ describe("integración del shell en el código", () => {
 
   it("el tablero de inicio muestra accesos rápidos y cifras solo con reports.view y sesión con correo", () => {
     const page = read("src/app/dashboard/page.tsx");
-    expect(page).toContain("quickLinksFor");
+    expect(page).toContain("dashboardLinks");
+    expect(page).toContain("activeShell");
+    expect(page).toContain("searchParams");
     expect(page).toContain("loadTodayFigures");
-    expect(page).toContain("REPORTS_PERMISSION");
+    expect(page).toContain("showFigures");
     expect(read("src/app/dashboard/_lib/today.ts")).toContain("todayRange");
     expect(page).toContain("hasEmailSession");
     expect(page).not.toContain("PlatformFooter");
