@@ -8,7 +8,6 @@ import { useMediaQuery } from "@/lib/design/use-media-query";
 import { activeGroupId } from "@/lib/nav/active";
 import type { NavGroup } from "@/lib/nav/menu";
 import SidebarGroup from "./SidebarGroup";
-import { useOrgNav } from "./useOrgNav";
 
 export type NavControls = {
   isOpen: (id: string) => boolean;
@@ -33,7 +32,6 @@ export function SidebarNav({
   onGroupClick?: (id: string) => void;
 }) {
   const t = useTranslations();
-  const items = useOrgNav(nav);
   const activeGroup = activeGroupId(pathname);
   const homeActive = pathname === "/dashboard";
   return (
@@ -57,7 +55,7 @@ export function SidebarNav({
             <span className={cn("min-w-0 truncate", responsive && "sr-only xl:not-sr-only")}>{t("nav.home")}</span>
           </Link>
         </li>
-        {items.map((group) => (
+        {nav.map((group) => (
           <SidebarGroup
             key={group.id}
             group={group}

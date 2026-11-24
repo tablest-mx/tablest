@@ -6,13 +6,14 @@ import AdminShell from "./AdminShell";
 /**
  * Marco compartido de las secciones de administración (lo usan los layouts de dashboard, catalog,
  * equipo, reportes, settings, dispositivos y staff). Lee sesión y permisos una vez (`loadShell`) y
- * pasa el menú ya filtrado. No pone el elemento main (cada pantalla trae el suyo) y es el único que pinta
- * el pie de la plataforma.
+ * pasa un menú ya filtrado POR NEGOCIO: el cliente elige el del negocio que se ve (`?org=`), porque
+ * un layout no se vuelve a pintar al navegar. No pone el elemento main (cada pantalla trae el suyo)
+ * y es el único que pinta el pie de la plataforma.
  */
 export default async function AdminFrame({ children }: { children: ReactNode }) {
-  const { nav, business, user } = await loadShell();
+  const data = await loadShell();
   return (
-    <AdminShell nav={nav} business={business} user={user}>
+    <AdminShell data={data}>
       {children}
       <PlatformFooter />
     </AdminShell>

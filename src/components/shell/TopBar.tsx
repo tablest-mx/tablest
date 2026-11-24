@@ -10,7 +10,6 @@ import { cn } from "@/components/ui/cn";
 import { MenuIcon } from "@/components/ui/icons";
 import { hrefWithOrg } from "@/lib/nav/org";
 import UserMenu from "./UserMenu";
-import { useCurrentOrg } from "./useOrgNav";
 
 export type TopBarCrumb = { label: string; href?: string };
 
@@ -19,17 +18,19 @@ export default function TopBar({
   crumbs,
   business,
   user,
+  orgId = null,
   menuOpen,
   onOpenMenu,
 }: {
   crumbs: TopBarCrumb[];
   business: { name: string; logoUrl: string | null };
   user: { name: string; roleLabel: string };
+  /** Negocio activo (uno de quien mira): la miga de pan lo conserva en las pantallas por negocio. */
+  orgId?: string | null;
   menuOpen: boolean;
   onOpenMenu: () => void;
 }) {
   const t = useTranslations();
-  const org = useCurrentOrg();
   return (
     <header className="sticky top-0 z-30 flex min-h-16 items-center gap-2 border-b border-line bg-surface px-3 py-2 sm:gap-3 sm:px-4">
       <button
@@ -49,7 +50,7 @@ export default function TopBar({
             return (
               <li key={`${i}-${c.label}`} className={cn("flex min-w-0 items-center gap-1", !last && "max-sm:hidden")}>
                 {c.href && !last ? (
-                  <Link href={hrefWithOrg(c.href, org)} className="inline-flex min-h-11 items-center truncate underline">
+                  <Link href={hrefWithOrg(c.href, orgId)} className="inline-flex min-h-11 items-center truncate underline">
                     {c.label}
                   </Link>
                 ) : (

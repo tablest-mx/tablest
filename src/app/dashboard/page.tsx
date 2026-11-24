@@ -5,35 +5,37 @@ import CountUp from "@/components/motion/CountUp";
 import Reveal from "@/components/motion/Reveal";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { APP_NAME } from "@/config/app";
-import { REPORTS_PERMISSION, STAFF_PERMISSION } from "@/lib/auth/nav-links";
 import { loadShell } from "@/lib/nav/load-shell";
-import { quickLinksFor } from "@/lib/nav/shell";
+import { activeShell, dashboardLinks } from "@/lib/nav/shell";
 import { createServerClient } from "@/lib/supabase/server";
 import { loadTodayFigures } from "./_lib/today";
 
 const tile =
-  "flex min-h-20 items-center rounded-xl border border-line bg-surface-2 p-4 text-base font-semibold text-ink";
+  "flex min-h-20 flex-col justify-center gap-1 rounded-xl border border-line bg-surface-2 p-4 text-base font-semibold text-ink";
 
 /**
- * Inicio: resumen útil. Accesos rápidos del puesto (salen del mismo menú ya filtrado por permisos) y
- * las cifras del día (ventas de hoy, cuentas cobradas y abiertas) solo con `reports.view` y sesión
- * con correo. Las pantallas siguen exigiendo su permiso; esto es comodidad.
+ * Inicio: resumen útil del negocio que se ve (`?org=` propio o el de por omisión). Accesos rápidos
+ * por negocio (como antes del menú lateral): los del negocio activo y, de las pantallas que eligen
+ * negocio, las que solo permite otro negocio de quien mira, marcadas con su nombre. Las cifras del
+ * día (`REPORTS_PERMISSION` y sesión con correo) son SOLO del negocio activo. Las pantallas siguen
+ * exigiendo su permiso; esto es comodidad.
  */
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ org?: string | string[] }> }) {
   const t = await getTranslations("dashboard");
   const tAll = await getTranslations();
-  const shell = await loadShell();
-  const { orgId, role, permissions, hasEmailSession, business } = shell;
+  const { org } = await searchParams;
+  const data = await loadShell();
+  const shell = activeShell(data, typeof org === "string" ? org : null);
+  const { orgId, role, hasEmailSession, business } = shell;
 
   const admin = role === "owner" || role === "manager";
-  const quick = quickLinksFor(shell.nav);
-  const extras: { href: string; label: string }[] = [];
-  if (orgId && admin && permissions.includes(STAFF_PERMISSION)) {
-    extras.push({ href: `/staff?org=${orgId}`, label: t("staffLink") });
-  }
-  if (admin && hasEmailSession) extras.push({ href: "/caja/link", label: t("linkDeviceLink") });
+  const links = dashboardLinks(data, shell);
+  const quick = links.quick;
+  const extras: { href: string; label: string; business: string | null }[] = [];
+  if (links.staff) extras.push({ href: links.staff.href, label: t("staffLink"), business: links.staff.business });
+  if (admin && hasEmailSession) extras.push({ href: "/caja/link", label: t("linkDeviceLink"), business: null });
 
-  const showFigures = Boolean(orgId) && hasEmailSession && permissions.includes(REPORTS_PERMISSION);
+  const showFigures = links.showFigures;
   const figures = showFigures ? await loadTodayFigures(await createServerClient(), orgId!) : null;
 
   return (
@@ -96,14 +98,20 @@ export default async function DashboardPage() {
                 {quick.map((q, i) => (
                   <Reveal as="li" index={i} key={q.id}>
                     <Link href={q.href} className={tile}>
-                      {tAll(q.labelKey)}
+                      <span>{tAll(q.labelKey)}</span>
+                      {q.business ? (
+                        <span className="text-sm font-normal text-ink-2">{t("business", { name: q.business })}</span>
+                      ) : null}
                     </Link>
                   </Reveal>
                 ))}
                 {extras.map((e) => (
                   <li key={e.href}>
                     <Link href={e.href} className={tile}>
-                      {e.label}
+                      <span>{e.label}</span>
+                      {e.business ? (
+                        <span className="text-sm font-normal text-ink-2">{t("business", { name: e.business })}</span>
+                      ) : null}
                     </Link>
                   </li>
                 ))}

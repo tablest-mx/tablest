@@ -5,28 +5,21 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { activeGroupId } from "@/lib/nav/active";
 import { breadcrumbsFor } from "@/lib/nav/breadcrumbs";
-import type { NavGroup } from "@/lib/nav/menu";
+import type { ShellData } from "@/lib/nav/shell";
 import MobileDrawer from "./MobileDrawer";
 import Sidebar from "./Sidebar";
 import TopBar from "./TopBar";
 import { useNavState } from "./useNavState";
+import { useActiveShell } from "./useOrgNav";
 
 /**
  * Marco de las pantallas de administración: barra lateral (o panel deslizante), barra superior y
- * el contenido. El menú ya llega filtrado por permisos desde el servidor (`buildNav`).
+ * el contenido. Los menús ya llegan filtrados por permisos desde el servidor, uno por negocio; aquí
+ * se usa el del negocio que se ve (`?org=` propio) o el de por omisión.
  */
-export default function AdminShell({
-  nav,
-  business,
-  user,
-  children,
-}: {
-  nav: NavGroup[];
-  business: { name: string; logoUrl: string | null };
-  user: { name: string; roleLabel: string };
-  children: ReactNode;
-}) {
+export default function AdminShell({ data, children }: { data: ShellData; children: ReactNode }) {
   const t = useTranslations();
+  const { nav, business, user, orgId } = useActiveShell(data);
   const pathname = usePathname() ?? "";
   const controls = useNavState(activeGroupId(pathname));
   const [panelOpen, setPanelOpen] = useState(false);
@@ -50,6 +43,7 @@ export default function AdminShell({
           crumbs={crumbs}
           business={business}
           user={user}
+          orgId={orgId}
           menuOpen={panelOpen}
           onOpenMenu={() => setPanelOpen(true)}
         />
