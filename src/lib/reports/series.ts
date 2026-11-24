@@ -37,7 +37,8 @@ function dayValue(d: DailyPoint, key: SeriesKey): number {
     case "average":
       return averageOf(d.salesCents, d.ordersCount);
     case "tax":
-      return d.taxCents;
+      // IVA neto (cobrado − reembolsado), como la tarjeta del resumen (`net_tax_cents`).
+      return d.netTaxCents;
     case "tips":
       return d.tipsCents - d.refundsTipsCents;
     case "discounts":

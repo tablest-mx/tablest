@@ -61,8 +61,10 @@ const day = (date: string, over: Partial<DailyPoint> = {}): DailyPoint => ({
   discountCents: 0,
   tipsCents: 0,
   refundsCents: 0,
+  refundsTaxCents: 0,
   refundsTipsCents: 0,
   netSalesCents: 0,
+  netTaxCents: 0,
   ...over,
 });
 const DAILY = [

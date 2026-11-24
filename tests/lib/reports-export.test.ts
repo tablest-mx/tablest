@@ -267,7 +267,7 @@ function fakeCtx(total: number, timezone: string | null = "America/Cancun") {
       return { data: page, error: null };
     }
     if (fn === "sales_report" && args.p_kind === "daily") {
-      return { data: { rows: [{ date: "2026-11-04", orders_count: 2, sales_cents: 100, tax_cents: 13, discount_cents: 0, tips_cents: 5, refunds_cents: 0, refunds_tips_cents: 0, net_sales_cents: 100 }] }, error: null };
+      return { data: { rows: [{ date: "2026-11-04", orders_count: 2, sales_cents: 100, tax_cents: 13, discount_cents: 0, tips_cents: 5, refunds_cents: 0, refunds_tax_cents: 0, refunds_tips_cents: 0, net_sales_cents: 100, net_tax_cents: 13 }] }, error: null };
     }
     return { data: null, error: { code: "P0001", message: "invalid" } };
   });

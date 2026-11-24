@@ -749,12 +749,12 @@ describe("summary", () => {
 // ---------------------------------------------------------------------------
 
 describe("daily", () => {
-  const zero = { orders_count: 0, sales_cents: 0, tax_cents: 0, discount_cents: 0, tips_cents: 0, refunds_cents: 0, refunds_tips_cents: 0, net_sales_cents: 0 };
+  const zero = { orders_count: 0, sales_cents: 0, tax_cents: 0, discount_cents: 0, tips_cents: 0, refunds_cents: 0, refunds_tax_cents: 0, refunds_tips_cents: 0, net_sales_cents: 0, net_tax_cents: 0 };
 
   it("semana: los 7 días, en orden, con días sin ventas en cero y reembolsos en su día", async () => {
     expect(await rowsOf("daily", W)).toEqual([
-      { ...zero, date: "2026-11-02", orders_count: 1, sales_cents: 2320, tax_cents: 320, net_sales_cents: 2320 },
-      { ...zero, date: "2026-11-03", refunds_cents: 1500, net_sales_cents: -1500 },
+      { ...zero, date: "2026-11-02", orders_count: 1, sales_cents: 2320, tax_cents: 320, net_sales_cents: 2320, net_tax_cents: 320 },
+      { ...zero, date: "2026-11-03", refunds_cents: 1500, refunds_tax_cents: 207, net_sales_cents: -1500, net_tax_cents: -207 },
       {
         ...zero,
         date: "2026-11-04",
@@ -764,9 +764,10 @@ describe("daily", () => {
         discount_cents: 3364,
         tips_cents: 500,
         net_sales_cents: 9396,
+        net_tax_cents: 1296,
       },
-      { ...zero, date: "2026-11-05", orders_count: 1, sales_cents: 5800, tax_cents: 800, tips_cents: 300, net_sales_cents: 5800 },
-      { ...zero, date: "2026-11-06", refunds_cents: 1000, refunds_tips_cents: 100, net_sales_cents: -1000 },
+      { ...zero, date: "2026-11-05", orders_count: 1, sales_cents: 5800, tax_cents: 800, tips_cents: 300, net_sales_cents: 5800, net_tax_cents: 800 },
+      { ...zero, date: "2026-11-06", refunds_cents: 1000, refunds_tax_cents: 138, refunds_tips_cents: 100, net_sales_cents: -1000, net_tax_cents: -138 },
       { ...zero, date: "2026-11-07" },
       { ...zero, date: "2026-11-08" },
     ]);
@@ -788,6 +789,9 @@ describe("daily", () => {
     expect(sum(days, "net_sales_cents")).toBe(s.net_sales_cents);
     expect(sum(days, "refunds_cents")).toBe(s.refunds_cents);
     expect(sum(days, "tips_cents")).toBe(s.tips_cents);
+    // El IVA por día descuenta el reembolsado (0051): la gráfica y la tarjeta de IVA coinciden.
+    expect(sum(days, "refunds_tax_cents")).toBe(s.refunds_tax_cents);
+    expect(sum(days, "net_tax_cents")).toBe(s.net_tax_cents);
   });
 
   it("los días son los de la zona de la SUCURSAL (no los del servidor ni del equipo)", async () => {

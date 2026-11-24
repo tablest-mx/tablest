@@ -218,8 +218,10 @@ describe("gráfica con rangos largos (no se desborda a 320 px)", () => {
       discountCents: 0,
       tipsCents: 0,
       refundsCents: 0,
+      refundsTaxCents: 0,
       refundsTipsCents: 0,
       netSalesCents: 100 + i,
+      netTaxCents: 0,
     }));
   const total = (rows: { netSalesCents: number }[]) => rows.reduce((s, r) => s + r.netSalesCents, 0);
 
