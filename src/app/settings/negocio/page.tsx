@@ -24,9 +24,6 @@ export default async function BusinessPage({ searchParams }: PageProps<"/setting
       <DeviceIdleLock />
       <h1 className="text-3xl font-semibold">{t("title")}</h1>
       {body}
-      <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm underline">
-        {t("back")}
-      </Link>
     </main>
   );
   const denied = shell(

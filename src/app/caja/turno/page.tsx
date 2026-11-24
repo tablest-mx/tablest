@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
+import CajaMenu from "@/components/shell/CajaMenu";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import { boardErrorKey } from "@/lib/orders/errors";
 import { requireOrderCtx } from "@/lib/orders/context";
@@ -80,7 +81,10 @@ export default async function ShiftPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-5 p-4">
       <DeviceIdleLock />
-      <h1 className="text-3xl font-semibold">{t("shift.title")}</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">{t("shift.title")}</h1>
+        <CajaMenu />
+      </div>
       {body}
       <Link href="/caja" className={`${btn} self-start`}>
         {t("shift.back")}

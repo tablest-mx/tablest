@@ -1,5 +1,4 @@
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
 import { requireTipCtx } from "@/lib/orders/tip-context";
@@ -46,12 +45,6 @@ export default async function TipsPage() {
           />
         </>
       )}
-      <Link
-        href="/dashboard"
-        className="inline-flex min-h-11 items-center text-sm underline"
-      >
-        {t("back")}
-      </Link>
     </main>
   );
 }

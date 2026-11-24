@@ -8,14 +8,15 @@ import { readDevice } from "@/lib/auth/session";
 import { orderErrorKey, type OrderResult } from "@/lib/orders/errors";
 import { reportOrgIdsFor, requireReportsCtx } from "@/lib/reports/context";
 import { isTimeZone, localDate, resolvePeriod, type Period } from "@/lib/reports/periods";
+import { parseSeries } from "@/lib/reports/series";
 import { isEmptySummary, parsePeriodParams, periodTitle, type PeriodParams } from "@/lib/reports/view";
 import { createServerClient } from "@/lib/supabase/server";
 import { CategoriesBlock, KindsBlock, MethodsBlock, ProductsBlock, StaffBlock } from "./_components/Breakdown";
-import DailyChart from "./_components/DailyChart";
 import ExportLinks from "./_components/ExportLinks";
 import PeriodBar from "./_components/PeriodBar";
+import NavSelect from "./_components/NavSelect";
 import ShiftCuts from "./_components/ShiftCuts";
-import SummaryCards from "./_components/SummaryCards";
+import SeriesExplorer from "./_components/SeriesExplorer";
 import { loadReports } from "./load";
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -44,9 +45,6 @@ export default async function ReportsPage({
       <DeviceIdleLock />
       <h1 className="text-3xl font-semibold">{t("title")}</h1>
       {body}
-      <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm underline">
-        {t("back")}
-      </Link>
     </main>
   );
   const problem = (message: string) =>
@@ -98,18 +96,14 @@ export default async function ReportsPage({
         </nav>
       )}
       {branches.length > 1 && (
-        <nav aria-label={t("switchBranch")} className="flex flex-wrap gap-2">
-          {branches.map((b) => (
-            <Link
-              key={b.id}
-              href={`/reportes?org=${org.id}&branch=${b.id}`}
-              aria-current={b.id === chosen?.id ? "page" : undefined}
-              className={pill(b.id === chosen?.id)}
-            >
-              {b.name}
-            </Link>
-          ))}
-        </nav>
+        <div className="flex flex-wrap gap-3">
+          <NavSelect
+            label={t("branchLabel")}
+            options={branches.map((b) => ({ href: `/reportes?org=${org.id}&branch=${b.id}`, label: b.name }))}
+            value={chosen ? `/reportes?org=${org.id}&branch=${chosen.id}` : ""}
+            placeholder={t("pickBranchShort")}
+          />
+        </div>
       )}
     </>
   );
@@ -189,9 +183,15 @@ export default async function ReportsPage({
         </section>
       ) : (
         <>
-          <SummaryCards summary={summary} previous={previous} kind={params.kind} partial={data.partial} />
-          {!previous && sectionError}
-          {daily ? <DailyChart rows={daily} /> : sectionError}
+          <SeriesExplorer
+            summary={summary}
+            previous={previous}
+            kind={params.kind}
+            partial={data.partial}
+            daily={daily}
+            initialSeries={parseSeries(first(sp.s))}
+            sectionError={sectionError}
+          />
           <div className="grid min-w-0 grid-cols-1 gap-3 lg:grid-cols-2">
             {methods ? <MethodsBlock rows={methods} /> : sectionError}
             <KindsBlock summary={summary} />

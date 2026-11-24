@@ -2,6 +2,7 @@ import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
+import CajaMenu from "@/components/shell/CajaMenu";
 import { isStaffAccount } from "@/lib/auth/accounts";
 import { requireOrderCtx } from "@/lib/orders/context";
 import { boardErrorKey } from "@/lib/orders/errors";
@@ -58,7 +59,10 @@ export default async function SalesPage() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4">
       <DeviceIdleLock />
-      <h1 className="text-3xl font-semibold">{t("title")}</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-3xl font-semibold">{t("title")}</h1>
+        <CajaMenu />
+      </div>
       {body}
       <Link href="/caja" className={`${btn} self-start`}>
         {t("back")}

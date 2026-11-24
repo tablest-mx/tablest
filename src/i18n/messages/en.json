@@ -5,6 +5,7 @@
     "theme": "Theme",
     "themeToggle": "Switch between light and dark theme",
     "language": "Language",
+    "loading": "Loading…",
     "register": "Register my business",
     "roles": {
       "owner": "Owner",
@@ -71,14 +72,22 @@
     "kitchenLink": "Kitchen screen",
     "kitchenSettingsLink": "Kitchen: printer or tablet",
     "businessLink": "My business: name and logo",
-    "reportsLink": "Sales reports"
+    "reportsLink": "Sales reports",
+    "quickTitle": "Quick access",
+    "todayTitle": "Today at {branch}",
+    "todayTitleShort": "Today",
+    "todaySales": "Sales today",
+    "todayOrders": "Paid accounts",
+    "openAccounts": "Open accounts",
+    "figuresUnavailable": "Today's figures could not be loaded. Try again in a moment.",
+    "noAccessYet": "Your role has no screens available yet. Ask the owner to review your permissions."
   },
   "reportes": {
     "title": "Sales reports",
     "intro": "What was sold by week or by month, compared with the previous period. Days are counted in the time zone of the branch.",
     "back": "Back to home",
     "switchBusiness": "Switch business",
-    "switchBranch": "Switch branch",
+    "pickBranchShort": "Choose a branch",
     "pickBranch": "Pick a branch to see its reports.",
     "noAccess": "Reports are only for the owner and managers who sign in with an email.",
     "sectionFailed": "We could not load this section. Try again.",
@@ -136,23 +145,28 @@
         "custom": "Compared with the same stretch of the previous range"
       },
       "note": "Net sales: what was charged, without tips and after discounts, minus the refunds made in the period. VAT is already included in the prices.",
-      "cancelled": "Cancelled accounts (not counted): {count}"
+      "cancelled": "Cancelled accounts (not counted): {count}",
+      "hint": "Tap a card to see its chart by day."
     },
     "daily": {
-      "title": "Net sales by day",
-      "titleWeek": "Net sales by week",
-      "titleMonth": "Net sales by month",
       "groupedWeek": "This is a long period: each bar is one week (Monday to Sunday, clipped to the period).",
       "groupedMonth": "This is a long period: each bar is one month (clipped to the period).",
-      "chart": "Bar chart of each day's net sales. Period total: {total}.",
-      "chartWeek": "Bar chart of each week's net sales. Period total: {total}.",
-      "chartMonth": "Bar chart of each month's net sales. Period total: {total}.",
+      "chart": "Bar chart of {series} per day. Period total: {total}.",
+      "chartWeek": "Bar chart of {series} per week. Period total: {total}.",
+      "chartMonth": "Bar chart of {series} per month. Period total: {total}.",
       "dateWeek": "Week",
       "dateMonth": "Month",
       "table": "View as table",
       "date": "Day",
       "net": "Net sales",
-      "orders": "Accounts"
+      "orders": "Accounts",
+      "perDay": "{series} per day",
+      "perWeek": "{series} per week",
+      "perMonth": "{series} per month",
+      "readoutHint": "Tap or hover a bar, or use the arrow keys, to see its value.",
+      "readout": "{label} · {series}: {value}",
+      "roleDescription": "interactive bar chart",
+      "barsLabel": "Chart bars"
     },
     "kinds": {
       "title": "Dine-in and takeout",
@@ -215,7 +229,8 @@
       "uncounted": "Not counted",
       "tips": "Closing tips: {amount}",
       "note": "Note: {note}"
-    }
+    },
+    "branchLabel": "Branch"
   },
   "staff": {
     "title": "Employees",
@@ -1998,6 +2013,74 @@
       "not_found": "That round no longer exists. The board was refreshed.",
       "conflict": "That change is no longer possible. The board was refreshed.",
       "failed": "The kitchen could not be loaded. Try again."
+    }
+  },
+  "menuView": {
+    "title": "Menu",
+    "intro": "Browse the menu: products, prices and options. Read-only; to sell, open a tab in Register.",
+    "categories": "Categories",
+    "empty": "There are no active products on the menu yet. An owner or manager adds them in the Catalog.",
+    "emptyCategory": "This category has no active products.",
+    "photoAlt": "Photo of {name}",
+    "from": "from {amount}",
+    "details": "See options for {name}",
+    "close": "Close",
+    "noOptions": "This product has no options: it is sold as is.",
+    "readOnly": "View only",
+    "failed": "The menu could not be loaded. Try again.",
+    "noBusiness": "No business is linked to your session.",
+    "required": "Required",
+    "otherOptions": "Other options",
+    "unavailableOption": "Unavailable",
+    "basePrice": "Price",
+    "tapHint": "Tap a product to see its options."
+  },
+  "nav": {
+    "label": "Main navigation",
+    "home": "Home",
+    "openMenu": "Open menu",
+    "closeMenu": "Close menu",
+    "menu": "Menu",
+    "userMenu": "User menu",
+    "breadcrumb": "Location",
+    "skipToContent": "Skip to content",
+    "groups": {
+      "ventas": "Sales",
+      "reportes": "Reports",
+      "catalogo": "Catalog",
+      "equipo": "Team",
+      "cocina": "Kitchen",
+      "ajustes": "Settings"
+    },
+    "items": {
+      "caja": "Register",
+      "ventas": "Shift sales",
+      "turno": "Cash shift",
+      "menu": "Menu",
+      "reportes": "Sales reports",
+      "productos": "Products",
+      "categorias": "Categories",
+      "opciones": "Options",
+      "impuestos": "Taxes",
+      "promociones": "Promotions",
+      "mesas": "Tables",
+      "presentes": "Clocked in",
+      "checadas": "Clock entries",
+      "horarios": "Schedules",
+      "resumen": "Summary",
+      "empleados": "Employees",
+      "cocina": "Kitchen screen",
+      "negocio": "My business",
+      "impresion": "Ticket printing",
+      "ajustes-cocina": "Kitchen: printer or tablet",
+      "dispositivos": "Devices",
+      "propinas": "Tips",
+      "permisos": "Permissions by role",
+      "pin-autorizacion": "Authorization PIN"
+    },
+    "crumbs": {
+      "new": "New",
+      "detail": "Detail"
     }
   }
 }

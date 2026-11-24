@@ -270,7 +270,7 @@ describe("gráfica con rangos largos (no se desborda a 320 px)", () => {
     for (const m of [es, en]) {
       const d = m.reportes.daily as Record<string, string>;
       for (const s of ["Week", "Month"]) {
-        for (const k of ["title", "grouped", "chart", "date"]) expect(typeof d[`${k}${s}`], `${k}${s}`).toBe("string");
+        for (const k of ["per", "grouped", "chart", "date"]) expect(typeof d[`${k}${s}`], `${k}${s}`).toBe("string");
       }
     }
   });

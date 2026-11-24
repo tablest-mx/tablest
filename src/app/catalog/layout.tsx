@@ -1,9 +1,8 @@
 import { getTranslations } from "next-intl/server";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import DeviceIdleLock from "@/components/DeviceIdleLock";
-import PlatformFooter from "@/components/PlatformFooter";
+import AdminFrame from "@/components/shell/AdminFrame";
 import { createServerClient } from "@/lib/supabase/server";
 import CatalogNav from "./_components/CatalogNav";
 
@@ -18,19 +17,15 @@ export default async function CatalogLayout({ children }: LayoutProps<"/catalog"
   if (!auth.user) redirect("/login");
 
   return (
-    <>
-    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-4 py-6">
-      <DeviceIdleLock />
-      <h1 className="text-3xl font-semibold">{t("title")}</h1>
-      <Suspense fallback={null}>
-        <CatalogNav />
-      </Suspense>
-      {children}
-      <Link href="/dashboard" className="inline-flex min-h-11 items-center text-sm underline">
-        {t("back")}
-      </Link>
-    </main>
-      <PlatformFooter />
-    </>
+    <AdminFrame>
+      <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-5 px-4 py-6">
+        <DeviceIdleLock />
+        <h1 className="text-3xl font-semibold">{t("title")}</h1>
+        <Suspense fallback={null}>
+          <CatalogNav />
+        </Suspense>
+        {children}
+      </main>
+    </AdminFrame>
   );
 }

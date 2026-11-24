@@ -38,6 +38,9 @@ describe("componentes base de UI", () => {
     expect(classes).toContain("min-h-11");
     expect(classes.filter((c) => /^(px|pl|pr)-/.test(c))).toEqual([]);
   });
+  it("btnSquare no se encoge dentro de un renglón flex (en teléfono quedaba de 24 px)", () => {
+    expect(btnSquare.split(/\s+/)).toContain("shrink-0");
+  });
   it("ningún componente de ui usa colores sueltos de Tailwind", () => {
     const dir = "src/components/ui";
     const loose = /\b(bg|text|border|ring|outline|fill|stroke)-(red|amber|green|blue|zinc|gray|slate|neutral|emerald|yellow|orange|white)(-\d+)?\b/;

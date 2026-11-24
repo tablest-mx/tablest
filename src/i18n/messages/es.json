@@ -5,6 +5,7 @@
     "theme": "Tema",
     "themeToggle": "Cambiar entre tema claro y oscuro",
     "language": "Idioma",
+    "loading": "Cargando…",
     "register": "Registrar mi negocio",
     "roles": {
       "owner": "Dueño",
@@ -71,14 +72,22 @@
     "kitchenLink": "Pantalla de cocina",
     "kitchenSettingsLink": "Cocina: impresora o tablet",
     "businessLink": "Mi negocio: nombre y logo",
-    "reportsLink": "Reportes de ventas"
+    "reportsLink": "Reportes de ventas",
+    "quickTitle": "Accesos rápidos",
+    "todayTitle": "Hoy en {branch}",
+    "todayTitleShort": "Hoy",
+    "todaySales": "Ventas de hoy",
+    "todayOrders": "Cuentas cobradas",
+    "openAccounts": "Cuentas abiertas",
+    "figuresUnavailable": "No se pudieron cargar las cifras del día. Intenta de nuevo en un momento.",
+    "noAccessYet": "Tu puesto aún no tiene pantallas disponibles. Pide al dueño que revise tus permisos."
   },
   "reportes": {
     "title": "Reportes de ventas",
     "intro": "Lo vendido por semana o por mes, comparado con el periodo anterior. Los días se cuentan en la zona horaria de la sucursal.",
     "back": "Volver al inicio",
     "switchBusiness": "Cambiar de negocio",
-    "switchBranch": "Cambiar de sucursal",
+    "pickBranchShort": "Elige una sucursal",
     "pickBranch": "Elige una sucursal para ver sus reportes.",
     "noAccess": "Los reportes son solo para el dueño y los gerentes con correo.",
     "sectionFailed": "No pudimos cargar esta sección. Inténtalo de nuevo.",
@@ -136,23 +145,28 @@
         "custom": "Comparado con el mismo tramo del rango anterior"
       },
       "note": "Ventas netas: lo cobrado sin propinas y con descuentos, menos los reembolsos hechos en el periodo. El IVA ya viene incluido en los precios.",
-      "cancelled": "Cuentas canceladas (no cuentan): {count}"
+      "cancelled": "Cuentas canceladas (no cuentan): {count}",
+      "hint": "Toca una tarjeta para ver su gráfica por día."
     },
     "daily": {
-      "title": "Ventas netas por día",
-      "titleWeek": "Ventas netas por semana",
-      "titleMonth": "Ventas netas por mes",
       "groupedWeek": "El periodo es largo: cada barra es una semana (lunes a domingo, recortada al periodo).",
       "groupedMonth": "El periodo es largo: cada barra es un mes (recortado al periodo).",
-      "chart": "Gráfica de barras de las ventas netas de cada día. Total del periodo: {total}.",
-      "chartWeek": "Gráfica de barras de las ventas netas de cada semana. Total del periodo: {total}.",
-      "chartMonth": "Gráfica de barras de las ventas netas de cada mes. Total del periodo: {total}.",
+      "chart": "Gráfica de barras de {series} por día. Total del periodo: {total}.",
+      "chartWeek": "Gráfica de barras de {series} por semana. Total del periodo: {total}.",
+      "chartMonth": "Gráfica de barras de {series} por mes. Total del periodo: {total}.",
       "dateWeek": "Semana",
       "dateMonth": "Mes",
       "table": "Ver como tabla",
       "date": "Día",
       "net": "Ventas netas",
-      "orders": "Cuentas"
+      "orders": "Cuentas",
+      "perDay": "{series} por día",
+      "perWeek": "{series} por semana",
+      "perMonth": "{series} por mes",
+      "readoutHint": "Toca o pasa el puntero sobre una barra, o usa las flechas, para ver su valor.",
+      "readout": "{label} · {series}: {value}",
+      "roleDescription": "gráfica de barras interactiva",
+      "barsLabel": "Barras de la gráfica"
     },
     "kinds": {
       "title": "En mesa y para llevar",
@@ -215,7 +229,8 @@
       "uncounted": "Sin contar",
       "tips": "Propinas del corte: {amount}",
       "note": "Nota: {note}"
-    }
+    },
+    "branchLabel": "Sucursal"
   },
   "staff": {
     "title": "Empleados",
@@ -1998,6 +2013,74 @@
       "not_found": "Esa ronda ya no existe. Se actualizó el tablero.",
       "conflict": "Ese cambio ya no es posible. Se actualizó el tablero.",
       "failed": "No se pudo cargar la cocina. Intenta de nuevo."
+    }
+  },
+  "menuView": {
+    "title": "Menú",
+    "intro": "Consulta la carta: productos, precios y opciones. Es solo de lectura; para vender, abre una cuenta en Caja.",
+    "categories": "Categorías",
+    "empty": "Aún no hay productos activos en la carta. Un dueño o gerente los agrega en el Catálogo.",
+    "emptyCategory": "Esta categoría no tiene productos activos.",
+    "photoAlt": "Foto de {name}",
+    "from": "desde {amount}",
+    "details": "Ver opciones de {name}",
+    "close": "Cerrar",
+    "noOptions": "Este producto no tiene opciones: se vende tal cual.",
+    "readOnly": "Solo consulta",
+    "failed": "No se pudo leer la carta. Intenta de nuevo.",
+    "noBusiness": "No hay un negocio vinculado a tu sesión.",
+    "required": "Obligatorio",
+    "otherOptions": "Otras opciones",
+    "unavailableOption": "No disponible",
+    "basePrice": "Precio",
+    "tapHint": "Toca un producto para ver sus opciones."
+  },
+  "nav": {
+    "label": "Navegación principal",
+    "home": "Inicio",
+    "openMenu": "Abrir menú",
+    "closeMenu": "Cerrar menú",
+    "menu": "Menú",
+    "userMenu": "Menú de usuario",
+    "breadcrumb": "Ubicación",
+    "skipToContent": "Saltar al contenido",
+    "groups": {
+      "ventas": "Ventas",
+      "reportes": "Reportes",
+      "catalogo": "Catálogo",
+      "equipo": "Equipo",
+      "cocina": "Cocina",
+      "ajustes": "Ajustes"
+    },
+    "items": {
+      "caja": "Caja",
+      "ventas": "Ventas del turno",
+      "turno": "Turno de caja",
+      "menu": "Menú",
+      "reportes": "Reportes de ventas",
+      "productos": "Productos",
+      "categorias": "Categorías",
+      "opciones": "Opciones",
+      "impuestos": "Impuestos",
+      "promociones": "Promociones",
+      "mesas": "Mesas",
+      "presentes": "Presentes",
+      "checadas": "Checadas",
+      "horarios": "Horarios",
+      "resumen": "Resumen",
+      "empleados": "Empleados",
+      "cocina": "Pantalla de cocina",
+      "negocio": "Mi negocio",
+      "impresion": "Impresión de tickets",
+      "ajustes-cocina": "Cocina: impresora o tablet",
+      "dispositivos": "Dispositivos",
+      "propinas": "Propinas",
+      "permisos": "Permisos por puesto",
+      "pin-autorizacion": "PIN de autorización"
+    },
+    "crumbs": {
+      "new": "Nuevo",
+      "detail": "Detalle"
     }
   }
 }

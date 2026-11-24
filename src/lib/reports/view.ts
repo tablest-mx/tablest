@@ -9,6 +9,7 @@ import {
   mondayOf,
   type PeriodKind,
 } from "./periods";
+import type { SeriesKey } from "./series";
 import type { DailyPoint, SummaryReport } from "./service";
 
 export type ReportsLocale = "es" | "en";
@@ -46,12 +47,13 @@ export function parsePeriodParams(
   return { kind: "week", anchor };
 }
 
-/** Dirección de la pantalla para un periodo (conserva negocio y sucursal). */
+/** Dirección de la pantalla para un periodo (conserva negocio y sucursal y, si se pide, la serie `?s=`). */
 export function reportHref(
   org: string,
   branch: string | null,
   params: PeriodParams,
   base = "/reportes",
+  series?: SeriesKey,
 ): string {
   const q = new URLSearchParams();
   q.set("org", org);
@@ -63,6 +65,7 @@ export function reportHref(
   } else {
     q.set("d", params.anchor);
   }
+  if (series) q.set("s", series);
   return `${base}?${q.toString()}`;
 }
 
@@ -105,7 +108,8 @@ export function formatDelta(
   return { direction: up ? "up" : "down", percent, text: `${up ? "▲" : "▼"} ${unit}`, tone };
 }
 
-export type SummaryCardKey = "net" | "orders" | "average" | "tax" | "tips" | "discounts" | "refunds";
+/** Las tarjetas del resumen son las mismas siete series de la gráfica. */
+export type SummaryCardKey = SeriesKey;
 export type SummaryCard = {
   key: SummaryCardKey;
   /** Centavos (`money`) o cantidad (cuentas). */
@@ -202,7 +206,10 @@ export function barLayout(values: number[]): BarLayout {
   });
   const ticks = [{ value: 0, pct: zeroPct }];
   if (top > 0) {
-    ticks.push({ value: Math.round(top / 2), pct: zeroPct + (top / 2 / domain) * 100 });
+    // La línea del medio se redondea a entero y se coloca donde cae ESE valor (con conteos pequeños
+    // no se repite el tope ni queda a una altura que no le corresponde).
+    const mid = Math.round(top / 2);
+    if (mid > 0 && mid < top) ticks.push({ value: mid, pct: zeroPct + (mid / domain) * 100 });
     ticks.push({ value: top, pct: 100 });
   }
   if (bottom < 0) ticks.push({ value: bottom, pct: 0 });
