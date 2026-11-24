@@ -2082,7 +2082,8 @@
     },
     "crumbs": {
       "new": "Nuevo",
-      "detail": "Detalle"
+      "detail": "Detalle",
+      "staff": "Cuentas y PIN"
     }
   }
 }

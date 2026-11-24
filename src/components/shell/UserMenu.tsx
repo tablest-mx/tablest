@@ -33,7 +33,14 @@ export default function UserMenu({ name, roleLabel }: { name: string; roleLabel:
   }, [open]);
 
   return (
-    <div ref={root} className="relative">
+    <div
+      ref={root}
+      className="relative"
+      // Con Tab fuera del menú (el foco sale del botón y del panel) se cierra, como con Escape.
+      onBlur={(e) => {
+        if (open && !(e.relatedTarget instanceof Node && root.current?.contains(e.relatedTarget))) setOpen(false);
+      }}
+    >
       <button
         ref={trigger}
         type="button"

@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { btn, btnPrimary, field } from "@/components/ui/classes";
 import { shiftAnchor, type Period, type PeriodKind } from "@/lib/reports/periods";
 import { hasNextPeriod, periodHeading, periodTitle, reportHref, type PeriodParams } from "@/lib/reports/view";
+import KeepSeriesInput from "./KeepSeriesInput";
 import KeepSeriesLink from "./KeepSeriesLink";
 import NavSelect from "./NavSelect";
 
@@ -92,6 +93,7 @@ export default function PeriodBar({
           <input type="hidden" name="org" value={orgId} />
           <input type="hidden" name="branch" value={branchId} />
           <input type="hidden" name="p" value="custom" />
+          <KeepSeriesInput />
           <label className="flex min-w-0 grow basis-36 flex-col gap-1 text-sm font-medium">
             {t("from")}
             <input type="date" name="from" required defaultValue={period.fromDate} max={today} className={field} />

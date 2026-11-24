@@ -1,10 +1,12 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { formatCents } from "@/lib/catalog/money";
 import { COUNT_UP_MS, countUpValue } from "@/lib/motion/count-up";
 import { prefersReducedMotion } from "@/lib/motion/reduced";
+
+const noopSubscribe = () => () => {};
 
 /**
  * Número que cuenta hacia arriba (solo en reportes y tablero). El valor FINAL siempre está en
@@ -16,10 +18,16 @@ import { prefersReducedMotion } from "@/lib/motion/reduced";
 export default function CountUp({ value, kind, className }: { value: number; kind: "money" | "count"; className?: string }) {
   const locale = useLocale() === "en" ? "en" : "es";
   const target = Math.round(value);
+  // ¿Este primer cuadro viene del HTML del servidor (hidratación)? Ahí ya se ve el valor final: si
+  // el conteo arrancara de 0 la cifra parpadearía X→0→X. Montado en el cliente (navegación), sí cuenta.
+  const fromServer = useSyncExternalStore(noopSubscribe, () => false, () => true);
   // Cuadro actual de la animación; solo vale mientras su destino sea el valor de ahora.
-  const [frame, setFrame] = useState<{ target: number; value: number } | null>(null);
-  // Desde dónde arranca el siguiente conteo: 0 la primera vez, el último valor mostrado después.
-  const last = useRef(0);
+  const [frame, setFrame] = useState<{ target: number; value: number } | null>(() =>
+    fromServer || prefersReducedMotion() ? null : { target, value: 0 },
+  );
+  // Desde dónde arranca el siguiente conteo: el valor ya pintado al hidratar, 0 al montar en el
+  // cliente, y el último valor mostrado después.
+  const last = useRef(fromServer ? target : 0);
 
   useEffect(() => {
     if (prefersReducedMotion()) {

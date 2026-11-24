@@ -3,6 +3,7 @@
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { useMediaQuery } from "@/lib/design/use-media-query";
 import { activeGroupId } from "@/lib/nav/active";
 import { breadcrumbsFor } from "@/lib/nav/breadcrumbs";
 import type { ShellData } from "@/lib/nav/shell";
@@ -23,6 +24,9 @@ export default function AdminShell({ data, children }: { data: ShellData; childr
   const pathname = usePathname() ?? "";
   const controls = useNavState(activeGroupId(pathname));
   const [panelOpen, setPanelOpen] = useState(false);
+  // En ≥ 1280 px la barra fija ocupa su lugar: un panel abierto se cierra (y suelta el bloqueo del body).
+  const wide = useMediaQuery("(min-width: 80rem)");
+  if (wide && panelOpen) setPanelOpen(false);
   const crumbs = breadcrumbsFor(pathname).map((c) => ({ label: t(c.labelKey), href: c.href }));
 
   return (
