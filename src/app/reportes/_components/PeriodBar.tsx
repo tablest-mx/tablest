@@ -7,7 +7,7 @@ import NavSelect from "./NavSelect";
 
 /**
  * Barra de periodo: menú desplegable Semana / Mes / Rango, anterior y siguiente, y el título del
- * periodo. La URL manda (`?p=week&d=YYYY-MM-DD`): el menú navega al elegir y anterior/siguiente son
+ * periodo. La URL manda (`?p=week&d=YYYY-MM-DD`): el menú navega al confirmar (Ir o Enter) y anterior/siguiente son
  * enlaces; el rango libre es un formulario GET. La serie de la gráfica (`?s=`) se conserva al navegar.
  */
 export default function PeriodBar({

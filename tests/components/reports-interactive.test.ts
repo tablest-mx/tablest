@@ -216,6 +216,23 @@ describe("filtros como menús desplegables nativos", () => {
     expect(html).toMatch(/<select[^>]*class="[^"]*min-h-11/);
   });
 
+  it("navega solo al confirmar: botón Ir de 44 px (es/en) o Enter, nunca al cambiar con flechas", () => {
+    const html = render(NavSelect, { label: "Sucursal", options, value: options[0].href });
+    expect(html).toMatch(/<form\b/);
+    const go = html.match(/<button\b[^>]*type="submit"[^>]*>[\s\S]*?<\/button>/)![0];
+    expect(go).toContain(">Ir<");
+    expect(go).toMatch(/min-h-11/);
+    expect(go).toContain('aria-label="Ir: Sucursal"');
+    const goEn = render(NavSelect, { label: "Branch", options, value: options[0].href }, "en");
+    expect(goEn).toMatch(/<button\b[^>]*type="submit"[^>]*aria-label="Go: Branch"[^>]*>Go<\/button>|<button\b[^>]*aria-label="Go: Branch"[^>]*type="submit"[^>]*>Go<\/button>/);
+    const src = readFileSync("src/app/reportes/_components/NavSelect.tsx", "utf8");
+    // El cambio de opción solo actualiza la elección; la navegación vive en el envío y en Enter.
+    const onChange = src.match(/onChange=\{([^}]*)\}/)![1];
+    expect(onChange).not.toMatch(/router|push|navigate|go\(/);
+    expect(src).toMatch(/key === "Enter"/);
+    expect(src).toContain("onSubmit");
+  });
+
   it("conserva la serie elegida (?s=) en el destino", () => {
     nav.search = "s=orders";
     const html = render(NavSelect, { label: "Sucursal", options, value: options[0].href });
