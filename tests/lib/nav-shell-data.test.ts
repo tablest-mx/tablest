@@ -90,6 +90,40 @@ describe("readShellData", () => {
     expect(activeShell(data, null).nav).toEqual([]);
   });
 
+  it("costo: UNA consulta a la base (nav_context) para todos los negocios y permisos", async () => {
+    const db = world([{ org_id: A, role: "cashier" }, { org_id: B, role: "owner" }], { [A]: CAJERO, [B]: ALL });
+    await readShellData(db as never, emailUser, null, label);
+    expect(db.calls).toEqual(["rpc:nav_context"]);
+  });
+
+  it("los logos se firman en UNA sola llamada y la marca cae al nombre del negocio", async () => {
+    const db = fakeDb({
+      rpc: {
+        nav_context: () => [
+          { org_id: A, org_name: "Negocio A", role: "owner", display_name: "", permissions: ALL, kitchen_mode: "screen", brand_name: "Marca A", logo_path: `${A}/l.webp`, logo_mono_path: `${A}/l.png` },
+          { org_id: B, org_name: "Negocio B", role: "cook", display_name: "Ana", permissions: ["kitchen.manage"], kitchen_mode: "screen", brand_name: null, logo_path: `${B}/l.webp`, logo_mono_path: `${B}/l.png` },
+          { org_id: C, org_name: "Negocio C", role: "manager", display_name: "Luis", permissions: [], kitchen_mode: "screen", brand_name: null, logo_path: null, logo_mono_path: null },
+        ],
+      },
+    });
+    const data = await readShellData(db as never, emailUser, null, label);
+    expect(db.calls).toEqual(["rpc:nav_context", "storage:sign"]);
+    expect(data.orgs.map((o) => o.business)).toEqual([
+      { name: "Marca A", logoUrl: `https://firmada/${A}/l.webp` },
+      { name: "Negocio B", logoUrl: `https://firmada/${B}/l.webp` },
+      { name: "Negocio C", logoUrl: null },
+    ]);
+    // Nombre de quien mira: el de la membresía o, vacío, el correo.
+    expect(data.orgs[0].user).toEqual({ name: "luis@example.com", roleLabel: "rol:owner" });
+    // Modalidad de cocina: solo cuenta con kitchen.manage y fuera del puesto de cocina.
+    expect(data.orgs.map((o) => o.kitchenMode)).toEqual(["screen", "printer", "printer"]);
+  });
+
+  it("si la base falla, lanza (quien llama deja el menú mínimo)", async () => {
+    const db = fakeDb({ rpc: {} });
+    await expect(readShellData(db as never, emailUser, null, label)).rejects.toThrow();
+  });
+
   it("puesto desconocido se descarta", async () => {
     const db = world([{ org_id: A, role: "superuser" }], { [A]: ALL });
     const data = await readShellData(db as never, emailUser, null, label);
