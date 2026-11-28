@@ -4,6 +4,8 @@ Guía para el dueño del negocio (Mary Kekas) y su proveedor (Luis, Ing. Wolf) p
 
 Este documento **no sustituye** a `docs/PRE_PRODUCCION.md`: esa es la lista técnica completa de lo que debe resolverse antes de publicar. Aquí se ordena lo mismo en pasos de trabajo y se agregan las pruebas con equipo real y el plan de soporte. Si algo aquí parece contradecir a `PRE_PRODUCCION.md`, vale `PRE_PRODUCCION.md` y hay que corregir este documento.
 
+> **Paso a paso del despliegue** (cuentas, GitHub → Vercel, Supabase, migraciones, variables, seed de producción, respaldos): `docs/DESPLIEGUE.md`.
+>
 > **Estado al escribir esto (rama `piloto`):** todo se ha probado con pruebas automáticas y en el navegador de desarrollo. **No se ha probado con la impresora real, la tableta de cocina real ni la cámara de la tableta con HTTPS.** Tampoco existe todavía un proyecto de Supabase en la nube ni un dominio. Por eso este documento tiene tantas casillas sin marcar.
 
 Cómo leer las tablas: **Quién** es la persona que hace la prueba (Mary o su encargado, Luis, o los dos). **Éxito** es lo que debe verse para dar el punto por bueno. Si no se cumple, se anota en la sección 4.3 y no se avanza al siguiente punto sin decidir qué hacer.
@@ -86,7 +88,7 @@ Hacerlas en el turno de prueba, con importes pequeños y el efectivo del cajón 
 |---|---|---|---|---|
 | ☐ | **Negocio y sucursal** (nombre, zona horaria `America/Cancun`) | Mary | Pantalla de registro del negocio | La zona horaria decide el corte y las promociones por día. |
 | ☐ | **Cuenta de dueña** con correo y contraseña reales | Mary | Registro | Contraseña mínimo 8 caracteres. Mary la elige ella misma; **nadie más la conoce**. |
-| ☐ | **Catálogo real**: categorías, productos, grupos de opciones (guisados, complementos), precios por sección, impuestos, promociones (3x$100 de quesadillas verdes, 3x2 de pambazos...) | Mary / Luis | Pantallas de *Catálogo*, o el "seed de producción" de 2.3 | Revisar precio por precio contra el menú vigente. Ya existe el catálogo de Mary en `scripts/seed/marykekas.data.ts` (tomado de marykekas.com el 2026-11-10): **revisar que siga vigente**. |
+| ☐ | **Catálogo real**: categorías, productos, grupos de opciones (guisados, complementos), precios por sección, impuestos, promociones (3x$100 de quesadillas verdes, 3x2 de pambazos...) | Mary / Luis | Pantallas de *Catálogo*, o el "seed de producción" de 2.3 | Revisar precio por precio contra el menú vigente. Ya existe el catálogo de Mary en `scripts/seed/catalogo.marykekas.ts` (tomado de marykekas.com el 2026-11-10): **revisar que siga vigente**. |
 | ☐ | **Fotos de productos** | Mary | *Catálogo > producto* | Hasta 5 MB por foto; se convierten a WebP. Las fotos del seed salen del sitio de Mary: confirmar que se puede usar. |
 | ☐ | **Mesas** | Mary | *Catálogo > Mesas* | El seed trae "Mesa 1" a "Mesa 6" y "Barra": ajustar a las reales. |
 | ☐ | **Empleados** con nombre, puesto y PIN de caja | Mary | *Empleados* | PIN de 4 a 6 dígitos, **elegidos por cada persona** o por Mary, nunca `1111`, `2222`, `1234`... |
@@ -102,37 +104,40 @@ Lo que **no** se carga: ventas, turnos ni checadas de prueba. El negocio de prod
 
 ### 2.2 Cómo: dos caminos, uno recomendado
 
-**Camino A (recomendado para el piloto): captura por las pantallas, con apoyo del catálogo existente.** Mary se registra, Luis carga el catálogo con las pantallas del sistema (o con el flujo de 2.3 cuando exista) y Mary revisa. Sin usuarios de prueba en ningún momento.
+**Camino A: captura por las pantallas.** Mary se registra en `/register`, Luis o Mary cargan el catálogo con las pantallas del sistema y Mary revisa. Sin usuarios de prueba en ningún momento.
 
-**Camino B: "seed de producción" (por construir, ver 2.3).** Un script que carga **solo el catálogo** al negocio real que Mary ya registró. No está implementado; este documento solo describe qué habría que separar.
+**Camino B (recomendado): `npm run seed:produccion` (ver 2.3).** Crea el negocio, la sucursal con su zona horaria, la cuenta de Mary, comprueba los impuestos, crea las mesas y, si se pide, carga el catálogo de Mary Kekas. Sin usuarios de prueba, sin PIN, sin ventas. Después Mary da de alta a su personal en las pantallas.
 
-### 2.3 Propuesta: "seed de producción" solo con catálogo (NO está implementado)
+### 2.3 Seed de producción (`npm run seed:produccion`, `scripts/seed/produccion.ts`)
 
-Hoy `scripts/seed/marykekas.ts` (`npm run seed:marykekas`) hace **todo junto** y está pensado para el entorno local:
+Paso a paso completo en `docs/DESPLIEGUE.md` (paso 8). Resumen:
 
-| Paso del script actual | Qué hace | ¿Va a producción? |
+| Qué | Cómo |
+|---|---|
+| **Entrada** | Solo variables de entorno `SEED_PROD_*` (nunca valores por omisión del seed de prueba): `SEED_PROD_ORG_NAME`, `SEED_PROD_OWNER_EMAIL`, `SEED_PROD_OWNER_PASSWORD`, `SEED_PROD_OWNER_NAME`; opcionales `SEED_PROD_BRANCH_NAME` (Matriz), `SEED_PROD_TIMEZONE` (`America/Cancun`), `SEED_PROD_TABLES` ("Mesa 1,Mesa 2,Barra"). Más las tres de Supabase (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`). |
+| **Opciones** | `--catalogo=vacio` (por omisión) o `--catalogo=marykekas`; `--fotos` (baja las fotos de marykekas.com, solo si Mary lo autorizó); `--mesas="Mesa 1,Barra"`; `--simular` (valida y muestra el plan sin conectarse); `--confirmo=<host>` (obligatoria fuera de local). |
+| **Qué crea** | La cuenta de la dueña (confirmada; si ya existe, **no** cambia su contraseña), el negocio y su sucursal con `register_org` como ella (el mismo camino que la app), la zona horaria, las mesas, y el catálogo opcional. Comprueba IVA 16 %, IVA 0 % y Exento (los siembra la base). |
+| **Qué NUNCA crea** | Empleados, gerentes, PIN de caja, de autorización o de checada, propinas, horarios, equipos vinculados, turnos ni ventas. No importa `marykekas.data.ts` (los datos de prueba): el catálogo vive aparte en `scripts/seed/catalogo.marykekas.ts`. |
+| **Protecciones** | Se niega con correos de prueba o reservados (`.test`, `.local`, `.invalid`, `example.com`, `@staff.invalid`…) y con contraseñas débiles o conocidas (mínimo 12 caracteres, variadas, sin el correo ni `marykekas-prueba-local-1`). Contra Supabase en la nube exige HTTPS y `--confirmo=<host exacto>` (por ejemplo `--confirmo=abcd1234.supabase.co`), para no sembrar el proyecto equivocado. Nunca imprime la contraseña ni las claves. |
+| **Idempotente** | Busca por nombre y **solo crea lo que falta**. No toca lo que ya existe: precios editados, productos desactivados, promociones y mesas se conservan. Un producto se configura (grupos, precios, activo) solo si aún no tiene ningún precio por sección (corrida anterior a medias). |
+| **Pruebas** | `tests/lib/seed-produccion.test.ts` (protecciones) y `tests/db/seed_produccion.test.ts` (contra Supabase local: sin cuentas `@marykekas.test`, una sola membresía, sin PIN, sin personas ni ventas; dos corridas no duplican; no pisa ediciones). |
+
+El seed de desarrollo sigue igual y **solo** corre en local (`npm run seed:marykekas`, guardia `assertLocalSupabaseUrl`). Lo que hace y por qué no va a producción:
+
+| Paso del seed de desarrollo | Qué hace | ¿Va a producción? |
 |---|---|---|
-| Guardia local (`assertLocalSupabaseUrl`) | Se niega a correr si la URL de Supabase no es `localhost`/`127.0.0.1` | **Es una protección buena.** El seed de producción necesita su propia protección (ver abajo), no quitar la actual. |
-| 1. Dueño de prueba (`owner@marykekas.test`) | Crea una cuenta con contraseña conocida | **NO** |
-| 2. Negocio "Mary Kekas (prueba)" y sucursal Matriz | Registra el negocio con `register_org` como ese dueño | **NO**: el negocio real ya lo registra Mary. El script debería recibir el negocio por parámetro (id o correo del dueño) y fallar si no existe. |
-| 3. Impuesto por defecto (IVA 16 %) | Lo siembra la base | Ya viene de la base |
-| 4 a 7. Categorías, grupos/secciones/opciones, productos, promociones | Catálogo de Mary, leído de `marykekas.data.ts` | **SÍ** (revisado) |
-| Fotos (descarga de marykekas.com) | Sube fotos al bucket `catalog` | **SÍ**, solo si Mary lo autoriza y con las fotos ya revisadas |
-| 8. Mesas | 7 mesas | **SÍ**, ajustadas a las reales |
+| Guardia local (`assertLocalSupabaseUrl`) | Se niega a correr si la URL de Supabase no es `localhost`/`127.0.0.1` | **Se queda.** El seed de producción tiene su propia protección (`--confirmo`). |
+| 1. Dueño de prueba (`owner@marykekas.test`) | Crea una cuenta con contraseña conocida | **NO** (el de producción usa el correo y la contraseña reales del entorno) |
+| 2. Negocio "Mary Kekas (prueba)" y sucursal Matriz | Registra el negocio con `register_org` como ese dueño | **NO** (el de producción usa `SEED_PROD_ORG_NAME`) |
+| 3. Impuesto por defecto (IVA 16 %) | Lo siembra la base | Ya viene de la base; el de producción lo comprueba |
+| 4 a 7. Categorías, grupos/secciones/opciones, productos, promociones | Catálogo de Mary (`catalogo.marykekas.ts`). **Ojo:** el de desarrollo vuelve a fijar grupos, precios y "activo" en cada corrida | **SÍ** con `--catalogo=marykekas`, que solo crea lo que falta |
+| Fotos (descarga de marykekas.com) | Sube fotos al bucket `catalog` | **SÍ**, solo con `--fotos` y si Mary lo autorizó |
+| 8. Mesas | 7 mesas | **SÍ**, las reales con `SEED_PROD_TABLES` o `--mesas` |
 | 9. Empleados de prueba (Cajero Uno 1111, Mesero Uno 2222, Cocinero Uno 3333), gerente de prueba, PIN de autorización 123456 y 654321 | Usuarios con PIN públicos | **NUNCA** |
 | Propinas (Servicio 60 %, Cocina 30 %, Caja 10 %) | Configuración de ejemplo | **No**: las decide Mary en `/settings/tips` |
 | Reloj checador: Ana 4321 y Cajero Uno 5111 con turnos de ejemplo | Personas y horarios de prueba | **NUNCA** |
 
-Qué habría que **separar** para tener un seed de producción:
-
-1. **Datos separados de las cuentas.** Hoy `marykekas.data.ts` mezcla el catálogo (`CATEGORIES`, `GROUPS`, `FOOD_PRODUCTS`, `DRINKS`, `PROMOTIONS`, `TABLE_NAMES`) con datos de prueba (`STAFF`, `MANAGER_*`, `OWNER_AUTH_PIN`, `TIP_AREAS`, `CLOCK_STAFF`, `ORG_NAME`). Partirlo en dos archivos: `catalogo.marykekas.ts` (solo catálogo) y `prueba.marykekas.ts` (lo demás, solo desarrollo).
-2. **Dos scripts, no uno con banderas:** `seed:dev` (el actual, con su guardia local) y `seed:catalogo` (nuevo). El segundo **no** crea usuarios, no toca PIN ni propinas ni checador, y no importa nada de `prueba.marykekas.ts`.
-3. **Negocio existente como entrada:** `seed:catalogo --org <uuid>` (o el correo del dueño) y falla si el negocio no existe o si ya tiene productos (salvo `--agregar`). Escribe como el dueño o con la clave de servicio, pero **siempre** filtrando por ese `org_id`.
-4. **Protección propia para producción:** pedir escribir el nombre del proyecto de Supabase para continuar, mostrar un resumen ("se crearán 6 categorías, 42 productos...") y pedir confirmación, con una opción `--simular` que no escribe nada.
-5. **Idempotente, sin pisar ediciones:** el seed actual busca por nombre y no actualiza precios; el de producción debe seguir así, para que volver a correrlo **no** deshaga ediciones de Mary.
-6. **Prueba automática** que garantice que el seed de producción no deja ninguna cuenta con correo `@marykekas.test`, ninguna membresía y ningún PIN.
-
-Mientras eso no exista, **no** correr `npm run seed:marykekas` contra el proyecto de la nube (el script lo rechaza, y no hay que quitarle la guardia).
+**Nunca** correr `npm run seed:marykekas` ni `npm run seed:demo-ventas` contra el proyecto de la nube (los dos lo rechazan, y no hay que quitarles la guardia). En la nube solo se usa `npm run seed:produccion`.
 
 ### 2.4 Lo que NUNCA debe existir en producción
 
@@ -198,11 +203,11 @@ Resumen de lo que `PRE_PRODUCCION.md` ya pide marcar en la sección *BLOQUEOS DE
 | ☐ | Privilegios por defecto de `supabase_admin` en `public` | Revisar y revocar (lo creado desde el panel nace abierto). |
 | ☐ | **NUNCA `supabase config push` con los valores locales** | Los de `config.toml` (`sign_in_sign_ups = 10000`, `token_verifications = 10000`) son de desarrollo. |
 
-### 3.4 Migraciones 0001 a 0047, en orden
+### 3.4 Migraciones 0001 a 0052, en orden
 
 | ☐ | Paso | Nota |
 |---|---|---|
-| ☐ | Aplicar **todas** las migraciones de `supabase/migrations/` (`0001` a `0047`; la `0047` es de la rama `piloto` y corrige un doble envío al re-vincular equipos) con `supabase db push` | En una base **nueva** el orden de archivos es el correcto. La nota sobre `0029` (se aplicó en desarrollo después de `0030`-`0032`) solo importa en una base ya migrada, donde se usa `--include-all`. |
+| ☐ | Aplicar **todas** las migraciones de `supabase/migrations/` (`0001` a `0052` al escribir esto; la última es `0052_nav_context.sql`; revisar la carpeta por si hay más) con `supabase db push` (paso a paso en `docs/DESPLIEGUE.md`, paso 5) | En una base **nueva** el orden de archivos es el correcto. La nota sobre `0029` (se aplicó en desarrollo después de `0030`-`0032`) solo importa en una base ya migrada, donde se usa `--include-all`. |
 | ☐ | **Primero en staging**, luego en producción | Regla de `docs/ARQUITECTURA.md`: nunca a mano en el panel. |
 | ☐ | Después de migrar, correr las pruebas de base contra staging | En especial `tests/db/pin_access.test.ts`. |
 | ☐ | La migración `0008` borra los PIN de autorización existentes y exige 6 dígitos | En base nueva no afecta; solo se avisa si algún día se migra una base con datos. |
@@ -279,7 +284,7 @@ Todos deben estar marcados **antes** de abrir al público con Table St. como caj
 | ☐ | Criterio |
 |---|---|
 | ☐ | La aplicación responde por **HTTPS** en el dominio real, en la computadora de caja y en las tabletas, sin avisos de certificado. |
-| ☐ | Las migraciones `0001` a `0047` están aplicadas en producción y en staging; las pruebas de base pasaron contra staging. |
+| ☐ | Las migraciones `0001` a `0052` (o la última de la carpeta) están aplicadas en producción y en staging; las pruebas de base pasaron contra staging. |
 | ☐ | Todas las variables de la sección 3.2 están en producción, con valores **nuevos** y guardadas en un gestor de contraseñas. |
 | ☐ | Los bloqueos de la sección 3.3 están resueltos o aceptados por escrito por Luis y Mary. |
 | ☐ | **No existe** ningún dato ni cuenta de la sección 2.4 en producción. |
@@ -291,7 +296,7 @@ Todos deben estar marcados **antes** de abrir al público con Table St. como caj
 | ☐ | Hay un **plan B en papel** para la caja (talonario y calculadora) y todos saben dónde está. |
 | ☐ | Cada empleado tiene su PIN y entregó firmado el aviso de privacidad del checador (o la cámara está desactivada). |
 | ☐ | Luis tiene acceso a los registros del hospedaje y a Supabase, y Mary tiene su teléfono para avisarle de fallos. |
-| ☐ | Hay una prueba automática verde de la rama que se despliega (`npx vitest run`, `npx tsc --noEmit`, `npx eslint src tests`). |
+| ☐ | Hay una prueba automática verde de la rama que se despliega (`npx vitest run`, `npx tsc --noEmit`, `npx eslint src tests scripts`, `npm run build`). |
 
 ### 4.2 Plan de la primera semana
 
