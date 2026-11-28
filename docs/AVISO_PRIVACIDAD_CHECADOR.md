@@ -22,5 +22,5 @@ Nombre: ____________________  Firma: ____________________  Fecha: ____________
 
 ## Notas para quien configura (no se imprimen)
 
-- **Plazo de las fotos:** el mes en curso y 10 días más (decisión de Luis, 2026-11-28). Falta construir el borrado automático (`docs/PILOTO.md`, 3.7). Mientras no exista, las fotos se borran a mano con "Borrar foto".
+- **Plazo de las fotos:** el mes en curso y 10 días más (decisión de Luis, 2026-11-28), en la hora de la sucursal: las de noviembre se borran el 11 de diciembre. El borrado automático es la tarea diaria `/api/cron/clock-photos` (`docs/PILOTO.md`, 3.7); necesita `CRON_SECRET` en el hospedaje. Mientras no esté activa, las fotos se borran a mano con "Borrar foto".
 - **Sin firma, sin cámara:** si algún empleado no firma, deje el permiso de cámara apagado; la checada funciona sin foto.

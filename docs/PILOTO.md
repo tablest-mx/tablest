@@ -166,7 +166,7 @@ Marcar cada decisión con fecha y quién la tomó. La base técnica de cada punt
 
 ### 3.2 Variables de entorno
 
-Ninguna secreta va al repositorio. Se configuran en el panel del hospedaje (y en el de Supabase, cuando aplique). Todas salen de `.env.example` y del código.
+Ninguna secreta va al repositorio. Se configuran en el panel del hospedaje (y en el de Supabase, cuando aplique). Todas salen de `.env.local.example` y del código. Paso a paso en `docs/DESPLIEGUE.md`.
 
 | ☐ | Variable | Dónde se usa | Pública | Cómo se obtiene | Qué pasa si falta o cambia |
 |---|---|---|---|---|---|
@@ -175,6 +175,7 @@ Ninguna secreta va al repositorio. Se configuran en el panel del hospedaje (y en
 | ☐ | `SUPABASE_SERVICE_ROLE_KEY` | Servidor y `src/proxy.ts`; vincular equipos, fotos, logos | **NO. Secreta.** Nunca con prefijo `NEXT_PUBLIC_` | Panel de Supabase (service_role / secret key) | Falla la vinculación de equipos, el proxy y las subidas. Debe estar en el **entorno de ejecución** del despliegue, no solo en la compilación. Si se filtra: rotarla de inmediato. |
 | ☐ | `PIN_PEPPER` | Hash de los PIN | **NO. Secreta.** | `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"` (mínimo 32 caracteres) | Si falta o es corta el servidor se niega a operar. **Si se cambia, todos los PIN dejan de valer** y hay que restablecerlos. Guardarla en un lugar seguro **fuera** del hospedaje (respaldo). |
 | ☐ | `DEVICE_COOKIE_SECRET` | Firma la cookie que vincula cada equipo | **NO. Secreta.** | Igual que arriba (mínimo 32) | Si se cambia, **todas las cajas quedan desvinculadas** (es la forma de revocarlas todas de golpe). |
+| ☐ | `CRON_SECRET` | Tareas programadas (`/api/cron/clock-photos`, borrado de fotos del checador, 3.7) | **NO. Secreta.** | Igual que `PIN_PEPPER` (mínimo 32) | Sin ella la tarea responde 503 y **no borra nada** (las fotos se acumulan). Vercel Cron la envía sola en `Authorization: Bearer …` si la variable existe en el proyecto. Cambiarla no afecta a nadie más. |
 | ☐ | `LOGO_SVG_SIDE` | Tamaño al rasterizar un logo SVG | No | Opcional; por omisión 512 | Solo ajusta el lado mayor del logo. No hace falta definirla. |
 | ☐ | `SUPABASE_DB_URL` | **Solo pruebas** de base de datos | — | — | **No** va al despliegue. Las pruebas se niegan a correr contra algo que no sea la máquina local. |
 
@@ -225,14 +226,26 @@ Hoy la fuente se descarga de Google Fonts **al compilar** (`next/font/google` en
 
 ### 3.7 Retención de fotos del checador
 
-`PRE_PRODUCCION.md` (Bloque 4): las fotos se quedan en el bucket privado hasta que alguien las borra a mano; **no hay borrado automático**.
+**Plazo decidido (2026-11-28):** se conservan el **mes en curso y 10 días más**, por mes de calendario en la zona horaria de la sucursal (`America/Cancun`). Las fotos de un mes M se borran cuando pasan 10 días del fin de M: las de noviembre se conservan hasta el 10 de diciembre a las 23:59 y se borran desde el 11 de diciembre a las 00:00 (hora de Cancún). Es lo que dice el aviso de `docs/AVISO_PRIVACIDAD_CHECADOR.md`.
+
+**Cómo funciona el borrado automático (ya construido):**
+
+- **Ruta** `GET /api/cron/clock-photos` (`src/app/api/cron/clock-photos/route.ts`), que llama a `purgeClockPhotos` (`src/lib/clock/purge.ts`). El corte por sucursal lo calcula `photoRetentionCutoff` (`src/lib/clock/retention.ts`): medianoche local del día 1 del mes que contenía "hoy − 10 días".
+- **Programación:** Vercel Cron, en `vercel.json`, **una vez al día a las 09:00 UTC** (04:00 en Cancún, con el negocio cerrado). El plan Hobby de Vercel solo permite crons diarios, y basta: una foto vence a lo sumo un día tarde. En otro hospedaje, cualquier programador sirve: `curl -fsS -H "Authorization: Bearer $CRON_SECRET" https://<dominio>/api/cron/clock-photos`.
+- **Protección:** cabecera `Authorization: Bearer <CRON_SECRET>`, comparada en tiempo constante (`src/lib/cron/auth.ts`). Sin `CRON_SECRET` en el entorno responde **503** y no hace nada; con otro secreto, **401**. El proxy no corre en `/api/cron/` (no hay sesión). La respuesta solo trae conteos (`expired`, `orphans`, `failures`), nunca rutas, nombres ni ids; con algún fallo responde 500 para que se vea en el registro de Vercel.
+- **Qué hace:** por cada sucursal, borra el archivo del bucket privado `clock-photos` y **después** pone `photo_path` en nulo (filtrando por `org_id`, `id` y la ruta exacta; `photo_status` queda `taken`, igual que "Borrar foto"). Hasta 2000 fotos por corrida, en lotes de 100; lo que falte sigue al día siguiente.
+- **Idempotente y tolerante a fallos:** si Storage falla, la fila conserva su ruta y se reintenta en la siguiente corrida; si falla la base después de borrar el archivo, la siguiente corrida "borra" un archivo que ya no existe (Storage no da error) y pone el nulo. Correrla dos veces no borra nada más.
+- **Huérfanos:** en la misma corrida borra los archivos del bucket a los que no apunta ninguna checada (por ejemplo, si falló el borrado en Storage de "Borrar foto"), solo si tienen más de 60 minutos. Un archivo que una checada usa nunca es huérfano.
+- **Nunca** borra una foto del mes en curso de su sucursal (el corte siempre es anterior al día 1 local del mes actual), ni una ruta que no tenga la forma `negocio/sucursal/<uuid>.webp` de su propia fila.
+
+**Por qué una ruta y no una función SQL con `pg_cron`:** el archivo vive en Storage y Supabase desaconseja (y en versiones recientes bloquea) borrar objetos con SQL directo sobre `storage.objects`: borraría la fila de metadatos y dejaría el archivo en el almacenamiento. Hay que pasar por la API de Storage, que solo se llama desde el servidor con la clave de servicio. La ruta reutiliza el mismo cliente y la misma regla de rutas que "Borrar foto", no necesita migración ni permisos nuevos en la base (el disparador `time_entries_guard` ya solo permite poner `photo_path` en nulo), y se prueba con Supabase local (`tests/db/clock_photo_purge.test.ts`).
 
 | ☐ | Decisión | Nota |
 |---|---|---|
-| ☐ | **Cuántos días se conservan** (por ejemplo 30 o 60) | Decidirlo con Mary, y con su contador o abogado si lo piden. Mientras no se decida, la retención es indefinida. |
-| ☐ | **Tarea programada de borrado** | Hay que construirla (borra la foto y pone `photo_path` en nulo pasado el plazo). Mientras no exista, Mary borra a mano ("Borrar foto") o se acepta la retención indefinida solo durante el piloto, con el aviso de privacidad entregado. |
-| ☐ | **Aviso de privacidad al empleado** (qué se guarda, para qué, quién lo ve, cuánto) y consentimiento si el contador lo pide | **Antes** de encender la cámara. Si no está listo: pedir que la cámara quede **sin permiso** (la checada funciona sin foto). |
-| ☐ | **Limpieza de fotos huérfanas** (si falla el borrado en Storage) | Se resuelve junto con la tarea programada. |
+| ☑ | **Cuántos días se conservan** | Mes en curso + 10 días (decidido el 2026-11-28). Si el contador pide otro plazo, se cambia `PHOTO_GRACE_DAYS` o la regla en `src/lib/clock/retention.ts` **y** el aviso de privacidad. |
+| ☐ | **Tarea programada de borrado activa en producción** | Construida. Falta: `CRON_SECRET` en las variables del proyecto de Vercel (3.2), desplegar, y comprobar en Vercel > *Cron Jobs* que corre y responde 200. Mientras no esté activa, Mary borra a mano ("Borrar foto"). |
+| ☐ | **Aviso de privacidad al empleado** (qué se guarda, para qué, quién lo ve, cuánto) y consentimiento si el contador lo pide | **Antes** de encender la cámara (`docs/AVISO_PRIVACIDAD_CHECADOR.md`). Si no está listo: pedir que la cámara quede **sin permiso** (la checada funciona sin foto). |
+| ☑ | **Limpieza de fotos huérfanas** (si falla el borrado en Storage) | Incluida en la misma tarea (archivos sin checada de más de 60 minutos). |
 
 ### 3.8 Bitácora de ediciones de turnos pasados
 
