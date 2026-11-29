@@ -136,6 +136,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Todo menos los archivos estáticos de Next y las imágenes.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
+  // Todo menos los archivos estáticos de Next, las imágenes y las tareas programadas
+  // (`/api/cron/`: no tienen sesión; cada ruta exige su propio secreto `CRON_SECRET`).
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|api/cron/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)"],
 };
