@@ -5,6 +5,7 @@ import { getLocale } from "next-intl/server";
 import { headers } from "next/headers";
 import { getCurrentBusinessName } from "@/lib/branding/current";
 import { BRAND_PATH_HEADER, resolveTitle } from "@/lib/branding/title";
+import { CSP_HEADER, nonceFromCsp } from "@/lib/security/headers";
 import PrintNotice from "./imprimir/_components/PrintNotice";
 import "./globals.css";
 
@@ -33,6 +34,8 @@ const themeScript = `try{var t=localStorage.getItem("theme");if(t==="dark")docum
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const locale = await getLocale();
+  // Nonce de la CSP (lo pone el proxy): el script inline del tema lo necesita.
+  const nonce = nonceFromCsp((await headers()).get(CSP_HEADER));
 
   return (
     <html
@@ -41,7 +44,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`${inter.variable} ${geistMono.variable} h-full antialiased`}
     >
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full flex flex-col">
         <NextIntlClientProvider>
