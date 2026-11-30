@@ -69,6 +69,7 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
       }}
     >
       <p className="text-center text-sm text-ink-2 break-words">{t("enterPin", { name: selected.displayName })}</p>
+      <p className="text-center text-xs text-ink-3">{t("pinHint")}</p>
       <label className="relative flex w-full flex-col items-center gap-1 text-sm text-ink-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent rounded-lg">
         <span className="sr-only">{t("pin")}</span>
         <PinDots filled={pin.length} />

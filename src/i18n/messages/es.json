@@ -429,6 +429,7 @@
       "title": "¿Quién atiende?",
       "pickName": "Elige tu nombre",
       "enterPin": "Teclea tu PIN, {name}",
+      "pinHint": "Tu PIN tiene de 4 a 6 dígitos. Toca Entrar al terminar.",
       "pin": "PIN",
       "digits": "{count, plural, =0 {Sin dígitos} one {# dígito} other {# dígitos}}",
       "delete": "Borrar",
