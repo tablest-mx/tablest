@@ -165,16 +165,16 @@ describe("namespace inventario (estructura de la sección)", () => {
       const lines = raw.split(/\r?\n/);
       const at = (needle: RegExp) => lines.findIndex((l) => needle.test(l));
       const items = at(/^ {4}"items": \{\},$/);
-      const recipes = at(/^ {4}"recipes": \{$/); // Tarea 7: ya tiene contenido
-      const costs = at(/^ {4}"costs": \{\}$/);
+      const recipes = at(/^ {4}"recipes": \{\},$/);
+      const costs = at(/^ {4}"costs": \{\}?$/); // llena (tarea 8): abre en su línea
       expect(items, `${file}: items`).toBeGreaterThan(0);
       expect(recipes, `${file}: recipes`).toBe(items + 1);
-      expect(lines[costs - 1], `${file}: cierre de recipes`).toMatch(/^ {4}\},$/);
-      expect(lines[costs + 1], `${file}: cierre de inventario`).toMatch(/^ {2}\},?$/);
+      expect(costs, `${file}: costs`).toBe(recipes + 1);
+      expect(costs, `${file}: costs`).toBeGreaterThan(recipes);
       const m = JSON.parse(raw) as { inventario: Record<string, unknown> };
       expect(Object.keys(m.inventario).slice(-3)).toEqual(["items", "recipes", "costs"]);
-      for (const key of ["items", "costs"]) expect(m.inventario[key]).toEqual({});
-      expect(Object.keys(m.inventario.recipes as object).length).toBeGreaterThan(0);
+      for (const key of ["items", "recipes"]) expect(m.inventario[key]).toEqual({});
+      expect(Object.keys(m.inventario.costs as object).length).toBeGreaterThan(0);
     }
   });
 });

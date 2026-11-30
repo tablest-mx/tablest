@@ -1945,86 +1945,91 @@
       "failed": "No se pudo completar. Inténtalo de nuevo."
     },
     "items": {},
-    "recipes": {
-      "intro": "Captura cuánto insumo consume cada producto y cada opción. Con esto se calculan los costos y, más adelante, el descuento de existencias.",
-      "noItems": "Aún no hay insumos. Da de alta insumos en «Insumos y precios» para poder armar recetas.",
-      "noProducts": "No hay productos activos.",
-      "noOptions": "No hay opciones activas.",
-      "loadFailed": "No se pudieron leer las recetas. Inténtalo de nuevo.",
-      "productsTitle": "Por producto",
-      "optionsTitle": "Por opción",
-      "optionsHint": "Guisados, guisados extra y complementos. Lo que captures aquí se descuenta cada vez que se elige la opción.",
-      "gaps": {
-        "title": "Huecos",
-        "intro": "Mientras falten, esas ventas no descuentan insumos y sus costos salen incompletos.",
-        "none": "Todo lo activo tiene receta o consumo.",
-        "products": "Productos sin receta ({count})",
-        "options": "Opciones sin consumo ({count})"
+    "recipes": {},
+    "costs": {
+      "title": "Costos y márgenes",
+      "intro": "Costo de hoy de cada platillo con el último precio de cada insumo, contra su precio de venta sin IVA. Esta pantalla solo muestra: nunca cambia los precios del menú.",
+      "noPromotions": "No incluye promociones (como el 3x2): el margen es el del precio de lista.",
+      "incompleteNote": "{count, plural, one {# fila tiene} other {# filas tienen}} costo incompleto (falta el precio de un insumo o la receta) y no entran al semáforo.",
+      "targets": {
+        "title": "Metas de costo",
+        "general": "Meta general: costo máximo",
+        "none": "Sin meta",
+        "rise": "Avisar si un insumo sube",
+        "hint": "La meta es el costo máximo como porcentaje del precio sin IVA (por ejemplo 30). Verde si cumple, ámbar hasta 5 puntos peor y rojo si es peor. Sin meta no hay semáforo.",
+        "perProduct": "Meta por producto (opcional)",
+        "useGeneral": "Usa la general",
+        "save": "Guardar metas",
+        "saving": "Guardando…",
+        "saved": "Metas guardadas.",
+        "invalid": "Escribe porcentajes entre 0.01 y 100, con hasta 2 decimales.",
+        "readOnly": "Tu cuenta solo puede consultar las metas."
       },
-      "roles": {
+      "table": {
+        "dishes": "Platillos por guisado",
+        "extras": "Guisados extra",
+        "extrasHint": "El extra se cobra y se costea aparte del platillo; con el factor de porción del extra.",
+        "complements": "Complementos",
+        "noRows": "Todavía no hay nada que mostrar aquí.",
+        "noValue": "sin dato",
+        "caption": {
+          "dish": "Costo y margen de cada platillo por guisado",
+          "extra": "Costo y margen de cada guisado extra",
+          "complement": "Costo y margen de cada complemento"
+        },
+        "product": "Producto",
         "guisado": "Guisado",
-        "extra": "Guisado extra",
-        "complemento": "Complementos"
+        "option": "Opción",
+        "noOption": "Sin opciones",
+        "price": "Precio",
+        "noPrice": "Sin precio",
+        "cost": "Costo",
+        "margin": "Margen",
+        "costPct": "Costo %",
+        "light": "Semáforo",
+        "incomplete": "Costo incompleto",
+        "noRecipe": "Falta receta"
       },
-      "units": { "g": "g", "ml": "ml", "pza": "pza" },
-      "potUnits": { "g": "kg", "ml": "L", "pza": "pza" },
-      "base": {
-        "title": "Insumos base",
-        "empty": "Sin insumos base: este producto no descuenta nada por sí solo."
+      "light": {
+        "green": "Cumple",
+        "amber": "Cerca",
+        "red": "Fuera de meta",
+        "none": "Sin meta"
       },
-      "line": {
-        "label": "Insumos de la receta",
-        "item": "Insumo",
-        "choose": "Elegir insumo",
-        "qty": "Cantidad por porción en {unit}",
-        "appliesTo": "Aplica a",
-        "appliesAll": "Mesa y para llevar",
-        "appliesDineIn": "Solo mesa",
-        "appliesTakeout": "Solo para llevar",
-        "remove": "Quitar",
-        "removeAria": "Quitar el renglón {n}",
-        "add": "Agregar insumo",
-        "usePot": "Capturar por olla",
-        "useDirect": "Capturar por porción",
-        "potQty": "Crudo de la olla ({unit})",
-        "potPortions": "Porciones que rinde",
-        "potResult": "= {qty} {unit} por porción",
-        "potPending": "Escribe el crudo y las porciones para ver la cantidad por porción."
+      "affected": {
+        "title": "Si sube un insumo",
+        "choose": "Insumo",
+        "placeholder": "Elige un insumo",
+        "hint": "Elige un insumo para ver qué platillos lo llevan.",
+        "none": "{name} no está en ninguna receta todavía.",
+        "count": "{name} está en {count, plural, one {# platillo} other {# platillos}}:",
+        "kind": {
+          "dish": "platillo",
+          "extra": "extra",
+          "complement": "complemento"
+        }
       },
-      "portions": {
-        "title": "Porción por grupo",
-        "hint": "100 % es la porción normal. Solo aplica a Guisado y Guisado extra; crema, aguacate y complementos no se escalan.",
-        "aria": "Porción de {group} en %",
-        "suffix": "%"
-      },
-      "override": {
-        "title": "Reemplazos por producto",
-        "hint": "Para este producto, el consumo de la opción elegida reemplaza al general (sin factor de porción).",
-        "add": "Agregar reemplazo para",
-        "choose": "Elegir opción",
-        "start": "Agregar",
-        "for": "{option} en este producto",
-        "removeOverride": "Quitar reemplazo",
-        "empty": "Sin reemplazos."
-      },
-      "option": {
-        "empty": "Sin consumo: esta opción no descuenta nada.",
-        "copyLabel": "Copiar de un guisado",
-        "copyFrom": "Guisado de origen",
-        "copyChoose": "Elegir guisado",
-        "copyButton": "Copiar al 50 %",
-        "copyHint": "Llena este consumo con la mitad del guisado elegido y no cambia el original. Revísalo y guarda.",
-        "copyEmpty": "Ese guisado aún no tiene consumo capturado.",
-        "copied": "Copiado al 50 %. Revisa las cantidades y guarda."
-      },
-      "save": "Guardar",
-      "saving": "Guardando…",
-      "saved": "Guardado",
-      "invalidLines": "Revisa los renglones marcados: cada insumo necesita una cantidad mayor a cero y no se puede repetir.",
-      "invalidPortions": "Revisa el porcentaje de {groups}: debe estar entre 10 y 1000.",
-      "open": "Abrir"
-    },
-    "costs": {}
+      "suggest": {
+        "title": "Precio sugerido",
+        "hint": "Por producto y sección: el guisado más caro y el promedio ponderado, y el precio (con IVA, subido al peso) que recupera la meta. Sin ventas de 30 días disponibles todavía, el promedio es simple.",
+        "readOnly": "Es solo una sugerencia: los precios del menú se cambian en el catálogo.",
+        "none": "No hay costos completos para sugerir precios.",
+        "caption": "Precio sugerido por producto y sección",
+        "product": "Producto y sección",
+        "current": "Precio de hoy",
+        "worst": "Guisado más caro",
+        "weighted": "Costo promedio",
+        "simpleAverage": "promedio simple",
+        "byVolume": "ponderado por ventas",
+        "suggestedWorst": "Sugerido (el más caro)",
+        "suggestedWeighted": "Sugerido (promedio)",
+        "notFitting": "Ya no caben",
+        "allFit": "Todos caben",
+        "noTarget": "Sin meta",
+        "noPrice": "Sin precio",
+        "incompleteSome": "{count, plural, one {# guisado sin costo completo no cuenta} other {# guisados sin costo completo no cuentan}}"
+      }
+    }
   },
   "dispositivos": {
     "title": "Dispositivos",

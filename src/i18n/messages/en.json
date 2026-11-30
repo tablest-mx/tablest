@@ -1945,86 +1945,91 @@
       "failed": "Couldn't complete it. Try again."
     },
     "items": {},
-    "recipes": {
-      "intro": "Record how much of each item every product and option uses. Costs are calculated from this and, later, stock is deducted.",
-      "noItems": "There are no items yet. Add items in \"Items and prices\" so you can build recipes.",
-      "noProducts": "There are no active products.",
-      "noOptions": "There are no active options.",
-      "loadFailed": "The recipes could not be read. Try again.",
-      "productsTitle": "By product",
-      "optionsTitle": "By option",
-      "optionsHint": "Stews, extra stews and sides. What you enter here is deducted every time the option is chosen.",
-      "gaps": {
-        "title": "Gaps",
-        "intro": "Until they are filled in, those sales deduct no items and their costs show as incomplete.",
-        "none": "Everything active has a recipe or usage.",
-        "products": "Products without a recipe ({count})",
-        "options": "Options without usage ({count})"
+    "recipes": {},
+    "costs": {
+      "title": "Costs and margins",
+      "intro": "Today's cost of each dish using the latest price of every item, against its selling price before tax. This screen only shows: it never changes menu prices.",
+      "noPromotions": "Promotions (like 3-for-2) are not included: margin is based on the list price.",
+      "incompleteNote": "{count, plural, one {# row has} other {# rows have}} an incomplete cost (an item price or a recipe is missing) and stay out of the traffic light.",
+      "targets": {
+        "title": "Cost targets",
+        "general": "General target: maximum cost",
+        "none": "No target",
+        "rise": "Alert when an item rises",
+        "hint": "The target is the maximum cost as a percentage of the price before tax (for example 30). Green if met, amber up to 5 points worse, red if worse. With no target there is no traffic light.",
+        "perProduct": "Target per product (optional)",
+        "useGeneral": "Uses the general one",
+        "save": "Save targets",
+        "saving": "Saving…",
+        "saved": "Targets saved.",
+        "invalid": "Enter percentages between 0.01 and 100, with up to 2 decimals.",
+        "readOnly": "Your account can only view the targets."
       },
-      "roles": {
-        "guisado": "Stew",
-        "extra": "Extra stew",
-        "complemento": "Sides"
+      "table": {
+        "dishes": "Dishes by filling",
+        "extras": "Extra fillings",
+        "extrasHint": "The extra is charged and costed separately from the dish, using the extra's portion factor.",
+        "complements": "Add-ons",
+        "noRows": "Nothing to show here yet.",
+        "noValue": "no data",
+        "caption": {
+          "dish": "Cost and margin of each dish by filling",
+          "extra": "Cost and margin of each extra filling",
+          "complement": "Cost and margin of each add-on"
+        },
+        "product": "Product",
+        "guisado": "Filling",
+        "option": "Option",
+        "noOption": "No options",
+        "price": "Price",
+        "noPrice": "No price",
+        "cost": "Cost",
+        "margin": "Margin",
+        "costPct": "Cost %",
+        "light": "Traffic light",
+        "incomplete": "Incomplete cost",
+        "noRecipe": "Recipe missing"
       },
-      "units": { "g": "g", "ml": "ml", "pza": "pc" },
-      "potUnits": { "g": "kg", "ml": "L", "pza": "pc" },
-      "base": {
-        "title": "Base items",
-        "empty": "No base items: this product deducts nothing by itself."
+      "light": {
+        "green": "On target",
+        "amber": "Close",
+        "red": "Off target",
+        "none": "No target"
       },
-      "line": {
-        "label": "Recipe items",
-        "item": "Item",
-        "choose": "Choose item",
-        "qty": "Quantity per portion in {unit}",
-        "appliesTo": "Applies to",
-        "appliesAll": "Dine-in and takeout",
-        "appliesDineIn": "Dine-in only",
-        "appliesTakeout": "Takeout only",
-        "remove": "Remove",
-        "removeAria": "Remove row {n}",
-        "add": "Add item",
-        "usePot": "Enter by pot",
-        "useDirect": "Enter by portion",
-        "potQty": "Raw in the pot ({unit})",
-        "potPortions": "Portions it yields",
-        "potResult": "= {qty} {unit} per portion",
-        "potPending": "Enter the raw amount and the portions to see the amount per portion."
+      "affected": {
+        "title": "If an item rises",
+        "choose": "Item",
+        "placeholder": "Choose an item",
+        "hint": "Choose an item to see which dishes use it.",
+        "none": "{name} is not in any recipe yet.",
+        "count": "{name} is in {count, plural, one {# dish} other {# dishes}}:",
+        "kind": {
+          "dish": "dish",
+          "extra": "extra",
+          "complement": "add-on"
+        }
       },
-      "portions": {
-        "title": "Portion by group",
-        "hint": "100 % is the normal portion. It only applies to Stew and Extra stew; cream, avocado and sides are not scaled.",
-        "aria": "Portion of {group} in %",
-        "suffix": "%"
-      },
-      "override": {
-        "title": "Per-product overrides",
-        "hint": "For this product, the usage of the chosen option replaces the general one (no portion factor).",
-        "add": "Add an override for",
-        "choose": "Choose option",
-        "start": "Add",
-        "for": "{option} in this product",
-        "removeOverride": "Remove override",
-        "empty": "No overrides."
-      },
-      "option": {
-        "empty": "No usage: this option deducts nothing.",
-        "copyLabel": "Copy from a stew",
-        "copyFrom": "Source stew",
-        "copyChoose": "Choose stew",
-        "copyButton": "Copy at 50 %",
-        "copyHint": "Fills this usage with half of the chosen stew and leaves the original unchanged. Review it and save.",
-        "copyEmpty": "That stew has no usage recorded yet.",
-        "copied": "Copied at 50 %. Review the amounts and save."
-      },
-      "save": "Save",
-      "saving": "Saving…",
-      "saved": "Saved",
-      "invalidLines": "Check the marked rows: every item needs a quantity above zero and cannot repeat.",
-      "invalidPortions": "Check the percentage for {groups}: it must be between 10 and 1000.",
-      "open": "Open"
-    },
-    "costs": {}
+      "suggest": {
+        "title": "Suggested price",
+        "hint": "Per product and section: the most expensive filling and the weighted average, and the price (with tax, rounded up to the peso) that recovers the target. With no 30-day sales available yet, the average is a simple one.",
+        "readOnly": "This is only a suggestion: menu prices are changed in the catalog.",
+        "none": "There are no complete costs to suggest prices from.",
+        "caption": "Suggested price per product and section",
+        "product": "Product and section",
+        "current": "Price today",
+        "worst": "Most expensive filling",
+        "weighted": "Average cost",
+        "simpleAverage": "simple average",
+        "byVolume": "weighted by sales",
+        "suggestedWorst": "Suggested (most expensive)",
+        "suggestedWeighted": "Suggested (average)",
+        "notFitting": "No longer fit",
+        "allFit": "All fit",
+        "noTarget": "No target",
+        "noPrice": "No price",
+        "incompleteSome": "{count, plural, one {# filling without a complete cost is left out} other {# fillings without a complete cost are left out}}"
+      }
+    }
   },
   "dispositivos": {
     "title": "Devices",
