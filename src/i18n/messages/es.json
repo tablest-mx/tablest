@@ -297,7 +297,37 @@
     "dismiss": "Cerrar",
     "noLines": "No hay productos que imprimir en esta ronda.",
     "vistaPreview": "Vista previa — no se imprime",
-    "printNow": "Imprimir"
+    "printNow": "Imprimir",
+    "station": {
+      "title": "Estación de impresión",
+      "stationName": "Estación: {name}",
+      "intro": "Deja esta pantalla abierta: imprime las comandas que mandan los meseros desde cualquier aparato.",
+      "online": "En línea",
+      "offline": "Sin conexión con el servidor",
+      "paused": "En pausa: la pestaña está oculta y no imprime. Vuelve a esta pestaña.",
+      "idle": "Esperando comandas",
+      "printing": "Imprimiendo…",
+      "pending": "Pendientes: {count}",
+      "printedCount": "Impresas en esta pestaña: {count}",
+      "lastPrinted": "Último impreso: ronda {round} a las {time}",
+      "noneYet": "Todavía no se ha impreso nada en esta pestaña.",
+      "errorsTitle": "No se imprimieron",
+      "errorItem": "Comanda de la ronda {round}",
+      "retry": "Reintentar",
+      "test": "Imprimir prueba",
+      "testHint": "Imprime un ticket de prueba para revisar el papel y los márgenes.",
+      "kioskTitle": "Impresión sin ventanas",
+      "kioskBody": "Para que imprima sola, abre Chrome con --kiosk-printing y deja la impresora de tickets como predeterminada. Sin eso, Chrome pedirá confirmar cada comanda. Guía: docs/IMPRESION_CAJA.md.",
+      "noStation": "Esta sucursal no tiene una estación de impresión activa.",
+      "errors": {
+        "unauthenticated": "Tu sesión terminó. Vuelve a entrar.",
+        "forbidden": "Esta pantalla necesita una computadora vinculada a una sucursal y permiso para cobrar o tomar pedidos.",
+        "invalid": "No se pudo abrir la estación. Recarga la pantalla.",
+        "not_found": "No encontramos la estación.",
+        "conflict": "No se pudo abrir la estación. Recarga la pantalla.",
+        "failed": "No se pudo abrir la estación. Inténtalo de nuevo."
+      }
+    }
   },
   "caja": {
     "title": "Caja",
@@ -2507,6 +2537,7 @@
       "caja": "Caja",
       "ventas": "Ventas del turno",
       "turno": "Turno de caja",
+      "estacion": "Estación de impresión",
       "menu": "Menú",
       "reportes": "Reportes de ventas",
       "productos": "Productos",
