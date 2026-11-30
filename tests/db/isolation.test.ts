@@ -509,7 +509,25 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     "insert into public.inventory_failures (org_id, branch_id, order_item_id, message) values ($1, $2, $3, 'sin costo')",
     [org.orgId, org.branchId, itemId],
   );
+  // Impresión por estaciones (0057): la estación "Cocina" de cada sucursal la crea el
+  // disparador de sucursales; el trabajo de la venta cobrada arriba, el gancho del envío (aún en
+  // modalidad impresora). Aquí, además, una reimpresión y una falla del disparador (solo las
+  // escriben las funciones y el gancho; aquí, el administrador).
+  const stationId = await idOf(
+    "select id from public.print_stations where org_id = $1 and branch_id = $2 and is_default",
+    [org.orgId, org.branchId],
+  );
+  await db.query(
+    `insert into public.print_jobs (org_id, branch_id, station_id, order_id, round, reprint, request_id, created_by)
+     values ($1, $2, $3, $4, 1, true, $5, $6)`,
+    [org.orgId, org.branchId, stationId, saleOrderId, randomUUID(), org.membershipId],
+  );
+  await db.query("insert into public.print_failures (org_id, order_id, round, message) values ($1, $2, 1, 'sin estación')", [
+    org.orgId,
+    orderId,
+  ]);
   seeded.set(org.orgId, {
+    stationId,
     chorizoId,
     salId,
     productId,
@@ -533,6 +551,7 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
 const seeded = new Map<
   string,
   {
+    stationId: string;
     chorizoId: string;
     salId: string;
     productId: string;
@@ -853,6 +872,28 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     org_id: orgId,
     branch_id: orgId === a.orgId ? a.branchId : b.branchId,
     status: "new",
+  }),
+  // Impresión (0057): una sola estación por omisión y un nombre por sucursal; un trabajo por
+  // (cuenta, ronda, estación) y un request_id por negocio. Clonar lo sembrado chocaría: estas
+  // son otra estación ("Barra") y otra reimpresión de la venta sembrada.
+  print_stations: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    name: "Barra",
+    kind: "printer",
+    is_default: false,
+    active: true,
+  }),
+  print_jobs: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    station_id: seededOf(orgId).stationId,
+    kind: "comanda",
+    order_id: seededOf(orgId).saleOrderId,
+    round: 1,
+    reprint: true,
+    request_id: randomUUID(),
+    status: "pending",
   }),
   // Inventario (0053): llaves primarias en las columnas de referencia (y request_id único en el
   // historial); clonar la fila sembrada chocaría. Estas usan el insumo libre "Sal" y el grupo
@@ -1192,6 +1233,9 @@ const NOT_READABLE_BY_PLAIN_MEMBER = new Set([
   "inventory_purchases",
   "inventory_branch_settings",
   "inventory_failures",
+  // Impresión (0057): las fallas del disparador solo con settings.manage (diagnóstico); trabajos
+  // y estaciones los lee el mesero (order.manage).
+  "print_failures",
   "pin_authorizations",
   "pin_authorize_failures",
   "staff_members",

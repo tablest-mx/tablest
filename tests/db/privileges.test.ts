@@ -54,6 +54,17 @@ const AUTHENTICATED_FUNCTIONS = [
   "open_order",
   "open_shift",
   "pay_order",
+  // Impresión por estaciones (0057): latido, reclamo, listo/falló/reintento, estado y
+  // reimpresión exigen order.manage o payment.take (reimpresión, order.manage); administrar
+  // estaciones, settings.manage. Sucursal del negocio dentro de cada función.
+  "print_claim",
+  "print_done",
+  "print_failed",
+  "print_order_status",
+  "print_reprint_round",
+  "print_retry",
+  "print_station_heartbeat",
+  "print_station_save",
   "refund_order",
   "register_org",
   "remove_discount",
