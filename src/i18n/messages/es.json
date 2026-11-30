@@ -962,9 +962,13 @@
         },
         "reports": {
           "view": "Ver reportes de ventas"
+        },
+        "inventory": {
+          "view": "Ver costos e inventario",
+          "manage": "Capturar insumos, precios y recetas"
         }
       },
-      "emailOnly": "Ver reportes de ventas es solo para dueño y gerentes (cuentas con correo); no se puede dar a cajero, mesero ni cocina, que entran con PIN.",
+      "emailOnly": "Ver reportes de ventas y los costos del inventario es solo para dueño y gerentes (cuentas con correo); no se puede dar a cajero, mesero ni cocina, que entran con PIN.",
       "errors": {
         "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
         "forbidden": "No tienes permiso para cambiar eso.",

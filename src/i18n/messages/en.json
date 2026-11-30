@@ -962,9 +962,13 @@
         },
         "reports": {
           "view": "View sales reports"
+        },
+        "inventory": {
+          "view": "View costs and inventory",
+          "manage": "Enter supplies, prices and recipes"
         }
       },
-      "emailOnly": "Viewing sales reports is only for the owner and managers (accounts with an email); it cannot be given to cashiers, waiters or kitchen staff, who sign in with a PIN.",
+      "emailOnly": "Viewing sales reports and inventory costs is only for the owner and managers (accounts with an email); it cannot be given to cashiers, waiters or kitchen staff, who sign in with a PIN.",
       "errors": {
         "unauthenticated": "Your session ended. Log in again.",
         "forbidden": "You do not have permission to change that.",
