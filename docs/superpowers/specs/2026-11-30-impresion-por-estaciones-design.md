@@ -35,6 +35,10 @@ Hoy el ticket se imprime en el mismo aparato donde se toca el botón (`AccountSc
 - Una computadora o tablet se **vincula** a una o varias estaciones (pantalla `/estacion`, ruta nueva; requiere un equipo ya vinculado a la sucursal, como la caja). `/estacion` debe abrirse en Chrome con `--kiosk-printing` y la impresora predeterminada correcta (se documenta en `docs/IMPRESION_CAJA.md`).
 - Estado visible: "En línea / última actividad", cola pendiente, último ticket impreso, botón de reintentar y de impresión de prueba.
 
+**Tipos de estación (por indicación de Luis):** una estación es una **impresora** (computadora o tablet con impresora y Chrome `--kiosk-printing`, imprime el ticket) o una **pantalla** (una tablet que muestra las comandas de esa estación en pantalla, sin papel; reutiliza la pantalla de cocina `/cocina` filtrada por estación). Una misma estación puede tener las dos. El ruteo (4.2) y la cola (4.3) son iguales para ambos tipos: la pantalla consume los mismos trabajos y los marca como "listos".
+
+**Situación inicial de Mary Kekas:** una sola impresora térmica de 80 mm (modelo de ele-gate.com: USB, LAN y Bluetooth) que sirve para la comanda de cocina y para la cuenta. Conectada por USB a la computadora de la caja: esa computadora es la estación "Cocina" (impresora) y además imprime la cuenta y el recibo del cajero (local, mismo papel de 80 mm). Los puertos LAN y Bluetooth quedan para el futuro (impresión sin computadora o desde una tablet) y **no** se usan en v1.
+
 ### 4.2 Ruteo por producto
 - Cada **categoría** y, opcionalmente, cada **producto** tiene una estación de comanda (`print_station_id`; el producto sobrescribe a su categoría). Sin asignación va a la estación por omisión de la sucursal.
 - Se configura en el catálogo (formulario de producto/categoría) y se muestra en la tabla de productos.
@@ -64,7 +68,7 @@ Hoy el ticket se imprime en el mismo aparato donde se toca el botón (`AccountSc
 Pruebas de base de datos (disparador por estación, división por producto/categoría, reclamo atómico sin duplicados con dos estaciones simultáneas, vencimiento y reintentos, idempotencia, RLS/privilegios, **envío y cobro sin cambios aunque el disparador falle**), de librería (ruteo, estados, reintentos) y de componentes (pantalla de estación, estados, mensajes). Recorrido manual con impresora real **pendiente de hardware** (como la guía actual: la impresión nunca se ha probado con impresora física).
 
 ## 7. Lo que aporta Mary Kekas
-Cuántas impresoras hay y en qué estación va cada una (Barra/Cocina/Parrilla), modelo y ancho de papel, qué productos van a cada estación, y una computadora o tablet por impresora que pueda dejarse abierta con Chrome `--kiosk-printing`.
+Para el arranque: la impresora de 80 mm conectada por USB a la computadora de la caja, con Chrome `--kiosk-printing` y la impresora como predeterminada (guía en `docs/IMPRESION_CAJA.md`). Más adelante, si hay más estaciones (Barra, Parrilla) o tablets: cuántas,  qué productos van a cada estación, y una computadora o tablet por impresora que pueda dejarse abierta con Chrome `--kiosk-printing`.
 
 ## 8. Decisiones por Claude (revisables)
 Cola en base de datos con respaldo de consulta cada 5 s; estaciones con ruteo por categoría y producto; cuenta/recibo siguen locales pero solo con `payment.take`; reintentos automáticos (2) y luego manual; una estación implícita "Cocina" si no hay configuración; etapas 1 y 2 como arriba.
