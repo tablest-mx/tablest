@@ -194,15 +194,16 @@ describe("seed de Mary Kekas", () => {
     const cocinero = byName("Cocinero Uno");
     expect([cajero.role, cajero.pin_length, mesero.role, mesero.pin_length, gerente.role]).toEqual([
       "cashier",
-      4,
+      5,
       "waiter",
-      4,
+      5,
       "manager",
     ]);
-    expect([cocinero.role, cocinero.pin_length]).toEqual(["cook", 4]);
+    // PIN de entrada de 5 dígitos: desde la 0056 los PIN nuevos no admiten 4.
+    expect([cocinero.role, cocinero.pin_length]).toEqual(["cook", 5]);
     expect(cajero.pin_hash).not.toBeNull();
     expect(mesero.pin_hash).not.toBeNull();
-    expect(cocinero.pin_hash).toBe(await hashPin(orgId, "3333"));
+    expect(cocinero.pin_hash).toBe(await hashPin(orgId, "33333"));
     // PIN de autorización de 6 dígitos para el gerente y para el dueño.
     expect(gerente.pin_hash).not.toBeNull();
     expect(gerente.pin_length).toBe(6);

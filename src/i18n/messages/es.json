@@ -247,7 +247,7 @@
       "hint": "El empleado entra en la computadora de caja con su PIN. No necesita correo.",
       "name": "Nombre",
       "role": "Puesto",
-      "pin": "PIN (4 a 6 dígitos)",
+      "pin": "PIN (5 o 6 dígitos)",
       "submit": "Agregar",
       "submitting": "Agregando…",
       "done": "Empleado agregado."
@@ -272,7 +272,7 @@
     "errors": {
       "unauthenticated": "Tu sesión terminó. Vuelve a iniciar sesión.",
       "forbidden": "No tienes permiso para hacer eso.",
-      "invalid": "Revisa los datos: el nombre no puede estar vacío y el PIN debe tener de 4 a 6 dígitos.",
+      "invalid": "Revisa los datos: el nombre no puede estar vacío y el PIN nuevo debe tener 5 o 6 dígitos.",
       "pin_taken": "Ese PIN ya lo usa otro empleado de este negocio. Elige otro.",
       "not_found": "Ese empleado ya no existe en este negocio.",
       "last_owner": "El negocio no puede quedarse sin un dueño activo.",

@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
 import { STAFF_EMAIL_DOMAIN } from "@/config/app";
-import { hashPin, isValidPin } from "./pin";
+import { hashPin, isValidNewPin } from "./pin";
 import { STAFF_ROLES, isStaffRole, type StaffRole } from "./roles";
 
 /**
@@ -20,7 +20,8 @@ import { STAFF_ROLES, isStaffRole, type StaffRole } from "./roles";
 
 /**
  * Puestos que se dan de alta aquí (cuenta interna, entran con PIN): cajero, mesero y
- * cocina (ver `./roles`). Un PIN de 4 a 6 dígitos no debe dar poder de administración,
+ * cocina (ver `./roles`). Los PIN nuevos son de 5 o 6 dígitos (`isValidNewPin`, 0056); los
+ * de 4 que ya existen siguen entrando. Un PIN corto no debe dar poder de administración,
  * así que gerentes y dueños tienen cuenta con correo; la base (`pin_attempt`) tampoco
  * deja entrar con PIN a una membresía de otro puesto.
  */
@@ -127,7 +128,7 @@ export async function createStaff(
     !isStaffRole(input.role) ||
     !displayName ||
     displayName.length > MAX_NAME ||
-    !isValidPin(input.pin)
+    !isValidNewPin(input.pin)
   ) {
     return fail("invalid");
   }
@@ -200,7 +201,7 @@ export async function resetStaffPin(
     !UUID.test(input.orgId) ||
     typeof input.membershipId !== "string" ||
     !UUID.test(input.membershipId) ||
-    !isValidPin(input.pin)
+    !isValidNewPin(input.pin)
   ) {
     return fail("invalid");
   }

@@ -135,8 +135,8 @@ describe("quién puede vincular la computadora de caja", () => {
   });
 
   it("una sesión abierta con PIN no, aunque sea de gerente", async () => {
-    const manager = await pinSession(a, "manager", "7001");
-    const cashier = await pinSession(a, "cashier", "7002");
+    const manager = await pinSession(a, "manager", "70010");
+    const cashier = await pinSession(a, "cashier", "70020");
     for (const session of [manager, cashier]) {
       expect(await authorizeDeviceLink(session, { orgId: a.orgId, branchId: a.branchId })).toEqual({
         ok: false,

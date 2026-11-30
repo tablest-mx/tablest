@@ -65,7 +65,7 @@ beforeAll(async () => {
   cat = await seedKitchenCatalog(a.orgId);
   ctx = { db: a.client, orgId: a.orgId, branchId: a.branchId };
 
-  const pin = "7391";
+  const pin = "73910";
   const staff = await createStaff(a.client, admin, { orgId: a.orgId, role: "cashier", displayName: "Inv svc PIN", pin });
   if (!staff.ok) throw new Error(`alta PIN: ${staff.error}`);
   const m = await admin.from("memberships").select("user_id").eq("id", staff.membershipId).single<{ user_id: string }>();

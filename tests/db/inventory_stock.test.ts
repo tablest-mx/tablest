@@ -45,7 +45,7 @@ const it_ = {} as Record<
 let itemB = "";
 const cat = {} as Record<"quesarina" | "pambazo" | "bebida" | "sope" | "nopales" | "chorizoExtra" | "crema", string>;
 
-let pinSeq = 7800;
+let pinSeq = 78000;
 async function pinEmployee(org: OrgWithOwner, role: "cashier" | "waiter" | "cook"): Promise<SupabaseClient> {
   const pin = String(pinSeq++);
   const res = await createStaff(org.client, admin, { orgId: org.orgId, role, displayName: `Inv2 ${pin}`, pin });

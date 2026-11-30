@@ -36,7 +36,7 @@ let waiter: OrgMember;
 const users: string[] = [];
 const item = { a: "", b: "", aSal: "" };
 
-let pinSeq = 7600;
+let pinSeq = 76000;
 async function pinEmployee(org: OrgWithOwner, role: "cashier" | "waiter" | "cook"): Promise<SupabaseClient> {
   const pin = String(pinSeq++);
   const res = await createStaff(org.client, admin, { orgId: org.orgId, role, displayName: `Inv ${pin}`, pin });

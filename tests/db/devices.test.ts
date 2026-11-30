@@ -63,7 +63,7 @@ async function pinManagerSession(org: OrgWithOwner): Promise<SupabaseClient> {
     orgId: org.orgId,
     role: "cashier",
     displayName: "PIN gerente",
-    pin: "7301",
+    pin: "73010",
   });
   if (!created.ok) throw new Error(created.error);
   await db.query("update public.memberships set role = 'manager' where id = $1", [created.membershipId]);

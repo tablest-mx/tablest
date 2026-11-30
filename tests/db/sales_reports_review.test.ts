@@ -53,7 +53,7 @@ async function report(kind: string, from: Date, to: Date, branch = a.branchId): 
   return res.data as J;
 }
 
-let pinSeq = 7300;
+let pinSeq = 73000;
 
 /** Da `reports.view` a un rol saltándose el disparador (simula un dato viejo o forzado). */
 async function forceGrant(orgId: string, role: string): Promise<void> {

@@ -69,7 +69,7 @@ async function staffUserIds(orgId: string): Promise<string[]> {
 /** Usuarios con correo creados por pruebas sueltas (se borran al final). */
 const extraUserIds: string[] = [];
 
-let pinSeq = 1000;
+let pinSeq = 10000;
 /** PIN de 4 dígitos que no se repite dentro de esta corrida. */
 const freshPin = () => String(pinSeq++);
 
@@ -370,7 +370,7 @@ describe("entrada con PIN", () => {
       "pin_login_failed",
       "pin_login_failed",
       "pin_locked",
-      "pin_login_while_locked",
+      // Bitácora acotada (0056): una sola fila por bloqueo, no una por intento.
       "pin_login_while_locked",
       "pin_login_ok",
     ]);
@@ -422,7 +422,8 @@ describe("entrada con PIN", () => {
     const log = await events(a.orgId, id);
     expect(log.filter((e) => e === "pin_login_failed")).toHaveLength(5);
     expect(log.filter((e) => e === "pin_locked")).toHaveLength(1);
-    expect(log.filter((e) => e === "pin_login_while_locked")).toHaveLength(9);
+    // Los 9 intentos durante el bloqueo dejan una sola fila (0056).
+    expect(log.filter((e) => e === "pin_login_while_locked")).toHaveLength(1);
   });
 
   it("el PIN correcto compitiendo con una ráfaga de incorrectos no deja pasar más de 5 fallos", async () => {
@@ -459,7 +460,7 @@ describe("entrada con PIN", () => {
     expect(await events(a.orgId, id)).toEqual([
       "staff_created",
       "staff_deactivated",
-      "pin_login_inactive",
+      // Bitácora acotada (0056): una fila por ventana de 15 minutos.
       "pin_login_inactive",
     ]);
     // Reactivado vuelve a entrar con el mismo PIN.

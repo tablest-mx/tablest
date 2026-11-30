@@ -416,7 +416,7 @@ describe("eliminar", () => {
       orgId: a.orgId,
       role: "cashier",
       displayName: "Cajera PIN",
-      pin: "7411",
+      pin: "74110",
     });
     if (!created.ok) throw new Error(created.error);
     const dev = await createDevice(admin, { orgId: a.orgId, branchId: a.branchId, membershipId: a.membershipId, name: "Perdida" });
@@ -432,7 +432,7 @@ describe("eliminar", () => {
 
     expect(await readDevice()).toBeNull();
     req.session = anonClient();
-    expect(await unlockWithPin(created.membershipId, "7411")).toEqual({ ok: false, reason: "invalid" });
+    expect(await unlockWithPin(created.membershipId, "74110")).toEqual({ ok: false, reason: "invalid" });
     // Ni se abrió una sesión.
     const { data } = await (req.session as SupabaseClient).auth.getUser();
     expect(data.user).toBeNull();
@@ -472,7 +472,7 @@ describe("última vez en uso", () => {
       orgId: a.orgId,
       role: "cashier",
       displayName: "Cajero en uso",
-      pin: "7422",
+      pin: "74220",
     });
     if (!created.ok) throw new Error(created.error);
     const dev = await createDevice(admin, { orgId: a.orgId, branchId: a.branchId, membershipId: a.membershipId, name: "En uso" });
@@ -484,7 +484,7 @@ describe("última vez en uso", () => {
     expect((await deviceRow(dev.id))?.last_seen_at).toBeNull();
 
     req.session = anonClient();
-    expect(await unlockWithPin(created.membershipId, "7422")).toEqual({ ok: true, home: "/caja" });
+    expect(await unlockWithPin(created.membershipId, "74220")).toEqual({ ok: true, home: "/caja" });
     const first = (await deviceRow(dev.id))!.last_seen_at!;
     expect(first).toBeInstanceOf(Date);
 

@@ -247,7 +247,7 @@
       "hint": "The employee signs in on the register computer with their PIN. No email needed.",
       "name": "Name",
       "role": "Position",
-      "pin": "PIN (4 to 6 digits)",
+      "pin": "PIN (5 or 6 digits)",
       "submit": "Add",
       "submitting": "Adding…",
       "done": "Employee added."
@@ -272,7 +272,7 @@
     "errors": {
       "unauthenticated": "Your session ended. Log in again.",
       "forbidden": "You do not have permission to do that.",
-      "invalid": "Check the details: the name cannot be empty and the PIN must have 4 to 6 digits.",
+      "invalid": "Check the details: the name cannot be empty and the new PIN must have 5 or 6 digits.",
       "pin_taken": "Another employee of this business already uses that PIN. Choose a different one.",
       "not_found": "That employee no longer exists in this business.",
       "last_owner": "The business cannot be left without an active owner.",

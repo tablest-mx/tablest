@@ -15,15 +15,20 @@ Negocio de prueba: **Mary Kekas (prueba)**, sucursal **Matriz**, con catálogo, 
 |---|---|---|---|
 | Mary Kekas (dueña de prueba) | Dueño | `/login` con correo y contraseña | `owner@marykekas.test` / `marykekas-prueba-local-1` |
 | Gerente Uno | Gerente | `/login` con correo y contraseña | `manager@marykekas.test` / `marykekas-gerente-local-1` |
-| Cajero Uno | Cajero | PIN en la computadora vinculada | PIN `1111` |
-| Mesero Uno | Mesero | PIN en la computadora vinculada | PIN `2222` |
-| Cocinero Uno | Cocina (`cook`) | PIN en la computadora vinculada | PIN `3333` |
+| Cajero Uno | Cajero | PIN en la computadora vinculada | PIN `11111` |
+| Mesero Uno | Mesero | PIN en la computadora vinculada | PIN `22222` |
+| Cocinero Uno | Cocina (`cook`) | PIN en la computadora vinculada | PIN `33333` |
 
 Otros PIN de prueba del mismo seed (no sirven para entrar):
 
 - **PIN de autorización** (6 dígitos; firma descuentos, anulaciones y reembolsos): dueño `123456`, gerente `654321`.
 - **PIN de checada** (reloj checador, `/checador`; distinto del PIN de caja): Ana `4321` (sin cuenta en el
   sistema, puesto Cocina) y Cajero Uno `5111`.
+
+Los PIN de entrada nuevos son de 5 o 6 dígitos (migración 0056). Si sembraste el negocio antes de esa migración,
+sus empleados conservan `1111`, `2222` y `3333`: los PIN de 4 dígitos que ya existen siguen entrando (el seed no
+toca a quien ya existe). Tras 5 fallos el PIN se bloquea 5 minutos; los bloqueos siguientes en 24 h duran 15 min,
+1 h y 24 h (el dueño lo levanta restableciendo el PIN en Empleados).
 
 Los valores del dueño y del gerente salen de `scripts/seed/seed.env.example` (si no defines nada, el script
 usa esos mismos). Los PIN salen de `scripts/seed/marykekas.data.ts`.
@@ -62,7 +67,7 @@ Cajero, mesero y cocinero no tienen correo: **solo** entran con PIN y **solo** e
 2. Abre **Vincular esta computadora como caja** (`/caja/link`), elige la sucursal **Matriz**, escribe un
    nombre (por ejemplo "Caja 1") y pulsa **Vincular y cerrar mi sesión**.
 3. La computadora queda en la pantalla de PIN (`/caja/unlock`). Elige el nombre y teclea el PIN:
-   cajero `1111`, mesero `2222` o cocinero `3333`.
+   cajero `11111`, mesero `22222` o cocinero `33333`.
 4. Para cambiar de persona cierra la sesión (**Cerrar sesión**; en la pantalla de cocina el botón es **Bloquear**).
    Si no tocas la pantalla, la caja se bloquea sola a los 2 minutos y vuelve al PIN. Dueño y gerente entran con su
    correo desde esa misma pantalla.
@@ -92,9 +97,9 @@ Guía completa: [`COCINA.md`](COCINA.md). Por defecto el seed deja la cocina en 
 imprime y no hay pantalla de cocina).
 
 1. Como dueño o gerente abre **Cocina: impresora o tablet** (`/settings/cocina`), elige **Tablet** y **Guardar**.
-2. Vincula la computadora (arriba) y entra como **mesero** (`2222`) o **cajero** (`1111`): abre una mesa, agrega
+2. Vincula la computadora (arriba) y entra como **mesero** (`22222`) o **cajero** (`11111`): abre una mesa, agrega
    productos y **Enviar a cocina**. La comanda ya no se imprime sola.
-3. Cierra la sesión y entra como **cocinero** (`3333`): llega directo a `/cocina`. La ronda aparece como tarjeta; pulsa
+3. Cierra la sesión y entra como **cocinero** (`33333`): llega directo a `/cocina`. La ronda aparece como tarjeta; pulsa
    **Empezar** y luego **Lista**. El mesero y la caja ven el estado de la ronda en la cuenta.
 4. Para volver a probar con impresora, regresa a `/settings/cocina` y elige **Impresora**.
 

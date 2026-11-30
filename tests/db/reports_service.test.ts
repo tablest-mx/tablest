@@ -201,12 +201,12 @@ describe("reportsCtxFrom", () => {
   });
 
   it("empleado con PIN (cajero) en su caja: forbidden", async () => {
-    const created = await createStaff(a.client, admin, { orgId: a.orgId, role: "cashier", displayName: "Rep PIN", pin: "6161" });
+    const created = await createStaff(a.client, admin, { orgId: a.orgId, role: "cashier", displayName: "Rep PIN", pin: "61610" });
     if (!created.ok) throw new Error(`alta: ${created.error}`);
     const row = await admin.from("memberships").select("user_id").eq("id", created.membershipId).single<{ user_id: string }>();
     if (row.data) staffUsers.push(row.data.user_id);
     const s = anonClient();
-    const u = await unlockStaff(admin, s, { orgId: a.orgId }, created.membershipId, "6161");
+    const u = await unlockStaff(admin, s, { orgId: a.orgId }, created.membershipId, "61610");
     if (!u.ok) throw new Error(`PIN: ${u.reason}`);
     const device = { orgId: a.orgId, branchId: branch, deviceId: randomUUID() };
     expect(await reportsCtxFrom(s, device, null, branch)).toEqual({ ok: false, error: "forbidden" });

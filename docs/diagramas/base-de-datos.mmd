@@ -93,10 +93,12 @@ erDiagram
         uuid id PK
         uuid org_id FK
         uuid user_id "cuenta de Supabase Auth"
-        enum role "owner, manager, cashier, waiter"
+        enum role "owner, manager, cashier, waiter, cook"
         text display_name
         bool active
         text pin_hash "solo servidor"
+        int pin_length "PIN de entrada nuevo 5 o 6 (0056); autorizacion 6"
+        int pin_lock_level "bloqueo escalonado 5 min, 15 min, 1 h, 24 h (0056)"
         uuid tip_area_id FK "area de propinas, opcional"
     }
     permissions {

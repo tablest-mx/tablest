@@ -23,9 +23,10 @@ const PIN_PROPS = {
   inputMode: "numeric",
   autoComplete: "off",
   required: true,
-  minLength: 4,
+  // PIN nuevo: 5 o 6 dígitos (`isValidNewPin`; la base lo exige también).
+  minLength: 5,
   maxLength: 6,
-  pattern: "[0-9]{4,6}",
+  pattern: "[0-9]{5,6}",
 } as const;
 
 const ROLES = STAFF_ROLE_OPTIONS;

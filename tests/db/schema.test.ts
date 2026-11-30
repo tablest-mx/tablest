@@ -285,7 +285,7 @@ describe("políticas (humo, transacción revertida)", () => {
       `insert into public.memberships (org_id, user_id, role, display_name, pin_hash, pin_length) values
          ($1, $3, 'owner',   'Dueña A',  'hash-owner-a', 6),
          ($1, $4, 'manager', 'Gerente A','hash-manager-a', 6),
-         ($1, $5, 'cashier', 'Cajero A', 'hash-cashier-a', 4),
+         ($1, $5, 'cashier', 'Cajero A', 'hash-cashier-a', 5),
          ($2, $6, 'owner',   'Dueño B',  'hash-owner-b', 6)`,
       [ids.orgA, ids.orgB, ids.ownerA, ids.managerA, ids.cashierA, ids.ownerB],
     );

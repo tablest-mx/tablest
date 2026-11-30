@@ -65,7 +65,7 @@ interface Member extends TestUser {
   pin: string;
 }
 
-let pinSeq = 2000;
+let pinSeq = 20000;
 /** PIN de entrada (4 dígitos) que no se repite en esta corrida. */
 const freshPin = () => String(pinSeq++);
 let authPinSeq = 200000;
@@ -279,9 +279,11 @@ describe("autorizar con PIN de gerente", () => {
   it("un cajero o mesero con correo tampoco autoriza, aunque tenga PIN", async () => {
     const emailCashier = await emailMember(a, "cashier");
     const pin = freshPin();
-    await db.query("update public.memberships set pin_hash = $1 where id = $2", [
+    // Con su longitud: un PIN de entrada nuevo declara 5 o 6 dígitos (0056).
+    await db.query("update public.memberships set pin_hash = $1, pin_length = $3 where id = $2", [
       await hashPin(a.orgId, pin),
       emailCashier.membershipId,
+      pin.length,
     ]);
     at(cashier.session, a);
     expect(await authorizeWithManagerPin(emailCashier.membershipId, pin, PERMISSION)).toEqual({
