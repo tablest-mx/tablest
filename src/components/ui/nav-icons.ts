@@ -1,7 +1,7 @@
 import type { ComponentType, SVGProps } from "react";
 import type { IconName } from "@/lib/nav/menu";
 import {
-  BoxIcon, CalendarIcon, CashIcon, ChartIcon, ClockIcon, CoinsIcon, DeviceIcon, HomeIcon, KeyIcon, KitchenIcon, ListIcon,
+  BasketIcon, BoxIcon, CalendarIcon, CashIcon, ChartIcon, ClockIcon, CoinsIcon, DeviceIcon, HomeIcon, KeyIcon, KitchenIcon, ListIcon,
   PercentIcon, PrinterIcon, ReceiptIcon, SalesIcon, SettingsIcon, ShieldIcon, ShiftIcon, StoreIcon, SummaryIcon, TableIcon,
   TagIcon, UsersIcon,
 } from "./icons";
@@ -32,4 +32,5 @@ export const NAV_ICONS: Record<IconName, ComponentType<SVGProps<SVGSVGElement>>>
   shield: ShieldIcon,
   key: KeyIcon,
   sales: SalesIcon,
+  basket: BasketIcon,
 };

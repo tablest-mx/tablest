@@ -20,7 +20,7 @@ let a: OrgWithOwner;
 let b: OrgWithOwner;
 let branch2: string;
 const staffUsers: string[] = [];
-let pinSeq = 5100;
+let pinSeq = 51000;
 
 async function employee(org: OrgWithOwner, role: "cashier" | "cook"): Promise<SupabaseClient> {
   const pin = String(pinSeq++);

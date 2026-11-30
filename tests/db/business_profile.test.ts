@@ -93,7 +93,7 @@ beforeAll(async () => {
     orgId: a.orgId,
     role: "cashier",
     displayName: "PIN gerente perfil",
-    pin: "7304",
+    pin: "73040",
   });
   if (!created.ok) throw new Error(created.error);
   await admin.from("memberships").update({ role: "manager" }).eq("id", created.membershipId);

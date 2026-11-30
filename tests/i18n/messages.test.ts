@@ -27,6 +27,23 @@ describe("mensajes", () => {
   });
 });
 
+describe("menú de Inventario", () => {
+  it("el grupo y las tres pestañas tienen su nombre en es y en", () => {
+    expect(es.nav.groups).toMatchObject({ inventario: "Inventario" });
+    expect(en.nav.groups).toMatchObject({ inventario: "Inventory" });
+    expect(es.nav.items).toMatchObject({
+      inventario_insumos: "Insumos y precios",
+      inventario_recetas: "Recetas",
+      inventario_costos: "Costos y márgenes",
+    });
+    expect(en.nav.items).toMatchObject({
+      inventario_insumos: "Items and prices",
+      inventario_recetas: "Recipes",
+      inventario_costos: "Costs and margins",
+    });
+  });
+});
+
 describe("pantalla del PIN de autorización", () => {
   it("cada error que devuelve la acción tiene texto en es y en", () => {
     for (const key of ["unauthenticated", "forbidden", "invalid", "failed", "wrong_password"]) {
@@ -111,6 +128,47 @@ describe("pantalla de cocina y su ajuste", () => {
         expect(typeof s.modes[mode].hint, mode).toBe("string");
       }
       for (const key of ["invalid", "forbidden", "unauthenticated", "failed"]) expect(typeof s.errors[key], key).toBe("string");
+    }
+  });
+});
+
+describe("namespace inventario (estructura de la sección)", () => {
+  const ERROR_KEYS = ["unauthenticated", "forbidden", "invalid", "not_found", "conflict", "failed"];
+
+  it("tiene título, pestañas, estados y errores en es y en", () => {
+    expect(es.inventario).toMatchObject({ title: "Inventario" });
+    expect(en.inventario).toMatchObject({ title: "Inventory" });
+    for (const m of [es, en]) {
+      const inv = m.inventario as Record<string, unknown>;
+      for (const key of ["noAccess", "noBranch", "readOnly", "comingSoon"]) expect(typeof inv[key], key).toBe("string");
+      const tabs = inv.tabs as Record<string, string>;
+      for (const key of ["label", "insumos", "recetas", "costos", "existencias", "compras", "conteos"]) expect(typeof tabs[key], `tabs.${key}`).toBe("string");
+      const errors = inv.errors as Record<string, string>;
+      for (const key of ERROR_KEYS) expect(typeof errors[key], `errors.${key}`).toBe("string");
+    }
+  });
+
+  it("las pestañas llevan el mismo nombre que su entrada del menú", () => {
+    for (const m of [es, en]) {
+      const tabs = m.inventario.tabs as Record<string, string>;
+      const items = m.nav.items as Record<string, string>;
+      expect(tabs.insumos).toBe(items.inventario_insumos);
+      expect(tabs.recetas).toBe(items.inventario_recetas);
+      expect(tabs.costos).toBe(items.inventario_costos);
+      expect(tabs.existencias).toBe(items.inventario_existencias);
+      expect(tabs.compras).toBe(items.inventario_compras);
+      expect(tabs.conteos).toBe(items.inventario_conteos);
+    }
+  });
+
+  it("items, recipes y costs tienen contenido; stock, purchases y counts (de otras pantallas) quedan al final", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const file of ["es", "en"]) {
+      const m = JSON.parse(readFileSync(`src/i18n/messages/${file}.json`, "utf8")) as { inventario: Record<string, unknown> };
+      expect(Object.keys(m.inventario).slice(-6), file).toEqual(["items", "recipes", "costs", "stock", "purchases", "counts"]);
+      for (const key of ["items", "recipes", "costs"]) {
+        expect(Object.keys(m.inventario[key] as object).length, `${file}: ${key}`).toBeGreaterThan(0);
+      }
     }
   });
 });

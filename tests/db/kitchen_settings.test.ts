@@ -161,7 +161,7 @@ describe("rol cook y permiso kitchen.manage", () => {
       orgId: a.orgId,
       role: "waiter",
       displayName: "Cocinera PIN",
-      pin: "7411",
+      pin: "74110",
     });
     if (!created.ok) throw new Error(created.error);
     const { data: m } = await admin.from("memberships").select("user_id").eq("id", created.membershipId).single();
@@ -170,7 +170,7 @@ describe("rol cook y permiso kitchen.manage", () => {
     expect(toCook.error).toBeNull();
 
     // Mesero → cocina no cruza la frontera de los puestos con PIN: el PIN se conserva.
-    expect(await attemptPin(admin, { orgId: a.orgId, membershipId: created.membershipId, pin: "7411" })).toEqual({
+    expect(await attemptPin(admin, { orgId: a.orgId, membershipId: created.membershipId, pin: "74110" })).toEqual({
       status: "ok",
       userId: m!.user_id,
     });
@@ -187,7 +187,7 @@ describe("rol cook y permiso kitchen.manage", () => {
       orgId: a.orgId,
       role: "cashier",
       displayName: "Cajero mismo PIN",
-      pin: "7411",
+      pin: "74110",
     });
     expect(dup).toEqual({ ok: false, error: "pin_taken" });
 
@@ -274,7 +274,7 @@ describe("modalidad de cocina", () => {
       orgId: a.orgId,
       role: "cashier",
       displayName: "PIN gerente cocina",
-      pin: "7412",
+      pin: "74120",
     });
     if (!created.ok) throw new Error(created.error);
     const { data: m } = await admin.from("memberships").select("user_id").eq("id", created.membershipId).single();

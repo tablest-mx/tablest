@@ -55,7 +55,7 @@ describe("borrar membresía de empleado", () => {
     const org = await createOrgWithOwner(`Borrado ${randomUUID().slice(0, 8)}`);
     orgIds.push(org.orgId);
     userIds.push(org.userId);
-    const staff = await staffWithSession(org, "4821");
+    const staff = await staffWithSession(org, "48210");
     expect(await sessionCount(staff.userId)).toBeGreaterThan(0);
 
     const del = await org.client.from("memberships").delete().eq("id", staff.membershipId).select("id");
@@ -70,7 +70,7 @@ describe("borrar membresía de empleado", () => {
   it("borrar el negocio completo sigue funcionando y deja sin sesiones al empleado", async () => {
     const org = await createOrgWithOwner(`Cascada ${randomUUID().slice(0, 8)}`);
     userIds.push(org.userId);
-    const staff = await staffWithSession(org, "7364");
+    const staff = await staffWithSession(org, "73640");
 
     const del = await admin.from("orgs").delete().eq("id", org.orgId);
     expect(del.error).toBeNull();

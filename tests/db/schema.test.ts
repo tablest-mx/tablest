@@ -21,6 +21,8 @@ const SEEDED_PERMISSIONS = [
   "clock.export",
   "clock.view",
   "discount.apply",
+  "inventory.manage",
+  "inventory.view",
   "kitchen.manage",
   "order.manage",
   "payment.take",
@@ -283,7 +285,7 @@ describe("políticas (humo, transacción revertida)", () => {
       `insert into public.memberships (org_id, user_id, role, display_name, pin_hash, pin_length) values
          ($1, $3, 'owner',   'Dueña A',  'hash-owner-a', 6),
          ($1, $4, 'manager', 'Gerente A','hash-manager-a', 6),
-         ($1, $5, 'cashier', 'Cajero A', 'hash-cashier-a', 4),
+         ($1, $5, 'cashier', 'Cajero A', 'hash-cashier-a', 5),
          ($2, $6, 'owner',   'Dueño B',  'hash-owner-b', 6)`,
       [ids.orgA, ids.orgB, ids.ownerA, ids.managerA, ids.cashierA, ids.ownerB],
     );
@@ -306,8 +308,8 @@ describe("políticas (humo, transacción revertida)", () => {
     expect(rows).toEqual([
       { role: "cashier", n: 3 },
       { role: "cook", n: 1 },
-      { role: "manager", n: 15 },
-      { role: "owner", n: 16 },
+      { role: "manager", n: 17 },
+      { role: "owner", n: 18 },
       { role: "waiter", n: 1 },
     ]);
   });

@@ -76,7 +76,7 @@ describe("register_org", () => {
     const ms = await db.from("memberships").select("user_id, role, display_name, active").eq("org_id", orgId);
     expect(ms.data).toEqual([{ user_id: u.userId, role: "owner", display_name: "Ana", active: true }]);
 
-    for (const key of ["sale.cancel", "sale.refund", "discount.apply", "promotion.remove", "staff.manage", "settings.manage", "catalog.manage", "order.manage", "shift.manage", "payment.take", "clock.view", "clock.correct", "clock.export", "schedule.manage", "kitchen.manage", "reports.view"]) {
+    for (const key of ["sale.cancel", "sale.refund", "discount.apply", "promotion.remove", "staff.manage", "settings.manage", "catalog.manage", "order.manage", "shift.manage", "payment.take", "clock.view", "clock.correct", "clock.export", "schedule.manage", "kitchen.manage", "reports.view", "inventory.view", "inventory.manage"]) {
       const r = await u.client.rpc("has_permission", { p_org: orgId, p_key: key });
       expect(r.data, key).toBe(true);
     }
@@ -90,9 +90,9 @@ describe("register_org", () => {
     const orgId = (await register(u)).data as string;
     const { data } = await adminClient().from("role_permissions").select("role, permission_key").eq("org_id", orgId);
     const by = (role: string) => (data ?? []).filter((r) => r.role === role).map((r) => r.permission_key).sort();
-    expect(by("owner")).toHaveLength(16);
+    expect(by("owner")).toHaveLength(18);
     expect(by("manager")).toEqual(
-      ["catalog.manage", "clock.correct", "clock.export", "clock.view", "discount.apply", "kitchen.manage", "order.manage", "payment.take", "promotion.remove", "reports.view", "sale.cancel", "sale.refund", "schedule.manage", "shift.manage", "staff.manage"],
+      ["catalog.manage", "clock.correct", "clock.export", "clock.view", "discount.apply", "inventory.manage", "inventory.view", "kitchen.manage", "order.manage", "payment.take", "promotion.remove", "reports.view", "sale.cancel", "sale.refund", "schedule.manage", "shift.manage", "staff.manage"],
     );
     expect(by("cashier")).toEqual(["order.manage", "payment.take", "shift.manage"]);
     expect(by("waiter")).toEqual(["order.manage"]);

@@ -10,6 +10,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "seed:marykekas": "tsx --conditions=react-server scripts/seed/marykekas.ts",
+    "seed:inventario": "tsx --conditions=react-server scripts/seed/marykekas.ts",
     "seed:demo-ventas": "tsx --conditions=react-server scripts/seed/demo-sales.ts",
     "seed:produccion": "tsx --conditions=react-server scripts/seed/produccion.ts"
   },

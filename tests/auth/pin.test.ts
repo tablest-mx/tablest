@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { hashClockPin, hashPin, isValidPin, verifyPin } from "@/lib/auth/pin";
+import { hashClockPin, hashPin, isValidNewPin, isValidPin, verifyPin } from "@/lib/auth/pin";
 
 const ORG_A = "11111111-1111-4111-8111-111111111111";
 const ORG_B = "22222222-2222-4222-8222-222222222222";
@@ -22,6 +22,20 @@ describe("isValidPin", () => {
     expect(isValidPin("1234\n")).toBe(false);
     expect(isValidPin("١٢٣٤")).toBe(false); // dígitos no ASCII
     expect(isValidPin(1234 as unknown as string)).toBe(false);
+  });
+});
+
+describe("isValidNewPin (0056)", () => {
+  it("un PIN de entrada NUEVO es de 5 o 6 dígitos ASCII; los de 4 ya no se dan de alta", () => {
+    expect(isValidNewPin("1234")).toBe(false);
+    expect(isValidNewPin("12345")).toBe(true);
+    expect(isValidNewPin("123456")).toBe(true);
+    expect(isValidNewPin("1234567")).toBe(false);
+    expect(isValidNewPin("12a45")).toBe(false);
+    expect(isValidNewPin(" 12345")).toBe(false);
+    expect(isValidNewPin("12345\n")).toBe(false);
+    expect(isValidNewPin("١٢٣٤٥")).toBe(false);
+    expect(isValidNewPin(12345 as unknown as string)).toBe(false);
   });
 });
 

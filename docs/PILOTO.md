@@ -100,7 +100,9 @@ Hacerlas en el turno de prueba, con importes pequeños y el efectivo del cajón 
 | ☐ | **Modalidad de cocina** | Mary | `/settings/cocina` | Impresora o Tablet. |
 | ☐ | **Equipos vinculados** | Luis | *Vincular esta computadora como caja* | Las cookies de vinculación son por equipo: se vinculan **en el sitio de producción**, no se copian. |
 
-Lo que **no** se carga: ventas, turnos ni checadas de prueba. El negocio de producción arranca con folio 1 y sin historial.
+
+
+**Inventario (costeo, Etapa 1):** el seed de producción **no** carga insumos, recetas ni metas (los de ejemplo viven solo en el seed de desarrollo). Mary Kekas debe aportar lista de insumos con presentación y precio, gramos por porción, si pambazo/huarache llevan 1.5× y el extra media porción, tandas, desechables y meta de margen; se capturan en `/inventario`. Detalle en `docs/INVENTARIO.md`.
 
 ### 2.2 Cómo: dos caminos, uno recomendado
 

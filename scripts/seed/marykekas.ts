@@ -46,6 +46,7 @@ import type { ClockCtx } from "../../src/lib/clock/context";
 import { listStaff, setSlot, upsertStaff } from "../../src/lib/clock/service";
 import { addDays, localDate, weekStartOf } from "../../src/lib/clock/time";
 import { getTipConfig, listTipMembers, setMemberTipArea, setTipConfig } from "../../src/lib/orders/tips";
+import { seedInventarioEjemplo } from "./inventario.marykekas";
 import * as D from "./marykekas.data";
 import { defaultFetchImage, LOCAL_HOSTS, readDotEnvLocal } from "./shared";
 
@@ -505,6 +506,10 @@ export async function seedMaryKekas(
       );
     }
   }
+
+  // Inventario (Etapa 1): datos de EJEMPLO, solo en desarrollo (nunca en produccion.ts).
+  // La cotización de precio es una función de la base que exige la sesión del dueño (no sirve el cliente de servicio).
+  await seedInventarioEjemplo(asOwner as SupabaseClient, org, branch.id, log);
 
   // Comprobación final de lectura (también confirma que el catálogo es legible).
   const sample = prodByName.get("Quesadilla");

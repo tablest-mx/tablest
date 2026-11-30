@@ -55,6 +55,30 @@ erDiagram
     branches ||--o{ shift_schedule_weeks : "semanas de horario"
     shift_schedule_weeks ||--o{ shift_schedule_slots : "turnos por día"
     staff_members ||--o{ shift_schedule_slots : "turno de la persona"
+
+    orgs ||--o{ inventory_items : "insumos"
+    inventory_items ||--o{ inventory_costs : "ultimo costo por sucursal"
+    branches ||--o{ inventory_costs : "costos de la sucursal"
+    inventory_items ||--o{ inventory_price_log : "historial de precios"
+    memberships ||--o{ inventory_price_log : "cotiza"
+    products ||--o{ recipe_lines : "receta base"
+    inventory_items ||--o{ recipe_lines : "insumo"
+    modifiers ||--o{ modifier_consumption : "consumo de la opcion"
+    inventory_items ||--o{ modifier_consumption : "insumo"
+    products ||--o{ product_portion : "porcion por grupo"
+    modifier_groups ||--o{ product_portion : "grupo"
+    products ||--o{ modifier_product_override : "reemplazo"
+    modifiers ||--o{ modifier_product_override : "opcion"
+    orgs ||--o| inventory_settings : "meta y umbral de alza"
+    products ||--o| inventory_product_targets : "meta por producto"
+    branches ||--o| inventory_branch_settings : "descuento por venta activado"
+    branches ||--o{ inventory_purchases : "compras"
+    inventory_purchases ||--o{ inventory_movements : "renglones de compra"
+    inventory_items ||--o{ inventory_movements : "libro mayor"
+    branches ||--o{ inventory_movements : "existencias de la sucursal"
+    order_items ||--o{ inventory_movements : "consumo al enviar"
+    order_items ||--o{ inventory_failures : "falla del disparador"
+    memberships ||--o{ inventory_movements : "registra"
     orgs {
         uuid id PK
         text name
@@ -69,10 +93,12 @@ erDiagram
         uuid id PK
         uuid org_id FK
         uuid user_id "cuenta de Supabase Auth"
-        enum role "owner, manager, cashier, waiter"
+        enum role "owner, manager, cashier, waiter, cook"
         text display_name
         bool active
         text pin_hash "solo servidor"
+        int pin_length "PIN de entrada nuevo 5 o 6 (0056); autorizacion 6"
+        int pin_lock_level "bloqueo escalonado 5 min, 15 min, 1 h, 24 h (0056)"
         uuid tip_area_id FK "area de propinas, opcional"
     }
     permissions {
@@ -386,4 +412,120 @@ erDiagram
         time starts_at
         time ends_at "menor o igual = día siguiente"
         bool is_rest
+    }
+    inventory_items {
+        uuid id PK
+        uuid org_id FK
+        text name
+        text base_unit "g, ml, pza"
+        text purchase_label "kg, caja 24..."
+        int purchase_factor "unidades base por presentacion"
+        text kind "raw, prepared"
+        int yield_bps "rendimiento, opcional"
+        bool active "sin borrar"
+    }
+    inventory_costs {
+        uuid org_id FK
+        uuid branch_id PK
+        uuid item_id PK
+        bigint last_cost_cc "centesimas de centavo por unidad base"
+        bigint avg_cost_cc "promedio ponderado, solo compras"
+        bigint min_qty_milli "aviso de bajo minimo"
+        bigint par_qty_milli "maximo sugerido"
+        timestamptz updated_at
+    }
+    inventory_branch_settings {
+        uuid org_id FK
+        uuid branch_id PK
+        bool consume_enabled "apagado hasta el conteo inicial"
+        timestamptz started_at
+        uuid updated_by FK
+    }
+    inventory_purchases {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        text supplier
+        text reference "hasta 60"
+        int total_cents
+        uuid request_id "unico por negocio"
+        uuid created_by FK
+        timestamptz created_at "solo insercion"
+    }
+    inventory_movements {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid item_id FK
+        text kind "purchase, sale, waste, adjustment, count, reversal"
+        bigint qty_delta_milli "con signo"
+        bigint unit_cost_cc "congelado"
+        numeric cost_cc "exacto, sin redondear"
+        uuid order_item_id FK "ventas y reversos"
+        uuid purchase_id FK
+        bigint counted_qty_milli "conteo absoluto"
+        text reason
+        text note
+        uuid request_id
+        uuid created_by FK "nulo en ventas"
+        uuid authorized_by FK
+        timestamptz occurred_at
+        timestamptz recorded_at "orden de la existencia; solo insercion"
+    }
+    inventory_failures {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid order_item_id FK
+        text message
+        timestamptz created_at
+    }
+    inventory_price_log {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid item_id FK
+        bigint cost_cc
+        bigint prev_cost_cc
+        text source "purchase, quote"
+        text note
+        uuid request_id "unico por negocio"
+        uuid created_by FK
+        timestamptz created_at "solo insercion"
+    }
+    recipe_lines {
+        uuid org_id FK
+        uuid product_id PK
+        uuid item_id PK
+        text applies_to PK "all, dine_in, takeout"
+        bigint qty_milli "milesimas de la unidad base"
+    }
+    modifier_consumption {
+        uuid org_id FK
+        uuid modifier_id PK
+        uuid item_id PK
+        bigint qty_milli
+    }
+    product_portion {
+        uuid org_id FK
+        uuid product_id PK
+        uuid group_id PK
+        int factor_bps "1000 a 100000"
+    }
+    modifier_product_override {
+        uuid org_id FK
+        uuid product_id PK
+        uuid modifier_id PK
+        uuid item_id PK
+        bigint qty_milli "reemplaza el consumo de la opcion"
+    }
+    inventory_settings {
+        uuid org_id PK
+        int target_cost_bps "costo maximo, opcional"
+        int rise_alert_bps "10 % por omision"
+    }
+    inventory_product_targets {
+        uuid org_id FK
+        uuid product_id PK
+        int target_cost_bps
     }

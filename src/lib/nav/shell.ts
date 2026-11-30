@@ -1,7 +1,14 @@
 // Piezas puras de la integración del shell: permisos que se leen para el menú, menú seguro
 // (nunca rompe la página), accesos rápidos del tablero y rango de "hoy". Sin React ni servidor.
 
-import { REPORTS_PERMISSION, SETTINGS_PERMISSION, SHIFT_PERMISSION, STAFF_PERMISSION, CLOCK_VIEW_PERMISSION } from "@/lib/auth/nav-links";
+import {
+  REPORTS_PERMISSION,
+  SETTINGS_PERMISSION,
+  SHIFT_PERMISSION,
+  STAFF_PERMISSION,
+  CLOCK_VIEW_PERMISSION,
+  INVENTORY_PERMISSION,
+} from "@/lib/auth/nav-links";
 import { CATALOG_PERMISSION } from "@/lib/catalog/access";
 import { isTimeZone, localDate, localMidnight } from "@/lib/reports/periods";
 import type { MemberRole } from "@/lib/auth/roles";
@@ -18,6 +25,7 @@ export const NAV_PERMISSION_KEYS = [
   STAFF_PERMISSION,
   SETTINGS_PERMISSION,
   "kitchen.manage",
+  INVENTORY_PERMISSION,
 ] as const;
 
 /** Menú de quien mira; con datos ausentes o cualquier fallo, el menú mínimo (solo Inicio y Cerrar sesión). */

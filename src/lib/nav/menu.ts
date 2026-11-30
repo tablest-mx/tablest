@@ -4,6 +4,7 @@
 
 import {
   CLOCK_VIEW_PERMISSION,
+  INVENTORY_PERMISSION,
   REPORTS_PERMISSION,
   SETTINGS_PERMISSION,
   SHIFT_PERMISSION,
@@ -35,7 +36,8 @@ export type IconName =
   | "coins"
   | "shield"
   | "key"
-  | "sales";
+  | "sales"
+  | "basket";
 
 export type NavItem = { id: string; href: string; labelKey: string; icon: IconName };
 export type NavGroup = { id: string; labelKey: string; icon: IconName; items: NavItem[] };
@@ -54,6 +56,8 @@ export type NavInput = {
 export const ORG_SCOPED: ReadonlySet<string> = new Set([
   "reportes", "productos", "categorias", "opciones", "impuestos", "promociones", "mesas",
   "cocina", "negocio", "impresion", "ajustes-cocina", "dispositivos", "permisos", "pin-autorizacion",
+  "inventario_insumos", "inventario_recetas", "inventario_costos",
+  "inventario_existencias", "inventario_compras", "inventario_conteos",
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -65,13 +69,14 @@ const KITCHEN_PERMISSION = "kitchen.manage";
 /** Puestos que trabajan en Ventas y pueden consultar la carta. */
 const SALES_ROLES: readonly MemberRole[] = ["owner", "manager", "cashier", "waiter"];
 
-export type GroupId = "ventas" | "reportes" | "catalogo" | "equipo" | "cocina" | "ajustes";
+export type GroupId = "ventas" | "reportes" | "catalogo" | "inventario" | "equipo" | "cocina" | "ajustes";
 
 /** Orden y datos fijos de los grupos. */
 export const GROUPS: readonly { id: GroupId; icon: IconName }[] = [
   { id: "ventas", icon: "sales" },
   { id: "reportes", icon: "chart" },
   { id: "catalogo", icon: "box" },
+  { id: "inventario", icon: "basket" },
   { id: "equipo", icon: "users" },
   { id: "cocina", icon: "kitchen" },
   { id: "ajustes", icon: "settings" },
@@ -98,6 +103,14 @@ export const NAV_DEFS: readonly Def[] = [
   { id: "impuestos", href: "/catalog/taxes", icon: "percent", group: "catalogo", show: (c) => c.admin && c.has(CATALOG_PERMISSION) },
   { id: "promociones", href: "/catalog/promotions", icon: "tag", group: "catalogo", show: (c) => c.admin && c.has(CATALOG_PERMISSION) },
   { id: "mesas", href: "/catalog/tables", icon: "table", group: "catalogo", show: (c) => c.admin && c.has(CATALOG_PERMISSION) },
+
+  // Costos y recetas son solo para dueño y gerente con correo: `inventory.view` solo se puede dar a cuentas con correo (la base lo exige).
+  { id: "inventario_insumos", href: "/inventario/insumos", icon: "box", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
+  { id: "inventario_recetas", href: "/inventario/recetas", icon: "list", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
+  { id: "inventario_costos", href: "/inventario/costos", icon: "coins", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
+  { id: "inventario_existencias", href: "/inventario/existencias", icon: "basket", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
+  { id: "inventario_compras", href: "/inventario/compras", icon: "receipt", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
+  { id: "inventario_conteos", href: "/inventario/conteos", icon: "summary", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
 
   { id: "presentes", href: "/equipo/presentes", icon: "users", group: "equipo", show: (c) => c.admin && c.has(CLOCK_VIEW_PERMISSION) },
   { id: "checadas", href: "/equipo/checadas", icon: "clock", group: "equipo", show: (c) => c.admin && c.has(CLOCK_VIEW_PERMISSION) },

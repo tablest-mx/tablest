@@ -116,7 +116,7 @@ describe("configuración de impresión", () => {
       orgId: a.orgId,
       role: "cashier",
       displayName: "PIN gerente impresión",
-      pin: "7302",
+      pin: "73020",
     });
     if (!created.ok) throw new Error(created.error);
     await admin.from("memberships").update({ role: "manager" }).eq("id", created.membershipId);

@@ -12,13 +12,14 @@ export const BRANCH_NAME = "Matriz";
 export const OWNER_DISPLAY_NAME = "Mary Kekas (dueña de prueba)";
 /**
  * Empleados de PRUEBA (Bloque 3B). Los PIN son valores de ejemplo para el entorno local, no reales.
- * Cajero y mesero entran con PIN de 4 a 6 dígitos; el gerente y el dueño tienen cuenta con correo
+ * Cajero, mesero y cocina entran con PIN de 5 o 6 dígitos (los PIN nuevos no admiten 4 desde la 0056;
+ * un negocio sembrado antes conserva 1111/2222/3333, que siguen entrando); el gerente y el dueño tienen cuenta con correo
  * y su PIN de AUTORIZACIÓN (exactamente 6 dígitos) firma descuentos y reembolsos de un cajero.
  */
 export const STAFF = [
-  { role: "cashier", displayName: "Cajero Uno", pin: "1111", tipArea: "Caja" },
-  { role: "waiter", displayName: "Mesero Uno", pin: "2222", tipArea: "Servicio" },
-  { role: "cook", displayName: "Cocinero Uno", pin: "3333", tipArea: "Cocina" },
+  { role: "cashier", displayName: "Cajero Uno", pin: "11111", tipArea: "Caja" },
+  { role: "waiter", displayName: "Mesero Uno", pin: "22222", tipArea: "Servicio" },
+  { role: "cook", displayName: "Cocinero Uno", pin: "33333", tipArea: "Cocina" },
 ] as const;
 export const MANAGER_DISPLAY_NAME = "Gerente Uno";
 export const MANAGER_AUTH_PIN = "654321";

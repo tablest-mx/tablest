@@ -9,6 +9,7 @@ import { BRAND_PATH_HEADER } from "@/lib/branding/title";
 import { closeAuthSession } from "@/lib/auth/signout";
 import { authCookieOptions } from "@/lib/supabase/cookie-options";
 import { publicEnv } from "@/lib/supabase/env";
+import { buildCsp, CSP_HEADER } from "@/lib/security/headers";
 
 /**
  * Proxy (antes "middleware"): corre antes de cada página.
@@ -32,6 +33,23 @@ function adminClient(url: string): SupabaseClient {
 }
 
 export async function proxy(request: NextRequest) {
+  // Content-Security-Policy con nonce nuevo por petición. Next lee el nonce de la CSP de la
+  // petición para marcar sus scripts; la misma política sale en la respuesta (también en
+  // redirecciones y 503). `request.headers` se muta en sitio, así que todas las
+  // `NextResponse.next({ request })` de `handle` la conservan.
+  const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
+  const csp = buildCsp({
+    nonce,
+    isDev: process.env.NODE_ENV !== "production",
+    supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  });
+  request.headers.set(CSP_HEADER, csp);
+  const result = await handle(request);
+  result.headers.set(CSP_HEADER, csp);
+  return result;
+}
+
+async function handle(request: NextRequest): Promise<NextResponse> {
   // Ruta pedida para el título de la pestaña (layout raíz). Siempre se pisa: el cliente no la elige.
   request.headers.set(BRAND_PATH_HEADER, request.nextUrl.pathname);
   let response = NextResponse.next({ request });

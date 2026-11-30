@@ -18,7 +18,7 @@ let a: OrgWithOwner;
 let b: OrgWithOwner;
 const staffUsers: string[] = [];
 
-let pinSeq = 4100;
+let pinSeq = 41000;
 const freshPin = () => String(pinSeq++);
 
 async function employee(org: OrgWithOwner, role: "cashier" | "waiter" | "cook", pin = freshPin()) {

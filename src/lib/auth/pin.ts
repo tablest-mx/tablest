@@ -26,6 +26,16 @@ export function isValidPin(pin: string): boolean {
 }
 
 /**
+ * PIN de entrada NUEVO (alta o restablecimiento de cajero, mesero o cocina): 5 o 6 dígitos.
+ * Los de 4 dígitos que ya existen siguen entrando (`isValidPin`), pero ya no se dan de alta:
+ * con el bloqueo escalonado (0056) un PIN de 5 dígitos resiste años con la cookie del equipo.
+ * La base lo exige también (disparador `memberships_new_pin_length`).
+ */
+export function isValidNewPin(pin: string): boolean {
+  return typeof pin === "string" && /^[0-9]{5,6}$/.test(pin) && pin.length <= 6;
+}
+
+/**
  * PIN de AUTORIZACIÓN (gerente o dueño): exactamente 6 dígitos. Es una firma que se
  * puede intentar desde la sesión de cualquier empleado, así que no se admiten los de
  * 4 o 5 dígitos que sí valen para entrar a la caja. La base lo exige también.

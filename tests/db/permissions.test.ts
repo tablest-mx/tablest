@@ -208,11 +208,11 @@ describe("edición de permisos por rol", () => {
       orgId: a.orgId,
       role: "cashier",
       displayName: "Cajero PIN",
-      pin: "4321",
+      pin: "43210",
     });
     if (!created.ok) throw new Error(created.error);
     const session = anonClient();
-    const res = await unlockStaff(admin, session, { orgId: a.orgId }, created.membershipId, "4321");
+    const res = await unlockStaff(admin, session, { orgId: a.orgId }, created.membershipId, "43210");
     if (!res.ok) throw new Error(res.reason);
     const before = await rolePermissions(a.orgId);
     expect(
@@ -365,6 +365,8 @@ describe("edición de permisos por rol", () => {
       "clock.export",
       "clock.view",
       "discount.apply",
+      "inventory.manage",
+      "inventory.view",
       "kitchen.manage",
       "order.manage",
       "payment.take",
@@ -420,11 +422,11 @@ describe("can(permiso) para la sesión actual", () => {
       orgId: a.orgId,
       role: "waiter",
       displayName: "Mesero PIN",
-      pin: "4322",
+      pin: "43220",
     });
     if (!created.ok) throw new Error(created.error);
     const session = anonClient();
-    const res = await unlockStaff(admin, session, { orgId: a.orgId }, created.membershipId, "4322");
+    const res = await unlockStaff(admin, session, { orgId: a.orgId }, created.membershipId, "43220");
     if (!res.ok) throw new Error(res.reason);
 
     at(session, a);
