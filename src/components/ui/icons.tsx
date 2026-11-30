@@ -50,3 +50,5 @@ export const CoinsIcon = base("M12 4a7 4 0 100 8 7 4 0 000-8zM5 8v4c0 2.2 3.1 4 
 export const ShieldIcon = base("M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM9 12l2 2 4-4");
 export const KeyIcon = base("M15 8a4 4 0 100 .01M11.5 10.5L4 18v3h3l1-1v-2h2l1-1v-2");
 export const SalesIcon = base("M3 6h18l-2 9H5zM7 20h.01M17 20h.01M3 6L2 3");
+/** Canasta del mandado: el ícono del grupo Inventario (insumos). */
+export const BasketIcon = base("M8 10l4-6 4 6M3 10h18l-2 10H5zM9.5 14v3M14.5 14v3");

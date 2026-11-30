@@ -27,6 +27,23 @@ describe("mensajes", () => {
   });
 });
 
+describe("menú de Inventario", () => {
+  it("el grupo y las tres pestañas tienen su nombre en es y en", () => {
+    expect(es.nav.groups).toMatchObject({ inventario: "Inventario" });
+    expect(en.nav.groups).toMatchObject({ inventario: "Inventory" });
+    expect(es.nav.items).toMatchObject({
+      inventario_insumos: "Insumos y precios",
+      inventario_recetas: "Recetas",
+      inventario_costos: "Costos y márgenes",
+    });
+    expect(en.nav.items).toMatchObject({
+      inventario_insumos: "Items and prices",
+      inventario_recetas: "Recipes",
+      inventario_costos: "Costs and margins",
+    });
+  });
+});
+
 describe("pantalla del PIN de autorización", () => {
   it("cada error que devuelve la acción tiene texto en es y en", () => {
     for (const key of ["unauthenticated", "forbidden", "invalid", "failed", "wrong_password"]) {

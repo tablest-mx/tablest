@@ -30,6 +30,9 @@ describe("negocio en los enlaces (?org=)", () => {
     expect(byId.reportes).toBe(`/reportes?org=${ORG}`);
     expect(byId.cocina).toBe(`/cocina?org=${ORG}`);
     expect(byId.negocio).toBe(`/settings/negocio?org=${ORG}`);
+    expect(byId.inventario_insumos).toBe(`/inventario/insumos?org=${ORG}`);
+    expect(byId.inventario_recetas).toBe(`/inventario/recetas?org=${ORG}`);
+    expect(byId.inventario_costos).toBe(`/inventario/costos?org=${ORG}`);
     expect(byId.caja).toBe("/caja");
     expect(byId.presentes).toBe("/equipo/presentes");
   });
@@ -46,9 +49,27 @@ describe("negocio en los enlaces (?org=)", () => {
     expect(isItemActive("/catalog/products", productos)).toBe(true);
     expect(isItemActive("/catalog/products/abc", productos)).toBe(true);
     expect(isItemActive("/catalog/categories", productos)).toBe(false);
+    const costos = items.find((i) => i.id === "inventario_costos")!;
+    expect(isItemActive("/inventario/costos", costos)).toBe(true);
+    expect(isItemActive("/inventario/recetas", costos)).toBe(false);
+    expect(breadcrumbsFor("/inventario/costos")).toHaveLength(2);
     const caja = items.find((i) => i.id === "caja")!;
     expect(isItemActive("/caja/cuenta/1", caja)).toBe(true);
     expect(breadcrumbsFor("/catalog/products/abc")).toHaveLength(3);
+  });
+});
+
+describe("permisos que se leen para el menú", () => {
+  it("incluyen inventory.view (el menú de Inventario depende de él; inventory.manage lo exigen las pantallas)", () => {
+    expect(NAV_PERMISSION_KEYS).toContain("inventory.view");
+  });
+
+  it("con todos los permisos leídos, dueño y gerente ven Inventario; sin inventory.view, no", () => {
+    for (const role of ["owner", "manager"] as const) {
+      expect(buildNavSafe(base({ role }), ORG).map((g) => g.id), role).toContain("inventario");
+      const sin = ALL.filter((k) => k !== "inventory.view");
+      expect(buildNavSafe(base({ role, permissions: sin }), ORG).map((g) => g.id), role).not.toContain("inventario");
+    }
   });
 });
 
@@ -67,8 +88,8 @@ describe("menú seguro", () => {
     for (const role of ["cashier", "waiter", "cook"] as const) {
       const nav = buildNavSafe(base({ role, hasEmailSession: false }), ORG);
       const ids = nav.map((g) => g.id);
-      for (const admin of ["reportes", "catalogo", "equipo", "ajustes"]) expect(ids).not.toContain(admin);
-      expect(hrefs(nav).some((h) => /^\/(catalog|reportes|settings|dispositivos|equipo|staff)/.test(h))).toBe(false);
+      for (const admin of ["reportes", "catalogo", "inventario", "equipo", "ajustes"]) expect(ids).not.toContain(admin);
+      expect(hrefs(nav).some((h) => /^\/(catalog|reportes|inventario|settings|dispositivos|equipo|staff)/.test(h))).toBe(false);
     }
   });
 

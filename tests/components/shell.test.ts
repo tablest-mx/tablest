@@ -82,6 +82,40 @@ describe("Sidebar", () => {
     expect(out).toContain('href="/dashboard"');
     expect(out).not.toContain("aria-expanded");
   });
+
+  describe("Inventario", () => {
+    const invNav = buildNav({
+      role: "owner",
+      permissions: ["inventory.view", "inventory.manage"],
+      hasEmailSession: true,
+      kitchenMode: "screen",
+    });
+    const invControls = { isOpen: (id: string) => id === "inventario", toggle: vi.fn() };
+    const inv = render(Sidebar, { nav: invNav, pathname: "/inventario/costos", controls: invControls, onOpenPanel: vi.fn() });
+
+    it("el grupo se llama Inventario y lista sus tres pestañas con texto en español", () => {
+      expect(inv).toContain('title="Inventario"');
+      expect(inv).toMatch(/<button\b[^>]*aria-expanded="true"[^>]*aria-controls="nav-group-inventario"/);
+      for (const [href, label] of [
+        ["/inventario/insumos", "Insumos y precios"],
+        ["/inventario/recetas", "Recetas"],
+        ["/inventario/costos", "Costos y márgenes"],
+      ]) {
+        expect(inv).toMatch(new RegExp(`<a\\b[^>]*href="${href}"[^>]*>[\\s\\S]*?${label}`));
+      }
+    });
+
+    it("en /inventario/costos solo esa pestaña es la página actual", () => {
+      expect(inv.match(/aria-current="page"/g)).toHaveLength(1);
+      expect(inv.match(/<a\b[^>]*aria-current="page"[^>]*>/)![0]).toContain('href="/inventario/costos"');
+    });
+
+    it("un cajero no ve el enlace a /inventario", () => {
+      const cashier = buildNav({ role: "cashier", permissions: ["order.manage", "inventory.view"], hasEmailSession: false, kitchenMode: "printer" });
+      const out = render(Sidebar, { nav: cashier, pathname: "/caja", controls, onOpenPanel: vi.fn() });
+      expect(out).not.toContain("/inventario");
+    });
+  });
 });
 
 describe("MobileDrawer", () => {

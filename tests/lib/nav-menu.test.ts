@@ -4,7 +4,7 @@ import { buildNav, MINIMAL_NAV, type NavGroup } from "@/lib/nav/menu";
 
 const ALL = [
   "order.manage", "payment.take", "shift.manage", "reports.view", "catalog.manage", "clock.view",
-  "staff.manage", "settings.manage", "kitchen.manage",
+  "staff.manage", "settings.manage", "kitchen.manage", "inventory.view", "inventory.manage",
 ];
 const build = (
   role: MemberRole,
@@ -23,10 +23,11 @@ const hrefs = (nav: NavGroup[]) => nav.flatMap((g) => g.items.map((i) => i.href)
 describe("buildNav", () => {
   it("dueño con todo: todos los grupos en orden", () => {
     const nav = build("owner", ALL);
-    expect(ids(nav)).toEqual(["ventas", "reportes", "catalogo", "equipo", "cocina", "ajustes"]);
+    expect(ids(nav)).toEqual(["ventas", "reportes", "catalogo", "inventario", "equipo", "cocina", "ajustes"]);
     expect(hrefs(nav)).toEqual(
       expect.arrayContaining([
         "/caja", "/caja/ventas", "/caja/turno", "/menu", "/reportes", "/catalog/products", "/catalog/tables",
+        "/inventario/insumos", "/inventario/recetas", "/inventario/costos",
         "/equipo/presentes", "/equipo/empleados", "/cocina", "/settings/negocio", "/settings/impresion",
         "/settings/cocina", "/dispositivos", "/settings/tips", "/settings/permissions", "/settings/authorization-pin",
       ]),
@@ -62,6 +63,39 @@ describe("buildNav", () => {
     expect(h).not.toContain("/settings/authorization-pin");
   });
 
+  it("Inventario: dueño y gerente con inventory.view ven las tres pestañas, en orden y con su clave i18n", () => {
+    for (const role of ["owner", "manager"] as const) {
+      const inv = build(role, ["inventory.view"]).find((g) => g.id === "inventario");
+      expect(inv, role).toMatchObject({ labelKey: "nav.groups.inventario", icon: "basket" });
+      expect(inv?.items.map((i) => [i.id, i.href, i.labelKey]), role).toEqual([
+        ["inventario_insumos", "/inventario/insumos", "nav.items.inventario_insumos"],
+        ["inventario_recetas", "/inventario/recetas", "nav.items.inventario_recetas"],
+        ["inventario_costos", "/inventario/costos", "nav.items.inventario_costos"],
+      ]);
+    }
+  });
+
+  it("Inventario: sin inventory.view no hay grupo (inventory.manage solo no lo abre)", () => {
+    expect(ids(build("owner", ALL.filter((p) => p !== "inventory.view")))).not.toContain("inventario");
+    expect(ids(build("manager", ["inventory.manage"]))).not.toContain("inventario");
+    expect(ids(build("manager", []))).not.toContain("inventario");
+  });
+
+  it("Inventario: una cuenta sin sesión de correo no lo ve, aunque traiga el permiso", () => {
+    expect(ids(build("owner", ALL, { hasEmailSession: false }))).not.toContain("inventario");
+    expect(hrefs(build("manager", ALL, { hasEmailSession: false })).some((h) => h.startsWith("/inventario"))).toBe(false);
+  });
+
+  it("Inventario: cajero, mesero y cocina no lo ven aunque tengan el permiso", () => {
+    for (const role of ["cashier", "waiter", "cook"] as const) {
+      for (const hasEmailSession of [false, true]) {
+        const nav = build(role, ALL, { hasEmailSession });
+        expect(ids(nav), `${role} ${hasEmailSession}`).not.toContain("inventario");
+        expect(hrefs(nav).some((h) => h.startsWith("/inventario")), `${role} ${hasEmailSession}`).toBe(false);
+      }
+    }
+  });
+
   it("modo impresora: sin pantalla de cocina (pero sí su ajuste)", () => {
     const nav = build("owner", ALL, { kitchenMode: "printer" });
     expect(ids(nav)).not.toContain("cocina");
@@ -95,7 +129,7 @@ describe("buildNav", () => {
   it("cajero, mesero y cocina nunca reciben grupos de administración aunque tengan el permiso", () => {
     for (const role of ["cashier", "waiter", "cook"] as const) {
       const got = ids(build(role, ALL, { hasEmailSession: false }));
-      for (const g of ["reportes", "catalogo", "equipo", "ajustes"]) expect(got).not.toContain(g);
+      for (const g of ["reportes", "catalogo", "inventario", "equipo", "ajustes"]) expect(got).not.toContain(g);
     }
   });
 
@@ -126,6 +160,22 @@ describe("buildNav", () => {
 
   it("el menú mínimo no tiene grupos", () => {
     expect(MINIMAL_NAV).toEqual([]);
+  });
+});
+
+describe("íconos del menú", () => {
+  it("cada grupo e ítem tiene un ícono registrado", async () => {
+    const { GROUPS, NAV_DEFS } = await import("@/lib/nav/menu");
+    const { NAV_ICONS } = await import("@/components/ui/nav-icons");
+    for (const g of GROUPS) expect(typeof NAV_ICONS[g.icon], `grupo ${g.id}`).toBe("function");
+    for (const d of NAV_DEFS) expect(typeof NAV_ICONS[d.icon], `ítem ${d.id}`).toBe("function");
+  });
+
+  it("el grupo Inventario no repite el ícono de Catálogo", async () => {
+    const { GROUPS } = await import("@/lib/nav/menu");
+    const icon = (id: string) => GROUPS.find((g) => g.id === id)?.icon;
+    expect(icon("inventario")).toBeDefined();
+    expect(icon("inventario")).not.toBe(icon("catalogo"));
   });
 });
 

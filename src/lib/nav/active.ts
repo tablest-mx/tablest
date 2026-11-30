@@ -16,6 +16,7 @@ const GROUP_PREFIXES: readonly [string, GroupId][] = [
   ["/menu", "ventas"],
   ["/reportes", "reportes"],
   ["/catalog", "catalogo"],
+  ["/inventario", "inventario"],
   ["/equipo", "equipo"],
   ["/staff", "equipo"],
   ["/cocina", "cocina"],

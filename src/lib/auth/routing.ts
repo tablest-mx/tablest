@@ -18,6 +18,8 @@ export const CLOCK_PATH = "/checador";
 export const KITCHEN_PATH = "/cocina";
 /** Reportes de ventas: solo dueño y gerente con correo (la página y la base vuelven a exigir `reports.view`). */
 export const REPORTS_PATH = "/reportes";
+/** Inventario (insumos, recetas, costos y márgenes): solo dueño y gerente con correo (la página y la base vuelven a exigir `inventory.view`). */
+export const INVENTORY_PATH = "/inventario";
 /** Inicio de una sesión con correo (dueño, gerente). */
 export const HOME_PATH = "/dashboard";
 
@@ -80,6 +82,9 @@ export type RouteDecision =
 const samePath = (pathname: string, path: string) =>
   pathname === path || pathname.startsWith(`${path}/`);
 
+/** Secciones que una cuenta interna de empleado (PIN) nunca abre. */
+const EMAIL_ONLY_PATHS: readonly string[] = [REPORTS_PATH, INVENTORY_PATH];
+
 /** ¿Es la pantalla de cocina (o una subruta)? */
 export const isKitchenPath = (pathname: string) => samePath(pathname, KITCHEN_PATH);
 
@@ -120,8 +125,8 @@ export function decideRoute(ctx: RouteContext): RouteDecision | null {
     return { redirect: ctx.staffAccount ? kitchenHome(ctx.staffRole) : HOME_PATH };
   }
 
-  // /reportes es solo de cuentas con correo: un empleado con PIN (cajero, mesero) vuelve a su inicio.
-  if (hasUser && ctx.staffAccount && samePath(pathname, REPORTS_PATH)) {
+  // /reportes e /inventario son solo de cuentas con correo: un empleado con PIN (cajero, mesero) vuelve a su inicio.
+  if (hasUser && ctx.staffAccount && EMAIL_ONLY_PATHS.some((path) => samePath(pathname, path))) {
     return { redirect: kitchenHome(ctx.staffRole) };
   }
 
