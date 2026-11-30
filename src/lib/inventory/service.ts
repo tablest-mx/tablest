@@ -19,6 +19,7 @@ import type {
   ProductGroupLink,
   ProductTargetRow,
   PurchaseInput,
+  PurchaseRow,
   QuoteInput,
   QuoteResult,
   RecipeData,
@@ -744,6 +745,35 @@ export async function recordPurchase(ctx: InvCtx, input: PurchaseInput): Promise
     return fail("failed");
   }
   return ok({ purchaseId });
+}
+
+/** Últimas compras de la sucursal del contexto (20, la más reciente primero); la RLS decide qué se ve. */
+export async function listPurchases(ctx: InvCtx): Promise<InvResult<PurchaseRow[]>> {
+  if (!ctx.branchId) return ok([]);
+  const { data, error } = await ctx.db
+    .from("inventory_purchases")
+    .select("id, supplier, reference, total_cents, created_at")
+    .eq("org_id", ctx.orgId)
+    .eq("branch_id", ctx.branchId)
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(20);
+  if (error || !data) return dbFail(error, "purchase.list");
+  const rows: PurchaseRow[] = [];
+  for (const r of data as Row[]) {
+    if (typeof r.id !== "string" || typeof r.created_at !== "string" || !Number.isSafeInteger(r.total_cents)) {
+      console.error("inventario: respuesta inesperada de compras");
+      return fail("failed");
+    }
+    rows.push({
+      id: r.id,
+      supplier: typeof r.supplier === "string" ? r.supplier : null,
+      reference: typeof r.reference === "string" ? r.reference : null,
+      totalCents: r.total_cents as number,
+      createdAt: r.created_at,
+    });
+  }
+  return ok(rows);
 }
 
 /** Merma de un insumo (cantidad en unidad base) con motivo de cocina. */
