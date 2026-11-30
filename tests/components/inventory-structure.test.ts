@@ -64,10 +64,10 @@ beforeEach(() => {
 });
 
 describe("pestañas (InventarioNav)", () => {
-  it("pinta las tres pestañas con su texto y solo la ruta actual lleva aria-current", () => {
+  it("pinta las seis pestañas con su texto y solo la ruta actual lleva aria-current", () => {
     const html = provide(h(InventarioNav, { items: inventoryTabs(true) }));
     expect(html).toContain('<nav aria-label="Secciones de Inventario"');
-    for (const name of ["Insumos y precios", "Recetas", "Costos y márgenes"]) expect(html).toContain(name);
+    for (const name of ["Insumos y precios", "Recetas", "Costos y márgenes", "Existencias", "Compras", "Conteos y mermas"]) expect(html).toContain(name);
     expect(html.match(/aria-current="page"/g)).toHaveLength(1);
     const current = html.match(/<a\b[^>]*aria-current="page"[^>]*>/)![0];
     expect(current).toContain('href="/inventario/insumos"');
@@ -87,6 +87,9 @@ describe("pestañas (InventarioNav)", () => {
       `/inventario/insumos?org=${ORG}&branch=${BRANCH}`,
       `/inventario/recetas?org=${ORG}&branch=${BRANCH}`,
       `/inventario/costos?org=${ORG}&branch=${BRANCH}`,
+      `/inventario/existencias?org=${ORG}&branch=${BRANCH}`,
+      `/inventario/compras?org=${ORG}&branch=${BRANCH}`,
+      `/inventario/conteos?org=${ORG}&branch=${BRANCH}`,
     ]);
   });
 
@@ -99,12 +102,12 @@ describe("pestañas (InventarioNav)", () => {
 
   it("los enlaces son objetivos táctiles de 44 px", () => {
     const html = provide(h(InventarioNav, { items: inventoryTabs(true) }));
-    expect(html.match(/min-h-11/g)!.length).toBeGreaterThanOrEqual(3);
+    expect(html.match(/min-h-11/g)!.length).toBeGreaterThanOrEqual(6);
   });
 
   it("también en inglés", () => {
     const html = provide(h(InventarioNav, { items: inventoryTabs(true) }), "en");
-    for (const name of ["Items and prices", "Recipes", "Costs and margins"]) expect(html).toContain(name);
+    for (const name of ["Items and prices", "Recipes", "Costs and margins", "Stock", "Purchases", "Counts and waste"]) expect(html).toContain(name);
   });
 });
 
@@ -206,7 +209,7 @@ describe("redirección desde /inventario", () => {
 
 describe("pantallas reales", () => {
   it("cada pestaña tiene su propio archivo y usa el contrato de acceso", () => {
-    for (const f of ["insumos", "recetas", "costos"]) {
+    for (const f of ["insumos", "recetas", "costos", "existencias", "compras", "conteos"]) {
       const src = readFileSync(join(process.cwd(), "src/app/inventario", f, "page.tsx"), "utf8");
       expect(src, f).toMatch(/loadInventoryAccess/);
       expect(src, f).toMatch(/AccessNotice/);

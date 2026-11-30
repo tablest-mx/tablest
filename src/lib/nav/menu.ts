@@ -57,6 +57,7 @@ export const ORG_SCOPED: ReadonlySet<string> = new Set([
   "reportes", "productos", "categorias", "opciones", "impuestos", "promociones", "mesas",
   "cocina", "negocio", "impresion", "ajustes-cocina", "dispositivos", "permisos", "pin-autorizacion",
   "inventario_insumos", "inventario_recetas", "inventario_costos",
+  "inventario_existencias", "inventario_compras", "inventario_conteos",
 ]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -107,6 +108,9 @@ export const NAV_DEFS: readonly Def[] = [
   { id: "inventario_insumos", href: "/inventario/insumos", icon: "box", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
   { id: "inventario_recetas", href: "/inventario/recetas", icon: "list", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
   { id: "inventario_costos", href: "/inventario/costos", icon: "coins", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
+  { id: "inventario_existencias", href: "/inventario/existencias", icon: "basket", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
+  { id: "inventario_compras", href: "/inventario/compras", icon: "receipt", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
+  { id: "inventario_conteos", href: "/inventario/conteos", icon: "summary", group: "inventario", show: (c) => c.admin && c.email && c.has(INVENTORY_PERMISSION) },
 
   { id: "presentes", href: "/equipo/presentes", icon: "users", group: "equipo", show: (c) => c.admin && c.has(CLOCK_VIEW_PERMISSION) },
   { id: "checadas", href: "/equipo/checadas", icon: "clock", group: "equipo", show: (c) => c.admin && c.has(CLOCK_VIEW_PERMISSION) },

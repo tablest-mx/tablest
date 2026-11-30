@@ -1,6 +1,6 @@
 // Pestañas de /inventario (puro, sin React ni servidor: sirve en el servidor y en el navegador).
 
-export type InventoryTab = "insumos" | "recetas" | "costos";
+export type InventoryTab = "insumos" | "recetas" | "costos" | "existencias" | "compras" | "conteos";
 
 export type InventoryTabItem = {
   key: InventoryTab;
@@ -9,10 +9,10 @@ export type InventoryTabItem = {
   readOnly: boolean;
 };
 
-const TABS: readonly InventoryTab[] = ["insumos", "recetas", "costos"];
+const TABS: readonly InventoryTab[] = ["insumos", "recetas", "costos", "existencias", "compras", "conteos"];
 
 /**
- * Pestañas de la sección, en orden. Quien tiene `inventory.view` ve las tres (necesita consultar
+ * Pestañas de la sección, en orden. Quien tiene `inventory.view` ve las seis (necesita consultar
  * precios, recetas y costos aunque no pueda cambiarlos); `canManage` solo decide si salen para
  * editar o en solo lectura. Es comodidad de la pantalla: las acciones y la base vuelven a exigir
  * `inventory.manage` en cada escritura. Solo un `true` estricto concede escritura.

@@ -33,6 +33,9 @@ describe("negocio en los enlaces (?org=)", () => {
     expect(byId.inventario_insumos).toBe(`/inventario/insumos?org=${ORG}`);
     expect(byId.inventario_recetas).toBe(`/inventario/recetas?org=${ORG}`);
     expect(byId.inventario_costos).toBe(`/inventario/costos?org=${ORG}`);
+    expect(byId.inventario_existencias).toBe(`/inventario/existencias?org=${ORG}`);
+    expect(byId.inventario_compras).toBe(`/inventario/compras?org=${ORG}`);
+    expect(byId.inventario_conteos).toBe(`/inventario/conteos?org=${ORG}`);
     expect(byId.caja).toBe("/caja");
     expect(byId.presentes).toBe("/equipo/presentes");
   });

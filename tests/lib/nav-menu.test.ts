@@ -28,6 +28,7 @@ describe("buildNav", () => {
       expect.arrayContaining([
         "/caja", "/caja/ventas", "/caja/turno", "/menu", "/reportes", "/catalog/products", "/catalog/tables",
         "/inventario/insumos", "/inventario/recetas", "/inventario/costos",
+        "/inventario/existencias", "/inventario/compras", "/inventario/conteos",
         "/equipo/presentes", "/equipo/empleados", "/cocina", "/settings/negocio", "/settings/impresion",
         "/settings/cocina", "/dispositivos", "/settings/tips", "/settings/permissions", "/settings/authorization-pin",
       ]),
@@ -63,7 +64,7 @@ describe("buildNav", () => {
     expect(h).not.toContain("/settings/authorization-pin");
   });
 
-  it("Inventario: dueño y gerente con inventory.view ven las tres pestañas, en orden y con su clave i18n", () => {
+  it("Inventario: dueño y gerente con inventory.view ven las seis pestañas, en orden y con su clave i18n", () => {
     for (const role of ["owner", "manager"] as const) {
       const inv = build(role, ["inventory.view"]).find((g) => g.id === "inventario");
       expect(inv, role).toMatchObject({ labelKey: "nav.groups.inventario", icon: "basket" });
@@ -71,6 +72,9 @@ describe("buildNav", () => {
         ["inventario_insumos", "/inventario/insumos", "nav.items.inventario_insumos"],
         ["inventario_recetas", "/inventario/recetas", "nav.items.inventario_recetas"],
         ["inventario_costos", "/inventario/costos", "nav.items.inventario_costos"],
+        ["inventario_existencias", "/inventario/existencias", "nav.items.inventario_existencias"],
+        ["inventario_compras", "/inventario/compras", "nav.items.inventario_compras"],
+        ["inventario_conteos", "/inventario/conteos", "nav.items.inventario_conteos"],
       ]);
     }
   });
