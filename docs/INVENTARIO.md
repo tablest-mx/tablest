@@ -1,10 +1,10 @@
-# Inventario por recetas: Etapa 1 (costeo)
+# Inventario por recetas: Etapa 1 (costeo) y Etapa 2 (existencias)
 
-Especificación: `docs/superpowers/specs/2026-11-29-inventario-design.md` (§4.7 prevalece). Plan: `docs/superpowers/plans/2026-11-29-inventario-etapa-1-costeo.md`. Migración **0053**.
+Especificación: `docs/superpowers/specs/2026-11-29-inventario-design.md` (§4.7 prevalece). Planes: `docs/superpowers/plans/2026-11-29-inventario-etapa-1-costeo.md` y `docs/superpowers/plans/2026-11-30-inventario-etapa-2-existencias.md`. Migraciones **0053** (costeo) y **0054** (existencias). La Etapa 2 está al final de este documento.
 
 ## Qué hace la Etapa 1
 
-Responde "¿cuánto me cuesta cada platillo y cuánto gano?" cuando suben los precios de los insumos. **No descuenta existencias, no toca ventas ni cobros y nunca cambia un precio del menú**: eso es de las Etapas 2 y 3 (movimientos, compras, conteos, mermas, alertas, reportes).
+Responde "¿cuánto me cuesta cada platillo y cuánto gano?" cuando suben los precios de los insumos. **Nunca cambia un precio del menú.** Las existencias son de la Etapa 2 (abajo) y los reportes de la Etapa 3.
 
 Tres pantallas bajo `/inventario` (en el menú: "Inventario"):
 
@@ -50,4 +50,62 @@ Mientras no estén, los números de la pantalla son de ejemplo y no deben usarse
 
 ## Límites de la Etapa 1
 
-Sin existencias, compras, conteos, mermas, alertas ni reportes de CMV; sin descuento por venta; las promociones no entran al margen de hoy; "margen real vs de hoy" queda para la Etapa 3; sin producción por tandas como insumo propio (queda el campo `kind = prepared`/`yield_bps` listo).
+Sin reportes de CMV (Etapa 3); las promociones no entran al margen de hoy; "margen real vs de hoy" queda para la Etapa 3; sin producción por tandas como insumo propio (queda el campo `kind = prepared`/`yield_bps` listo).
+
+---
+
+# Etapa 2: existencias
+
+Migración **0054**. Responde "¿cuánto hay de cada insumo?": descuenta lo vendido al **enviar a cocina**, registra compras, mermas y conteos, avisa de lo que está bajo y propone la lista de compras. **Nunca puede frenar una venta**: el descuento no lanza errores hacia el envío ni el cobro (si falla, se anota en `inventory_failures` y la venta sigue), y la existencia puede quedar negativa (se ve como "Faltante").
+
+Tres pestañas nuevas en `/inventario` y una tarjeta en el tablero.
+
+## El libro de movimientos
+
+Toda existencia sale de un **libro mayor** (`inventory_movements`) en el que solo se inserta: ni el dueño ni el sistema editan o borran un renglón; un error se corrige con otro movimiento. Tipos: `purchase` (compra), `sale` (venta, al enviar), `waste` (merma), `count` (conteo), `adjustment` y `reversal` (reverso). Cada movimiento guarda su cantidad con signo y su **costo exacto** de ese momento (sin redondear; se redondea a centavos solo al mostrar).
+
+**Existencia = último conteo + movimientos posteriores**, en el orden en que se registraron (no por la fecha que se escriba). El **costo promedio** solo lo cambian las compras (promedio ponderado; con existencia en cero o negativa vale el costo de la compra); las ventas y mermas lo leen y lo congelan.
+
+## Descuento por venta (el interruptor)
+
+- Corre **al enviar a cocina** (también cuando el cobro envía líneas pendientes), por línea: receta base del platillo + consumo de cada opción elegida × factor de porción (o el reemplazo por platillo y opción), una sola vez por insumo.
+- **Apagado de fábrica en cada sucursal.** Se enciende en **Existencias → Descuento por venta → Activar**, después de hacer el **conteo inicial** y de tener las recetas. Sin eso las existencias saldrían negativas. Se puede apagar de nuevo.
+- Una línea borrada antes de enviar, o una cuenta con líneas sin enviar canceladas, no mueve nada. Un platillo sin receta no descuenta (no estorba).
+
+## Pantallas
+
+1. **Existencias** (`/inventario/existencias`): lo que hay por insumo, su valor (existencia × costo promedio) y el estado **Bajo mínimo** o **Faltante**. Por insumo se fijan el **mínimo** y el **par** (lo que quieres tener; el par no baja del mínimo; requiere que el insumo tenga costo en la sucursal). Aquí está el interruptor y la **Lista de compras sugerida**: por cada insumo bajo el mínimo, par − existencia, con botón "Copiar para WhatsApp".
+2. **Compras** (`/inventario/compras`): por renglón, insumo + cantidad en su presentación (2 kg) + costo total. Calcula el costo por unidad, actualiza el promedio y muestra la variación contra el costo anterior ("antes $x"). Alimenta el historial de precios de la Etapa 1. Proveedor y referencia son opcionales; repetir el mismo envío no duplica la compra.
+3. **Conteos y mermas** (`/inventario/conteos`): **Conteo semanal** (lista corta que eliges), **Conteo completo** (mensual), **Registrar merma** y **Reversar línea anulada**. Todo conteo muestra primero las diferencias contra lo calculado y se confirma; guardar fija la existencia en lo contado (0 vale: se acabó). Motivos de merma: se quemó, se cayó, caducó, sobró guisado, error de captura.
+4. **Tablero** (`/dashboard`): tarjeta **Existencias bajas** de la sucursal (hasta 5, faltantes primero, con lo que conviene comprar y un enlace a Existencias). Solo la ve quien tiene `inventory.view` con correo; si no hay nada bajo o la consulta falla, no sale (falla en silencio).
+
+## Reverso, anulaciones y reembolsos
+
+- **Anular o cancelar una línea ya enviada NO devuelve insumos**: la comida ya se preparó, cuenta como **merma por anulación**.
+- Si de verdad no se preparó, **Reversar línea anulada** devuelve los insumos con el costo congelado de la venta. Una sola vez por línea (el segundo intento da conflicto), con motivo, y solo si la línea está anulada.
+- **Un reembolso no devuelve insumos.**
+
+## Seguridad y permisos
+
+Los de la Etapa 1: `inventory.view` (consultar) e `inventory.manage` (compras, conteos, mermas, reverso, niveles, interruptor), solo dueño y gerente **con correo**; cajero, mesero, cocina y cuentas con PIN no ven existencias ni costos (RLS y funciones). Las escrituras pasan por funciones de la base con una clave de operación única: repetirla con los mismos datos devuelve lo mismo, con otros datos da conflicto.
+
+## Datos de ejemplo (solo desarrollo)
+
+`npm run seed:marykekas` ahora también carga, solo si la sucursal no tiene existencias ni compras: un **conteo inicial** de los 25 insumos, una **compra de ejemplo** (masa, res, queso Oaxaca, tortilla), **mínimos y pares** (solo a quien no los tiene; aguacate y empaque quedan bajo el mínimo a propósito) y el **descuento por venta activado**. Es idempotente y no vuelve a encender un descuento que alguien apagó. **`produccion.ts` nunca lo hace**: en producción el interruptor lo enciende Mary (la prueba `tests/lib/inventory-seed.test.ts` lo vigila). Las cantidades son supuestos.
+
+## Qué falta de Mary Kekas (Etapa 2)
+
+- [ ] **Conteo inicial real** de cada insumo (en la unidad que muestra la pantalla).
+- [ ] **Mínimo y par** de cada insumo (cuándo avisar y hasta cuánto comprar).
+- [ ] **Quién cuenta y cuándo**: ¿qué insumos entran al conteo semanal?
+- [ ] **Proveedores** habituales y si quieren capturar folio.
+- [ ] Confirmar las **recetas completas** antes de **activar el descuento**; las bebidas no tienen receta.
+- [ ] Qué hacer con lo **anulado después de enviar** (hoy cuenta como merma salvo reverso manual).
+
+## Límites de la Etapa 2
+
+- Un reembolso no devuelve insumos; una anulación después de enviar tampoco (solo el reverso manual, una vez por línea).
+- Sin traspasos entre sucursales, sin pedidos a proveedor ni cuentas por pagar, sin producción por tandas como insumo propio.
+- Las promociones (3x2, 3x$100) descuentan lo que se envía; no hay ajuste por promoción.
+- La existencia se calcula con el orden de registro: una compra o merma capturada tarde cuenta cuando se captura, no cuando ocurrió.
+- Reportes de CMV, merma por periodo y "margen real vs de hoy": Etapa 3.

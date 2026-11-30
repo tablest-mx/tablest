@@ -22,3 +22,31 @@ Rama `inventario` (sin fusionar). Reglas y alcance en `docs/INVENTARIO.md`. Reco
 - Tema oscuro, 320 px y tableta.
 - Guardar recetas desde la pantalla en el recorrido (solo se vio el llenado del borrador).
 - Con datos reales de Mary Kekas: todo lo de la pantalla son ejemplos (ver "Qué falta" en `docs/INVENTARIO.md`).
+
+---
+
+# Recorrido: Inventario, Etapa 2 (existencias)
+
+Reglas y alcance en `docs/INVENTARIO.md` (sección Etapa 2). Recorrido del 2026-11-30 en el navegador, contra Supabase **local** con el seed de desarrollo (`npm run seed:marykekas`, que ahora carga existencias y activa el descuento) y el dueño de prueba (`docs/USUARIOS_DE_PRUEBA.md`). Servidor de desarrollo con webpack y los estilos de Tailwind compilados aparte (el worktree no puede usar Turbopack por el junction de `node_modules`); la lógica es la de la rama.
+
+## Verificado en navegador
+
+- **Tarjeta del tablero** (`/dashboard`): "Existencias bajas en Matriz" con aguacate y empaque (los dos bajo mínimo del seed) y "Ver existencias y lista de compras". Con sesión de **Cajero Uno** (PIN) la tarjeta **no** aparece.
+- **Existencias**: valor total, estado "Bajo mínimo", mínimo y par por insumo, lista de compras sugerida (par − existencia; aguacate 3600 g, empaque 85 pza) con "Copiar para WhatsApp". **Desactivar** y **Activar** el descuento por venta (con confirmación) funcionan y se conservan al recargar.
+- **Compras**: aguacate 2 kg por $200 (antes $85/kg) muestra "Compra guardada por $200.00 · $100.00 por kg · ↑ 18 % · antes $85.00" y aparece en "Compras recientes".
+- **Conteos y mermas**: conteo semanal de aguacate (calculado 2400 g, contado 2000 g, diferencia −400 g) con revisión y confirmación, "Conteo guardado"; merma de 250 g de tomate verde por "Se cayó" con confirmación (existencia 1500 → 1250 g); **Reversar línea anulada** lista la línea anulada, pide motivo, confirma y devuelve los insumos.
+- **Venta real desde la caja** (caja vinculada, Cajero Uno): cuenta para llevar con una Quesarina de carne asada enviada a cocina. Bajaron exactamente: masa 90 g, queso Oaxaca 40 g, aceite 5 ml, empaque 1 pza (para llevar) y carne de res 80 g; el valor total bajó en consecuencia. Al **anular** la línea (con PIN de autorización del dueño) las existencias **no** volvieron (anulación = merma); tras el **reverso** manual el empaque volvió de 14 a 15 pza.
+- **375 px** (Inicio, Existencias, Compras, Conteos): sin desborde horizontal (`scrollWidth` 375). **Escritorio**: capturas de las cuatro pantallas sin problemas.
+
+## Hallazgos
+
+1. **Corregido** (commit aparte): al pedir confirmación para activar el descuento, el botón de cancelar mostraba la llave cruda `inventario.stock.consume.cancel` y la consola lanzaba `MISSING_MESSAGE` (faltaba el texto en es y en).
+2. Cosmético, sin corregir: la lista de "Líneas anuladas por revertir" muestra solo "1 × Quesarina" y la hora, sin el guisado; con varias líneas iguales cuesta distinguirlas.
+3. Por diseño: la **primera compra** de un insumo que ya tenía conteo y sin costo promedio toma el costo de la compra como promedio (no pondera con lo contado), por eso el aguacate quedó a $100/kg exactos.
+4. Entorno: la base local compartida ya tiene la migración 0056 (PIN nuevo de 5-6 dígitos); con ella fallan las pruebas que dan de alta empleados con PIN de 4 dígitos (no es de esta rama).
+
+## NO verificado
+
+- Cuenta de gerente o con solo `inventory.view` en navegador; tema oscuro, 320 px y tableta.
+- Cobro con descuento de existencias (solo se probó enviar a cocina y anular); lista de compras en otro idioma.
+- Datos reales de Mary Kekas.

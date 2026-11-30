@@ -80,6 +80,12 @@
     "todayOrders": "Paid accounts",
     "openAccounts": "Open accounts",
     "figuresUnavailable": "Today's figures could not be loaded. Try again in a moment.",
+    "lowStockTitle": "Low stock at {branch}",
+    "lowStockNegative": "Short",
+    "lowStockLeft": "{qty} {unit} left",
+    "lowStockBuy": "Buy {qty} {unit}",
+    "lowStockMore": "and {count} more",
+    "lowStockLink": "See stock and shopping list",
     "noAccessYet": "Your role has no screens available yet. Ask the owner to review your permissions."
   },
   "reportes": {
@@ -2231,6 +2237,7 @@
         "confirmTitle": "Turn on deduction on sale?",
         "confirmBody": "From now on, every sent order will subtract the items in its recipes. Make sure the opening count is done and the recipes are complete.",
         "confirm": "Yes, turn on",
+        "cancel": "Cancel",
         "disabled": "Deduction on sale turned off.",
         "enabled": "Deduction on sale turned on."
       },

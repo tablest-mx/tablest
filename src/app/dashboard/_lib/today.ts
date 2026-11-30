@@ -1,8 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { readDevice } from "@/lib/auth/session";
 import { todayRange } from "@/lib/nav/shell";
 import { getSalesReport } from "@/lib/reports/service";
+import { pickDashboardBranch } from "./branch";
 
 export type TodayFigures = {
   branchName: string;
@@ -24,13 +24,7 @@ export async function loadTodayFigures(
   now: Date = new Date(),
 ): Promise<TodayFigures | null> {
   try {
-    const { data } = await db.from("branches").select("id, name, timezone").eq("org_id", orgId).order("name");
-    const branches = (data ?? []) as { id: string; name: string; timezone: string }[];
-    const device = await readDevice();
-    const branch =
-      (device && device.orgId.toLowerCase() === orgId.toLowerCase()
-        ? branches.find((b) => b.id.toLowerCase() === device.branchId.toLowerCase())
-        : undefined) ?? branches[0];
+    const branch = await pickDashboardBranch(db, orgId);
     if (!branch) return null;
     const range = todayRange(now, branch.timezone);
     if (!range) return null;

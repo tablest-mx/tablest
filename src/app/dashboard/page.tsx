@@ -8,6 +8,8 @@ import { APP_NAME } from "@/config/app";
 import { loadShell } from "@/lib/nav/load-shell";
 import { activeShell, dashboardLinks } from "@/lib/nav/shell";
 import { createServerClient } from "@/lib/supabase/server";
+import { formatQty } from "@/lib/inventory/units";
+import { LOW_STOCK_PERMISSION, loadLowStock } from "./_lib/low-stock";
 import { loadTodayFigures } from "./_lib/today";
 
 const tile =
@@ -36,7 +38,11 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   if (admin && hasEmailSession) extras.push({ href: "/caja/link", label: t("linkDeviceLink"), business: null });
 
   const showFigures = links.showFigures;
-  const figures = showFigures ? await loadTodayFigures(await createServerClient(), orgId!) : null;
+  const db = showFigures || (orgId && hasEmailSession) ? await createServerClient() : null;
+  const figures = showFigures && db ? await loadTodayFigures(db, orgId!) : null;
+  const showLowStock = !!orgId && hasEmailSession && shell.permissions.includes(LOW_STOCK_PERMISSION);
+  const lowStock = showLowStock && db ? await loadLowStock(db, orgId!) : null;
+  const unit = (u: string) => tAll(`inventario.stock.unit.${u}`);
 
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-6 px-4 py-6">
@@ -84,6 +90,40 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               ) : (
                 <p className="text-base text-ink-2">{t("figuresUnavailable")}</p>
               )}
+            </section>
+          ) : null}
+
+          {lowStock && lowStock.items.length > 0 ? (
+            <section aria-labelledby="low-stock-title" className="flex flex-col gap-3">
+              <h2 id="low-stock-title" className="text-xl font-semibold">
+                {t("lowStockTitle", { branch: lowStock.branchName })}
+              </h2>
+              <ul className="flex flex-col gap-2">
+                {lowStock.items.map((i) => (
+                  <li
+                    key={i.name}
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-xl border border-line bg-surface-2 p-4"
+                  >
+                    <span className="text-base font-semibold text-ink">
+                      {i.name}
+                      {i.negative ? <span className="ml-2 text-sm font-normal text-danger">{t("lowStockNegative")}</span> : null}
+                    </span>
+                    <span className="tnum text-sm text-ink-2">
+                      {t("lowStockLeft", { qty: formatQty(i.qtyMilli), unit: unit(i.unit) })}
+                      {i.buyMilli > 0 ? ` · ${t("lowStockBuy", { qty: formatQty(i.buyMilli), unit: unit(i.unit) })}` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {lowStock.total > lowStock.items.length ? (
+                <p className="text-sm text-ink-2">{t("lowStockMore", { count: lowStock.total - lowStock.items.length })}</p>
+              ) : null}
+              <Link
+                href={`/inventario/existencias?org=${orgId}&branch=${lowStock.branchId}`}
+                className="inline-flex min-h-11 items-center font-semibold underline"
+              >
+                {t("lowStockLink")}
+              </Link>
             </section>
           ) : null}
 
