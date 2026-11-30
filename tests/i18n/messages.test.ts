@@ -142,7 +142,7 @@ describe("namespace inventario (estructura de la sección)", () => {
       const inv = m.inventario as Record<string, unknown>;
       for (const key of ["noAccess", "noBranch", "readOnly", "comingSoon"]) expect(typeof inv[key], key).toBe("string");
       const tabs = inv.tabs as Record<string, string>;
-      for (const key of ["label", "insumos", "recetas", "costos"]) expect(typeof tabs[key], `tabs.${key}`).toBe("string");
+      for (const key of ["label", "insumos", "recetas", "costos", "existencias", "compras", "conteos"]) expect(typeof tabs[key], `tabs.${key}`).toBe("string");
       const errors = inv.errors as Record<string, string>;
       for (const key of ERROR_KEYS) expect(typeof errors[key], `errors.${key}`).toBe("string");
     }
@@ -155,14 +155,17 @@ describe("namespace inventario (estructura de la sección)", () => {
       expect(tabs.insumos).toBe(items.inventario_insumos);
       expect(tabs.recetas).toBe(items.inventario_recetas);
       expect(tabs.costos).toBe(items.inventario_costos);
+      expect(tabs.existencias).toBe(items.inventario_existencias);
+      expect(tabs.compras).toBe(items.inventario_compras);
+      expect(tabs.conteos).toBe(items.inventario_conteos);
     }
   });
 
-  it("items, recipes y costs (pantallas) tienen contenido y quedan al final", async () => {
+  it("items, recipes y costs tienen contenido; stock, purchases y counts (de otras pantallas) quedan al final", async () => {
     const { readFileSync } = await import("node:fs");
     for (const file of ["es", "en"]) {
       const m = JSON.parse(readFileSync(`src/i18n/messages/${file}.json`, "utf8")) as { inventario: Record<string, unknown> };
-      expect(Object.keys(m.inventario).slice(-3), file).toEqual(["items", "recipes", "costs"]);
+      expect(Object.keys(m.inventario).slice(-6), file).toEqual(["items", "recipes", "costs", "stock", "purchases", "counts"]);
       for (const key of ["items", "recipes", "costs"]) {
         expect(Object.keys(m.inventario[key] as object).length, `${file}: ${key}`).toBeGreaterThan(0);
       }

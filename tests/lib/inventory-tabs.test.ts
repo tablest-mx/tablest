@@ -5,19 +5,25 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const BRANCH = "22222222-2222-4222-8222-222222222222";
 
 describe("inventoryTabs", () => {
-  it("quien puede administrar ve las tres pestañas, en orden y para editar", () => {
+  it("quien puede administrar ve las seis pestañas, en orden y para editar", () => {
     expect(inventoryTabs(true)).toEqual([
       { key: "insumos", href: "/inventario/insumos", readOnly: false },
       { key: "recetas", href: "/inventario/recetas", readOnly: false },
       { key: "costos", href: "/inventario/costos", readOnly: false },
+      { key: "existencias", href: "/inventario/existencias", readOnly: false },
+      { key: "compras", href: "/inventario/compras", readOnly: false },
+      { key: "conteos", href: "/inventario/conteos", readOnly: false },
     ]);
   });
 
-  it("quien solo puede ver conserva las tres pestañas, pero en solo lectura", () => {
+  it("quien solo puede ver conserva las seis pestañas, pero en solo lectura", () => {
     expect(inventoryTabs(false)).toEqual([
       { key: "insumos", href: "/inventario/insumos", readOnly: true },
       { key: "recetas", href: "/inventario/recetas", readOnly: true },
       { key: "costos", href: "/inventario/costos", readOnly: true },
+      { key: "existencias", href: "/inventario/existencias", readOnly: true },
+      { key: "compras", href: "/inventario/compras", readOnly: true },
+      { key: "conteos", href: "/inventario/conteos", readOnly: true },
     ]);
   });
 
@@ -30,7 +36,7 @@ describe("inventoryTabs", () => {
   it("cada llamada devuelve una lista nueva (nadie puede alterar la de otro)", () => {
     const a = inventoryTabs(true);
     a.pop();
-    expect(inventoryTabs(true)).toHaveLength(3);
+    expect(inventoryTabs(true)).toHaveLength(6);
   });
 });
 

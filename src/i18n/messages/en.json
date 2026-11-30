@@ -1930,7 +1930,10 @@
       "label": "Inventory sections",
       "insumos": "Items and prices",
       "recetas": "Recipes",
-      "costos": "Costs and margins"
+      "costos": "Costs and margins",
+      "existencias": "Stock",
+      "compras": "Purchases",
+      "conteos": "Counts and waste"
     },
     "noAccess": "You don't have permission to view inventory. Only the owner and managers with an email account can enter.",
     "noBranch": "No branch is selected to show costs. If your business has several, open Inventory from the register linked to the branch you want to review; if it has none, add a branch first.",
@@ -2183,7 +2186,10 @@
         "noPrice": "No price",
         "incompleteSome": "{count, plural, one {# filling without a complete cost is left out} other {# fillings without a complete cost are left out}}"
       }
-    }
+    },
+    "stock": {},
+    "purchases": {},
+    "counts": {}
   },
   "dispositivos": {
     "title": "Devices",
@@ -2337,6 +2343,9 @@
       "inventario_insumos": "Items and prices",
       "inventario_recetas": "Recipes",
       "inventario_costos": "Costs and margins",
+      "inventario_existencias": "Stock",
+      "inventario_compras": "Purchases",
+      "inventario_conteos": "Counts and waste",
       "presentes": "Clocked in",
       "checadas": "Clock entries",
       "horarios": "Schedules",

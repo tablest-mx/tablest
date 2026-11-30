@@ -28,6 +28,9 @@ describe("activeGroupId", () => {
     ["/inventario/recetas", "inventario"],
     ["/inventario/costos", "inventario"],
     ["/inventario/costos/algo", "inventario"],
+    ["/inventario/existencias", "inventario"],
+    ["/inventario/compras", "inventario"],
+    ["/inventario/conteos", "inventario"],
     ["/equipo/presentes", "equipo"],
     ["/staff", "equipo"],
     ["/cocina", "cocina"],
@@ -76,8 +79,12 @@ describe("isItemActive", () => {
     expect(isItemActive("/inventario/costos", item("inventario_recetas"))).toBe(false);
     expect(isItemActive("/inventario/insumos/abc", item("inventario_insumos"))).toBe(true);
     expect(isItemActive("/inventario/recetas", item("inventario_recetas"))).toBe(true);
+    expect(isItemActive("/inventario/existencias", item("inventario_existencias"))).toBe(true);
+    expect(isItemActive("/inventario/compras", item("inventario_compras"))).toBe(true);
+    expect(isItemActive("/inventario/conteos", item("inventario_conteos"))).toBe(true);
+    expect(isItemActive("/inventario/compras", item("inventario_existencias"))).toBe(false);
     // /inventario solo redirige a /insumos: ningún enlace queda marcado en la raíz.
-    for (const id of ["inventario_insumos", "inventario_recetas", "inventario_costos"]) {
+    for (const id of ["inventario_insumos", "inventario_recetas", "inventario_costos", "inventario_existencias", "inventario_compras", "inventario_conteos"]) {
       expect(isItemActive("/inventario", item(id)), id).toBe(false);
     }
   });

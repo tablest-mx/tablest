@@ -1930,7 +1930,10 @@
       "label": "Secciones de Inventario",
       "insumos": "Insumos y precios",
       "recetas": "Recetas",
-      "costos": "Costos y márgenes"
+      "costos": "Costos y márgenes",
+      "existencias": "Existencias",
+      "compras": "Compras",
+      "conteos": "Conteos y mermas"
     },
     "noAccess": "No tienes permiso para ver el inventario. Solo el dueño y los gerentes con correo pueden entrar.",
     "noBranch": "No hay una sucursal elegida para mostrar los costos. Si tu negocio tiene varias, abre Inventario desde la caja vinculada a la sucursal que quieres revisar; si no tiene ninguna, registra una sucursal primero.",
@@ -2183,7 +2186,10 @@
         "noPrice": "Sin precio",
         "incompleteSome": "{count, plural, one {# guisado sin costo completo no cuenta} other {# guisados sin costo completo no cuentan}}"
       }
-    }
+    },
+    "stock": {},
+    "purchases": {},
+    "counts": {}
   },
   "dispositivos": {
     "title": "Dispositivos",
@@ -2337,6 +2343,9 @@
       "inventario_insumos": "Insumos y precios",
       "inventario_recetas": "Recetas",
       "inventario_costos": "Costos y márgenes",
+      "inventario_existencias": "Existencias",
+      "inventario_compras": "Compras",
+      "inventario_conteos": "Conteos y mermas",
       "presentes": "Presentes",
       "checadas": "Checadas",
       "horarios": "Horarios",
