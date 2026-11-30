@@ -158,23 +158,14 @@ describe("namespace inventario (estructura de la sección)", () => {
     }
   });
 
-  it("deja items, recipes y costs como objetos vacíos, cada uno en su línea y al final (se llenan en paralelo)", async () => {
+  it("items, recipes y costs (pantallas) tienen contenido y quedan al final", async () => {
     const { readFileSync } = await import("node:fs");
     for (const file of ["es", "en"]) {
-      const raw = readFileSync(`src/i18n/messages/${file}.json`, "utf8");
-      const lines = raw.split(/\r?\n/);
-      const at = (needle: RegExp) => lines.findIndex((l) => needle.test(l));
-      const items = at(/^ {4}"items": \{\},$/);
-      const recipes = at(/^ {4}"recipes": \{\},$/);
-      const costs = at(/^ {4}"costs": \{\}?$/); // llena (tarea 8): abre en su línea
-      expect(items, `${file}: items`).toBeGreaterThan(0);
-      expect(recipes, `${file}: recipes`).toBe(items + 1);
-      expect(costs, `${file}: costs`).toBe(recipes + 1);
-      expect(costs, `${file}: costs`).toBeGreaterThan(recipes);
-      const m = JSON.parse(raw) as { inventario: Record<string, unknown> };
-      expect(Object.keys(m.inventario).slice(-3)).toEqual(["items", "recipes", "costs"]);
-      for (const key of ["items", "recipes"]) expect(m.inventario[key]).toEqual({});
-      expect(Object.keys(m.inventario.costs as object).length).toBeGreaterThan(0);
+      const m = JSON.parse(readFileSync(`src/i18n/messages/${file}.json`, "utf8")) as { inventario: Record<string, unknown> };
+      expect(Object.keys(m.inventario).slice(-3), file).toEqual(["items", "recipes", "costs"]);
+      for (const key of ["items", "recipes", "costs"]) {
+        expect(Object.keys(m.inventario[key] as object).length, `${file}: ${key}`).toBeGreaterThan(0);
+      }
     }
   });
 });
