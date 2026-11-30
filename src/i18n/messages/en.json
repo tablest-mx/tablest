@@ -1945,7 +1945,85 @@
       "failed": "Couldn't complete it. Try again."
     },
     "items": {},
-    "recipes": {},
+    "recipes": {
+      "intro": "Record how much of each item every product and option uses. Costs are calculated from this and, later, stock is deducted.",
+      "noItems": "There are no items yet. Add items in \"Items and prices\" so you can build recipes.",
+      "noProducts": "There are no active products.",
+      "noOptions": "There are no active options.",
+      "loadFailed": "The recipes could not be read. Try again.",
+      "productsTitle": "By product",
+      "optionsTitle": "By option",
+      "optionsHint": "Stews, extra stews and sides. What you enter here is deducted every time the option is chosen.",
+      "gaps": {
+        "title": "Gaps",
+        "intro": "Until they are filled in, those sales deduct no items and their costs show as incomplete.",
+        "none": "Everything active has a recipe or usage.",
+        "products": "Products without a recipe ({count})",
+        "options": "Options without usage ({count})"
+      },
+      "roles": {
+        "guisado": "Stew",
+        "extra": "Extra stew",
+        "complemento": "Sides"
+      },
+      "units": { "g": "g", "ml": "ml", "pza": "pc" },
+      "potUnits": { "g": "kg", "ml": "L", "pza": "pc" },
+      "base": {
+        "title": "Base items",
+        "empty": "No base items: this product deducts nothing by itself."
+      },
+      "line": {
+        "label": "Recipe items",
+        "item": "Item",
+        "choose": "Choose item",
+        "qty": "Quantity per portion in {unit}",
+        "appliesTo": "Applies to",
+        "appliesAll": "Dine-in and takeout",
+        "appliesDineIn": "Dine-in only",
+        "appliesTakeout": "Takeout only",
+        "remove": "Remove",
+        "removeAria": "Remove row {n}",
+        "add": "Add item",
+        "usePot": "Enter by pot",
+        "useDirect": "Enter by portion",
+        "potQty": "Raw in the pot ({unit})",
+        "potPortions": "Portions it yields",
+        "potResult": "= {qty} {unit} per portion",
+        "potPending": "Enter the raw amount and the portions to see the amount per portion."
+      },
+      "portions": {
+        "title": "Portion by group",
+        "hint": "100 % is the normal portion. It only applies to Stew and Extra stew; cream, avocado and sides are not scaled.",
+        "aria": "Portion of {group} in %",
+        "suffix": "%"
+      },
+      "override": {
+        "title": "Per-product overrides",
+        "hint": "For this product, the usage of the chosen option replaces the general one (no portion factor).",
+        "add": "Add an override for",
+        "choose": "Choose option",
+        "start": "Add",
+        "for": "{option} in this product",
+        "removeOverride": "Remove override",
+        "empty": "No overrides."
+      },
+      "option": {
+        "empty": "No usage: this option deducts nothing.",
+        "copyLabel": "Copy from a stew",
+        "copyFrom": "Source stew",
+        "copyChoose": "Choose stew",
+        "copyButton": "Copy at 50 %",
+        "copyHint": "Fills this usage with half of the chosen stew and leaves the original unchanged. Review it and save.",
+        "copyEmpty": "That stew has no usage recorded yet.",
+        "copied": "Copied at 50 %. Review the amounts and save."
+      },
+      "save": "Save",
+      "saving": "Saving…",
+      "saved": "Saved",
+      "invalidLines": "Check the marked rows: every item needs a quantity above zero and cannot repeat.",
+      "invalidPortions": "Check the percentage for {groups}: it must be between 10 and 1000.",
+      "open": "Open"
+    },
     "costs": {}
   },
   "dispositivos": {
