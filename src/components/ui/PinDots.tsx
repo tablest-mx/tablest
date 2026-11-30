@@ -1,5 +1,5 @@
 /** Indicador de PIN: círculos de 16 px (llenos = cifras escritas). El texto accesible lo pone quien lo usa. */
-export default function PinDots({ filled, total = 4 }: { filled: number; total?: number }) {
+export default function PinDots({ filled, total = 6 }: { filled: number; total?: number }) {
   const count = Math.max(total, filled);
   return (
     <div aria-hidden className="flex justify-center gap-4 p-1">

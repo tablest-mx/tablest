@@ -429,6 +429,7 @@
       "title": "Who is serving?",
       "pickName": "Choose your name",
       "enterPin": "Enter your PIN, {name}",
+      "pinHint": "Your PIN is 4 to 6 digits. Tap Enter when you are done.",
       "pin": "PIN",
       "digits": "{count, plural, =0 {No digits} one {# digit} other {# digits}}",
       "delete": "Delete",

@@ -60,10 +60,10 @@ export const btnOn =
 export const authCard = "flex w-full max-w-[380px] flex-col gap-4 rounded-xl bg-surface-2 p-5";
 /** Tecla del teclado de PIN: 56 px, cifras tabulares. */
 export const authKey =
-  "tnum min-h-14 rounded-lg border border-line-strong bg-surface text-[22px] font-medium text-ink disabled:opacity-50";
+  "tnum min-h-14 touch-manipulation select-none rounded-lg border border-line-strong bg-surface text-[22px] font-medium text-ink active:bg-line active:scale-95 disabled:opacity-50";
 /** Tecla de función (Borrar/Limpiar): como `authKey` pero con texto pequeño. */
 export const authKeyFn =
-  "min-h-14 rounded-lg border border-line-strong bg-surface text-base font-medium text-ink-2 disabled:opacity-50";
+  "min-h-14 touch-manipulation select-none rounded-lg border border-line-strong bg-surface text-base font-medium text-ink-2 active:bg-line active:scale-95 disabled:opacity-50";
 /** Botón Entrar/Registrar: primario, ancho completo, 56 px. */
 export const authSubmit =
   "inline-flex min-h-14 w-full items-center justify-center rounded-lg bg-accent px-4 py-2 text-base font-semibold text-on-accent disabled:opacity-50";
