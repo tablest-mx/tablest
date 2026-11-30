@@ -135,11 +135,27 @@ export function orderTotals(lines: readonly TotalsLine[]): {
  * necesita: devuelve null y se muestra su precio base.
  */
 export function fromPriceCents(
-  product: Pick<MenuProduct, "base_price_cents" | "section_prices">,
+  product: Pick<MenuProduct, "base_price_cents" | "section_prices"> & {
+    groups?: readonly Pick<MenuGroup, "min_select" | "sections">[];
+  },
 ): number | null {
   if (product.base_price_cents !== 0) return null;
   const prices = Object.values(product.section_prices);
-  return prices.length === 0 ? null : Math.min(...prices);
+  if (prices.length === 0) return null;
+  // Con los grupos a la vista, el "desde" es lo que cuesta lo obligatorio: de cada grupo con
+  // mínimo >= 1, su sección más barata por las opciones mínimas; los extras opcionales no cuentan.
+  let required = 0;
+  let found = false;
+  for (const g of product.groups ?? []) {
+    if (g.min_select < 1) continue;
+    const own = g.sections
+      .filter((s) => Object.hasOwn(product.section_prices, s.id))
+      .map((s) => product.section_prices[s.id]);
+    if (own.length === 0) continue;
+    required += Math.min(...own) * g.min_select;
+    found = true;
+  }
+  return found ? required : Math.min(...prices);
 }
 
 /**
