@@ -193,6 +193,26 @@ describe("fromPriceCents", () => {
     expect(fromPriceCents({ base_price_cents: 4500, section_prices: { a: 900 } })).toBeNull();
     expect(fromPriceCents({ base_price_cents: 0, section_prices: {} })).toBeNull();
   });
+  it("con grupos: solo cuenta el grupo obligatorio, no los extras opcionales", () => {
+    const product = {
+      base_price_cents: 0,
+      section_prices: { g1: 5500, g2: 4000, e1: 2500, e2: 1000 },
+      groups: [
+        { min_select: 1, sections: [{ id: "g1", name: "Negra", sort_order: 0 }, { id: "g2", name: "Verde", sort_order: 1 }] },
+        { min_select: 0, sections: [{ id: "e1", name: "Negra", sort_order: 0 }, { id: "e2", name: "Verde", sort_order: 1 }] },
+      ],
+    };
+    expect(fromPriceCents(product)).toBe(4000);
+  });
+  it("con grupos pero ninguno obligatorio: el mínimo de todas las secciones", () => {
+    expect(
+      fromPriceCents({
+        base_price_cents: 0,
+        section_prices: { a: 900, b: 700 },
+        groups: [{ min_select: 0, sections: [{ id: "a", name: "A", sort_order: 0 }, { id: "b", name: "B", sort_order: 1 }] }],
+      }),
+    ).toBe(700);
+  });
 });
 
 describe("modifierGroupNames", () => {
