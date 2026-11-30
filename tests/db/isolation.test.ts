@@ -442,7 +442,54 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
      values ($1, 1, $2, $3, 'preparing', now(), $4, 1)`,
     [orderId, org.orgId, org.branchId, org.membershipId],
   );
+  // Inventario (0053): solo los leen dueño y gerente con correo (inventory.view). Dos insumos;
+  // el costo, el historial, la receta, el consumo y el reemplazo usan "Nopales" y dejan "Sal"
+  // libre a propósito para las filas de ataque (ver PROBE_ROWS). La porción usa el grupo
+  // "Guisado" y deja "Complementos" libre.
+  const nopalesId = await idOf(
+    `insert into public.inventory_items (org_id, name, base_unit, purchase_label, purchase_factor, yield_bps)
+     values ($1, 'Nopales', 'g', 'kg', 1000, 8000) returning id`,
+    [org.orgId],
+  );
+  const salId = await idOf(
+    `insert into public.inventory_items (org_id, name, base_unit, purchase_label, purchase_factor)
+     values ($1, 'Sal', 'g', 'kg', 1000) returning id`,
+    [org.orgId],
+  );
+  await db.query(
+    "insert into public.inventory_costs (org_id, branch_id, item_id, last_cost_cc) values ($1, $2, $3, 320)",
+    [org.orgId, org.branchId, nopalesId],
+  );
+  await db.query(
+    `insert into public.inventory_price_log (org_id, branch_id, item_id, cost_cc, source, request_id, created_by)
+     values ($1, $2, $3, 320, 'quote', $4, $5)`,
+    [org.orgId, org.branchId, nopalesId, randomUUID(), org.membershipId],
+  );
+  await db.query(
+    "insert into public.recipe_lines (org_id, product_id, item_id, qty_milli) values ($1, $2, $3, 90000)",
+    [org.orgId, productId, nopalesId],
+  );
+  await db.query(
+    "insert into public.modifier_consumption (org_id, modifier_id, item_id, qty_milli) values ($1, $2, $3, 45000)",
+    [org.orgId, chorizoId, nopalesId],
+  );
+  await db.query(
+    "insert into public.product_portion (org_id, product_id, group_id, factor_bps) values ($1, $2, $3, 15000)",
+    [org.orgId, productId, guisadoId],
+  );
+  await db.query(
+    `insert into public.modifier_product_override (org_id, product_id, modifier_id, item_id, qty_milli)
+     values ($1, $2, $3, $4, 60000)`,
+    [org.orgId, productId, chorizoId, nopalesId],
+  );
+  await db.query("insert into public.inventory_settings (org_id, target_cost_bps) values ($1, 3500)", [org.orgId]);
+  await db.query(
+    "insert into public.inventory_product_targets (org_id, product_id, target_cost_bps) values ($1, $2, 3000)",
+    [org.orgId, productId],
+  );
   seeded.set(org.orgId, {
+    chorizoId,
+    salId,
     productId,
     guisadoId,
     complementosId,
@@ -464,6 +511,8 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
 const seeded = new Map<
   string,
   {
+    chorizoId: string;
+    salId: string;
     productId: string;
     guisadoId: string;
     complementosId: string;
@@ -783,6 +832,50 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     branch_id: orgId === a.orgId ? a.branchId : b.branchId,
     status: "new",
   }),
+  // Inventario (0053): llaves primarias en las columnas de referencia (y request_id único en el
+  // historial); clonar la fila sembrada chocaría. Estas usan el insumo libre "Sal" y el grupo
+  // libre "Complementos".
+  inventory_costs: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    item_id: seededOf(orgId).salId,
+    last_cost_cc: 80,
+  }),
+  inventory_price_log: (orgId) => ({
+    org_id: orgId,
+    branch_id: orgId === a.orgId ? a.branchId : b.branchId,
+    item_id: seededOf(orgId).salId,
+    cost_cc: 80,
+    source: "quote",
+    request_id: randomUUID(),
+    created_by: seededOf(orgId).membershipId,
+  }),
+  recipe_lines: (orgId) => ({
+    org_id: orgId,
+    product_id: seededOf(orgId).productId,
+    item_id: seededOf(orgId).salId,
+    qty_milli: 2000,
+    applies_to: "all",
+  }),
+  modifier_consumption: (orgId) => ({
+    org_id: orgId,
+    modifier_id: seededOf(orgId).chorizoId,
+    item_id: seededOf(orgId).salId,
+    qty_milli: 400,
+  }),
+  product_portion: (orgId) => ({
+    org_id: orgId,
+    product_id: seededOf(orgId).productId,
+    group_id: seededOf(orgId).complementosId,
+    factor_bps: 10000,
+  }),
+  modifier_product_override: (orgId) => ({
+    org_id: orgId,
+    product_id: seededOf(orgId).productId,
+    modifier_id: seededOf(orgId).chorizoId,
+    item_id: seededOf(orgId).salId,
+    qty_milli: 500,
+  }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
@@ -842,14 +935,18 @@ const CLOCK_TABLES = [
   "attendance_settings",
   "clock_pin_failures",
 ];
+// Inventario (0053): recetas, porciones, reemplazos y metas apuntan a productos, opciones y
+// grupos (sin cascada); costos e historial apuntan a insumos, sucursales y membresías.
+const PRODUCT_RECIPES = ["recipe_lines", "product_portion", "modifier_product_override", "inventory_product_targets"];
+const OPTION_RECIPES = ["modifier_consumption", "modifier_product_override"];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
   // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
-  products: [...ORDER_LINES, "products"],
+  products: [...ORDER_LINES, ...PRODUCT_RECIPES, "products"],
   // update de image_path con un valor fuera de formato; delete de una categoría en uso.
-  categories: [...ORDER_LINES, "products", "categories"],
+  categories: [...ORDER_LINES, ...PRODUCT_RECIPES, "products", "categories"],
   // update de rate_bps de un "exento"; delete de un impuesto en uso.
-  taxes: [...ORDER_LINES, "products", "taxes"],
+  taxes: [...ORDER_LINES, ...PRODUCT_RECIPES, "products", "taxes"],
   // update de min/max_select (mínimo > máximo); delete de un grupo con secciones,
   // opciones o ligado a un producto.
   modifier_groups: [
@@ -857,17 +954,35 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
     "promotion_targets",
     "section_prices",
     "product_modifier_groups",
+    "product_portion",
+    ...OPTION_RECIPES,
     "modifiers",
     "modifier_sections",
     "modifier_groups",
   ],
   // delete de una sección con opciones o con precios.
-  modifier_sections: [...ORDER_LINES, "promotion_targets", "section_prices", "modifiers", "modifier_sections"],
+  modifier_sections: [
+    ...ORDER_LINES,
+    "promotion_targets",
+    "section_prices",
+    ...OPTION_RECIPES,
+    "modifiers",
+    "modifier_sections",
+  ],
   // update de kind/days_of_week/horario/vigencia con un valor que rompe sus checks (o
   // buy_qty sin pay_qty); delete de una promoción con objetivos.
   promotions: ["promotion_targets", "promotions"],
   // update de section_id con un uuid al azar (la sección debe existir y ser del grupo).
-  modifiers: [...ORDER_LINES, "modifiers"],
+  modifiers: [...ORDER_LINES, ...OPTION_RECIPES, "modifiers"],
+  // update de base_unit/kind con un valor fuera de su lista.
+  inventory_items: [
+    "inventory_price_log",
+    "inventory_costs",
+    "recipe_lines",
+    "modifier_consumption",
+    "modifier_product_override",
+    "inventory_items",
+  ],
   // delete de una sucursal o de una membresía que aparece en turnos, movimientos de
   // efectivo y cuentas del propio negocio (claves sin cascada: el historial no se pierde).
   // Desde el Bloque 4 también personas que checan, sus checadas, reglas y fallos de PIN.
@@ -881,9 +996,21 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
     "shifts",
     "folio_counters",
     ...CLOCK_TABLES,
+    "inventory_price_log",
+    "inventory_costs",
   ],
-  // Las correcciones de checadas (Tarea 2) guardan quién corrigió y quién autorizó.
-  memberships: ["kitchen_rounds", ...ORDER_CHILDREN, "orders", "cash_movements", "shift_tip_shares", "shifts", "time_entries"],
+  // Las correcciones de checadas (Tarea 2) guardan quién corrigió y quién autorizó; el
+  // historial de precios (0053), quién cotizó.
+  memberships: [
+    "kitchen_rounds",
+    ...ORDER_CHILDREN,
+    "orders",
+    "cash_movements",
+    "shift_tip_shares",
+    "shifts",
+    "time_entries",
+    "inventory_price_log",
+  ],
 };
 
 /**
@@ -904,6 +1031,7 @@ const IMMUTABLE_TABLES = [
   "shift_tip_shares",
   "shifts",
   ...CLOCK_TABLES,
+  "inventory_price_log",
 ];
 
 async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
@@ -1016,9 +1144,19 @@ const ATTACKERS: Attacker[] = [
 // Reloj checador (Bloque 4): personas, checadas y fallos de PIN de checada solo con
 // `clock.view` (o `staff.manage` para personas); las reglas de asistencia las lee cualquier miembro.
 // Dispositivos (0037): solo el dueño o gerente activo con correo.
+// Inventario (0053): costos, recetas y metas solo con inventory.view y cuenta con correo.
 const NOT_READABLE_BY_PLAIN_MEMBER = new Set([
   "access_log",
   "devices",
+  "inventory_items",
+  "inventory_costs",
+  "inventory_price_log",
+  "recipe_lines",
+  "modifier_consumption",
+  "product_portion",
+  "modifier_product_override",
+  "inventory_settings",
+  "inventory_product_targets",
   "pin_authorizations",
   "pin_authorize_failures",
   "staff_members",

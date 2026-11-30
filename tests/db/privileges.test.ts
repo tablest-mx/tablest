@@ -27,6 +27,11 @@ const AUTHENTICATED_FUNCTIONS = [
   "close_shift",
   "get_shift_summary",
   "has_permission",
+  // Inventario (0053): las políticas de las tablas de costeo la invocan con el rol de la sesión
+  // (inventory.view/manage y cuenta con correo); solo dice algo de la propia sesión.
+  "inventory_access",
+  // Cotización de precio (0053): exige inventory.manage, cuenta con correo y sucursal del negocio.
+  "inventory_quote_price",
   // Menú del shell (0052): puesto y permisos de quien llama en cada uno de SUS negocios.
   "nav_context",
   // La política de `devices` (0037) la invoca con el rol de la sesión.

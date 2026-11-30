@@ -55,6 +55,22 @@ erDiagram
     branches ||--o{ shift_schedule_weeks : "semanas de horario"
     shift_schedule_weeks ||--o{ shift_schedule_slots : "turnos por día"
     staff_members ||--o{ shift_schedule_slots : "turno de la persona"
+
+    orgs ||--o{ inventory_items : "insumos"
+    inventory_items ||--o{ inventory_costs : "ultimo costo por sucursal"
+    branches ||--o{ inventory_costs : "costos de la sucursal"
+    inventory_items ||--o{ inventory_price_log : "historial de precios"
+    memberships ||--o{ inventory_price_log : "cotiza"
+    products ||--o{ recipe_lines : "receta base"
+    inventory_items ||--o{ recipe_lines : "insumo"
+    modifiers ||--o{ modifier_consumption : "consumo de la opcion"
+    inventory_items ||--o{ modifier_consumption : "insumo"
+    products ||--o{ product_portion : "porcion por grupo"
+    modifier_groups ||--o{ product_portion : "grupo"
+    products ||--o{ modifier_product_override : "reemplazo"
+    modifiers ||--o{ modifier_product_override : "opcion"
+    orgs ||--o| inventory_settings : "meta y umbral de alza"
+    products ||--o| inventory_product_targets : "meta por producto"
     orgs {
         uuid id PK
         text name
@@ -386,4 +402,71 @@ erDiagram
         time starts_at
         time ends_at "menor o igual = día siguiente"
         bool is_rest
+    }
+    inventory_items {
+        uuid id PK
+        uuid org_id FK
+        text name
+        text base_unit "g, ml, pza"
+        text purchase_label "kg, caja 24..."
+        int purchase_factor "unidades base por presentacion"
+        text kind "raw, prepared"
+        int yield_bps "rendimiento, opcional"
+        bool active "sin borrar"
+    }
+    inventory_costs {
+        uuid org_id FK
+        uuid branch_id PK
+        uuid item_id PK
+        bigint last_cost_cc "centesimas de centavo por unidad base"
+        timestamptz updated_at
+    }
+    inventory_price_log {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid item_id FK
+        bigint cost_cc
+        bigint prev_cost_cc
+        text source "purchase, quote"
+        text note
+        uuid request_id "unico por negocio"
+        uuid created_by FK
+        timestamptz created_at "solo insercion"
+    }
+    recipe_lines {
+        uuid org_id FK
+        uuid product_id PK
+        uuid item_id PK
+        text applies_to PK "all, dine_in, takeout"
+        bigint qty_milli "milesimas de la unidad base"
+    }
+    modifier_consumption {
+        uuid org_id FK
+        uuid modifier_id PK
+        uuid item_id PK
+        bigint qty_milli
+    }
+    product_portion {
+        uuid org_id FK
+        uuid product_id PK
+        uuid group_id PK
+        int factor_bps "1000 a 100000"
+    }
+    modifier_product_override {
+        uuid org_id FK
+        uuid product_id PK
+        uuid modifier_id PK
+        uuid item_id PK
+        bigint qty_milli "reemplaza el consumo de la opcion"
+    }
+    inventory_settings {
+        uuid org_id PK
+        int target_cost_bps "costo maximo, opcional"
+        int rise_alert_bps "10 % por omision"
+    }
+    inventory_product_targets {
+        uuid org_id FK
+        uuid product_id PK
+        int target_cost_bps
     }
