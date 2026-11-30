@@ -50,7 +50,6 @@ import AccessNotice from "@/app/inventario/_components/AccessNotice";
 import InventarioLayout from "@/app/inventario/layout";
 import Loading from "@/app/inventario/loading";
 import InventarioIndex from "@/app/inventario/page";
-import CostosPage from "@/app/inventario/costos/page";
 import InsumosPage from "@/app/inventario/insumos/page";
 import RecetasPage from "@/app/inventario/recetas/page";
 import { inventoryTabs } from "@/lib/inventory/tabs";
@@ -212,7 +211,6 @@ describe("pantallas base (stubs)", () => {
     const cases: [() => Promise<ReactNode>, string][] = [
       [InsumosPage, "Insumos y precios"],
       [RecetasPage, "Recetas"],
-      [CostosPage, "Costos y márgenes"],
     ];
     for (const [page, title] of cases) {
       const html = renderToString((await page()) as never);
@@ -222,7 +220,7 @@ describe("pantallas base (stubs)", () => {
   });
 
   it("cada pantalla vive en su propio archivo y no importa servicio ni acciones (otro agente la reemplaza entera)", () => {
-    for (const f of ["insumos", "recetas", "costos"]) {
+    for (const f of ["insumos", "recetas"]) {
       const code = src(`src/app/inventario/${f}/page.tsx`);
       expect(code, f).not.toMatch(/^import .*(inventory\/service|inventario\/actions|_lib\/access)/m);
       expect(code, f).toContain("export default");

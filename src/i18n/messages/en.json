@@ -1946,7 +1946,90 @@
     },
     "items": {},
     "recipes": {},
-    "costs": {}
+    "costs": {
+      "title": "Costs and margins",
+      "intro": "Today's cost of each dish using the latest price of every item, against its selling price before tax. This screen only shows: it never changes menu prices.",
+      "noPromotions": "Promotions (like 3-for-2) are not included: margin is based on the list price.",
+      "incompleteNote": "{count, plural, one {# row has} other {# rows have}} an incomplete cost (an item price or a recipe is missing) and stay out of the traffic light.",
+      "targets": {
+        "title": "Cost targets",
+        "general": "General target: maximum cost",
+        "none": "No target",
+        "rise": "Alert when an item rises",
+        "hint": "The target is the maximum cost as a percentage of the price before tax (for example 30). Green if met, amber up to 5 points worse, red if worse. With no target there is no traffic light.",
+        "perProduct": "Target per product (optional)",
+        "useGeneral": "Uses the general one",
+        "save": "Save targets",
+        "saving": "Saving…",
+        "saved": "Targets saved.",
+        "invalid": "Enter percentages between 0.01 and 100, with up to 2 decimals.",
+        "readOnly": "Your account can only view the targets."
+      },
+      "table": {
+        "dishes": "Dishes by filling",
+        "extras": "Extra fillings",
+        "extrasHint": "The extra is charged and costed separately from the dish, using the extra's portion factor.",
+        "complements": "Add-ons",
+        "noRows": "Nothing to show here yet.",
+        "noValue": "no data",
+        "caption": {
+          "dish": "Cost and margin of each dish by filling",
+          "extra": "Cost and margin of each extra filling",
+          "complement": "Cost and margin of each add-on"
+        },
+        "product": "Product",
+        "guisado": "Filling",
+        "option": "Option",
+        "noOption": "No options",
+        "price": "Price",
+        "noPrice": "No price",
+        "cost": "Cost",
+        "margin": "Margin",
+        "costPct": "Cost %",
+        "light": "Traffic light",
+        "incomplete": "Incomplete cost",
+        "noRecipe": "Recipe missing"
+      },
+      "light": {
+        "green": "On target",
+        "amber": "Close",
+        "red": "Off target",
+        "none": "No target"
+      },
+      "affected": {
+        "title": "If an item rises",
+        "choose": "Item",
+        "placeholder": "Choose an item",
+        "hint": "Choose an item to see which dishes use it.",
+        "none": "{name} is not in any recipe yet.",
+        "count": "{name} is in {count, plural, one {# dish} other {# dishes}}:",
+        "kind": {
+          "dish": "dish",
+          "extra": "extra",
+          "complement": "add-on"
+        }
+      },
+      "suggest": {
+        "title": "Suggested price",
+        "hint": "Per product and section: the most expensive filling and the weighted average, and the price (with tax, rounded up to the peso) that recovers the target. With no 30-day sales available yet, the average is a simple one.",
+        "readOnly": "This is only a suggestion: menu prices are changed in the catalog.",
+        "none": "There are no complete costs to suggest prices from.",
+        "caption": "Suggested price per product and section",
+        "product": "Product and section",
+        "current": "Price today",
+        "worst": "Most expensive filling",
+        "weighted": "Average cost",
+        "simpleAverage": "simple average",
+        "byVolume": "weighted by sales",
+        "suggestedWorst": "Suggested (most expensive)",
+        "suggestedWeighted": "Suggested (average)",
+        "notFitting": "No longer fit",
+        "allFit": "All fit",
+        "noTarget": "No target",
+        "noPrice": "No price",
+        "incompleteSome": "{count, plural, one {# filling without a complete cost is left out} other {# fillings without a complete cost are left out}}"
+      }
+    }
   },
   "dispositivos": {
     "title": "Devices",

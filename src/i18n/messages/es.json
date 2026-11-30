@@ -1946,7 +1946,90 @@
     },
     "items": {},
     "recipes": {},
-    "costs": {}
+    "costs": {
+      "title": "Costos y márgenes",
+      "intro": "Costo de hoy de cada platillo con el último precio de cada insumo, contra su precio de venta sin IVA. Esta pantalla solo muestra: nunca cambia los precios del menú.",
+      "noPromotions": "No incluye promociones (como el 3x2): el margen es el del precio de lista.",
+      "incompleteNote": "{count, plural, one {# fila tiene} other {# filas tienen}} costo incompleto (falta el precio de un insumo o la receta) y no entran al semáforo.",
+      "targets": {
+        "title": "Metas de costo",
+        "general": "Meta general: costo máximo",
+        "none": "Sin meta",
+        "rise": "Avisar si un insumo sube",
+        "hint": "La meta es el costo máximo como porcentaje del precio sin IVA (por ejemplo 30). Verde si cumple, ámbar hasta 5 puntos peor y rojo si es peor. Sin meta no hay semáforo.",
+        "perProduct": "Meta por producto (opcional)",
+        "useGeneral": "Usa la general",
+        "save": "Guardar metas",
+        "saving": "Guardando…",
+        "saved": "Metas guardadas.",
+        "invalid": "Escribe porcentajes entre 0.01 y 100, con hasta 2 decimales.",
+        "readOnly": "Tu cuenta solo puede consultar las metas."
+      },
+      "table": {
+        "dishes": "Platillos por guisado",
+        "extras": "Guisados extra",
+        "extrasHint": "El extra se cobra y se costea aparte del platillo; con el factor de porción del extra.",
+        "complements": "Complementos",
+        "noRows": "Todavía no hay nada que mostrar aquí.",
+        "noValue": "sin dato",
+        "caption": {
+          "dish": "Costo y margen de cada platillo por guisado",
+          "extra": "Costo y margen de cada guisado extra",
+          "complement": "Costo y margen de cada complemento"
+        },
+        "product": "Producto",
+        "guisado": "Guisado",
+        "option": "Opción",
+        "noOption": "Sin opciones",
+        "price": "Precio",
+        "noPrice": "Sin precio",
+        "cost": "Costo",
+        "margin": "Margen",
+        "costPct": "Costo %",
+        "light": "Semáforo",
+        "incomplete": "Costo incompleto",
+        "noRecipe": "Falta receta"
+      },
+      "light": {
+        "green": "Cumple",
+        "amber": "Cerca",
+        "red": "Fuera de meta",
+        "none": "Sin meta"
+      },
+      "affected": {
+        "title": "Si sube un insumo",
+        "choose": "Insumo",
+        "placeholder": "Elige un insumo",
+        "hint": "Elige un insumo para ver qué platillos lo llevan.",
+        "none": "{name} no está en ninguna receta todavía.",
+        "count": "{name} está en {count, plural, one {# platillo} other {# platillos}}:",
+        "kind": {
+          "dish": "platillo",
+          "extra": "extra",
+          "complement": "complemento"
+        }
+      },
+      "suggest": {
+        "title": "Precio sugerido",
+        "hint": "Por producto y sección: el guisado más caro y el promedio ponderado, y el precio (con IVA, subido al peso) que recupera la meta. Sin ventas de 30 días disponibles todavía, el promedio es simple.",
+        "readOnly": "Es solo una sugerencia: los precios del menú se cambian en el catálogo.",
+        "none": "No hay costos completos para sugerir precios.",
+        "caption": "Precio sugerido por producto y sección",
+        "product": "Producto y sección",
+        "current": "Precio de hoy",
+        "worst": "Guisado más caro",
+        "weighted": "Costo promedio",
+        "simpleAverage": "promedio simple",
+        "byVolume": "ponderado por ventas",
+        "suggestedWorst": "Sugerido (el más caro)",
+        "suggestedWeighted": "Sugerido (promedio)",
+        "notFitting": "Ya no caben",
+        "allFit": "Todos caben",
+        "noTarget": "Sin meta",
+        "noPrice": "Sin precio",
+        "incompleteSome": "{count, plural, one {# guisado sin costo completo no cuenta} other {# guisados sin costo completo no cuentan}}"
+      }
+    }
   },
   "dispositivos": {
     "title": "Dispositivos",
