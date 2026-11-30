@@ -2237,6 +2237,7 @@
         "confirmTitle": "Turn on deduction on sale?",
         "confirmBody": "From now on, every sent order will subtract the items in its recipes. Make sure the opening count is done and the recipes are complete.",
         "confirm": "Yes, turn on",
+        "cancel": "Cancel",
         "disabled": "Deduction on sale turned off.",
         "enabled": "Deduction on sale turned on."
       },

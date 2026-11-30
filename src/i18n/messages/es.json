@@ -2237,6 +2237,7 @@
         "confirmTitle": "¿Activar el descuento por venta?",
         "confirmBody": "Desde ahora, cada cuenta enviada restará los insumos de sus recetas. Asegúrate de haber hecho el conteo inicial y de tener las recetas completas.",
         "confirm": "Sí, activar",
+        "cancel": "Cancelar",
         "disabled": "Descuento por venta desactivado.",
         "enabled": "Descuento por venta activado."
       },
