@@ -77,6 +77,33 @@ Orden de construcción por el dolor de Luis:
 ### 4.6 Compatibilidad con modo sin conexión y Clientes (decisiones de hoy)
 Llaves primarias `uuid` aceptadas desde el cliente (`p_id`), operaciones idempotentes por `request_id`/`client_op_id`, saldo negativo permitido, `occurred_at` y `recorded_at` en movimientos, consumo derivado de `order_items` con la receta vigente.
 
+### 4.7 Ajustes tras la revisión del constructor (prevalecen sobre 4.1–4.6 si hay choque)
+**Unidades y costo (corrige 4.1)**
+- Cantidades en **milésimas de la unidad base** (`bigint`: 1 g = 1000), para soportar 0.4 g de sal, media pieza o 1.5×. Sigue sin haber `numeric`. La pantalla muestra g/ml/pza normales.
+- Cada movimiento guarda `cost_cc` **exacto** (centésimas de centavo, sin redondear); se redondea a centavos **solo al mostrar o reportar**. Con `qty` en milésimas el importe es `qty_milli × unit_cost_cc / 1000` (centésimas); a pesos, dividir entre 100. No se usa `_prorate` en el libro.
+- Costo promedio: si la existencia es ≤ 0 o no hay compras, se usa el costo de la compra y, si tampoco hay, el último costo. Un platillo con un insumo sin costo muestra **"costo incompleto"** y no entra al semáforo.
+
+**Recetas (corrige 4.2)**
+- El factor de porción es por **(producto, grupo)**: aplica solo a los grupos Guisado y Guisado extra (pambazo/huarache, por confirmar 1.5×; el extra, por confirmar media porción); crema, aguacate y complementos no se escalan. `modifier_product_override` **reemplaza** el consumo de esa opción para ese producto (y no lleva factor).
+- `recipe_lines` admite `applies_to` (`all`, `dine_in`, `takeout`) para desechables de "para llevar"; solo se controlan los 3 o 4 más caros.
+- Las tablas de receta, consumo, porción y override permiten reemplazo (borrar+insertar): el historial vive congelado en los movimientos.
+- Insumos crudos usan `yield_bps` (merma de limpieza/cocción) al costear. Las cantidades de guisado se capturan **por olla** (kg de crudo que rinden N porciones) y el sistema divide.
+
+**Tablas que faltan**
+- `inventory_purchases` (cabecera: proveedor, referencia ≤60, total, `request_id`) con renglones; los movimientos de compra apuntan a ella.
+- `inventory_settings` por negocio: meta general, umbral de alza (10 %), fecha de inicio de descuento. `inventory_product_targets` (meta por producto; **no** se agregan columnas a `products`, que leen los cajeros). `inventory_failures`, con una lista simple en la pantalla de configuración.
+- `inventory_movements`: `created_by` nulo para ventas (el quién sale de la cuenta y la línea); conteo = `counted_qty` absoluta, existencia = último conteo + movimientos posteriores en orden de inserción (`recorded_at`); FK a `order_items` sin RESTRICT (cascada de `orgs`).
+- Mermas con motivos fijos: se quemó, se cayó, caducó, sobró guisado, error de captura (más nota).
+
+**Interruptor de inicio**: el descuento por venta **no corre** en una sucursal hasta que se active (tras conteo inicial y recetas), para no llenar de negativos falsos. Datos de ejemplo solo en el seed de desarrollo, nunca en `produccion.ts`; carga con `scripts/seed/inventario.marykekas.ts` idempotente.
+
+**Margen (corrige 4.4-3)**: se costea guisado + extras + complementos (que con aguacate de temporada pueden dar margen negativo). El precio vive en (producto, sección) y cada sección mezcla guisados de costo distinto, así que el precio sugerido muestra el **guisado más caro** y el **promedio ponderado por ventas de 30 días**, marca los guisados que ya no caben y se redondea hacia arriba al peso; nunca cambia precios. "Margen real vs de hoy" re-costea las líneas vendidas con el costo de hoy. Las promociones (3x2) no entran en la v1 del margen de hoy y se anota.
+- La **meta** se captura como **costo máximo % del precio sin IVA** y se muestra también el margen; una meta general con excepciones por producto; sin meta no hay semáforo. Verde si cumple, amarillo hasta 5 puntos peor, rojo si es peor.
+
+**Seguridad (corrige 4.5)**: datos maestros (insumos, recetas, metas) por RLS directo con `inventory.manage`; RPC `security definer` solo para cotización, compra, merma, conteo y reverso. "Solo con correo": ampliar `_role_permissions_email_only` y `EMAIL_ONLY_PERMISSIONS` con ambos permisos, que las RPC rechacen cuentas internas, y leer el libro grande por RPC paginada. Disparador: función `security definer`, `search_path=''`; inserción en `inventory_failures` en su propio sub-bloque (con `raise warning` si también falla); sub-bloque (savepoint) solo si el producto tiene receta. El consumo se **congela** en el movimiento al enviar (aclara 4.6: la receta vigente es la del momento del envío).
+
+**Orden**: `avg_cost_cc` y existencias pertenecen a la Etapa 2; la Etapa 1 usa solo `last_cost_cc`. Mermas y conteos: solo dueño y gerente con correo en v1; `inventory.waste` para cocina queda para después. Conteo: lista corta (~15 insumos caros/perecederos) semanal y conteo completo mensual. Lista de compras con `min_qty` y `par_qty` (máximo sugerido).
+
 ## 5. Etapas (cada una funciona sola)
 - **Etapa 1 – Costeo** (migración 0053 + pantallas 1–3): insumos, historial de precios, recetas, costos y márgenes. No descuenta nada; no toca ventas. Es lo que ataca el dolor de la temporada.
 - **Etapa 2 – Existencias** (0054–0055): libro de movimientos, disparador de consumo, compras, conteos, mermas, alertas.
