@@ -60,6 +60,8 @@ async function callVoid(ctx: PrintCtx, name: string, args: Record<string, unknow
 }
 
 const isUuid = (v: unknown): v is string => uuidOf(v) !== null;
+/** La RPC acepta de 1 a 20 por reclamo; el servicio admite hasta 50 y lo recorta. */
+const MAX_CLAIM = 20;
 const isRound = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= 2_147_483_647;
 
 /** Latido: la estación avisa que sigue abierta (alimenta `online`). */
@@ -76,7 +78,7 @@ export async function claimJobs(ctx: PrintCtx, stationId: string, limit = 5): Pr
     p_org: ctx.orgId,
     p_branch: ctx.branchId,
     p_station: uuidOf(stationId),
-    p_limit: limit,
+    p_limit: Math.min(limit, MAX_CLAIM),
   });
   if (!r.ok) return r;
   const jobs: PrintJob[] = [];
@@ -115,7 +117,16 @@ export async function reprintRound(ctx: PrintCtx, orderId: string, round: number
   });
 }
 
-export type RoundPrintStatus = { round: number; state: JobState; stationName: string; online: boolean };
+export type RoundPrintStatus = {
+  round: number;
+  /** Trabajo más reciente de la ronda (lo necesita `retryJob`). */
+  jobId: string;
+  /** Si ese trabajo es una reimpresión. */
+  reprint: boolean;
+  state: JobState;
+  stationName: string;
+  online: boolean;
+};
 
 export async function orderPrintStatus(ctx: PrintCtx, orderId: string): Promise<R<RoundPrintStatus[]>> {
   if (!isUuid(orderId)) return fail("invalid");
@@ -123,9 +134,12 @@ export async function orderPrintStatus(ctx: PrintCtx, orderId: string): Promise<
   if (!r.ok) return r;
   const out: RoundPrintStatus[] = [];
   for (const row of Array.isArray(r.data) ? (r.data as Row[]) : []) {
-    if (!isRound(row?.round) || !JOB_STATES.includes(row.status as JobState)) continue;
+    const jobId = uuidOf(row?.job_id);
+    if (jobId === null || !isRound(row?.round) || !JOB_STATES.includes(row.status as JobState)) continue;
     out.push({
       round: row.round,
+      jobId,
+      reprint: row.reprint === true,
       state: row.status as JobState,
       stationName: typeof row.station_name === "string" ? row.station_name : "",
       online: row.online === true,

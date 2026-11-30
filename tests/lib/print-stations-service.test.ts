@@ -58,6 +58,12 @@ describe("heartbeat / claim", () => {
     expect(await claimJobs({ ...ctx, branchId: "x" }, STATION)).toEqual({ ok: false, error: "invalid" });
     expect(await claimJobs(ctx, "no-uuid")).toEqual({ ok: false, error: "invalid" });
     expect(await claimJobs(ctx, STATION, 0)).toEqual({ ok: false, error: "invalid" });
+    expect(await claimJobs(ctx, STATION, 51)).toEqual({ ok: false, error: "invalid" });
+  });
+  it("recorta a 20 el límite que la RPC no acepta", async () => {
+    const { db, ctx } = mk({ rpc: { print_claim: () => ({ data: [] }) } });
+    await claimJobs(ctx, STATION, 50);
+    expect(db.rpcCalls[0].args.p_limit).toBe(20);
   });
 });
 
@@ -99,15 +105,17 @@ describe("orderPrintStatus", () => {
       rpc: {
         print_order_status: () => ({
           data: [
-            { round: 1, status: "printed", station_name: "Cocina", online: true },
-            { round: 2, status: "raro", station_name: "X", online: false },
+            { round: 1, job_id: JOB, status: "printed", reprint: true, station_name: "Cocina", online: true },
+            { round: 2, job_id: JOB, status: "raro", reprint: false, station_name: "X", online: false },
+            { round: 3, job_id: "mal", status: "printed", reprint: false, station_name: "X", online: false },
+            { round: 4, status: "printed", reprint: false, station_name: "X", online: false },
           ],
         }),
       },
     });
     expect(await orderPrintStatus(ctx, ORDER)).toEqual({
       ok: true,
-      data: [{ round: 1, state: "printed", stationName: "Cocina", online: true }],
+      data: [{ round: 1, jobId: JOB, reprint: true, state: "printed", stationName: "Cocina", online: true }],
     });
   });
 });
