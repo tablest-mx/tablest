@@ -681,7 +681,7 @@ export async function loadStock(ctx: InvCtx): Promise<InvResult<StockRow[]>> {
       !optInt(r.last_cost_cc) ||
       !optInt(r.min_qty_milli) ||
       !optInt(r.par_qty_milli) ||
-      !optInt(r.value_cc)
+      !(r.value_cc === undefined || r.value_cc === null || (typeof r.value_cc === "number" && Number.isFinite(r.value_cc)))
     ) {
       console.error("inventario: respuesta inesperada de existencias");
       return fail("failed");
@@ -697,7 +697,8 @@ export async function loadStock(ctx: InvCtx): Promise<InvResult<StockRow[]>> {
       lastCostCc: (r.last_cost_cc as number | null | undefined) ?? null,
       minQtyMilli: (r.min_qty_milli as number | null | undefined) ?? null,
       parQtyMilli: (r.par_qty_milli as number | null | undefined) ?? null,
-      valueCc: (r.value_cc as number | null | undefined) ?? null,
+      // `value_cc` es numeric con hasta 3 decimales (existencia × costo / 1000 exacto): se lee en cc enteras.
+      valueCc: typeof r.value_cc === "number" ? Math.round(r.value_cc) : null,
       negative: r.negative === true,
       low: r.low === true,
     });
@@ -720,9 +721,16 @@ export async function recordPurchase(ctx: InvCtx, input: PurchaseInput): Promise
   if (found.error) return dbFail(found.error, "purchase.items");
   const factors = new Map(((found.data ?? []) as { id: string; purchase_factor: number }[]).map((i) => [i.id, i.purchase_factor]));
   const lines: { item_id: string; qty_milli: number; cost_cents: number }[] = [];
+  let missing = false;
   for (const l of p.lines) {
     const factor = factors.get(l.itemId);
-    if (factor === undefined) return fail("not_found");
+    if (factor === undefined) {
+      // Insumo que no se ve (ajeno, inexistente o sin permiso de lectura): la RPC decide si es forbidden
+      // o not_found; este renglón nunca se escribe porque el insumo no existe para quien llama.
+      missing = true;
+      lines.push({ item_id: l.itemId, qty_milli: 1, cost_cents: l.totalCostCents });
+      continue;
+    }
     const presentationMilli = parseQty(l.purchaseQty);
     if (presentationMilli === null) return fail("invalid");
     const qtyMilli = presentationMilli * factor;
@@ -738,6 +746,7 @@ export async function recordPurchase(ctx: InvCtx, input: PurchaseInput): Promise
     p_request_id: p.requestId,
   });
   if (error) return dbFail(error, "purchase.rpc");
+  if (missing) return fail("not_found");
   const purchaseId = (data as { purchase_id?: unknown } | null)?.purchase_id;
   if (typeof purchaseId !== "string") {
     console.error("inventario: respuesta inesperada de la compra");
