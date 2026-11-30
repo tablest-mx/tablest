@@ -91,6 +91,8 @@ export const NAV_DEFS: readonly Def[] = [
   { id: "caja", href: "/caja", icon: "cash", group: "ventas", show: (c) => c.has(ORDER_PERMISSION) },
   { id: "ventas", href: "/caja/ventas", icon: "receipt", group: "ventas", show: (c) => c.has(PAYMENT_PERMISSION) },
   { id: "turno", href: "/caja/turno", icon: "shift", group: "ventas", show: (c) => c.has(SHIFT_PERMISSION) },
+  // Estación de impresión: la computadora que imprime las comandas de la sucursal (necesita cobrar).
+  { id: "estacion", href: "/estacion", icon: "printer", group: "ventas", show: (c) => c.has(PAYMENT_PERMISSION) },
   // Carta de solo lectura: para quien trabaja en Ventas (dueño, gerente, cajero, mesero) y tiene algún permiso de caja.
   { id: "menu", href: "/menu", icon: "list", group: "ventas", show: (c) => SALES_ROLES.includes(c.role) && (c.has(ORDER_PERMISSION) || c.has(PAYMENT_PERMISSION) || c.has(SHIFT_PERMISSION)) },
 

@@ -109,7 +109,16 @@ describe("buildNav", () => {
   it("cajero: solo Ventas con lo permitido", () => {
     const nav = build("cashier", ["order.manage", "payment.take", "shift.manage"], { hasEmailSession: false });
     expect(ids(nav)).toEqual(["ventas"]);
-    expect(hrefs(nav)).toEqual(["/caja", "/caja/ventas", "/caja/turno", "/menu"]);
+    expect(hrefs(nav)).toEqual(["/caja", "/caja/ventas", "/caja/turno", "/estacion", "/menu"]);
+  });
+
+  it("Estación de impresión: solo con payment.take, dentro de Ventas", () => {
+    const ventas = (perms: string[]) => build("cashier", perms, { hasEmailSession: false }).find((g) => g.id === "ventas");
+    expect(ventas(["order.manage", "payment.take"])?.items.find((i) => i.id === "estacion")).toMatchObject({
+      href: "/estacion",
+      labelKey: "nav.items.estacion",
+    });
+    expect(ventas(["order.manage"])?.items.map((i) => i.id)).not.toContain("estacion");
   });
 
   it("mesero sin payment.take ni shift.manage solo ve Caja", () => {
