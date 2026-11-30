@@ -1,15 +1,35 @@
+import { errorText } from "@/components/ui/classes";
 import { getTranslations } from "next-intl/server";
+import { listItems, loadSettings } from "@/lib/inventory/service";
+import AccessNotice from "../_components/AccessNotice";
+import { loadInventoryAccess } from "../_lib/access";
+import ItemsManager from "./_components/ItemsManager";
 
 /**
- * Pantalla base de "insumos": solo el título y "próximamente". La pantalla real reemplaza este archivo
- * completo (debe llamar a `loadInventoryAccess` de `../_lib/access` y pintar `AccessNotice` si no hay acceso).
+ * "Insumos y precios": costo de hoy por presentación de compra en la sucursal elegida, variación
+ * contra la cotización anterior, cotización rápida (sin compra) e historial. Sin `inventory.manage`
+ * es de solo lectura.
  */
-export default async function InsumosPage() {
-  const t = await getTranslations("inventario");
+export default async function InsumosPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const access = await loadInventoryAccess(await searchParams);
+  if (access.state !== "ok") return <AccessNotice state={access} />;
+  const t = await getTranslations("inventario.errors");
+  const [items, settings] = await Promise.all([listItems(access.ctx), loadSettings(access.ctx)]);
+  if (!items.ok || !settings.ok) {
+    const error = !items.ok ? items.error : !settings.ok ? settings.error : "failed";
+    return (
+      <p role="alert" className={errorText}>
+        {t(error)}
+      </p>
+    );
+  }
   return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-xl font-semibold">{t("tabs.insumos")}</h2>
-      <p className="text-sm text-ink-2">{t("comingSoon")}</p>
-    </section>
+    <ItemsManager
+      orgId={access.ctx.orgId}
+      branchId={access.branchId}
+      items={items.data}
+      riseAlertBps={settings.data.riseAlertBps}
+      canManage={access.canManage}
+    />
   );
 }
