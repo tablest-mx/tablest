@@ -2056,6 +2056,7 @@
       "ventas": "Sales",
       "reportes": "Reports",
       "catalogo": "Catalog",
+      "inventario": "Inventory",
       "equipo": "Team",
       "cocina": "Kitchen",
       "ajustes": "Settings"
@@ -2072,6 +2073,9 @@
       "impuestos": "Taxes",
       "promociones": "Promotions",
       "mesas": "Tables",
+      "inventario_insumos": "Items and prices",
+      "inventario_recetas": "Recipes",
+      "inventario_costos": "Costs and margins",
       "presentes": "Clocked in",
       "checadas": "Clock entries",
       "horarios": "Schedules",

@@ -325,3 +325,59 @@ describe("cocina (/cocina) y el puesto de cocina", () => {
     }
   });
 });
+
+describe("secciones solo para cuentas con correo (/reportes e /inventario)", () => {
+  /** Sesión de empleado con PIN en la caja de su negocio. */
+  const pinUser = (pathname: string, staffRole: string) =>
+    decideRoute({
+      pathname,
+      hasUser: true,
+      deviceOrgId: ORG_A,
+      staffAccount: true,
+      staffOrgId: ORG_A,
+      deviceRegistered: true,
+      staffRole,
+    });
+  const PATHS = ["/inventario", "/inventario/insumos", "/inventario/recetas", "/inventario/costos", "/inventario/costos/algo"];
+
+  it("cajero y mesero con PIN que intentan /inventario vuelven a la caja, sin cerrar la sesión", () => {
+    for (const role of ["cashier", "waiter"]) {
+      for (const path of PATHS) expect(pinUser(path, role), `${role} ${path}`).toEqual({ redirect: "/caja" });
+    }
+  });
+
+  it("el cocinero con PIN que intenta /inventario va a /cocina, como con cualquier otra ruta", () => {
+    for (const path of PATHS) expect(pinUser(path, "cook"), path).toEqual({ redirect: "/cocina" });
+  });
+
+  it("a /inventario lo tratan igual que a /reportes", () => {
+    for (const role of ["cashier", "waiter", "cook"]) {
+      expect(pinUser("/inventario/costos", role), role).toEqual(pinUser("/reportes", role));
+    }
+  });
+
+  it("una cuenta con correo (dueño, gerente) pasa, con o sin caja vinculada", () => {
+    for (const linked of [true, false]) {
+      for (const path of PATHS) expect(route(path, true, linked), `${path} ${linked}`).toBeNull();
+    }
+  });
+
+  it("sin sesión: a la pantalla de PIN en un equipo vinculado, a /login si no", () => {
+    for (const path of PATHS) {
+      expect(route(path, false, true), path).toBe("/caja/unlock");
+      expect(route(path, false, false), path).toBe("/login");
+    }
+  });
+
+  it("una ruta que solo empieza parecido no es /inventario", () => {
+    for (const path of ["/inventarios", "/inventarioX/costos"]) {
+      expect(pinUser(path, "cashier"), path).toBeNull();
+    }
+  });
+
+  it("una cuenta de empleado fuera de su caja se cierra también en /inventario (antes que nada)", () => {
+    expect(
+      decideRoute({ pathname: "/inventario", hasUser: true, deviceOrgId: ORG_B, staffAccount: true, staffOrgId: ORG_A }),
+    ).toEqual({ redirect: "/login", signOut: true });
+  });
+});

@@ -7,7 +7,7 @@ const nav = buildNav({
   role: "owner",
   permissions: [
     "order.manage", "payment.take", "shift.manage", "reports.view", "catalog.manage", "clock.view",
-    "staff.manage", "settings.manage", "kitchen.manage",
+    "staff.manage", "settings.manage", "kitchen.manage", "inventory.view", "inventory.manage",
   ],
   hasEmailSession: true,
   kitchenMode: "screen",
@@ -23,6 +23,11 @@ describe("activeGroupId", () => {
     ["/reportes", "reportes"],
     ["/catalog", "catalogo"],
     ["/catalog/products/123", "catalogo"],
+    ["/inventario", "inventario"],
+    ["/inventario/insumos", "inventario"],
+    ["/inventario/recetas", "inventario"],
+    ["/inventario/costos", "inventario"],
+    ["/inventario/costos/algo", "inventario"],
     ["/equipo/presentes", "equipo"],
     ["/staff", "equipo"],
     ["/cocina", "cocina"],
@@ -37,11 +42,15 @@ describe("activeGroupId", () => {
   it("tolera barra final y query", () => {
     expect(activeGroupId("/reportes/")).toBe("reportes");
     expect(activeGroupId("/reportes?org=1")).toBe("reportes");
+    expect(activeGroupId("/inventario/costos/")).toBe("inventario");
+    expect(activeGroupId("/inventario/costos?org=1")).toBe("inventario");
   });
 
   it("no confunde prefijos parecidos", () => {
     expect(activeGroupId("/cajas")).toBeNull();
     expect(activeGroupId("/reportesx")).toBeNull();
+    expect(activeGroupId("/inventarios")).toBeNull();
+    expect(activeGroupId("/inventarioX/costos")).toBeNull();
   });
 });
 
@@ -61,6 +70,17 @@ describe("isItemActive", () => {
     expect(isItemActive("/settings/cocina", item("ajustes-cocina"))).toBe(true);
     expect(isItemActive("/cocina", item("ajustes-cocina"))).toBe(false);
   });
+  it("cada pestaña de Inventario enciende solo la suya", () => {
+    expect(isItemActive("/inventario/costos", item("inventario_costos"))).toBe(true);
+    expect(isItemActive("/inventario/costos", item("inventario_insumos"))).toBe(false);
+    expect(isItemActive("/inventario/costos", item("inventario_recetas"))).toBe(false);
+    expect(isItemActive("/inventario/insumos/abc", item("inventario_insumos"))).toBe(true);
+    expect(isItemActive("/inventario/recetas", item("inventario_recetas"))).toBe(true);
+    // /inventario solo redirige a /insumos: ningún enlace queda marcado en la raíz.
+    for (const id of ["inventario_insumos", "inventario_recetas", "inventario_costos"]) {
+      expect(isItemActive("/inventario", item(id)), id).toBe(false);
+    }
+  });
 });
 
 describe("breadcrumbsFor", () => {
@@ -77,6 +97,18 @@ describe("breadcrumbsFor", () => {
       { labelKey: "nav.crumbs.detail" },
     ]);
     expect(breadcrumbsFor("/catalog/products/new").at(-1)).toEqual({ labelKey: "nav.crumbs.new" });
+  });
+  it("Inventario: grupo › pestaña, y la raíz de la sección solo el grupo", () => {
+    expect(breadcrumbsFor("/inventario/costos")).toEqual([
+      { labelKey: "nav.groups.inventario" },
+      { labelKey: "nav.items.inventario_costos" },
+    ]);
+    expect(breadcrumbsFor("/inventario/insumos/abc")).toEqual([
+      { labelKey: "nav.groups.inventario" },
+      { labelKey: "nav.items.inventario_insumos", href: "/inventario/insumos" },
+      { labelKey: "nav.crumbs.detail" },
+    ]);
+    expect(breadcrumbsFor("/inventario")).toEqual([{ labelKey: "nav.groups.inventario" }]);
   });
   it("inicio y desconocidas", () => {
     expect(breadcrumbsFor("/dashboard")).toEqual([{ labelKey: "nav.home" }]);

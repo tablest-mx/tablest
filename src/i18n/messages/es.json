@@ -2056,6 +2056,7 @@
       "ventas": "Ventas",
       "reportes": "Reportes",
       "catalogo": "Catálogo",
+      "inventario": "Inventario",
       "equipo": "Equipo",
       "cocina": "Cocina",
       "ajustes": "Ajustes"
@@ -2072,6 +2073,9 @@
       "impuestos": "Impuestos",
       "promociones": "Promociones",
       "mesas": "Mesas",
+      "inventario_insumos": "Insumos y precios",
+      "inventario_recetas": "Recetas",
+      "inventario_costos": "Costos y márgenes",
       "presentes": "Presentes",
       "checadas": "Checadas",
       "horarios": "Horarios",
