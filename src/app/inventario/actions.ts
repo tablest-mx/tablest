@@ -7,15 +7,34 @@ import {
   loadCostingData,
   loadRecipes,
   loadSettings,
+  loadShoppingList,
+  loadStock,
   priceHistory,
   quotePrice,
+  recordCount,
+  recordPurchase,
+  recordWaste,
+  reverseItem,
   saveItem,
   saveRecipe,
   saveTargets,
+  setConsume,
   setItemActive,
+  setLevels,
 } from "@/lib/inventory/service";
 import type { InvCtx, InvResult } from "@/lib/inventory/types";
-import { parseItemInput, parseQuoteInput, parseRecipeInput, parseTargetsInput, uuidOf } from "@/lib/inventory/validate";
+import {
+  parseCountInput,
+  parseItemInput,
+  parseLevelsInput,
+  parsePurchaseInput,
+  parseQuoteInput,
+  parseRecipeInput,
+  parseReverseInput,
+  parseTargetsInput,
+  parseWasteInput,
+  uuidOf,
+} from "@/lib/inventory/validate";
 
 /**
  * Acciones de servidor de inventario. Son puntos de entrada PÚBLICOS: todo argumento es no
@@ -100,6 +119,51 @@ export async function saveRecipeAction(input: unknown, orgId?: unknown, branchId
   const recipe = parseRecipeInput(input);
   if (!recipe) return fail("invalid");
   return run("saveRecipeAction", { orgId, branchId }, true, (c) => saveRecipe(c, recipe));
+}
+
+// ------------------------------------------------------------- existencias
+
+export async function loadStockAction(orgId?: unknown, branchId?: unknown) {
+  return run("loadStockAction", { orgId, branchId }, false, (c) => loadStock(c));
+}
+
+export async function loadShoppingListAction(orgId?: unknown, branchId?: unknown) {
+  return run("loadShoppingListAction", { orgId, branchId }, false, (c) => loadShoppingList(c));
+}
+
+export async function recordPurchaseAction(input: unknown, orgId?: unknown, branchId?: unknown) {
+  const purchase = parsePurchaseInput(input);
+  if (!purchase) return fail("invalid");
+  return run("recordPurchaseAction", { orgId, branchId }, true, (c) => recordPurchase(c, purchase));
+}
+
+export async function recordWasteAction(input: unknown, orgId?: unknown, branchId?: unknown) {
+  const waste = parseWasteInput(input);
+  if (!waste) return fail("invalid");
+  return run("recordWasteAction", { orgId, branchId }, true, (c) => recordWaste(c, waste));
+}
+
+export async function recordCountAction(input: unknown, orgId?: unknown, branchId?: unknown) {
+  const count = parseCountInput(input);
+  if (!count) return fail("invalid");
+  return run("recordCountAction", { orgId, branchId }, true, (c) => recordCount(c, count));
+}
+
+export async function setLevelsAction(input: unknown, orgId?: unknown, branchId?: unknown) {
+  const levels = parseLevelsInput(input);
+  if (!levels) return fail("invalid");
+  return run("setLevelsAction", { orgId, branchId }, true, (c) => setLevels(c, levels));
+}
+
+export async function setConsumeAction(enabled: unknown, orgId?: unknown, branchId?: unknown) {
+  if (typeof enabled !== "boolean") return fail("invalid");
+  return run("setConsumeAction", { orgId, branchId }, true, (c) => setConsume(c, enabled));
+}
+
+export async function reverseItemAction(input: unknown, orgId?: unknown, branchId?: unknown) {
+  const reverse = parseReverseInput(input);
+  if (!reverse) return fail("invalid");
+  return run("reverseItemAction", { orgId, branchId }, true, (c) => reverseItem(c, reverse));
 }
 
 export async function saveTargetsAction(input: unknown, orgId?: unknown, branchId?: unknown) {

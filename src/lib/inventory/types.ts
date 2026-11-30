@@ -6,6 +6,7 @@
 // (`*Bps`, 10000 = 100 %). Todo en camelCase; las filas de la base se traducen en el servicio.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { WasteReason } from "./stock";
 import type { BaseUnit } from "./units";
 
 export type { BaseUnit } from "./units";
@@ -188,3 +189,60 @@ export type CostingData = {
   settings: InventorySettings;
   productTargets: ProductTargetRow[];
 };
+
+// ------------------------------------------------------------ existencias (Etapa 2)
+
+export type { WasteReason };
+
+/** Existencia de un insumo en la sucursal del contexto (de la RPC `inventory_stock` + el insumo). */
+export type StockRow = {
+  itemId: string;
+  name: string;
+  baseUnit: BaseUnit;
+  /** Existencia = último conteo + movimientos posteriores; puede ser negativa. */
+  qtyMilli: number;
+  avgCostCc: number | null;
+  lastCostCc: number | null;
+  minQtyMilli: number | null;
+  parQtyMilli: number | null;
+  /** Valor en cc (existencia × promedio); null sin costo. */
+  valueCc: number | null;
+  negative: boolean;
+  low: boolean;
+};
+
+export type PurchaseLineInput = {
+  itemId: string;
+  /** Presentaciones compradas, como texto ("2", "1.5"); se convierte a unidad base con el factor del insumo. */
+  purchaseQty: string;
+  /** Lo que costó el renglón, en centavos totales (entero > 0). */
+  totalCostCents: number;
+};
+
+export type PurchaseInput = {
+  supplier?: string | null;
+  reference?: string | null;
+  lines: PurchaseLineInput[];
+  requestId: string;
+};
+
+export type WasteInput = {
+  itemId: string;
+  /** Cantidad en unidad base como texto ("250", "0.5"). */
+  qty: string;
+  reason: WasteReason;
+  note?: string | null;
+  requestId: string;
+};
+
+export type CountInput = {
+  /** Cantidad contada en unidad base como texto; "0" vale (se acabó). */
+  lines: { itemId: string; countedQty: string }[];
+  requestId: string;
+};
+
+export type LevelsInput = { itemId: string; minQty: string | null; parQty: string | null };
+
+export type ReverseInput = { orderItemId: string; reason: string; requestId: string };
+
+export type ShoppingRow = { itemId: string; name: string; buyMilli: number; unitLabel: string };
