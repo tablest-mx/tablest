@@ -222,6 +222,15 @@ describe("tablas", () => {
     expect(provide(h(CostTable, { rows, kind: "complement" }))).toContain(es.inventario.costs.table.noRows);
   });
 
+  it("móvil: tarjetas apiladas con margen y semáforo; tabla solo en pantallas anchas", () => {
+    const rows = buildCostRows(costing());
+    const html = provide(h(CostTable, { rows, kind: "dish" }));
+    expect(html).toContain("md:hidden");
+    expect(html).toContain("<dl");
+    expect(html).toContain("hidden overflow-x-auto");
+    expect(html).toContain("md:block");
+  });
+
   it("sin meta ⇒ 'Sin meta' y ningún Cumple/Fuera de meta", () => {
     const rows = buildCostRows(costing({ settings: { targetCostBps: null, riseAlertBps: 1000 } }));
     const html = provide(h(CostTable, { rows, kind: "dish" }));
@@ -250,6 +259,8 @@ describe("TargetsForm", () => {
     expect(html).toContain('value="10"');
     expect(html).toContain("Usa la general");
     expect(html).toContain("min-h-11");
+    expect(html).toContain("w-44");
+    expect(html).not.toContain("max-w-32");
   });
 
   it("solo lectura: campos readOnly y sin botón de guardar", () => {

@@ -135,7 +135,7 @@ export default function LinesEditor({
                     placeholder={t("line.potQty", { unit: t(`potUnits.${unit}`) })}
                     aria-invalid={bad}
                     disabled={disabled}
-                    className={`${fieldFixed} w-40`}
+                    className={`${fieldFixed} w-56 max-w-full`}
                     value={d.pot.potText}
                     onChange={(e) => patch(d.key, { pot: { ...d.pot!, potText: e.target.value } })}
                   />
@@ -146,7 +146,7 @@ export default function LinesEditor({
                     placeholder={t("line.potPortions")}
                     aria-invalid={bad}
                     disabled={disabled}
-                    className={`${fieldFixed} w-36`}
+                    className={`${fieldFixed} w-48 max-w-full`}
                     value={d.pot.portionsText}
                     onChange={(e) => patch(d.key, { pot: { ...d.pot!, portionsText: e.target.value } })}
                   />

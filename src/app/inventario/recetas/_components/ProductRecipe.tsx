@@ -120,7 +120,8 @@ export default function ProductRecipe({
             {portionGroups.map((g) => (
               <label key={g.id} className="flex flex-wrap items-center gap-3 text-sm">
                 <span className="min-w-0 flex-1 basis-32 break-words">
-                  {g.name} <span className="text-ink-3">({t(`roles.${g.role}`)})</span>
+                  {g.name}
+                  {g.name !== t(`roles.${g.role}`) && <span className="text-ink-3"> ({t(`roles.${g.role}`)})</span>}
                 </span>
                 <input
                   inputMode="decimal"

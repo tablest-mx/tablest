@@ -139,6 +139,8 @@ describe("pantalla Recetas", () => {
     expect(html).toContain('value="150"'); // 15000 bps = 150 %
     expect(html).toContain('aria-label="Porción de Guisado en %"');
     expect(html).toContain('aria-label="Porción de Guisado extra en %"');
+    expect(html).not.toContain("Guisado (Guisado)");
+    expect(html).not.toContain("Guisado extra (Guisado extra)");
     expect(html).not.toContain("Porción de Complementos");
   });
 

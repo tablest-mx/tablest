@@ -82,7 +82,7 @@ export default function TargetsForm({
         <input
           id={`target-${id}`}
           inputMode="decimal"
-          className={`${bad.has(id) ? fieldBad : field} tnum max-w-32 text-right`}
+          className={`${bad.has(id) ? fieldBad : field} tnum w-44 max-w-full text-right`}
           value={value}
           placeholder={placeholder}
           readOnly={!canManage}
