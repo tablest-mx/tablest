@@ -80,6 +80,12 @@
     "todayOrders": "Paid accounts",
     "openAccounts": "Open accounts",
     "figuresUnavailable": "Today's figures could not be loaded. Try again in a moment.",
+    "lowStockTitle": "Low stock at {branch}",
+    "lowStockNegative": "Short",
+    "lowStockLeft": "{qty} {unit} left",
+    "lowStockBuy": "Buy {qty} {unit}",
+    "lowStockMore": "and {count} more",
+    "lowStockLink": "See stock and shopping list",
     "noAccessYet": "Your role has no screens available yet. Ask the owner to review your permissions."
   },
   "reportes": {

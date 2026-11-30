@@ -7,8 +7,10 @@ import {
   EJEMPLO,
   GUISADO_USE,
   ITEMS,
+  PURCHASE_EXAMPLE,
   RECIPES,
   seedInventarioEjemplo,
+  STOCK,
   stableUuid,
 } from "../../scripts/seed/inventario.marykekas";
 import { GUISADOS, COMPLEMENTOS, FOOD_PRODUCTS } from "../../scripts/seed/catalogo.marykekas";
@@ -44,10 +46,52 @@ function catalog(): Record<string, Row[]> {
 
 function setup() {
   const logged = new Set<string>();
+  const seen = new Set<string>();
+  const qty = new Map<string, number>();
+  const levels = new Map<string, { min: number | null; par: number | null }>();
   const ref: { db?: ReturnType<typeof memDb> } = {};
   const db = memDb({
     tables: catalog(),
     rpc: {
+      // Existencias (Etapa 2): estado mínimo en memoria, idempotente por request_id.
+      inventory_stock: () => ({
+        data: (ref.db!.tables.inventory_items ?? []).map((i) => ({
+          item_id: i.id,
+          qty_milli: qty.get(String(i.id)) ?? 0,
+          min_qty_milli: levels.get(String(i.id))?.min ?? null,
+          par_qty_milli: levels.get(String(i.id))?.par ?? null,
+        })),
+      }),
+      inventory_record_count: (a) => {
+        if (seen.has(String(a.p_request_id))) return { data: null };
+        seen.add(String(a.p_request_id));
+        for (const l of a.p_lines as { item_id: string; counted_qty_milli: number }[]) qty.set(l.item_id, l.counted_qty_milli);
+        return { data: null };
+      },
+      inventory_record_purchase: (a) => {
+        if (!seen.has(String(a.p_request_id))) {
+          seen.add(String(a.p_request_id));
+          for (const l of a.p_lines as { item_id: string; qty_milli: number }[]) qty.set(l.item_id, (qty.get(l.item_id) ?? 0) + l.qty_milli);
+          ref.db!.tables.inventory_purchases ??= [];
+          ref.db!.tables.inventory_purchases.push({
+            id: String(a.p_request_id),
+            total_cents: 1,
+            created_at: "2026-01-01T00:00:00Z",
+            supplier: a.p_supplier,
+            reference: a.p_reference,
+          });
+        }
+        return { data: { purchase_id: String(a.p_request_id) } };
+      },
+      inventory_set_levels: (a) => {
+        levels.set(String(a.p_item), { min: a.p_min_milli as number | null, par: a.p_par_milli as number | null });
+        return { data: null };
+      },
+      inventory_set_consume: (a) => {
+        ref.db!.tables.inventory_branch_settings ??= [];
+        ref.db!.tables.inventory_branch_settings.push({ org_id: ORG, branch_id: BRANCH, consume_enabled: a.p_enabled });
+        return { data: null };
+      },
       // Imita la RPC: idempotente por request_id, guarda el costo y el historial.
       inventory_quote_price: (a) => {
         const reqId = String(a.p_request_id);
@@ -103,6 +147,36 @@ describe("seed de ejemplo de inventario", () => {
     expect(again).toMatchObject({ quotes: 0, recipes: 0, options: 0, targets: false });
   });
 
+  it("carga existencias de ejemplo: conteo inicial, compra, niveles y descuento activado", async () => {
+    const db = setup();
+    const r = await seedInventarioEjemplo(db as unknown as SupabaseClient, ORG, BRANCH);
+    expect(r.stock).toBe(true);
+    expect(Object.keys(STOCK).sort()).toEqual(ITEMS.map((i) => i.key).sort());
+    expect(PURCHASE_EXAMPLE.every((l) => l.key in STOCK)).toBe(true);
+    const names = db.rpcCalls.map((c) => c.name);
+    expect(names.indexOf("inventory_record_count")).toBeLessThan(names.indexOf("inventory_record_purchase"));
+    expect(names.filter((n) => n === "inventory_set_levels")).toHaveLength(ITEMS.length);
+    expect(db.tables.inventory_branch_settings).toEqual([{ org_id: ORG, branch_id: BRANCH, consume_enabled: true }]);
+    // El aguacate queda bajo su mínimo a propósito.
+    expect(STOCK.aguacate.count).toBeLessThan(STOCK.aguacate.min);
+  });
+
+  it("no vuelve a cargar existencias ni a encender un descuento que alguien apagó", async () => {
+    const db = setup();
+    const c = db as unknown as SupabaseClient;
+    await seedInventarioEjemplo(c, ORG, BRANCH);
+    db.tables.inventory_branch_settings[0].consume_enabled = false;
+    db.rpcCalls.length = 0;
+    const again = await seedInventarioEjemplo(c, ORG, BRANCH);
+    const names = db.rpcCalls.map((x) => x.name);
+    expect(again.stock).toBe(false);
+    expect(names).not.toContain("inventory_record_count");
+    expect(names).not.toContain("inventory_record_purchase");
+    expect(names).not.toContain("inventory_set_levels");
+    expect(names).not.toContain("inventory_set_consume");
+    expect(db.tables.inventory_branch_settings[0].consume_enabled).toBe(false);
+  });
+
   it("no pisa una receta ya editada", async () => {
     const db = setup();
     const c = db as unknown as SupabaseClient;
@@ -132,6 +206,9 @@ describe("el seed de producción no tiene ruta al de ejemplo", () => {
   const read = (f: string) => readFileSync(path.resolve(__dirname, "../../scripts/seed", f), "utf8");
   it("produccion.ts no importa ni menciona inventario.marykekas", () => {
     expect(read("produccion.ts")).not.toMatch(/inventario\.marykekas|seedInventarioEjemplo/);
+  });
+  it("produccion.ts nunca activa el descuento ni carga existencias", () => {
+    expect(read("produccion.ts")).not.toMatch(/setConsume|inventory_set_consume|recordCount|recordPurchase|inventory_record/);
   });
   it("marykekas.ts (desarrollo) sí lo invoca", () => {
     expect(read("marykekas.ts")).toMatch(/seedInventarioEjemplo/);

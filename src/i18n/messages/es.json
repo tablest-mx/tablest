@@ -80,6 +80,12 @@
     "todayOrders": "Cuentas cobradas",
     "openAccounts": "Cuentas abiertas",
     "figuresUnavailable": "No se pudieron cargar las cifras del día. Intenta de nuevo en un momento.",
+    "lowStockTitle": "Existencias bajas en {branch}",
+    "lowStockNegative": "Faltante",
+    "lowStockLeft": "Quedan {qty} {unit}",
+    "lowStockBuy": "Comprar {qty} {unit}",
+    "lowStockMore": "y {count} más",
+    "lowStockLink": "Ver existencias y lista de compras",
     "noAccessYet": "Tu puesto aún no tiene pantallas disponibles. Pide al dueño que revise tus permisos."
   },
   "reportes": {
