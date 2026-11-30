@@ -309,6 +309,36 @@
       "retryLabel": "Retry printing round {round}",
       "retryError": "Couldn't retry. Please try again.",
       "reprintError": "Couldn't reprint. Please try again."
+    },
+    "station": {
+      "title": "Print station",
+      "stationName": "Station: {name}",
+      "intro": "Leave this screen open: it prints the tickets that servers send from any device.",
+      "online": "Online",
+      "offline": "No connection to the server",
+      "paused": "Paused: this tab is hidden and will not print. Come back to this tab.",
+      "idle": "Waiting for tickets",
+      "printing": "Printing…",
+      "pending": "Pending: {count}",
+      "printedCount": "Printed in this tab: {count}",
+      "lastPrinted": "Last printed: round {round} at {time}",
+      "noneYet": "Nothing has been printed in this tab yet.",
+      "errorsTitle": "Not printed",
+      "errorItem": "Ticket for round {round}",
+      "retry": "Retry",
+      "test": "Print test",
+      "testHint": "Prints a test ticket to check the paper and margins.",
+      "kioskTitle": "Printing without dialogs",
+      "kioskBody": "To print by itself, open Chrome with --kiosk-printing and keep the ticket printer as the default. Without it, Chrome will ask to confirm every ticket. Guide: docs/IMPRESION_CAJA.md.",
+      "noStation": "This branch has no active print station.",
+      "errors": {
+        "unauthenticated": "Your session ended. Sign in again.",
+        "forbidden": "This screen needs a computer linked to a branch and permission to take payments or orders.",
+        "invalid": "Could not open the station. Reload the screen.",
+        "not_found": "We could not find the station.",
+        "conflict": "Could not open the station. Reload the screen.",
+        "failed": "Could not open the station. Try again."
+      }
     }
   },
   "caja": {
