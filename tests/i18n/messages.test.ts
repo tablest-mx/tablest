@@ -131,3 +131,49 @@ describe("pantalla de cocina y su ajuste", () => {
     }
   });
 });
+
+describe("namespace inventario (estructura de la sección)", () => {
+  const ERROR_KEYS = ["unauthenticated", "forbidden", "invalid", "not_found", "conflict", "failed"];
+
+  it("tiene título, pestañas, estados y errores en es y en", () => {
+    expect(es.inventario).toMatchObject({ title: "Inventario" });
+    expect(en.inventario).toMatchObject({ title: "Inventory" });
+    for (const m of [es, en]) {
+      const inv = m.inventario as Record<string, unknown>;
+      for (const key of ["noAccess", "noBranch", "readOnly", "comingSoon"]) expect(typeof inv[key], key).toBe("string");
+      const tabs = inv.tabs as Record<string, string>;
+      for (const key of ["label", "insumos", "recetas", "costos"]) expect(typeof tabs[key], `tabs.${key}`).toBe("string");
+      const errors = inv.errors as Record<string, string>;
+      for (const key of ERROR_KEYS) expect(typeof errors[key], `errors.${key}`).toBe("string");
+    }
+  });
+
+  it("las pestañas llevan el mismo nombre que su entrada del menú", () => {
+    for (const m of [es, en]) {
+      const tabs = m.inventario.tabs as Record<string, string>;
+      const items = m.nav.items as Record<string, string>;
+      expect(tabs.insumos).toBe(items.inventario_insumos);
+      expect(tabs.recetas).toBe(items.inventario_recetas);
+      expect(tabs.costos).toBe(items.inventario_costos);
+    }
+  });
+
+  it("deja items, recipes y costs como objetos vacíos, cada uno en su línea y al final (se llenan en paralelo)", async () => {
+    const { readFileSync } = await import("node:fs");
+    for (const file of ["es", "en"]) {
+      const raw = readFileSync(`src/i18n/messages/${file}.json`, "utf8");
+      const lines = raw.split(/\r?\n/);
+      const at = (needle: RegExp) => lines.findIndex((l) => needle.test(l));
+      const items = at(/^ {4}"items": \{\},$/);
+      const recipes = at(/^ {4}"recipes": \{\},$/);
+      const costs = at(/^ {4}"costs": \{\}$/);
+      expect(items, `${file}: items`).toBeGreaterThan(0);
+      expect(recipes, `${file}: recipes`).toBe(items + 1);
+      expect(costs, `${file}: costs`).toBe(recipes + 1);
+      expect(lines[costs + 1], `${file}: cierre de inventario`).toMatch(/^ {2}\},?$/);
+      const m = JSON.parse(raw) as { inventario: Record<string, unknown> };
+      expect(Object.keys(m.inventario).slice(-3)).toEqual(["items", "recipes", "costs"]);
+      for (const key of ["items", "recipes", "costs"]) expect(m.inventario[key]).toEqual({});
+    }
+  });
+});

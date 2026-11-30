@@ -1924,6 +1924,30 @@
       }
     }
   },
+  "inventario": {
+    "title": "Inventario",
+    "tabs": {
+      "label": "Secciones de Inventario",
+      "insumos": "Insumos y precios",
+      "recetas": "Recetas",
+      "costos": "Costos y márgenes"
+    },
+    "noAccess": "No tienes permiso para ver el inventario. Solo el dueño y los gerentes con correo pueden entrar.",
+    "noBranch": "No hay una sucursal elegida para mostrar los costos. Si tu negocio tiene varias, abre Inventario desde la caja vinculada a la sucursal que quieres revisar; si no tiene ninguna, registra una sucursal primero.",
+    "readOnly": "Tu cuenta solo puede consultar: no puede cambiar precios, recetas ni metas.",
+    "comingSoon": "Esta pantalla estará disponible muy pronto.",
+    "errors": {
+      "unauthenticated": "Tu sesión terminó. Vuelve a entrar.",
+      "forbidden": "No tienes permiso para esto.",
+      "invalid": "Revisa los datos e inténtalo de nuevo.",
+      "not_found": "No encontramos eso: puede que ya no exista.",
+      "conflict": "Eso choca con lo que ya está guardado. Recarga la pantalla e inténtalo de nuevo.",
+      "failed": "No se pudo completar. Inténtalo de nuevo."
+    },
+    "items": {},
+    "recipes": {},
+    "costs": {}
+  },
   "dispositivos": {
     "title": "Dispositivos",
     "back": "Volver al inicio",

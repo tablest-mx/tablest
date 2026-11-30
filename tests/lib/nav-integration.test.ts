@@ -136,7 +136,7 @@ function walk(dir: string): string[] {
 }
 
 describe("integración del shell en el código", () => {
-  const sections = ["dashboard", "catalog", "equipo", "reportes", "settings", "dispositivos", "staff"];
+  const sections = ["dashboard", "catalog", "equipo", "reportes", "inventario", "settings", "dispositivos", "staff"];
 
   it("cada sección de administración tiene un layout que usa AdminFrame", () => {
     for (const s of sections) expect(read(`src/app/${s}/layout.tsx`), s).toContain("AdminFrame");

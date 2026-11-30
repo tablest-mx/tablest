@@ -1924,6 +1924,30 @@
       }
     }
   },
+  "inventario": {
+    "title": "Inventory",
+    "tabs": {
+      "label": "Inventory sections",
+      "insumos": "Items and prices",
+      "recetas": "Recipes",
+      "costos": "Costs and margins"
+    },
+    "noAccess": "You don't have permission to view inventory. Only the owner and managers with an email account can enter.",
+    "noBranch": "No branch is selected to show costs. If your business has several, open Inventory from the register linked to the branch you want to review; if it has none, add a branch first.",
+    "readOnly": "Your account can only view: it can't change prices, recipes or targets.",
+    "comingSoon": "This screen will be available very soon.",
+    "errors": {
+      "unauthenticated": "Your session ended. Sign in again.",
+      "forbidden": "You don't have permission to do this.",
+      "invalid": "Check the details and try again.",
+      "not_found": "We couldn't find that: it may no longer exist.",
+      "conflict": "That clashes with what's already saved. Reload the screen and try again.",
+      "failed": "Couldn't complete it. Try again."
+    },
+    "items": {},
+    "recipes": {},
+    "costs": {}
+  },
   "dispositivos": {
     "title": "Devices",
     "back": "Back to home",
