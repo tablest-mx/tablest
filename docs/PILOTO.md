@@ -38,6 +38,7 @@ Guía completa: `docs/IMPRESION_CAJA.md`.
 | ☐ | **Comanda y cuenta** | Mary | En la caja: abrir una cuenta de prueba, *Enviar a cocina*, *Imprimir cuenta*. | Sale la comanda sin ventana, enseguida y legible; si se manda a cocina y se pasa a *Cobrar* sin esperar, salen las dos cosas en orden. |
 | ☐ | **Reimprimir** | Mary | *Reimprimir comanda* desde la cuenta y recibo desde la venta. | Sale marcado **REIMPRESA** con la hora. |
 | ☐ | **Si falla** | Luis | Desconectar la impresora y enviar a cocina. | La venta **no se detiene**: solo aparece "No se pudo imprimir" con *Reintentar*. |
+| ☐ | **Estación de impresión (`/estacion`)** | Luis | En la PC de la caja, con el acceso directo `--kiosk-printing`, abrir `/estacion` y dejarla visible. Desde el celular de un mesero enviar una ronda (sección "Estación de impresión" de `IMPRESION_CAJA.md`). | La comanda sale sola en la térmica de 80 mm sin ventana de impresión y la cuenta del mesero dice *Impreso*. Cerrar `/estacion` y enviar otra: dice *Estación sin conexión* y al reabrirla se imprime. *Reintentar* funciona. El mesero no ve *Imprimir cuenta*. **Nunca probado con la impresora física.** |
 
 ### 1.3 Cámara del checador (HTTPS)
 
@@ -205,11 +206,11 @@ Resumen de lo que `PRE_PRODUCCION.md` ya pide marcar en la sección *BLOQUEOS DE
 | ☐ | Privilegios por defecto de `supabase_admin` en `public` | Revisar y revocar (lo creado desde el panel nace abierto). |
 | ☐ | **NUNCA `supabase config push` con los valores locales** | Los de `config.toml` (`sign_in_sign_ups = 10000`, `token_verifications = 10000`) son de desarrollo. |
 
-### 3.4 Migraciones 0001 a 0052, en orden
+### 3.4 Migraciones 0001 a 0057, en orden
 
 | ☐ | Paso | Nota |
 |---|---|---|
-| ☐ | Aplicar **todas** las migraciones de `supabase/migrations/` (`0001` a `0052` al escribir esto; la última es `0052_nav_context.sql`; revisar la carpeta por si hay más) con `supabase db push` (paso a paso en `docs/DESPLIEGUE.md`, paso 5) | En una base **nueva** el orden de archivos es el correcto. La nota sobre `0029` (se aplicó en desarrollo después de `0030`-`0032`) solo importa en una base ya migrada, donde se usa `--include-all`. |
+| ☐ | Aplicar **todas** las migraciones de `supabase/migrations/` (`0001` a `0052` al escribir esto; la última es `0057_print_stations.sql`; revisar la carpeta por si hay más) con `supabase db push` (paso a paso en `docs/DESPLIEGUE.md`, paso 5) | En una base **nueva** el orden de archivos es el correcto. La nota sobre `0029` (se aplicó en desarrollo después de `0030`-`0032`) solo importa en una base ya migrada, donde se usa `--include-all`. |
 | ☐ | **Primero en staging**, luego en producción | Regla de `docs/ARQUITECTURA.md`: nunca a mano en el panel. |
 | ☐ | Después de migrar, correr las pruebas de base contra staging | En especial `tests/db/pin_access.test.ts`. |
 | ☐ | La migración `0008` borra los PIN de autorización existentes y exige 6 dígitos | En base nueva no afecta; solo se avisa si algún día se migra una base con datos. |

@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ManagerAuthDialog from "@/components/ManagerAuthDialog";
 import { formatCents } from "@/lib/catalog/money";
 import {
@@ -33,8 +33,13 @@ import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/order
 import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { usePolling } from "@/lib/orders/use-polling";
-import { shouldPrintSentRound, type AccountKitchen } from "@/lib/kitchen/integration";
-import { comandaUrl, cuentaUrl } from "@/lib/print/frame";
+import type { AccountKitchen } from "@/lib/kitchen/integration";
+import { newRequestId } from "@/lib/orders/payments";
+import { orderPrintStatusAction, reprintRoundAction, retryJobAction } from "@/app/estacion/actions";
+import { cuentaUrl } from "@/lib/print/frame";
+import { createReprintRequests } from "@/lib/print/reprint-request";
+import { visiblePrintStatus } from "@/lib/print/round-status";
+import type { RoundPrintStatus } from "@/lib/print/stations-service";
 import {
   applyDiscountAction,
   removeDiscountAction,
@@ -117,6 +122,11 @@ export default function AccountScreen({
   const [order, setOrder] = useState<OrderDetail>(initialOrder);
   const [menu, setMenu] = useState<Menu>(initialMenu);
   const [kitchen, setKitchen] = useState<AccountKitchen | null>(initialKitchen);
+  // Estado de la comanda por ronda en la cola de estaciones (se consulta cada 5 s).
+  const [printStatus, setPrintStatus] = useState<RoundPrintStatus[]>([]);
+  const [printBusy, setPrintBusy] = useState(false);
+  const [printError, setPrintError] = useState<"retryError" | "reprintError" | null>(null);
+  const [reprintRequests] = useState(() => createReprintRequests(newRequestId));
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pollError, setPollError] = useState<OrderErrorKey | null>(null);
   const [menuError, setMenuError] = useState(false);
@@ -136,7 +146,8 @@ export default function AccountScreen({
   const { print } = usePrint();
 
   const busy = busyKind !== null;
-  const canDiscount = permissions.includes("discount.apply");
+  const canTakePayment = permissions.includes("payment.take");
+  const canDiscount =permissions.includes("discount.apply");
   const canRemovePromotion = permissions.includes("promotion.remove");
   const groupOf = useMemo(() => modifierGroupNames(menu.products), [menu.products]);
   const productOf = useMemo(() => {
@@ -215,6 +226,20 @@ export default function AccountScreen({
     setMenuError(true);
     return false;
   }, [closeConfigurator]);
+
+  // Estado de impresión de las comandas: secundario (si falla se conserva lo último, sin retroceso).
+  const refreshPrintStatus = useCallback(async () => {
+    try {
+      const r = await orderPrintStatusAction(orderId);
+      if (r.ok) setPrintStatus(r.data);
+    } catch {
+      // se conserva el último estado
+    }
+  }, [orderId]);
+  const { refreshNow: refreshPrintNow } = usePolling(refreshPrintStatus, POLL_MS);
+  useEffect(() => {
+    refreshPrintNow();
+  }, [refreshPrintNow]);
 
   usePolling(async () => {
     // Lanza ante un `!ok` para que el sondeo cuente el fallo y aplique el retroceso. La lectura de
@@ -327,25 +352,10 @@ export default function AccountScreen({
     true;
 
   /**
-   * Imprime la comanda de la ronda recién enviada SOLO si la base no la mandó a la pantalla de
-   * cocina (`shouldPrintSentRound`: sin fila en `kitchen_rounds` para esa ronda). No decide la
-   * modalidad leída después, que pudo cambiar en el intervalo; si no se puede leer se imprime: una
-   * comanda de más es mejor que una que nadie vea. Imprimir solo lee y nunca bloquea la pantalla.
+   * La comanda ya no se imprime en este aparato: la base crea el trabajo al enviar y la estación de
+   * la cocina lo imprime. Aquí solo se refresca el estado de las rondas (si la ronda fue a la
+   * pantalla de cocina no hay trabajo y no se muestra estado de impresión).
    */
-  const printComandaIfPrinter = async (round: number) => {
-    let read: AccountKitchen | null = null;
-    try {
-      const k = await getAccountKitchenAction(orderId);
-      if (k.ok) {
-        read = k.data;
-        setKitchen(k.data);
-      }
-    } catch {
-      // sin lectura: se imprime
-    }
-    if (shouldPrintSentRound(read, round)) print(comandaUrl(orderId, round));
-  };
-
   const send = async (): Promise<boolean> =>
     (
       await run(
@@ -353,10 +363,46 @@ export default function AccountScreen({
         () => sendToKitchenAction(orderId, version()),
         (d) => {
           setNotice({ kind: "sent", round: d.round });
-          void printComandaIfPrinter(d.round);
+          void refreshPrintStatus();
+          void getAccountKitchenAction(orderId).then((k) => k.ok && setKitchen(k.data), () => {});
         },
       )
     )?.ok === true;
+
+  /** Reimprime la comanda de una ronda en la estación; el mismo requestId se reutiliza al reintentar. */
+  const reprintRound = async (round: number) => {
+    if (printBusy) return;
+    setPrintBusy(true);
+    setPrintError(null);
+    try {
+      const res = await reprintRoundAction(orderId, round, reprintRequests.take(round));
+      if (res.ok) {
+        reprintRequests.settle(round);
+        await refreshPrintStatus();
+      } else {
+        setPrintError("reprintError");
+      }
+    } catch {
+      setPrintError("reprintError");
+    } finally {
+      setPrintBusy(false);
+    }
+  };
+
+  const retryPrint = async (jobId: string) => {
+    if (printBusy) return;
+    setPrintBusy(true);
+    setPrintError(null);
+    try {
+      const res = await retryJobAction(jobId);
+      if (res.ok) await refreshPrintStatus();
+      else setPrintError("retryError");
+    } catch {
+      setPrintError("retryError");
+    } finally {
+      setPrintBusy(false);
+    }
+  };
 
   // Con comprobante, la versión que se manda es la que el gerente vio: si la cuenta cambió, la
   // base responde `stale` y el comprobante no sirve (ver `settleReceipt`). Además el comprobante
@@ -759,9 +805,17 @@ export default function AccountScreen({
             onUpdate={updateLine}
             onRemove={removeLine}
             onVoid={voidLine}
-            onReprint={(round) => print(comandaUrl(orderId, round, { reprint: true }))}
+            onReprint={(round) => void reprintRound(round)}
+            printStatusOf={(round) => visiblePrintStatus(printStatus, kitchen, round)}
+            onRetryPrint={(jobId) => void retryPrint(jobId)}
+            printBusy={printBusy}
           />
-          {isOpen && hasActiveLines && (
+          {printError && (
+            <p role="alert" className={errorText}>
+              {tPrint(`status.${printError}`)}
+            </p>
+          )}
+          {canTakePayment && isOpen && hasActiveLines && (
             <button type="button" className={btn} onClick={() => print(cuentaUrl(orderId))}>
               {tPrint("printAccount")}
             </button>

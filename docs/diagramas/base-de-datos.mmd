@@ -79,6 +79,11 @@ erDiagram
     order_items ||--o{ inventory_movements : "consumo al enviar"
     order_items ||--o{ inventory_failures : "falla del disparador"
     memberships ||--o{ inventory_movements : "registra"
+    branches ||--o{ print_stations : "estaciones (Cocina por omision)"
+    print_stations ||--o{ print_jobs : "cola de la estacion"
+    orders ||--o{ print_jobs : "comanda por ronda"
+    memberships ||--o{ print_jobs : "reclama / reimprime"
+    orders ||--o{ print_failures : "falla del disparador"
     orgs {
         uuid id PK
         text name
@@ -477,6 +482,43 @@ erDiagram
         uuid org_id FK
         uuid branch_id FK
         uuid order_item_id FK
+        text message
+        timestamptz created_at
+    }
+    print_stations {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        text name "Cocina por omision"
+        text kind "printer, screen"
+        bool is_default "una por sucursal"
+        bool active
+        timestamptz last_seen_at "en linea si menos de 45 s"
+    }
+    print_jobs {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid station_id FK
+        text kind "comanda"
+        uuid order_id FK
+        int round "un trabajo por cuenta, ronda y estacion salvo reimpresion"
+        bool reprint
+        uuid request_id "unico por negocio"
+        text status "pending, printing, printed, failed, cancelled"
+        int attempts "3 vencidos pasan a failed"
+        uuid claimed_by FK
+        timestamptz claimed_until "plazo del reclamo"
+        text last_error "200 sin control"
+        uuid created_by FK
+        timestamptz created_at
+        timestamptz printed_at
+    }
+    print_failures {
+        uuid id PK
+        uuid org_id FK
+        uuid order_id FK
+        int round
         text message
         timestamptz created_at
     }

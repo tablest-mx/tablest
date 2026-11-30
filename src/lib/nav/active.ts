@@ -14,6 +14,7 @@ const under = (path: string, prefix: string) => path === prefix || path.startsWi
 const GROUP_PREFIXES: readonly [string, GroupId][] = [
   ["/caja", "ventas"],
   ["/menu", "ventas"],
+  ["/estacion", "ventas"],
   ["/reportes", "reportes"],
   ["/catalog", "catalogo"],
   ["/inventario", "inventario"],

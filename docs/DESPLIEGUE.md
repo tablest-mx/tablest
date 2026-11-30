@@ -68,7 +68,7 @@ En el panel de cada proyecto. La lista completa y su porqué está en `PRE_PRODU
 
 ## 5. Migraciones (`supabase db push`)
 
-Se aplican **todas** las de `supabase/migrations/`, de `0001` a la última (hoy `0052_nav_context.sql`), **primero en staging**. Nunca a mano en el panel.
+Se aplican **todas** las de `supabase/migrations/`, de `0001` a la última (hoy `0057_print_stations.sql`), **primero en staging**. Nunca a mano en el panel.
 
 ```sh
 npx supabase login                                   # abre el navegador; token personal de Luis

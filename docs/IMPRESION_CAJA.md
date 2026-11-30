@@ -1,6 +1,7 @@
 # Impresión en la caja (Windows + Chrome)
 
-Guía para que la computadora de la caja imprima la comanda de cocina, la cuenta y el recibo **sin
+Guía para que la computadora de la caja imprima la comanda de cocina (enviada desde cualquier aparato,
+ver "Estación de impresión"), la cuenta y el recibo **sin
 ventana de impresión**, en una impresora térmica USB (cualquier modelo que Windows reconozca).
 
 > **Estado:** esta guía y el ticket de prueba están hechos, pero **no se han probado con una
@@ -76,6 +77,73 @@ acceso directo.
    y los bordes `<` y `>`. Si ves los dos bordes completos, el ancho y los márgenes están bien.
 4. Prueba también una comanda (envía una ronda a cocina), una cuenta y un recibo.
 
+## Estación de impresión (comandas desde cualquier aparato)
+
+Desde la Etapa 1 de impresión por estaciones (migración 0057), **la comanda ya no se imprime en el
+aparato donde se toca "Enviar a cocina"**. El mesero la manda desde su celular o tablet, la base crea un
+trabajo de impresión en una cola y la **estación** (la computadora de la caja con la impresora) lo toma
+e imprime. Así el mesero no necesita impresora ni Chrome en modo kiosk.
+
+> **No probado con la impresora física.** Todo lo de esta sección se verificó con pruebas automáticas y
+> en el navegador contra la base local (la cola, el reclamo, los estados y los avisos). **Nunca se ha
+> impreso un ticket real con la impresora de Mary**; ver "Pendiente" al final.
+
+### Qué hace falta en la caja
+1. La impresora térmica de 80 mm de Mary Kekas (modelo de ele-gate.com: USB, LAN y Bluetooth) conectada
+   **por USB** a la computadora de la caja, instalada y **predeterminada** (pasos 1 y 2). Los puertos LAN y
+   Bluetooth no se usan en esta etapa.
+2. Chrome abierto con `--kiosk-printing` (paso 3). Es obligatorio también para la estación: sin él Chrome
+   pide confirmar cada comanda.
+3. Abrir `/estacion` en esa computadora (por ejemplo en una pestaña o ventana junto a la caja:
+   `https://tu-dominio.com/estacion`) con la sesión del cajero, gerente o dueño, y **dejarla abierta**
+   durante el servicio. La computadora debe estar vinculada a la sucursal (como para usar la caja). En
+   esta etapa hay una sola estación por sucursal, **"Cocina"** (la crea la migración; no hay que
+   configurarla).
+4. **No ocultes la pestaña**: si `/estacion` queda en segundo plano (otra pestaña al frente o la ventana
+   minimizada) se pone **"En pausa"**, no imprime y no cuenta como en línea. Lo más simple es una ventana
+   propia (`--app=https://tu-dominio.com/estacion`) visible junto a la caja. La pantalla no se bloquea por
+   inactividad corta (queda encendida como la tableta de cocina).
+
+La pantalla muestra: **En línea** / **Sin conexión con el servidor**, **Esperando comandas** o
+**Imprimiendo…**, los pendientes, cuántas imprimió, el último ticket y, si algo falló, **"No se
+imprimieron"** con **Reintentar**. Dueño y gerente con correo también ven **Imprimir prueba**.
+
+### Qué ve el mesero
+En la cuenta, bajo cada ronda enviada aparece **Impresión:** con su estado, que se actualiza solo cada 5 s:
+- **En cola**: la comanda espera a que la estación la tome.
+- **Estación sin conexión**: la estación no ha dado señal en unos 45 s (pestaña cerrada u oculta, PC
+  apagada, sin internet). **La ronda sí quedó enviada** y la comanda se imprimirá sola cuando la estación
+  vuelva. Avisa a la caja.
+- **Imprimiendo** y **Impreso**: todo bien.
+- **Falló** con **Reintentar**: tras 3 intentos sin imprimir. Pulsar **Reintentar** la vuelve a poner en
+  cola. También puede reimprimir una ronda (sale marcada **REIMPRESA**).
+
+La impresión nunca cambia ventas, cuentas ni cobros ni los bloquea.
+
+### Si la estación está sin conexión o falla
+1. Revisa en la computadora de la caja que `/estacion` siga abierta, visible y que diga **En línea**. Si la
+   cerraron, ábrela de nuevo: **las comandas en espera se imprimen solas** al volver (no se pierden).
+2. Revisa la impresora (encendida, con papel, tapa cerrada, predeterminada; ver "Si no imprime").
+3. Si la pantalla muestra **No se imprimieron**, pulsa **Reintentar** ahí o en la cuenta.
+4. Si no se arregla pronto, dicta la comanda a cocina y resuelve después; la venta no se detiene.
+5. Si sale la ventana de impresión de Chrome en la estación, no se aplicó `--kiosk-printing` (paso 3).
+
+### Cuenta y recibo siguen locales y solo con permiso de cobro
+**Imprimir cuenta** e **Imprimir recibo** se siguen imprimiendo en el aparato de quien los pide, con el
+flujo de siempre (marco oculto), así que sirven en la computadora de la caja con su impresora. Cambia
+quién puede: solo con **`payment.take`** (cajero, gerente, dueño). El mesero **no ve** esos botones y
+abrir `/imprimir/cuenta/<id>` o `/imprimir/recibo/<id>` sin ese permiso se rechaza. La comanda
+(`/imprimir/comanda`) sigue pidiendo `order.manage`. Es normal: un celular de mesero no imprime cuentas.
+
+### Pendiente: prueba con la impresora de Mary
+Además de la lista del final de esta guía, con la impresora real hay que comprobar:
+1. Que `/estacion` en la PC de la caja (con `--kiosk-printing` y la impresora de 80 mm predeterminada)
+   imprima sola la comanda enviada desde el celular de un mesero, sin ventana de impresión.
+2. Que al cerrar `/estacion` el mesero vea **Estación sin conexión** y que al reabrirla se imprima lo que
+   quedó en espera, sin duplicados.
+3. Que **Reintentar** funcione tras apagar la impresora o quitarle el papel.
+4. Que la comanda y la cuenta salgan en el mismo rollo sin que se mezclen cuando coinciden.
+
 ## Ver un ticket sin imprimirlo (`?vista=1`)
 Para revisar cómo queda un ticket sin gastar papel, abre su ruta con `?vista=1` al final (por ejemplo
 `/imprimir/recibo/<id>?vista=1`, `/imprimir/comanda/<id>/<ronda>?reimpresa=1&vista=1` o
@@ -123,8 +191,8 @@ Pide el mismo acceso que sin `?vista`. Solo vale `vista=1`; cualquier otro valor
 Esto no se ha podido comprobar sin la impresora real. Mary debe probar, con su impresora y su rollo:
 
 1. Que **Imprimir prueba** salga completo (con los bordes `<` y `>`) en 58 u 80 mm, según su rollo.
-2. Que **Enviar a cocina** saque la comanda de la ronda sin ventana de impresión, también si pasa
-   enseguida a **Cobrar**; y que **Cobrar** sin haber enviado saque la comanda de lo pendiente.
+2. Que **Enviar a cocina** (desde la caja y desde el celular de un mesero) saque la comanda de la ronda
+   por la estación `/estacion` sin ventana de impresión, también si pasa enseguida a **Cobrar**; y que **Cobrar** sin haber enviado saque la comanda de lo pendiente.
 3. Que **Imprimir cuenta** y **Imprimir recibo** salgan legibles, con acentos y el signo de pesos.
 4. Que **Reimprimir comanda** funcione desde la cuenta.
 5. Si el texto sale desalineado o los acentos no salen bien, anotar el modelo de la impresora y una
