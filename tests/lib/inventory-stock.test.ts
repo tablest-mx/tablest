@@ -28,7 +28,8 @@ describe("stockStatus", () => {
   it("negativo, bajo y normal", () => {
     expect(stockStatus(-1, 100)).toBe("negative");
     expect(stockStatus(-1, null)).toBe("negative");
-    expect(stockStatus(100, 100)).toBe("low");
+    expect(stockStatus(99, 100)).toBe("low"); // estricto: igual que la base (qty < mínimo)
+    expect(stockStatus(100, 100)).toBe("ok");
     expect(stockStatus(0, 100)).toBe("low");
     expect(stockStatus(101, 100)).toBe("ok");
     expect(stockStatus(0, null)).toBe("ok");

@@ -32,14 +32,14 @@ export function weightedAvgCc(existMilli: number, avgCc: number | null, buyQtyMi
 /** Negativo (vendió más de lo que había), bajo (en o bajo el mínimo) u ok. */
 export function stockStatus(qtyMilli: number, minMilli: number | null): "negative" | "low" | "ok" {
   if (qtyMilli < 0) return "negative";
-  if (minMilli !== null && qtyMilli <= minMilli) return "low";
+  if (minMilli !== null && qtyMilli < minMilli) return "low";
   return "ok";
 }
 
 /** Cuánto comprar para volver al par: par − existencia si está bajo el mínimo; 0 si no. */
 export function suggestedBuyMilli(qtyMilli: number, minMilli: number | null, parMilli: number | null): number {
   if (minMilli === null || parMilli === null) return 0;
-  if (qtyMilli > minMilli) return 0;
+  if (qtyMilli >= minMilli) return 0;
   return Math.max(0, parMilli - qtyMilli);
 }
 
