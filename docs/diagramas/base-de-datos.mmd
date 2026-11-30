@@ -71,6 +71,14 @@ erDiagram
     modifiers ||--o{ modifier_product_override : "opcion"
     orgs ||--o| inventory_settings : "meta y umbral de alza"
     products ||--o| inventory_product_targets : "meta por producto"
+    branches ||--o| inventory_branch_settings : "descuento por venta activado"
+    branches ||--o{ inventory_purchases : "compras"
+    inventory_purchases ||--o{ inventory_movements : "renglones de compra"
+    inventory_items ||--o{ inventory_movements : "libro mayor"
+    branches ||--o{ inventory_movements : "existencias de la sucursal"
+    order_items ||--o{ inventory_movements : "consumo al enviar"
+    order_items ||--o{ inventory_failures : "falla del disparador"
+    memberships ||--o{ inventory_movements : "registra"
     orgs {
         uuid id PK
         text name
@@ -419,7 +427,56 @@ erDiagram
         uuid branch_id PK
         uuid item_id PK
         bigint last_cost_cc "centesimas de centavo por unidad base"
+        bigint avg_cost_cc "promedio ponderado, solo compras"
+        bigint min_qty_milli "aviso de bajo minimo"
+        bigint par_qty_milli "maximo sugerido"
         timestamptz updated_at
+    }
+    inventory_branch_settings {
+        uuid org_id FK
+        uuid branch_id PK
+        bool consume_enabled "apagado hasta el conteo inicial"
+        timestamptz started_at
+        uuid updated_by FK
+    }
+    inventory_purchases {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        text supplier
+        text reference "hasta 60"
+        int total_cents
+        uuid request_id "unico por negocio"
+        uuid created_by FK
+        timestamptz created_at "solo insercion"
+    }
+    inventory_movements {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid item_id FK
+        text kind "purchase, sale, waste, adjustment, count, reversal"
+        bigint qty_delta_milli "con signo"
+        bigint unit_cost_cc "congelado"
+        numeric cost_cc "exacto, sin redondear"
+        uuid order_item_id FK "ventas y reversos"
+        uuid purchase_id FK
+        bigint counted_qty_milli "conteo absoluto"
+        text reason
+        text note
+        uuid request_id
+        uuid created_by FK "nulo en ventas"
+        uuid authorized_by FK
+        timestamptz occurred_at
+        timestamptz recorded_at "orden de la existencia; solo insercion"
+    }
+    inventory_failures {
+        uuid id PK
+        uuid org_id FK
+        uuid branch_id FK
+        uuid order_item_id FK
+        text message
+        timestamptz created_at
     }
     inventory_price_log {
         uuid id PK

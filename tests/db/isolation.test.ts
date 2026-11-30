@@ -487,6 +487,28 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     "insert into public.inventory_product_targets (org_id, product_id, target_cost_bps) values ($1, $2, 3000)",
     [org.orgId, productId],
   );
+  // Existencias (0054): solo las escriben las funciones y el disparador de consumo (aquí, el
+  // administrador). Una compra de "Nopales" con su movimiento, el interruptor de la sucursal y
+  // una falla del disparador sobre la línea sembrada. Las lee inventory.view con correo.
+  const purchaseId = await idOf(
+    `insert into public.inventory_purchases (org_id, branch_id, supplier, total_cents, request_id, created_by)
+     values ($1, $2, 'Central de abasto', 3200, $3, $4) returning id`,
+    [org.orgId, org.branchId, randomUUID(), org.membershipId],
+  );
+  await db.query(
+    `insert into public.inventory_movements (org_id, branch_id, item_id, kind, qty_delta_milli, unit_cost_cc, cost_cc,
+                                             purchase_id, request_id, created_by)
+     values ($1, $2, $3, 'purchase', 1000000, 320, 320000, $4, $5, $6)`,
+    [org.orgId, org.branchId, nopalesId, purchaseId, randomUUID(), org.membershipId],
+  );
+  await db.query(
+    "insert into public.inventory_branch_settings (org_id, branch_id, consume_enabled, updated_by) values ($1, $2, false, $3)",
+    [org.orgId, org.branchId, org.membershipId],
+  );
+  await db.query(
+    "insert into public.inventory_failures (org_id, branch_id, order_item_id, message) values ($1, $2, $3, 'sin costo')",
+    [org.orgId, org.branchId, itemId],
+  );
   seeded.set(org.orgId, {
     chorizoId,
     salId,
@@ -939,6 +961,9 @@ const CLOCK_TABLES = [
 // grupos (sin cascada); costos e historial apuntan a insumos, sucursales y membresías.
 const PRODUCT_RECIPES = ["recipe_lines", "product_portion", "modifier_product_override", "inventory_product_targets"];
 const OPTION_RECIPES = ["modifier_consumption", "modifier_product_override"];
+// Existencias (0054): movimientos, compras, interruptor y fallas apuntan a sucursales,
+// membresías, insumos y líneas de cuenta (sin cascada); los movimientos antes que las compras.
+const INVENTORY_STOCK = ["inventory_failures", "inventory_movements", "inventory_purchases", "inventory_branch_settings"];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
   // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
@@ -976,6 +1001,7 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   modifiers: [...ORDER_LINES, ...OPTION_RECIPES, "modifiers"],
   // update de base_unit/kind con un valor fuera de su lista.
   inventory_items: [
+    "inventory_movements",
     "inventory_price_log",
     "inventory_costs",
     "recipe_lines",
@@ -989,6 +1015,7 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // Las rondas de cocina (0043) apuntan a la sucursal (sin cascada) y a la cuenta.
   branches: [
     "kitchen_rounds",
+    ...INVENTORY_STOCK,
     ...ORDER_CHILDREN,
     "orders",
     "cash_movements",
@@ -1003,6 +1030,7 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // historial de precios (0053), quién cotizó.
   memberships: [
     "kitchen_rounds",
+    ...INVENTORY_STOCK,
     ...ORDER_CHILDREN,
     "orders",
     "cash_movements",
@@ -1032,6 +1060,8 @@ const IMMUTABLE_TABLES = [
   "shifts",
   ...CLOCK_TABLES,
   "inventory_price_log",
+  "inventory_movements",
+  "inventory_purchases",
 ];
 
 async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
@@ -1157,6 +1187,11 @@ const NOT_READABLE_BY_PLAIN_MEMBER = new Set([
   "modifier_product_override",
   "inventory_settings",
   "inventory_product_targets",
+  // Existencias (0054): libro, compras, interruptor y fallas con inventory.view y correo.
+  "inventory_movements",
+  "inventory_purchases",
+  "inventory_branch_settings",
+  "inventory_failures",
   "pin_authorizations",
   "pin_authorize_failures",
   "staff_members",
