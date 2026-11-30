@@ -8,6 +8,8 @@ import type { MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { roundBadge, type AccountKitchen } from "@/lib/kitchen/integration";
 import { reprintRounds } from "@/lib/print/frame";
 import { btn, btnPrimary, btnSquare, card, errorText, field, moneyText } from "../../../_components/ui";
+import RoundPrintStatus from "./RoundPrintStatus";
+import type { RoundPrintStatus as PrintEntry } from "@/lib/print/stations-service";
 import type { ActionHandler, ActionKind } from "./types";
 
 const MAX_QTY = 99;
@@ -31,6 +33,9 @@ export default function OrderLines({
   onRemove,
   onVoid,
   onReprint,
+  printStatusOf,
+  onRetryPrint,
+  printBusy,
 }: {
   order: OrderDetail;
   /** Producto del menú vigente por id (para ordenar las opciones de cada línea). */
@@ -44,8 +49,12 @@ export default function OrderLines({
   onUpdate: ActionHandler<[line: OrderLine, qty: number, note: string]>;
   onRemove: ActionHandler<[line: OrderLine]>;
   onVoid: ActionHandler<[line: OrderLine, reason: string]>;
-  /** Vuelve a imprimir la comanda de una ronda (solo lee; no cambia la cuenta). */
+  /** Pide a la estación que vuelva a imprimir la comanda de una ronda (no cambia la cuenta). */
   onReprint: (round: number) => void;
+  /** Estado de impresión de la ronda (null si no hay trabajo o fue a la pantalla de cocina). */
+  printStatusOf: (round: number) => PrintEntry | null;
+  onRetryPrint: (jobId: string) => void;
+  printBusy: boolean;
 }) {
   const t = useTranslations("caja.account.lines");
   const tPrint = useTranslations("print");
@@ -98,6 +107,10 @@ export default function OrderLines({
               {t("sent")} · {t("round", { round })}
             </span>
             <RoundBadge status={roundBadge(kitchen, round)} />
+            {(() => {
+              const entry = printStatusOf(round);
+              return entry ? <RoundPrintStatus entry={entry} onRetry={onRetryPrint} busy={printBusy} /> : null;
+            })()}
           </h3>
           {reprintable.includes(round) && (
             <div>

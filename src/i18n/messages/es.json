@@ -297,7 +297,19 @@
     "dismiss": "Cerrar",
     "noLines": "No hay productos que imprimir en esta ronda.",
     "vistaPreview": "Vista previa — no se imprime",
-    "printNow": "Imprimir"
+    "printNow": "Imprimir",
+    "status": {
+      "prefix": "Impresión:",
+      "queued": "En cola",
+      "offline": "Estación sin conexión",
+      "printing": "Imprimiendo",
+      "printed": "Impreso",
+      "failed": "Falló",
+      "retry": "Reintentar",
+      "retryLabel": "Reintentar la impresión de la ronda {round}",
+      "retryError": "No se pudo reintentar. Inténtalo de nuevo.",
+      "reprintError": "No se pudo reimprimir. Inténtalo de nuevo."
+    }
   },
   "caja": {
     "title": "Caja",

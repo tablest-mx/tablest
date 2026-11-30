@@ -99,15 +99,16 @@ describe("orderPrintStatus", () => {
       rpc: {
         print_order_status: () => ({
           data: [
-            { round: 1, status: "printed", station_name: "Cocina", online: true },
-            { round: 2, status: "raro", station_name: "X", online: false },
+            { round: 1, job_id: JOB, reprint: true, status: "printed", station_name: "Cocina", online: true },
+            { round: 2, job_id: JOB, reprint: false, status: "raro", station_name: "X", online: false },
+            { round: 3, job_id: "mal", reprint: false, status: "failed", station_name: "X", online: false },
           ],
         }),
       },
     });
     expect(await orderPrintStatus(ctx, ORDER)).toEqual({
       ok: true,
-      data: [{ round: 1, state: "printed", stationName: "Cocina", online: true }],
+      data: [{ round: 1, jobId: JOB, reprint: true, state: "printed", stationName: "Cocina", online: true }],
     });
   });
 });

@@ -9,6 +9,7 @@ import { takeoutLabel } from "@/lib/orders/tables-view";
 import { createServerClient } from "@/lib/supabase/server";
 import { getBusinessProfile } from "@/lib/branding/service";
 import { ticketHeader } from "./branding";
+import { ticketPermissions } from "./permissions";
 import { getPrintConfigState, type PrintConfig } from "./config";
 import type { TicketPayload } from "./ticket";
 
@@ -20,14 +21,16 @@ export type TicketRequest =
 
 /**
  * Mismo acceso que la pantalla que abre el ticket y que sus lectores (`getOrderAction`): la
- * cuenta y la comanda piden `order.manage` (o `payment.take`, como el cobro); el recibo pide
- * `payment.take`. Sin sesión de caja o sin permiso no se lee nada.
+ * comanda pide `order.manage` (o `payment.take`, como el cobro); la cuenta y el recibo piden solo
+ * `payment.take` (ver `ticketPermissions`). Sin sesión de caja o sin permiso no se lee nada.
  */
 async function ctxFor(kind: TicketRequest["kind"]): Promise<OrderResult<OrderCtx>> {
-  if (kind === "recibo") return requireOrderCtx("payment.take");
-  const own = await requireOrderCtx("order.manage");
-  if (!own.ok && own.error === "forbidden") return requireOrderCtx("payment.take");
-  return own;
+  let last: OrderResult<OrderCtx> = fail("forbidden");
+  for (const permission of ticketPermissions(kind)) {
+    last = await requireOrderCtx(permission);
+    if (last.ok || last.error !== "forbidden") return last;
+  }
+  return last;
 }
 
 /**

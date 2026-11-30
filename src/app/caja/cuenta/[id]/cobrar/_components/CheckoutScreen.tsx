@@ -43,15 +43,11 @@ import {
 } from "@/lib/orders/payments";
 import type { OrderDetail, OrderPaid } from "@/lib/orders/service";
 import { takeoutLabel } from "@/lib/orders/tables-view";
-import { shouldPrintSentRound, type AccountKitchen } from "@/lib/kitchen/integration";
-import { paidComandaUrl } from "@/lib/print/frame";
 import { useMounted } from "@/lib/orders/use-mounted";
 import { usePolling } from "@/lib/orders/use-polling";
-import { getAccountKitchenAction } from "../../../../kitchen-actions";
 import { getOrderAction } from "../../../../orders-actions";
 import { payOrderAction } from "../../../../checkout-actions";
 import { btn, btnPrimary, btnPrimaryXl, card, errorText, moneyText } from "../../../../_components/ui";
-import { usePrint } from "../../../../../imprimir/_components/usePrint";
 import PaymentRow from "./PaymentRow";
 
 const POLL_MS = 5000;
@@ -115,8 +111,6 @@ function CheckoutForm({
   const tAccount = useTranslations("caja.account");
   const locale = useLocale() === "en" ? "en" : "es";
   const router = useRouter();
-  // Imprimir solo lee: se encola DESPUÉS de registrar el cobro y sin esperarlo.
-  const { print } = usePrint();
   const orderId = initialOrder.id;
   const money = (cents: number) => formatCents(cents, locale);
 
@@ -232,24 +226,8 @@ function CheckoutForm({
         paidRef.current = true;
         writeStored(draftKey(orderId), null);
         setPaid(res.data);
-        // Si el cobro mandó a cocina las líneas pendientes (ronda nueva), sale su comanda.
-        // Si la base la mandó a la pantalla de cocina (la ronda tiene fila en `kitchen_rounds`) no se
-        // imprime; si no tiene fila o no se puede leer, se imprime (mejor de más que perdida). No
-        // decide la modalidad leída después del cobro, que pudo cambiar en el intervalo.
-        const comanda = paidComandaUrl(res.data);
-        const sentRound = res.data.sent_round;
-        if (comanda && sentRound !== null) {
-          void (async () => {
-            let read: AccountKitchen | null = null;
-            try {
-              const k = await getAccountKitchenAction(orderId);
-              if (k.ok) read = k.data;
-            } catch {
-              // sin lectura: se imprime
-            }
-            if (shouldPrintSentRound(read, sentRound)) print(comanda);
-          })();
-        }
+        // Si el cobro mandó a cocina líneas pendientes (ronda nueva), la base crea el trabajo de
+        // impresión (o la fila de la pantalla de cocina): aquí ya no se imprime la comanda.
       } else {
         // Ver `payFailurePlan`: `stale` recarga (y el aviso del nuevo total se conserva),
         // `failed` repite con el mismo id, `conflict` recarga y renueva el id.

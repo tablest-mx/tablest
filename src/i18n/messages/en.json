@@ -297,7 +297,19 @@
     "dismiss": "Dismiss",
     "noLines": "There is nothing to print in this round.",
     "vistaPreview": "Preview — not printed",
-    "printNow": "Print"
+    "printNow": "Print",
+    "status": {
+      "prefix": "Printing:",
+      "queued": "Queued",
+      "offline": "Station offline",
+      "printing": "Printing",
+      "printed": "Printed",
+      "failed": "Failed",
+      "retry": "Retry",
+      "retryLabel": "Retry printing round {round}",
+      "retryError": "Couldn't retry. Please try again.",
+      "reprintError": "Couldn't reprint. Please try again."
+    }
   },
   "caja": {
     "title": "Cash register",

@@ -115,7 +115,14 @@ export async function reprintRound(ctx: PrintCtx, orderId: string, round: number
   });
 }
 
-export type RoundPrintStatus = { round: number; state: JobState; stationName: string; online: boolean };
+export type RoundPrintStatus = {
+  round: number;
+  jobId: string;
+  reprint: boolean;
+  state: JobState;
+  stationName: string;
+  online: boolean;
+};
 
 export async function orderPrintStatus(ctx: PrintCtx, orderId: string): Promise<R<RoundPrintStatus[]>> {
   if (!isUuid(orderId)) return fail("invalid");
@@ -123,9 +130,11 @@ export async function orderPrintStatus(ctx: PrintCtx, orderId: string): Promise<
   if (!r.ok) return r;
   const out: RoundPrintStatus[] = [];
   for (const row of Array.isArray(r.data) ? (r.data as Row[]) : []) {
-    if (!isRound(row?.round) || !JOB_STATES.includes(row.status as JobState)) continue;
+    if (!isRound(row?.round) || !isUuid(row.job_id) || !JOB_STATES.includes(row.status as JobState)) continue;
     out.push({
       round: row.round,
+      jobId: uuidOf(row.job_id) as string,
+      reprint: row.reprint === true,
       state: row.status as JobState,
       stationName: typeof row.station_name === "string" ? row.station_name : "",
       online: row.online === true,
