@@ -464,6 +464,7 @@ function CheckoutForm({
                 <PaymentRow
                   key={i}
                   index={i}
+                  count={draft.payments.length}
                   payment={p}
                   amountEditable={byAmount}
                   canRemove={byAmount && draft.payments.length > 1}
@@ -533,7 +534,7 @@ function CheckoutForm({
             </section>
 
             {tipReview && (
-              <p role="status" className="text-sm font-medium text-warn-ink">
+              <p role="status" className={`${card} border border-warn-ink text-base font-semibold text-warn-ink`}>
                 {t("tipReview")}
               </p>
             )}
@@ -585,7 +586,11 @@ function CheckoutForm({
 
             {/* El importe del botón es lo que paga el cliente (cuenta más propinas); no cambia lo que se envía. */}
             <button type="button" disabled={!canConfirm} className={`${btnPrimaryXl} tnum`} onClick={confirm}>
-              {submitting ? t("confirming") : t("confirm", { amount: money(summary.grandCents) })}
+              {submitting
+                ? t("confirming")
+                : draft.payments.length > 1
+                  ? t("confirmAll", { amount: money(summary.grandCents), count: draft.payments.length })
+                  : t("confirm", { amount: money(summary.grandCents) })}
             </button>
           </div>
         </div>

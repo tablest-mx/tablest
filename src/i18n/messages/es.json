@@ -393,6 +393,8 @@
       "fieldsInvalid": "Hay importes que no se entienden: corrígelos antes de cobrar.",
       "pollBlocked": "No se puede cobrar desde esta pantalla ahora: revisa el aviso de arriba.",
       "confirm": "Cobrar {amount}",
+      "confirmAll": "Cobrar todo: {amount} ({count} pagos)",
+      "rowPending": "Pendiente de cobrar · pago {n} de {total}",
       "confirming": "Cobrando…",
       "busy": "Hay un cobro en curso. Espera un momento.",
       "retryNote": "No se confirmó el cobro. Puedes repetirlo: si ya se había registrado, no se duplica.",

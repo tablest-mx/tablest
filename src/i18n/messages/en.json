@@ -393,6 +393,8 @@
       "fieldsInvalid": "Some amounts cannot be read: fix them before charging.",
       "pollBlocked": "Payment cannot be taken from this screen right now: see the notice above.",
       "confirm": "Charge {amount}",
+      "confirmAll": "Charge all: {amount} ({count} payments)",
+      "rowPending": "Not charged yet · payment {n} of {total}",
       "confirming": "Charging…",
       "busy": "A payment is in progress. Wait a moment.",
       "retryNote": "The payment was not confirmed. You can repeat it: if it was already recorded, it will not be duplicated.",

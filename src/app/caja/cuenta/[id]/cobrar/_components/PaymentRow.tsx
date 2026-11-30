@@ -185,6 +185,7 @@ function MoneyInput({
 
 export default function PaymentRow({
   index,
+  count,
   payment,
   amountEditable,
   canRemove,
@@ -202,6 +203,8 @@ export default function PaymentRow({
   onValidity,
 }: {
   index: number;
+  /** Cuántos pagos hay en el borrador. */
+  count: number;
   payment: PaymentInput;
   amountEditable: boolean;
   canRemove: boolean;
@@ -368,6 +371,7 @@ export default function PaymentRow({
                 {t(`methods.${payment.method}`)}
               </span>
               <span className="tnum break-words text-sm text-ink-2">{detail}</span>
+              <span className="break-words text-xs font-semibold text-warn-ink">{t("rowPending", { n, total: count })}</span>
             </span>
             <span className="tnum shrink-0 text-base font-semibold">{money(payment.amountCents)}</span>
           </button>
@@ -516,7 +520,7 @@ export default function PaymentRow({
             id={refId}
             type="text"
             autoComplete="off"
-            maxLength={120}
+            maxLength={60}
             disabled={disabled}
             value={payment.reference ?? ""}
             className={field}
