@@ -226,6 +226,16 @@ export type PurchaseInput = {
   requestId: string;
 };
 
+/** Una compra registrada (cabecera) para el historial de la pantalla "Compras". */
+export type PurchaseRow = {
+  id: string;
+  supplier: string | null;
+  reference: string | null;
+  totalCents: number;
+  /** Cuándo se registró (ISO). */
+  createdAt: string;
+};
+
 export type WasteInput = {
   itemId: string;
   /** Cantidad en unidad base como texto ("250", "0.5"). */
