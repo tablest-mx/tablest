@@ -1197,6 +1197,13 @@ const NOT_READABLE_BY_PLAIN_MEMBER = new Set([
   "staff_members",
   "time_entries",
   "clock_pin_failures",
+  // Ventas y caja por permiso (0055): el miembro raso (mesero, solo `order.manage`) no lee
+  // pagos, reembolsos, folios ni el reparto de propinas; cuentas, líneas y el turno abierto sí
+  // (`rls_por_permiso.test.ts` lo cubre puesto por puesto).
+  "payments",
+  "refunds",
+  "folio_counters",
+  "shift_tip_shares",
 ]);
 
 describe("descubrimiento y datos de prueba", () => {
