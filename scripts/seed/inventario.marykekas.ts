@@ -11,17 +11,29 @@
  * por nombre; cotizaciones con `requestId` determinista (repetir
  * no escribe otra vez); recetas, consumos y metas solo se cargan si todavía no existen (nunca pisa
  * lo que alguien editó en la pantalla).
+ *
+ * Etapa 2 (existencias): conteo inicial y una compra de ejemplo (con `requestId` determinista y solo
+ * si la sucursal aún no tiene existencias ni compras), mínimos y pares (solo a los insumos que no
+ * tienen) y el descuento por venta ACTIVADO (solo si la sucursal nunca tuvo ajustes: si alguien lo
+ * apagó, no se vuelve a encender). Activar el descuento es SOLO de desarrollo: en producción lo
+ * enciende Mary cuando termine su conteo inicial y sus recetas reales.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHash } from "node:crypto";
 import {
   listItems,
+  listPurchases,
   loadRecipes,
   loadSettings,
+  loadStock,
   quotePrice,
+  recordCount,
+  recordPurchase,
   saveItem,
   saveRecipe,
   saveTargets,
+  setConsume,
+  setLevels,
 } from "../../src/lib/inventory/service";
 import type { AppliesTo, BaseUnit, InvCtx, InvResult } from "../../src/lib/inventory/types";
 
@@ -124,6 +136,46 @@ export const RECIPES: Record<string, [string, number, AppliesTo][]> = {
 export const BIG_PRODUCTS = ["Pambazo", "Huarache"] as const;
 export const BIG_FACTOR_BPS = 15000;
 
+/**
+ * Existencias de ejemplo por insumo, en unidad base: conteo inicial, mínimo y par. SUPUESTOS.
+ * El aguacate y el empaque quedan bajo el mínimo a propósito (tarjeta del tablero y lista de compras).
+ */
+export const STOCK: Record<string, { count: number; min: number; par: number }> = {
+  masa: { count: 6000, min: 3000, par: 12000 },
+  tortilla: { count: 40, min: 30, par: 90 },
+  tostada: { count: 60, min: 30, par: 100 },
+  pan: { count: 20, min: 10, par: 30 },
+  oaxaca: { count: 2500, min: 1500, par: 5000 },
+  fresco: { count: 1500, min: 800, par: 3000 },
+  frijol: { count: 4000, min: 2000, par: 8000 },
+  nopales: { count: 3000, min: 1500, par: 5000 },
+  chorizo: { count: 1800, min: 1000, par: 3000 },
+  aguacate: { count: 400, min: 1500, par: 4000 },
+  jitomate: { count: 3000, min: 1500, par: 5000 },
+  crema: { count: 2000, min: 1000, par: 4000 },
+  lechuga: { count: 1500, min: 750, par: 3000 },
+  aceite: { count: 4000, min: 2000, par: 8000 },
+  res: { count: 5000, min: 3000, par: 10000 },
+  puerco: { count: 4000, min: 2000, par: 8000 },
+  pollo: { count: 4000, min: 2000, par: 8000 },
+  molida: { count: 3000, min: 1500, par: 6000 },
+  champis: { count: 2000, min: 1000, par: 3000 },
+  espinaca: { count: 1500, min: 800, par: 2500 },
+  papa: { count: 5000, min: 2000, par: 8000 },
+  chicharron: { count: 1500, min: 800, par: 3000 },
+  rajas: { count: 2000, min: 1000, par: 4000 },
+  tomatillo: { count: 1500, min: 800, par: 3000 },
+  empaque: { count: 15, min: 30, par: 100 },
+};
+
+/** Compra de ejemplo (presentaciones, al precio de hoy de cada insumo) que sigue al conteo inicial. */
+export const PURCHASE_EXAMPLE: { key: string; qty: number }[] = [
+  { key: "masa", qty: 6 },
+  { key: "res", qty: 3 },
+  { key: "oaxaca", qty: 2 },
+  { key: "tortilla", qty: 2 },
+];
+
 export const TARGETS = { generalBps: 4500, riseAlertBps: 1000, byProduct: { Huarache: 5000 } as Record<string, number> };
 
 /** uuid determinista (versión 4 con variante) a partir de un texto: mismo texto, mismo id. */
@@ -138,6 +190,8 @@ export interface InventorySeedSummary {
   recipes: number;
   options: number;
   targets: boolean;
+  /** Se cargaron el conteo inicial y la compra de ejemplo (los niveles y el descuento van aparte). */
+  stock: boolean;
 }
 
 function need<T>(r: InvResult<T>, what: string): T {
@@ -276,6 +330,67 @@ export async function seedInventarioEjemplo(
     targets = true;
   }
 
-  log(`  inventario (ejemplo): ${ITEMS.length} insumos, ${quotes} cotizaciones nuevas, ${recipes} recetas, ${options} opciones, metas ${targets ? "cargadas" : "ya existían"}`);
-  return { items: ITEMS.length, quotes, recipes, options, targets };
+  // 6. Existencias (Etapa 2).
+  const stock = await seedStock(ctx, iid);
+
+  log(
+    `  inventario (ejemplo): ${ITEMS.length} insumos, ${quotes} cotizaciones nuevas, ${recipes} recetas, ${options} opciones, metas ${targets ? "cargadas" : "ya existían"}, existencias ${stock ? "cargadas" : "ya existían"}`,
+  );
+  return { items: ITEMS.length, quotes, recipes, options, targets, stock };
+}
+
+/**
+ * Conteo inicial + compra de ejemplo (solo si la sucursal no tiene existencias ni compras), mínimos
+ * y pares (solo a quien no los tiene) y descuento por venta (solo si nunca hubo ajustes de la
+ * sucursal). Devuelve si cargó el conteo y la compra.
+ */
+async function seedStock(ctx: InvCtx, iid: (key: string) => string): Promise<boolean> {
+  const before = need(await loadStock(ctx), "existencias");
+  const purchases = need(await listPurchases(ctx), "compras");
+  const fresh = purchases.length === 0 && before.every((r) => r.qtyMilli === 0);
+  const orgId = ctx.orgId;
+  const branchId = ctx.branchId ?? "";
+
+  if (fresh) {
+    need(
+      await recordCount(ctx, {
+        lines: Object.entries(STOCK).map(([k, v]) => ({ itemId: iid(k), countedQty: String(v.count) })),
+        requestId: stableUuid(`${orgId}|${branchId}|stock|count`),
+      }),
+      "conteo inicial",
+    );
+    const price = new Map(ITEMS.map((i) => [i.key, i.cents]));
+    need(
+      await recordPurchase(ctx, {
+        supplier: "Proveedor de ejemplo",
+        reference: "Compra de ejemplo",
+        lines: PURCHASE_EXAMPLE.map((l) => ({
+          itemId: iid(l.key),
+          purchaseQty: String(l.qty),
+          totalCostCents: (price.get(l.key) ?? 0) * l.qty,
+        })),
+        requestId: stableUuid(`${orgId}|${branchId}|stock|purchase`),
+      }),
+      "compra de ejemplo",
+    );
+  }
+
+  const hasLevels = new Set(before.filter((r) => r.minQtyMilli !== null || r.parQtyMilli !== null).map((r) => r.itemId));
+  for (const [k, v] of Object.entries(STOCK)) {
+    const id = iid(k);
+    if (hasLevels.has(id)) continue;
+    need(await setLevels(ctx, { itemId: id, minQty: String(v.min), parQty: String(v.par) }), `niveles ${k}`);
+  }
+
+  // Solo si la sucursal nunca tuvo ajustes: si alguien apagó el descuento, no se vuelve a encender.
+  const cfg = await ctx.db
+    .from("inventory_branch_settings")
+    .select("consume_enabled")
+    .eq("org_id", orgId)
+    .eq("branch_id", branchId)
+    .maybeSingle();
+  if (cfg.error) throw new Error("inventario (ejemplo) ajustes de sucursal");
+  if (!cfg.data) need(await setConsume(ctx, true), "activar descuento por venta");
+
+  return fresh;
 }
