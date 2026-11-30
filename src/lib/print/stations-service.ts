@@ -119,9 +119,7 @@ export async function reprintRound(ctx: PrintCtx, orderId: string, round: number
 
 export type RoundPrintStatus = {
   round: number;
-  /** Trabajo más reciente de la ronda (lo necesita `retryJob`). */
   jobId: string;
-  /** Si ese trabajo es una reimpresión. */
   reprint: boolean;
   state: JobState;
   stationName: string;
@@ -134,11 +132,10 @@ export async function orderPrintStatus(ctx: PrintCtx, orderId: string): Promise<
   if (!r.ok) return r;
   const out: RoundPrintStatus[] = [];
   for (const row of Array.isArray(r.data) ? (r.data as Row[]) : []) {
-    const jobId = uuidOf(row?.job_id);
-    if (jobId === null || !isRound(row?.round) || !JOB_STATES.includes(row.status as JobState)) continue;
+    if (!isRound(row?.round) || !isUuid(row.job_id) || !JOB_STATES.includes(row.status as JobState)) continue;
     out.push({
       round: row.round,
-      jobId,
+      jobId: uuidOf(row.job_id) as string,
       reprint: row.reprint === true,
       state: row.status as JobState,
       stationName: typeof row.station_name === "string" ? row.station_name : "",

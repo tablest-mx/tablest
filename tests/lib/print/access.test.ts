@@ -33,12 +33,8 @@ describe("rutas /imprimir/*: permiso (mismo que la pantalla que las abre)", () =
   const load = read("src/lib/print/load.ts");
   it("el servidor exige sesión de caja y permiso antes de leer nada", () => {
     expect(load).toContain('import "server-only"');
-    expect(load).toContain('requireOrderCtx("order.manage")');
-    expect(load).toContain('requireOrderCtx("payment.take")');
-  });
-  it("el recibo exige payment.take (no cae a order.manage)", () => {
-    const receipt = load.slice(load.indexOf("async function ctxFor"));
-    expect(receipt).toMatch(/recibo[\s\S]*payment\.take/);
+    expect(load).toContain("requireOrderCtx(permission)");
+    expect(load).toContain("ticketPermissions(kind)");
   });
 });
 
@@ -77,14 +73,10 @@ describe("disparo de impresión: solo en el cliente", () => {
 });
 
 describe("impresión al cobrar y desde el recibo", () => {
-  it("al registrarse el cobro se imprime la comanda de la ronda que mandó (sin esperar)", () => {
+  it("al registrarse el cobro la comanda ya no se imprime local: la crea la cola de estaciones", () => {
     const src = read("src/app/caja/cuenta/[id]/cobrar/_components/CheckoutScreen.tsx");
-    expect(src).toContain("usePrint");
-    const after = src.slice(src.indexOf("setPaid(res.data)"));
-    expect(after).toMatch(/paidComandaUrl\(res\.data\)/);
-    expect(src).not.toMatch(/await\s+print\(/);
-    // Si la base mandó la ronda a la tablet (tiene fila de cocina) no se imprime sola.
-    expect(src).toMatch(/if \(shouldPrintSentRound\(read, sentRound\)\) print\(comanda\)/);
+    expect(src).not.toContain("usePrint");
+    expect(src).not.toMatch(/\bprint\(/);
   });
   it("el recibo ofrece reimprimir la comanda solo de rondas con líneas activas", () => {
     const src = read("src/app/caja/venta/[id]/_components/SaleReceipt.tsx");
@@ -94,11 +86,10 @@ describe("impresión al cobrar y desde el recibo", () => {
 });
 
 describe("reimpresión de comanda", () => {
-  it("los botones de reimprimir piden la comanda como reimpresa; Enviar no", () => {
+  it("en la cuenta reimprimir va por la cola de estaciones; Enviar no imprime local", () => {
     const account = read("src/app/caja/cuenta/[id]/_components/AccountScreen.tsx");
-    expect(account).toMatch(/onReprint=\{\(round\) => print\(comandaUrl\(orderId, round, \{ reprint: true \}\)\)\}/);
-    // Enviar imprime la comanda solo si la ronda no llegó a la tablet (ver kitchen-integration).
-    expect(account).toMatch(/if \(shouldPrintSentRound\(read, round\)\) print\(comandaUrl\(orderId, round\)\)/);
+    expect(account).toContain("reprintRoundAction(");
+    expect(account).not.toMatch(/print\(comandaUrl/);
     const receipt = read("src/app/caja/venta/[id]/_components/SaleReceipt.tsx");
     expect(receipt).toContain("comandaUrl(sale.id, round, { reprint: true })");
   });

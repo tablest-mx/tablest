@@ -105,10 +105,9 @@ describe("orderPrintStatus", () => {
       rpc: {
         print_order_status: () => ({
           data: [
-            { round: 1, job_id: JOB, status: "printed", reprint: true, station_name: "Cocina", online: true },
-            { round: 2, job_id: JOB, status: "raro", reprint: false, station_name: "X", online: false },
-            { round: 3, job_id: "mal", status: "printed", reprint: false, station_name: "X", online: false },
-            { round: 4, status: "printed", reprint: false, station_name: "X", online: false },
+            { round: 1, job_id: JOB, reprint: true, status: "printed", station_name: "Cocina", online: true },
+            { round: 2, job_id: JOB, reprint: false, status: "raro", station_name: "X", online: false },
+            { round: 3, job_id: "mal", reprint: false, status: "failed", station_name: "X", online: false },
           ],
         }),
       },
