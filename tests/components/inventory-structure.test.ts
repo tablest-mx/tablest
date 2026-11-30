@@ -51,7 +51,7 @@ import InventarioLayout from "@/app/inventario/layout";
 import Loading from "@/app/inventario/loading";
 import InventarioIndex from "@/app/inventario/page";
 import CostosPage from "@/app/inventario/costos/page";
-import RecetasPage from "@/app/inventario/recetas/page";
+import InsumosPage from "@/app/inventario/insumos/page";
 import { inventoryTabs } from "@/lib/inventory/tabs";
 
 const src = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -209,7 +209,7 @@ describe("redirección desde /inventario", () => {
 describe("pantallas base (stubs)", () => {
   it("cada una muestra su título y el texto 'próximamente', y nada más", async () => {
     const cases: [() => Promise<ReactNode>, string][] = [
-      [RecetasPage, "Recetas"],
+      [InsumosPage, "Insumos y precios"],
       [CostosPage, "Costos y márgenes"],
     ];
     for (const [page, title] of cases) {
@@ -220,7 +220,7 @@ describe("pantallas base (stubs)", () => {
   });
 
   it("cada pantalla vive en su propio archivo y no importa servicio ni acciones (otro agente la reemplaza entera)", () => {
-    for (const f of ["recetas", "costos"]) {
+    for (const f of ["insumos", "costos"]) {
       const code = src(`src/app/inventario/${f}/page.tsx`);
       expect(code, f).not.toMatch(/^import .*(inventory\/service|inventario\/actions|_lib\/access)/m);
       expect(code, f).toContain("export default");
