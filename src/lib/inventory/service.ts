@@ -7,33 +7,48 @@ import type {
   CostingModifier,
   CostingProduct,
   CostingSection,
+  CountInput,
   InvCtx,
   InvError,
   InvResult,
   InventorySettings,
   ItemRow,
+  LevelsInput,
   PriceLogRow,
   PriceSource,
   ProductGroupLink,
   ProductTargetRow,
+  PurchaseInput,
   QuoteInput,
   QuoteResult,
   RecipeData,
   RecipeInput,
+  ReverseInput,
   SectionPriceRow,
+  ShoppingRow,
+  StockRow,
   TargetsInput,
+  WasteInput,
   AppliesTo,
   BaseUnit,
   ItemInput,
   ItemKind,
 } from "./types";
+import { suggestedBuyMilli } from "./stock";
 import { costPerBaseCcFromMilli, parseQty } from "./units";
 import {
   MAX_COST_CC,
+  MAX_STOCK_MILLI,
+  parseCountInput,
   parseItemInput,
+  parseLevelsInput,
+  parsePurchaseInput,
+  parseQtyOrZero,
   parseQuoteInput,
   parseRecipeInput,
+  parseReverseInput,
   parseTargetsInput,
+  parseWasteInput,
   uuidOf,
 } from "./validate";
 
@@ -629,6 +644,184 @@ export async function saveTargets(ctx: InvCtx, input: TargetsInput): Promise<Inv
     if (error) return dbFail(error, "targets.delete");
   }
   return ok(null);
+}
+
+// ------------------------------------------------------------ existencias (Etapa 2)
+//
+// Todo va por RPC `security definer` (el libro mayor no se escribe directo); la sesión de quien llama
+// sigue decidiendo permisos. Firmas tomadas del plan de la Etapa 2 (migración 0054).
+
+const MAX_BASE_MILLI = MAX_STOCK_MILLI;
+
+/** Existencias de la sucursal del contexto con nombre y unidad del insumo, por nombre. */
+export async function loadStock(ctx: InvCtx): Promise<InvResult<StockRow[]>> {
+  if (!ctx.branchId) return ok([]);
+  const [items, rpc] = await Promise.all([
+    readAll<{ id: string; name: string; base_unit: BaseUnit }>("stock.items", (from, to) =>
+      ctx.db.from("inventory_items").select("id, name, base_unit").eq("org_id", ctx.orgId).order("id").range(from, to),
+    ),
+    ctx.db.rpc("inventory_stock", { p_org: ctx.orgId, p_branch: ctx.branchId }),
+  ]);
+  if (!items.ok) return items;
+  if (rpc.error) return dbFail(rpc.error, "stock.rpc");
+  const names = new Map(items.data.map((i) => [i.id, i]));
+  const int = (v: unknown) => typeof v === "number" && Number.isSafeInteger(v);
+  const optInt = (v: unknown) => v === undefined || v === null || int(v);
+  const raw = rpc.data;
+  if (!Array.isArray(raw)) {
+    console.error("inventario: respuesta inesperada de existencias");
+    return fail("failed");
+  }
+  const rows: StockRow[] = [];
+  for (const r of raw as Row[]) {
+    if (
+      typeof r?.item_id !== "string" ||
+      !int(r.qty_milli) ||
+      !optInt(r.avg_cost_cc) ||
+      !optInt(r.last_cost_cc) ||
+      !optInt(r.min_qty_milli) ||
+      !optInt(r.par_qty_milli) ||
+      !optInt(r.value_cc)
+    ) {
+      console.error("inventario: respuesta inesperada de existencias");
+      return fail("failed");
+    }
+    const item = names.get(r.item_id);
+    if (!item) continue; // el insumo no es de este negocio o no se puede leer
+    rows.push({
+      itemId: r.item_id,
+      name: item.name,
+      baseUnit: item.base_unit,
+      qtyMilli: r.qty_milli as number,
+      avgCostCc: (r.avg_cost_cc as number | null | undefined) ?? null,
+      lastCostCc: (r.last_cost_cc as number | null | undefined) ?? null,
+      minQtyMilli: (r.min_qty_milli as number | null | undefined) ?? null,
+      parQtyMilli: (r.par_qty_milli as number | null | undefined) ?? null,
+      valueCc: (r.value_cc as number | null | undefined) ?? null,
+      negative: r.negative === true,
+      low: r.low === true,
+    });
+  }
+  rows.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }) || (a.itemId < b.itemId ? -1 : 1));
+  return ok(rows);
+}
+
+/**
+ * Compra de mercancía en una sola llamada (varios renglones). La cantidad llega en presentaciones
+ * ("2" kg) y se convierte a milésimas de unidad base con el factor del insumo; el costo va en
+ * centavos totales del renglón. La RPC calcula el promedio ponderado y la bitácora de precios.
+ * Idempotente por `requestId` (mismo id y datos = mismo resultado; otros datos = conflict).
+ */
+export async function recordPurchase(ctx: InvCtx, input: PurchaseInput): Promise<InvResult<{ purchaseId: string }>> {
+  const p = parsePurchaseInput(input);
+  if (!p || !ctx.branchId) return fail("invalid");
+  const ids = p.lines.map((l) => l.itemId);
+  const found = await ctx.db.from("inventory_items").select("id, purchase_factor").eq("org_id", ctx.orgId).in("id", ids);
+  if (found.error) return dbFail(found.error, "purchase.items");
+  const factors = new Map(((found.data ?? []) as { id: string; purchase_factor: number }[]).map((i) => [i.id, i.purchase_factor]));
+  const lines: { item_id: string; qty_milli: number; cost_cents: number }[] = [];
+  for (const l of p.lines) {
+    const factor = factors.get(l.itemId);
+    if (factor === undefined) return fail("not_found");
+    const presentationMilli = parseQty(l.purchaseQty);
+    if (presentationMilli === null) return fail("invalid");
+    const qtyMilli = presentationMilli * factor;
+    if (!Number.isSafeInteger(qtyMilli) || qtyMilli < 1 || qtyMilli > MAX_BASE_MILLI) return fail("invalid");
+    lines.push({ item_id: l.itemId, qty_milli: qtyMilli, cost_cents: l.totalCostCents });
+  }
+  const { data, error } = await ctx.db.rpc("inventory_record_purchase", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_supplier: p.supplier,
+    p_reference: p.reference,
+    p_lines: lines,
+    p_request_id: p.requestId,
+  });
+  if (error) return dbFail(error, "purchase.rpc");
+  const purchaseId = (data as { purchase_id?: unknown } | null)?.purchase_id;
+  if (typeof purchaseId !== "string") {
+    console.error("inventario: respuesta inesperada de la compra");
+    return fail("failed");
+  }
+  return ok({ purchaseId });
+}
+
+/** Merma de un insumo (cantidad en unidad base) con motivo de cocina. */
+export async function recordWaste(ctx: InvCtx, input: WasteInput): Promise<InvResult<null>> {
+  const w = parseWasteInput(input);
+  if (!w || !ctx.branchId) return fail("invalid");
+  const qtyMilli = parseQty(w.qty);
+  if (qtyMilli === null || qtyMilli > MAX_BASE_MILLI) return fail("invalid");
+  const { error } = await ctx.db.rpc("inventory_record_waste", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_item: w.itemId,
+    p_qty_milli: qtyMilli,
+    p_reason: w.reason,
+    p_note: w.note,
+    p_request_id: w.requestId,
+  });
+  return error ? dbFail(error, "waste.rpc") : ok(null);
+}
+
+/** Conteo físico: cada línea fija la existencia contada (puede ser 0). */
+export async function recordCount(ctx: InvCtx, input: CountInput): Promise<InvResult<null>> {
+  const c = parseCountInput(input);
+  if (!c || !ctx.branchId) return fail("invalid");
+  const lines = c.lines.map((l) => ({ item_id: l.itemId, counted_qty_milli: parseQtyOrZero(l.countedQty) as number }));
+  const { error } = await ctx.db.rpc("inventory_record_count", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_lines: lines,
+    p_request_id: c.requestId,
+  });
+  return error ? dbFail(error, "count.rpc") : ok(null);
+}
+
+/** Mínimo y par de un insumo en la sucursal (null quita el nivel). */
+export async function setLevels(ctx: InvCtx, input: LevelsInput): Promise<InvResult<null>> {
+  const l = parseLevelsInput(input);
+  if (!l || !ctx.branchId) return fail("invalid");
+  const { error } = await ctx.db.rpc("inventory_set_levels", {
+    p_org: ctx.orgId,
+    p_branch: ctx.branchId,
+    p_item: l.itemId,
+    p_min_milli: l.minQty === null ? null : parseQtyOrZero(l.minQty),
+    p_par_milli: l.parQty === null ? null : parseQtyOrZero(l.parQty),
+  });
+  return error ? dbFail(error, "levels.rpc") : ok(null);
+}
+
+/** Activa o apaga el descuento por venta de la sucursal. */
+export async function setConsume(ctx: InvCtx, enabled: boolean): Promise<InvResult<null>> {
+  if (typeof enabled !== "boolean" || !ctx.branchId) return fail("invalid");
+  const { error } = await ctx.db.rpc("inventory_set_consume", { p_org: ctx.orgId, p_branch: ctx.branchId, p_enabled: enabled });
+  return error ? dbFail(error, "consume.rpc") : ok(null);
+}
+
+/** Reverso manual de lo descontado por una línea anulada (una vez por línea; el segundo intento es conflict). */
+export async function reverseItem(ctx: InvCtx, input: ReverseInput): Promise<InvResult<null>> {
+  const r = parseReverseInput(input);
+  if (!r) return fail("invalid");
+  const { error } = await ctx.db.rpc("inventory_reverse_item", {
+    p_org: ctx.orgId,
+    p_order_item: r.orderItemId,
+    p_reason: r.reason,
+    p_request_id: r.requestId,
+  });
+  return error ? dbFail(error, "reverse.rpc") : ok(null);
+}
+
+/** Lista de compras sugerida: par − existencia de lo que está en o bajo el mínimo. */
+export async function loadShoppingList(ctx: InvCtx): Promise<InvResult<ShoppingRow[]>> {
+  const stock = await loadStock(ctx);
+  if (!stock.ok) return stock;
+  const rows: ShoppingRow[] = [];
+  for (const s of stock.data) {
+    const buyMilli = suggestedBuyMilli(s.qtyMilli, s.minQtyMilli, s.parQtyMilli);
+    if (buyMilli > 0) rows.push({ itemId: s.itemId, name: s.name, buyMilli, unitLabel: s.baseUnit });
+  }
+  return ok(rows);
 }
 
 // ------------------------------------------------------------ datos del costeo

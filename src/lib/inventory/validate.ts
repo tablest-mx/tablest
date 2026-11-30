@@ -5,6 +5,7 @@
 // minúsculas, textos recortados), o null si algo no cuadra.
 
 import { validateName } from "../catalog/validate";
+import { WASTE_REASONS, type WasteReason } from "./stock";
 import { parseQty } from "./units";
 import type {
   AppliesTo,
@@ -185,6 +186,122 @@ export function parseRecipeInput(v: unknown): RecipeInput | null {
     return { scope: "override", productId, modifierId, lines };
   }
   return null;
+}
+
+// ------------------------------------------------------------ existencias (Etapa 2)
+
+export const MAX_PURCHASE_LINES = 100;
+const MAX_REASON = 200;
+const MAX_REFERENCE = 60;
+const MAX_SUPPLIER = 80;
+
+/** Cantidad en milésimas que admite el cero ("0", "0.0"): un conteo de 0 es válido. null si no cuadra. */
+export function parseQtyOrZero(v: unknown): number | null {
+  if (typeof v !== "string") return null;
+  if (/^0(?:[.,]0{1,3})?$/.test(v.trim())) return 0;
+  return parseQty(v);
+}
+
+/** Tope de una cantidad de existencias en milésimas (el de `parseQty`: 999 999 999.999 unidades). */
+export const MAX_STOCK_MILLI = 999_999_999_999;
+
+/** Texto opcional: vacío o ausente = null; no-texto o largo/con control = undefined (inválido). */
+function optText(v: unknown, max: number): string | null | undefined {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "string") return undefined;
+  const t = v.trim();
+  if (t === "") return null;
+  return t.length <= max && !/\p{Cc}/u.test(t) ? t : undefined;
+}
+
+export type CleanPurchase = {
+  supplier: string | null;
+  reference: string | null;
+  lines: { itemId: string; purchaseQty: string; totalCostCents: number }[];
+  requestId: string;
+};
+
+export function parsePurchaseInput(v: unknown): CleanPurchase | null {
+  if (!isPlain(v)) return null;
+  const requestId = uuidOf(v.requestId);
+  const supplier = optText(v.supplier, MAX_SUPPLIER);
+  const reference = optText(v.reference, MAX_REFERENCE);
+  if (requestId === null || supplier === undefined || reference === undefined) return null;
+  if (!Array.isArray(v.lines) || v.lines.length < 1 || v.lines.length > MAX_PURCHASE_LINES) return null;
+  const seen = new Set<string>();
+  const lines: CleanPurchase["lines"] = [];
+  for (const raw of v.lines) {
+    if (!isPlain(raw)) return null;
+    const itemId = uuidOf(raw.itemId);
+    if (itemId === null || seen.has(itemId)) return null;
+    if (typeof raw.purchaseQty !== "string" || parseQty(raw.purchaseQty) === null) return null;
+    if (!intIn(raw.totalCostCents, 1, Number.MAX_SAFE_INTEGER)) return null;
+    seen.add(itemId);
+    lines.push({ itemId, purchaseQty: raw.purchaseQty.trim(), totalCostCents: raw.totalCostCents });
+  }
+  return { supplier, reference, lines, requestId };
+}
+
+export type CleanWaste = { itemId: string; qty: string; reason: WasteReason; note: string | null; requestId: string };
+
+export function parseWasteInput(v: unknown): CleanWaste | null {
+  if (!isPlain(v)) return null;
+  const itemId = uuidOf(v.itemId);
+  const requestId = uuidOf(v.requestId);
+  const note = optText(v.note, MAX_NOTE);
+  if (itemId === null || requestId === null || note === undefined) return null;
+  if (typeof v.qty !== "string" || parseQty(v.qty) === null) return null;
+  if (!WASTE_REASONS.includes(v.reason as WasteReason)) return null;
+  return { itemId, qty: v.qty.trim(), reason: v.reason as WasteReason, note, requestId };
+}
+
+export type CleanCount = { lines: { itemId: string; countedQty: string }[]; requestId: string };
+
+export function parseCountInput(v: unknown): CleanCount | null {
+  if (!isPlain(v)) return null;
+  const requestId = uuidOf(v.requestId);
+  if (requestId === null) return null;
+  if (!Array.isArray(v.lines) || v.lines.length < 1 || v.lines.length > MAX_PURCHASE_LINES * 10) return null;
+  const seen = new Set<string>();
+  const lines: CleanCount["lines"] = [];
+  for (const raw of v.lines) {
+    if (!isPlain(raw)) return null;
+    const itemId = uuidOf(raw.itemId);
+    if (itemId === null || seen.has(itemId) || parseQtyOrZero(raw.countedQty) === null) return null;
+    seen.add(itemId);
+    lines.push({ itemId, countedQty: (raw.countedQty as string).trim() });
+  }
+  return { lines, requestId };
+}
+
+export type CleanLevels = { itemId: string; minQty: string | null; parQty: string | null };
+
+export function parseLevelsInput(v: unknown): CleanLevels | null {
+  if (!isPlain(v)) return null;
+  const itemId = uuidOf(v.itemId);
+  if (itemId === null) return null;
+  const level = (x: unknown): string | null | undefined => {
+    if (x === undefined || x === null) return null;
+    return parseQtyOrZero(x) === null ? undefined : (x as string).trim();
+  };
+  const minQty = level(v.minQty);
+  const parQty = level(v.parQty);
+  if (minQty === undefined || parQty === undefined) return null;
+  const minMilli = minQty === null ? null : parseQtyOrZero(minQty);
+  const parMilli = parQty === null ? null : parseQtyOrZero(parQty);
+  if (minMilli !== null && parMilli !== null && parMilli < minMilli) return null; // el par no baja del mínimo
+  return { itemId, minQty, parQty };
+}
+
+export type CleanReverse = { orderItemId: string; reason: string; requestId: string };
+
+export function parseReverseInput(v: unknown): CleanReverse | null {
+  if (!isPlain(v)) return null;
+  const orderItemId = uuidOf(v.orderItemId);
+  const requestId = uuidOf(v.requestId);
+  const reason = shortText(v.reason, MAX_REASON);
+  if (orderItemId === null || requestId === null || reason === null) return null;
+  return { orderItemId, reason, requestId };
 }
 
 export function parseTargetsInput(v: unknown): TargetsInput | null {

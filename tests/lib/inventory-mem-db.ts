@@ -135,3 +135,27 @@ export function memDb(opts: MemDbOptions = {}) {
 }
 
 export type MemDb = ReturnType<typeof memDb>;
+
+type RpcHandler = (args: Record<string, unknown>) => { data?: unknown; error?: DbError | null };
+
+/**
+ * Envuelve una RPC con la idempotencia por `p_request_id` de las RPC de existencias: el mismo id con
+ * los mismos datos devuelve el resultado anterior sin ejecutar otra vez; con datos distintos,
+ * `conflict` (P0001). `calls` cuenta las ejecuciones reales.
+ */
+export function idempotentRpc(handler: RpcHandler): RpcHandler & { calls: () => number } {
+  const seen = new Map<string, { sig: string; result: ReturnType<RpcHandler> }>();
+  let calls = 0;
+  const wrapped = ((args: Record<string, unknown>) => {
+    const id = String(args.p_request_id);
+    const sig = JSON.stringify(Object.entries(args).filter(([k]) => k !== "p_request_id").sort());
+    const prev = seen.get(id);
+    if (prev) return prev.sig === sig ? prev.result : { error: { code: "P0001", message: "conflict" } };
+    calls += 1;
+    const result = handler(args);
+    if (!result.error) seen.set(id, { sig, result });
+    return result;
+  }) as RpcHandler & { calls: () => number };
+  wrapped.calls = () => calls;
+  return wrapped;
+}
