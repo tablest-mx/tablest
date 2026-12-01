@@ -150,3 +150,33 @@ describe("buildReceipt: cliente", () => {
     expect(out).not.toMatch(/[​‮]/u);
   });
 });
+
+describe("buildReceipt: sellos del cliente", () => {
+  const base = text(buildReceipt(paid(), cfg, ctx));
+  it("con 7/10 trae la línea centrada antes del pie y no anuncia premio", () => {
+    const ls = buildReceipt(paid(), cfg, { ...ctx, stamps: { count: 7, required: 10 } });
+    const i = ls.findIndex((l) => l.text === "Sellos: 7/10");
+    expect(i).toBeGreaterThan(-1);
+    expect(ls[i].align).toBe("center");
+    expect(ls.findIndex((l) => l.text === "Gracias por su visita")).toBeGreaterThan(i);
+    expect(text(ls)).not.toContain("Premio disponible");
+  });
+  it("con 12/10 trae también el aviso de premio", () => {
+    const out = text(buildReceipt(paid(), cfg, { ...ctx, stamps: { count: 12, required: 10 } }));
+    expect(out).toContain("Sellos: 12/10");
+    expect(out).toContain("Premio disponible");
+  });
+  it("con null o sin campo el texto es idéntico al de siempre", () => {
+    expect(text(buildReceipt(paid(), cfg, { ...ctx, stamps: null }))).toBe(base);
+    expect(base).not.toContain("Sellos");
+  });
+  it("en inglés usa Stamps y Reward available", () => {
+    const out = text(buildReceipt(paid(), cfg, { ...ctx, locale: "en", stamps: { count: 10, required: 10 } }));
+    expect(out).toContain("Stamps: 10/10");
+    expect(out).toContain("Reward available");
+  });
+  it("la cuenta no cambia aunque llegue stamps", () => {
+    const o = order([line({ name_snapshot: "Taco" })]);
+    expect(text(buildAccount(o, cfg, { ...ctx, stamps: { count: 7, required: 10 } }))).toBe(text(buildAccount(o, cfg, ctx)));
+  });
+});

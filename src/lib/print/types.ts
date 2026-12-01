@@ -19,6 +19,8 @@ export type TicketCtx = {
   waiter?: string | null;
   /** Zona horaria de las fechas; sin ella, la del equipo que imprime. */
   timeZone?: string;
+  /** Sellos del cliente ligado a la venta (solo el recibo); sin cliente o sin programa, null. */
+  stamps?: { count: number; required: number } | null;
 };
 
 /** `reprint`: la pide un botón de reimprimir (no el envío ni el cobro): se marca REIMPRESA. */
@@ -47,6 +49,8 @@ type Labels = {
   refunded: string;
   refundedTip: string;
   reason: string;
+  stamps: (count: number, required: number) => string;
+  rewardReady: string;
   methods: { cash: string; card: string; transfer: string };
   testTitle: string;
   testWidth: (mm: number, cols: number) => string;
@@ -78,6 +82,8 @@ export const LABELS: Record<TicketLocale, Labels> = {
     refunded: "Reembolsado",
     refundedTip: "Propina reembolsada",
     reason: "Motivo",
+    stamps: (c, n) => `Sellos: ${c}/${n}`,
+    rewardReady: "Premio disponible",
     methods: { cash: "Efectivo", card: "Tarjeta", transfer: "Transferencia" },
     testTitle: "TICKET DE PRUEBA",
     testWidth: (mm, cols) => `Papel ${mm} mm, ${cols} columnas`,
@@ -107,6 +113,8 @@ export const LABELS: Record<TicketLocale, Labels> = {
     refunded: "Refunded",
     refundedTip: "Tip refunded",
     reason: "Reason",
+    stamps: (c, n) => `Stamps: ${c}/${n}`,
+    rewardReady: "Reward available",
     methods: { cash: "Cash", card: "Card", transfer: "Transfer" },
     testTitle: "TEST TICKET",
     testWidth: (mm, cols) => `Paper ${mm} mm, ${cols} columns`,

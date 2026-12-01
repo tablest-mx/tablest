@@ -133,6 +133,12 @@ export function buildReceipt(rawSale: SaleDetail, cfg: Cfg, rawCtx: TicketCtx): 
     if (sale.refunded_tip_cents > 0) row(t.refundedTip, `-${money(sale.refunded_tip_cents)}`);
   }
 
+  if (ctx.stamps) {
+    s.rule();
+    add([t.stamps(ctx.stamps.count, ctx.stamps.required)], "bold", "center");
+    if (ctx.stamps.count >= ctx.stamps.required) add([t.rewardReady], undefined, "center");
+  }
+
   s.footer(cfg.footer);
   return s.out;
 }
