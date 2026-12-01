@@ -221,8 +221,10 @@ describe("customer_lookup", () => {
   });
 
   it("ningún detalle de la bitácora del negocio contiene el teléfono", async () => {
+    // Los detalles son UUID (hexadecimal) y pueden contener "998" por azar; un
+    // teléfono de estas pruebas es "+52" o diez dígitos seguidos que empiezan en 998.
     const { rows } = await pg.query<{ n: number }>(
-      "select count(*)::int as n from public.access_log where org_id = $1 and detail like '%998%'",
+      "select count(*)::int as n from public.access_log where org_id = $1 and (detail like '%+52%' or detail ~ '998[0-9]{7}')",
       [a.orgId],
     );
     expect(rows[0].n).toBe(0);
