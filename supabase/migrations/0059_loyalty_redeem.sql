@@ -454,7 +454,7 @@ grant execute on function public._recalc_order(uuid, uuid, integer) to service_r
 -- → qty 1) y con canjes pasa al cambiar la pieza regalada por una más barata. Este disparador
 -- solo acota el descuento al importe nuevo; el recálculo de la misma transacción lo reemplaza
 -- en seguida. Una línea enviada no cambia de importe (lo rechaza `order_items_guard`).
-create function public.order_items_discount_clamp()
+create or replace function public.order_items_discount_clamp()
 returns trigger
 language plpgsql
 security definer
@@ -468,6 +468,7 @@ $$;
 
 revoke all on function public.order_items_discount_clamp() from public, anon, authenticated;
 
+drop trigger if exists order_items_discount_clamp on public.order_items;
 create trigger order_items_discount_clamp
   before update of line_total_cents on public.order_items
   for each row
