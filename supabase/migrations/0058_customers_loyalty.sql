@@ -808,7 +808,7 @@ create trigger refunds_loyalty_on_refund
 
 -- Ajuste manual de sellos. Pide `order.manage` (caja) o `customer_access` (administración), y
 -- además `loyalty.adjust` o un comprobante de gerente (sujeto = cliente, sin versión, motivo e
--- importe = |delta|). Idempotente por `p_request_id`. Devuelve {ledger_id, balance, stamps}.
+-- importe que codifica el signo: delta si es positivo, 100000 + |delta| si es negativo). Idempotente por `p_request_id`. Devuelve {ledger_id, balance, stamps}.
 create function public.loyalty_adjust(
   p_org           uuid,
   p_customer      uuid,
@@ -871,7 +871,10 @@ begin
 
   if not v_can then
     v_authorizer := public._consume_subject_authorization(
-      p_org, v_member, p_authorization, 'loyalty.adjust', p_customer, 0, false, v_reason, abs(p_delta)
+      p_org, v_member, p_authorization, 'loyalty.adjust', p_customer, 0, false, v_reason,
+      -- El importe codifica el signo (como `stampAdjustAuthAmount`): +n → n, −n → 100000 + n.
+      -- Con |delta| un comprobante para −10 serviría para +10.
+      case when p_delta < 0 then 100000 - p_delta else p_delta end
     );
     if v_authorizer is null then
       raise exception 'forbidden' using errcode = '42501';

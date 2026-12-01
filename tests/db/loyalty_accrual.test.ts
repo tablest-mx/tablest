@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Client } from "pg";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { stampAdjustAuthAmount } from "@/lib/customers/validate";
 import { loadLocalEnv } from "./helpers/local-env";
 import { cleanup, createOrgMember, createOrgWithOwner, type OrgMember, type OrgWithOwner } from "./helpers";
 import {
@@ -508,6 +509,34 @@ describe("loyalty_adjust", () => {
     );
     const used = await pg.query("select used_at from public.pin_authorizations where id = $1", [auth]);
     expect(used.rows[0].used_at).toBeNull();
+  });
+
+  // El importe del comprobante codifica el signo: +n → n; −n → 100000 + n (ver
+  // `stampAdjustAuthAmount`). Un comprobante para −N no sirve para +N ni al revés.
+  it("comprobante para +10 no sirve para −10 → forbidden y no se gasta", async () => {
+    const c = await newCustomer(shop);
+    await adjust(shop.org.client, c, 20, "Saldo inicial");
+    const auth = await receipt(shop.org, "loyalty.adjust", c, null, "Canje", 10, cashier.membershipId);
+    expect((await adjust(cashier.client, c, -10, "Canje", randomUUID(), auth)).error?.message).toBe("forbidden");
+    const used = await pg.query("select used_at from public.pin_authorizations where id = $1", [auth]);
+    expect(used.rows[0].used_at).toBeNull();
+    expect(await balance(c)).toBe(20);
+  });
+
+  it("comprobante para −10 no sirve para +10 → forbidden; sí para −10", async () => {
+    const c = await newCustomer(shop);
+    await adjust(shop.org.client, c, 20, "Saldo inicial");
+    const minus = stampAdjustAuthAmount(-10);
+    expect(minus).toBe(100_010);
+    const auth = await receipt(shop.org, "loyalty.adjust", c, null, "Canje", minus, cashier.membershipId);
+    expect((await adjust(cashier.client, c, 10, "Canje", randomUUID(), auth)).error?.message).toBe("forbidden");
+    const unused = await pg.query("select used_at from public.pin_authorizations where id = $1", [auth]);
+    expect(unused.rows[0].used_at).toBeNull();
+    expect(await balance(c)).toBe(20);
+
+    const ok = await adjust(cashier.client, c, -10, "Canje", randomUUID(), auth);
+    expect(ok.error, ok.error?.message).toBeNull();
+    expect(await balance(c)).toBe(10);
   });
 
   it("delta 0 o 101, motivo vacío o request_id nulo → invalid", async () => {

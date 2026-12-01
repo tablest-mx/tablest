@@ -7,7 +7,7 @@ import type { CustomerErrorKey, CustomerResult } from "@/lib/customers/errors";
 import { adjustRequestFor, parseStampDelta, type AdjustRequest } from "@/lib/customers/panel-view";
 import { maskPhone } from "@/lib/customers/phone";
 import type { CustomerSummary } from "@/lib/customers/types";
-import { reasonOf } from "@/lib/customers/validate";
+import { reasonOf, stampAdjustAuthAmount } from "@/lib/customers/validate";
 import { newRequestId } from "@/lib/orders/payments";
 import { btn, btnPrimary, errorText, field } from "../../../_components/ui";
 
@@ -23,8 +23,8 @@ export type AdjustInput = {
 
 /**
  * Ajuste manual de sellos desde la caja (motivo y ± sellos). Sin `loyalty.adjust`, un gerente lo
- * autoriza con su PIN: el comprobante queda atado al cliente, al motivo y a |sellos| (la base los
- * compara al canjearlo). El identificador del intento se conserva mientras no cambien cliente,
+ * autoriza con su PIN: el comprobante queda atado al cliente, al motivo y a los sellos con su signo
+ * (`stampAdjustAuthAmount`; la base los compara al canjearlo). El identificador del intento se conserva mientras no cambien cliente,
  * sellos ni motivo: un reintento tras un fallo no duplica el ajuste.
  */
 export default function StampsAdjustForm({
@@ -154,8 +154,8 @@ export default function StampsAdjustForm({
           permissionKey="loyalty.adjust"
           subjectId={customer.id}
           subjectReason={ask.reason}
-          // La base compara |sellos| con el comprobante; no es dinero: se muestra en `details`.
-          subjectAmountCents={Math.abs(ask.delta)}
+          // La base compara los sellos con signo codificado; no es dinero: se muestra en `details`.
+          subjectAmountCents={stampAdjustAuthAmount(ask.delta)}
           hideAmount
           details={
             <div className="flex flex-col gap-1 text-left">

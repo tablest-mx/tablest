@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { displayNameOf, reasonOf, stampDeltaOf } from "@/lib/customers/validate";
+import {
+  displayNameOf,
+  reasonOf,
+  STAMP_ADJUST_NEGATIVE_OFFSET,
+  stampAdjustAuthAmount,
+  stampDeltaOf,
+} from "@/lib/customers/validate";
 import { mapCustomerRpcError } from "@/lib/customers/errors";
 import { CUSTOMER_NOTICE_VERSION } from "@/lib/customers/notice";
 
@@ -32,6 +38,27 @@ describe("stampDeltaOf", () => {
     expect(stampDeltaOf(-100)).toBe(-100);
     expect(stampDeltaOf(100)).toBe(100);
     expect(stampDeltaOf(3)).toBe(3);
+  });
+});
+
+describe("stampAdjustAuthAmount", () => {
+  it("el importe del comprobante distingue el signo: +n → n, −n → 100000 + n", () => {
+    expect(STAMP_ADJUST_NEGATIVE_OFFSET).toBe(100_000);
+    expect(stampAdjustAuthAmount(10)).toBe(10);
+    expect(stampAdjustAuthAmount(-10)).toBe(100_010);
+    expect(stampAdjustAuthAmount(1)).toBe(1);
+    expect(stampAdjustAuthAmount(100)).toBe(100);
+    expect(stampAdjustAuthAmount(-1)).toBe(100_001);
+    expect(stampAdjustAuthAmount(-100)).toBe(100_100);
+  });
+  it("+N y −N nunca comparten importe", () => {
+    const seen = new Set<number>();
+    for (let n = -100; n <= 100; n++) {
+      if (n === 0) continue;
+      const a = stampAdjustAuthAmount(n);
+      expect(seen.has(a)).toBe(false);
+      seen.add(a);
+    }
   });
 });
 
