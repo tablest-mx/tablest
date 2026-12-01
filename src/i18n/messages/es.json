@@ -360,7 +360,8 @@
       "invalid": "Revisa los datos e inténtalo de nuevo.",
       "not_found": "No encontramos eso: puede que ya no exista.",
       "conflict": "Esa acción ya no es posible en el estado actual de la cuenta.",
-      "failed": "No se pudo completar. Inténtalo de nuevo."
+      "failed": "No se pudo completar. Inténtalo de nuevo.",
+      "rate_limited": "Demasiadas búsquedas; espera unos minutos."
     },
     "checkout": {
       "errors": {
@@ -802,6 +803,41 @@
         "saving": "Guardando…",
         "clear": "Quitar nombre"
       }
+    },
+    "customerPanel": {
+      "title": "Cliente frecuente",
+      "phoneLabel": "Teléfono del cliente",
+      "search": "Buscar",
+      "searching": "Buscando…",
+      "notFound": "No hay ningún cliente con ese teléfono.",
+      "registerOffer": "Registrar a este cliente",
+      "registerTitle": "Registrar cliente",
+      "nameLabel": "Nombre de pila (opcional)",
+      "consent": "El cliente conoce el aviso de privacidad",
+      "register": "Registrar",
+      "registering": "Registrando…",
+      "duplicate": "Ese teléfono ya está registrado: búscalo.",
+      "cancel": "Cancelar",
+      "link": "Ligar a la cuenta",
+      "linking": "Ligando…",
+      "unlink": "Quitar",
+      "noName": "Sin nombre",
+      "stamps": "Sellos {count}",
+      "rewardReady": "Premio disponible",
+      "staff": "Personal",
+      "programOff": "Programa apagado",
+      "adjust": "Ajustar sellos",
+      "adjustDelta": "Sellos (positivo suma, negativo resta)",
+      "adjustReason": "Motivo",
+      "adjustSave": "Guardar ajuste",
+      "adjustSaving": "Guardando…",
+      "adjustInvalid": "Escribe un número entero de −100 a 100 (distinto de 0) y un motivo.",
+      "adjustDone": "Sellos ajustados.",
+      "adjustAuthTitle": "Ajuste de sellos",
+      "adjustAuthCustomer": "Cliente: {name}",
+      "adjustAuthDelta": "Sellos: {delta}",
+      "checkout": "Cliente: {name} · Sellos {count}",
+      "checkoutNoProgram": "Cliente: {name}"
     },
     "sale": {
       "title": "Recibo",

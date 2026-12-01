@@ -360,7 +360,8 @@
       "invalid": "Check the details and try again.",
       "not_found": "We couldn't find that: it may no longer exist.",
       "conflict": "That action is no longer possible in the order's current state.",
-      "failed": "Couldn't complete that. Please try again."
+      "failed": "Couldn't complete that. Please try again.",
+      "rate_limited": "Too many searches; wait a few minutes."
     },
     "checkout": {
       "errors": {
@@ -802,6 +803,41 @@
         "saving": "Saving…",
         "clear": "Remove name"
       }
+    },
+    "customerPanel": {
+      "title": "Loyalty customer",
+      "phoneLabel": "Customer phone",
+      "search": "Search",
+      "searching": "Searching…",
+      "notFound": "No customer has that phone number.",
+      "registerOffer": "Register this customer",
+      "registerTitle": "Register customer",
+      "nameLabel": "First name (optional)",
+      "consent": "The customer has been shown the privacy notice",
+      "register": "Register",
+      "registering": "Registering…",
+      "duplicate": "That phone is already registered: search for it.",
+      "cancel": "Cancel",
+      "link": "Link to the check",
+      "linking": "Linking…",
+      "unlink": "Remove",
+      "noName": "No name",
+      "stamps": "Stamps {count}",
+      "rewardReady": "Reward available",
+      "staff": "Staff",
+      "programOff": "Program off",
+      "adjust": "Adjust stamps",
+      "adjustDelta": "Stamps (positive adds, negative subtracts)",
+      "adjustReason": "Reason",
+      "adjustSave": "Save adjustment",
+      "adjustSaving": "Saving…",
+      "adjustInvalid": "Enter a whole number from −100 to 100 (not 0) and a reason.",
+      "adjustDone": "Stamps adjusted.",
+      "adjustAuthTitle": "Stamp adjustment",
+      "adjustAuthCustomer": "Customer: {name}",
+      "adjustAuthDelta": "Stamps: {delta}",
+      "checkout": "Customer: {name} · Stamps {count}",
+      "checkoutNoProgram": "Customer: {name}"
     },
     "sale": {
       "title": "Receipt",

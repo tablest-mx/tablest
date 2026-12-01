@@ -7,6 +7,7 @@ import { isUuid } from "@/lib/catalog/service-core";
 import { requireOrderCtx } from "@/lib/orders/context";
 import { boardErrorKey } from "@/lib/orders/errors";
 import { getOrder } from "@/lib/orders/service";
+import { getOrderLoyalty } from "@/lib/customers/service";
 import { createServerClient } from "@/lib/supabase/server";
 import { btn, btnPrimary, errorText } from "../../../_components/ui";
 import CheckoutScreen from "./_components/CheckoutScreen";
@@ -78,8 +79,17 @@ export default async function CheckoutPage({ params }: PageProps<"/caja/cuenta/[
         .eq("id", order.data.shift_id)
         .maybeSingle<{ status: string }>();
       const shiftOpen = shiftError ? true : shift?.status === "open";
+      // Cliente frecuente: solo se muestra; si la lectura falla, el cobro sigue sin resumen.
+      const loyalty = await getOrderLoyalty(ctx.data, order.data.id);
       screen = true;
-      body = <CheckoutScreen initialOrder={order.data} tableName={tableName} shiftOpen={shiftOpen} />;
+      body = (
+        <CheckoutScreen
+          initialOrder={order.data}
+          tableName={tableName}
+          shiftOpen={shiftOpen}
+          loyalty={loyalty.ok ? loyalty.data : null}
+        />
+      );
     }
   }
 

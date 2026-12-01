@@ -34,6 +34,7 @@ import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/ser
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { usePolling } from "@/lib/orders/use-polling";
 import type { AccountKitchen } from "@/lib/kitchen/integration";
+import type { OrderLoyaltyState } from "@/lib/customers/types";
 import { newRequestId } from "@/lib/orders/payments";
 import { orderPrintStatusAction, reprintRoundAction, retryJobAction } from "@/app/estacion/actions";
 import { cuentaUrl } from "@/lib/print/frame";
@@ -46,6 +47,13 @@ import {
   removePromotionAction,
   setOrderCustomerAction,
 } from "../../../checkout-actions";
+import {
+  adjustStampsAction,
+  linkCustomerAction,
+  lookupCustomerAction,
+  orderLoyaltyAction,
+  registerCustomerAction,
+} from "../../../customer-actions";
 import { getAccountKitchenAction } from "../../../kitchen-actions";
 import {
   addItemAction,
@@ -63,6 +71,7 @@ import AdjustmentsPanel from "./AdjustmentsPanel";
 import CancelOrderPanel from "./CancelOrderPanel";
 import Configurator from "./Configurator";
 import CustomerField from "./CustomerField";
+import CustomerPanel from "./CustomerPanel";
 import DiscountDialog from "./DiscountDialog";
 import NoticeView from "./NoticeView";
 import OrderLines from "./OrderLines";
@@ -94,8 +103,11 @@ export default function AccountScreen({
   permissions,
   canLink,
   shiftOpen,
+  initialLoyalty,
 }: {
   initialOrder: OrderDetail;
+  /** Programa de sellos y cliente ligado al cargar (null si no se pudo leer: sin panel hasta releerlo). */
+  initialLoyalty: OrderLoyaltyState | null;
   initialMenu: Menu;
   /** Modalidad de cocina y estado de las rondas al cargar (null si no se pudo leer: sin estados). */
   initialKitchen: AccountKitchen | null;
@@ -122,6 +134,7 @@ export default function AccountScreen({
   const [order, setOrder] = useState<OrderDetail>(initialOrder);
   const [menu, setMenu] = useState<Menu>(initialMenu);
   const [kitchen, setKitchen] = useState<AccountKitchen | null>(initialKitchen);
+  const [loyalty, setLoyalty] = useState<OrderLoyaltyState | null>(initialLoyalty);
   // Estado de la comanda por ronda en la cola de estaciones (se consulta cada 5 s).
   const [printStatus, setPrintStatus] = useState<RoundPrintStatus[]>([]);
   const [printBusy, setPrintBusy] = useState(false);
@@ -149,6 +162,7 @@ export default function AccountScreen({
   const canTakePayment = permissions.includes("payment.take");
   const canDiscount =permissions.includes("discount.apply");
   const canRemovePromotion = permissions.includes("promotion.remove");
+  const canAdjustStamps = permissions.includes("loyalty.adjust");
   const groupOf = useMemo(() => modifierGroupNames(menu.products), [menu.products]);
   const productOf = useMemo(() => {
     const byId = new Map(menu.products.map((p) => [p.id, p]));
@@ -549,6 +563,33 @@ export default function AccountScreen({
       )
     )?.ok === true;
 
+  // Cliente frecuente: estado del programa y del cliente ligado. Secundario: si una lectura falla
+  // se conserva lo último (la base vuelve a decidir en cada acción).
+  const refreshLoyalty = useCallback(async () => {
+    try {
+      const r = await orderLoyaltyAction(orderId);
+      if (r.ok) setLoyalty(r.data);
+    } catch {
+      // se conserva el último estado
+    }
+  }, [orderId]);
+  // El cliente ligado cambió (aquí o en otro dispositivo, visto por el sondeo): se relee su resumen.
+  const loyaltyFor = useRef(initialOrder.customer_id);
+  useEffect(() => {
+    if (order.customer_id === loyaltyFor.current) return;
+    loyaltyFor.current = order.customer_id;
+    void refreshLoyalty();
+  }, [order.customer_id, refreshLoyalty]);
+
+  /** Liga o quita el cliente por el mismo camino que el nombre: una acción a la vez y la cuenta se relee. */
+  const linkCustomer = async (customerId: string | null): Promise<boolean> =>
+    (
+      await run("customerLink", async () => {
+        const r = await linkCustomerAction({ orderId, version: version(), customerId });
+        return r.ok ? r : { ok: false as const, error: r.error === "rate_limited" ? "failed" : r.error };
+      })
+    )?.ok === true;
+
   /**
    * El gerente tecleó su PIN viendo `shown`. Solo se ejecuta si eso sigue siendo exactamente lo
    * vigente; si la cuenta cambió mientras tanto, no se hace nada: el diálogo (que se rehace con
@@ -832,6 +873,18 @@ export default function AccountScreen({
             onRemoveDiscount={removeDiscount}
           />
           {isOpen && <CustomerField saved={order.customer_name} busyKind={busyKind} onSave={saveCustomer} />}
+          {isOpen && loyalty && (
+            <CustomerPanel
+              state={loyalty}
+              busy={busy}
+              canAdjust={canAdjustStamps}
+              onLookup={lookupCustomerAction}
+              onRegister={registerCustomerAction}
+              onLink={linkCustomer}
+              onAdjust={adjustStampsAction}
+              onChanged={() => void refreshLoyalty()}
+            />
+          )}
           {/* Pie del ticket: Guardar y Cobrar siempre a la vista (se pegan al borde inferior al desplazar). */}
           {(isOpen || pay !== null) && (
             <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t border-line bg-surface px-1 pb-2 pt-3">
