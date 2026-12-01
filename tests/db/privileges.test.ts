@@ -25,6 +25,9 @@ const AUTHENTICATED_FUNCTIONS = [
   "clock_correct",
   "clock_photo_forget",
   "close_shift",
+  // Clientes (0058): las políticas de las tablas de clientes y sellos la invocan con el rol de la
+  // sesión (customer.manage y cuenta con correo); solo dice algo de la propia sesión.
+  "customer_access",
   "get_shift_summary",
   "has_permission",
   // Inventario (0053): las políticas de las tablas de costeo la invocan con el rol de la sesión
