@@ -7,7 +7,7 @@ const nav = buildNav({
   role: "owner",
   permissions: [
     "order.manage", "payment.take", "shift.manage", "reports.view", "catalog.manage", "clock.view",
-    "staff.manage", "settings.manage", "kitchen.manage", "inventory.view", "inventory.manage",
+    "staff.manage", "settings.manage", "kitchen.manage", "inventory.view", "inventory.manage", "customer.manage",
   ],
   hasEmailSession: true,
   kitchenMode: "screen",
@@ -20,6 +20,9 @@ describe("activeGroupId", () => {
     ["/caja/cuenta/abc", "ventas"],
     ["/caja/ventas", "ventas"],
     ["/caja/turno", "ventas"],
+    ["/clientes", "clientes"],
+    ["/clientes/abc", "clientes"],
+    ["/clientes/programa", "clientes"],
     ["/reportes", "reportes"],
     ["/catalog", "catalogo"],
     ["/catalog/products/123", "catalogo"],
@@ -74,6 +77,10 @@ describe("isItemActive", () => {
     expect(isItemActive("/cocina", item("ajustes-cocina"))).toBe(false);
   });
   it("cada pestaña de Inventario enciende solo la suya", () => {
+    expect(isItemActive("/clientes/programa", item("clientes_programa"))).toBe(true);
+    expect(isItemActive("/clientes/3f2c1b0a-0000-4000-8000-000000000001", item("clientes"))).toBe(true);
+    expect(isItemActive("/clientes/3f2c1b0a-0000-4000-8000-000000000001", item("clientes_programa"))).toBe(false);
+    expect(isItemActive("/clientes/programa", item("clientes"))).toBe(false);
     expect(isItemActive("/inventario/costos", item("inventario_costos"))).toBe(true);
     expect(isItemActive("/inventario/costos", item("inventario_insumos"))).toBe(false);
     expect(isItemActive("/inventario/costos", item("inventario_recetas"))).toBe(false);
