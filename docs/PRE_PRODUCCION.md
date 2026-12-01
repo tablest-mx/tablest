@@ -230,3 +230,12 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **`npm run seed:demo-ventas` es SOLO local** (rechaza URLs de Supabase o Postgres que no sean de esta máquina, también con `?host=`/`?hostaddr=`). Nunca correrlo en el alojado. Si un día falló a medias (turno con nota `demo-ventas-fallido:`), reiniciar la base local.
 - [ ] `pg-connection-string` quedó como dependencia de desarrollo explícita (la usa la guarda del seed; ya venía con `pg`).
 - [ ] Sin probar con impresora: los reportes no se imprimen (no hay ticket de corte de periodo).
+
+## CLIENTES Y RECOMPENSAS, Etapa 1 (rama `clientes-recompensas`) — requisitos y pendientes
+
+- [ ] **BLOQUEO: no registrar clientes reales sin el aviso de privacidad revisado.** `docs/AVISO_PRIVACIDAD_CLIENTES.md` es un BORRADOR pendiente de revisión por su abogado o contador (finalidades, proveedores en el extranjero, menores, plazos ARCO y de conservación, reforma del 14-11-2025 y Reglamento). Llenar los datos entre corchetes (responsable, domicilio, contacto ARCO, vigencia de sellos) y decidir lo que el documento deja abierto.
+- [ ] **Versión del aviso = `CUSTOMER_NOTICE_VERSION`** (`src/lib/customers/notice.ts`, hoy `2026-11-30`). El documento y la constante llevan la misma versión; cualquier cambio de texto sube las dos, porque cada cliente guarda la versión que se le mostró.
+- [ ] **Cartel o QR en caja:** imprimir el aviso corto (sección A del documento) con el requisito del premio y la vigencia de sellos si la hay, y un QR o enlace al aviso integral publicado. Sin cartel visible, el cajero no da de alta.
+- [ ] **Tratamiento fiscal de la pieza gratis:** lo decide el contador (descuento u obsequio, IVA, ISR, CFDI). En el piloto el canje es manual (descuento con PIN de gerente más ajuste de sellos).
+- [ ] **Solicitudes ARCO y baja por inactividad a mano** hasta que llegue la herramienta de exportar y anonimizar (Etapa 4); designar a la persona y el correo de contacto. La propuesta de 24 meses sin visitas es criterio interno, no legal.
+- [ ] **Acuerdos de tratamiento de datos** con los proveedores de nube y hospedaje: guardarlos y que el abogado confirme si hacen falta cláusulas específicas.
