@@ -354,3 +354,271 @@ create policy loyalty_ledger_select on public.loyalty_ledger
   for select to authenticated using ((select public.customer_access(org_id)));
 create policy loyalty_failures_select on public.loyalty_failures
   for select to authenticated using ((select public.customer_access(org_id)));
+
+-- ---------------------------------------------------------------------------
+-- Caja: búsqueda, alta, vínculo a la cuenta abierta y estado de lealtad de la cuenta
+-- ---------------------------------------------------------------------------
+--   * La caja ve del cliente solo `phone_last4`, nunca el teléfono completo, y nunca lo anota
+--     en `access_log` (los eventos llevan el id del cliente o nada).
+--   * Límite por membresía (`rate_limited`, P0001): ≥ 20 búsquedas fallidas o altas duplicadas,
+--     o ≥ 120 búsquedas en total, en los últimos 10 minutos.
+
+-- Saldo del cliente = Σ delta del libro (puede ser negativo por reversas).
+create function public._loyalty_balance(p_org uuid, p_customer uuid)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(l.delta), 0)::integer
+    from public.loyalty_ledger l
+   where l.org_id = p_org and l.customer_id = p_customer
+$$;
+
+-- Lo que la caja ve de un cliente: sin teléfono, solo sus últimos 4 dígitos. Con los valores del
+-- programa (o los de omisión de la tabla si el negocio no tiene fila).
+create function public._loyalty_customer_json(p_org uuid, p_customer uuid)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+           'id', c.id,
+           'display_name', c.display_name,
+           'phone_last4', right(c.phone_e164, 4),
+           'is_staff', c.is_staff,
+           'balance', b.balance,
+           'stamps', greatest(0, b.balance),
+           'stamps_required', coalesce(p.stamps_required, 10),
+           'program_active', coalesce(p.active, false)
+         )
+    from public.customers c
+   cross join lateral (select public._loyalty_balance(c.org_id, c.id) as balance) b
+    left join public.loyalty_programs p on p.org_id = c.org_id
+   where c.org_id = p_org and c.id = p_customer
+$$;
+
+-- Límite de búsquedas y altas por membresía (contadas en `access_log`).
+create function public._customer_rate_check(p_org uuid, p_member uuid)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_misses integer;
+  v_total  integer;
+begin
+  select count(*) filter (where l.event in ('customer_lookup_miss', 'customer_register_duplicate')),
+         count(*)
+    into v_misses, v_total
+    from public.access_log l
+   where l.org_id = p_org
+     and l.membership_id = p_member
+     and l.created_at > clock_timestamp() - interval '10 minutes'
+     and l.event in ('customer_lookup', 'customer_lookup_miss', 'customer_register_duplicate');
+  if v_misses >= 20 or v_total >= 120 then
+    raise exception 'rate_limited' using errcode = 'P0001';
+  end if;
+end;
+$$;
+
+-- Busca un cliente por teléfono E.164 ya normalizado. Siempre devuelve un objeto:
+-- {found: true, customer} o {found: false}.
+create function public.customer_lookup(p_org uuid, p_branch uuid, p_phone text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member   uuid;
+  v_customer uuid;
+begin
+  v_member := public._caller_membership(p_org);
+  if not public.has_permission(p_org, 'order.manage') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public._assert_branch_in_org(p_org, p_branch);
+  if p_phone is null or p_phone !~ '^\+[1-9][0-9]{7,14}$' then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+  perform public._customer_rate_check(p_org, v_member);
+
+  select c.id into v_customer
+    from public.customers c
+   where c.org_id = p_org and c.phone_e164 = p_phone and c.anonymized_at is null;
+
+  if v_customer is null then
+    insert into public.access_log (org_id, membership_id, event)
+    values (p_org, v_member, 'customer_lookup_miss');
+    return jsonb_build_object('found', false);
+  end if;
+
+  insert into public.access_log (org_id, membership_id, event, detail)
+  values (p_org, v_member, 'customer_lookup', v_customer::text);
+  return jsonb_build_object('found', true, 'customer', public._loyalty_customer_json(p_org, v_customer));
+end;
+$$;
+
+-- Alta con constancia de consentimiento. Teléfono ya registrado: {created: false} SIN el cliente
+-- (y sin `raise`, para que el evento quede y cuente para el límite). Si no: {created: true, customer}.
+create function public.customer_register(
+  p_org            uuid,
+  p_branch         uuid,
+  p_phone          text,
+  p_display_name   text,
+  p_notice_version text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member uuid;
+  v_name   text := nullif(btrim(p_display_name), '');
+  v_id     uuid;
+begin
+  v_member := public._caller_membership(p_org);
+  if not public.has_permission(p_org, 'order.manage') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public._assert_branch_in_org(p_org, p_branch);
+  if p_phone is null or p_phone !~ '^\+[1-9][0-9]{7,14}$'
+     or (v_name is not null and (length(v_name) > 60 or v_name ~ '[[:cntrl:]]'))
+     or p_notice_version is null or p_notice_version !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+  perform public._customer_rate_check(p_org, v_member);
+
+  if exists (select 1 from public.customers c where c.org_id = p_org and c.phone_e164 = p_phone) then
+    insert into public.access_log (org_id, membership_id, event)
+    values (p_org, v_member, 'customer_register_duplicate');
+    return jsonb_build_object('created', false);
+  end if;
+
+  begin
+    insert into public.customers (org_id, phone_e164, display_name, consent_at, consent_notice_version,
+                                  consent_by, created_by)
+    values (p_org, p_phone, v_name, now(), p_notice_version, v_member, v_member)
+    returning id into v_id;
+  exception when unique_violation then
+    -- Alta simultánea del mismo teléfono.
+    raise exception 'conflict' using errcode = 'P0001';
+  end;
+
+  insert into public.access_log (org_id, membership_id, event, detail)
+  values (p_org, v_member, 'customer_registered', v_id::text);
+  return jsonb_build_object('created', true, 'customer', public._loyalty_customer_json(p_org, v_id));
+end;
+$$;
+
+-- Liga (o con `p_customer` nulo desliga) un cliente a una cuenta ABIERTA de la sucursal. Si la
+-- cuenta no tiene nombre y el cliente sí, se lo copia. Devuelve {version, customer_id, customer_name}.
+create function public.set_order_customer_link(
+  p_org              uuid,
+  p_branch           uuid,
+  p_order            uuid,
+  p_expected_version integer,
+  p_customer         uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_name text;
+  v_out  public.orders%rowtype;
+begin
+  perform public._caller_membership(p_org);
+  if not public.has_permission(p_org, 'order.manage') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public._assert_branch_in_org(p_org, p_branch);
+  if p_order is null or p_expected_version is null then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+
+  perform public._lock_open_order(p_org, p_branch, p_order, p_expected_version);
+
+  if p_customer is not null then
+    select c.display_name into v_name
+      from public.customers c
+     where c.org_id = p_org and c.id = p_customer and c.anonymized_at is null;
+    if not found then
+      raise exception 'not_found' using errcode = 'P0001';
+    end if;
+  end if;
+
+  update public.orders o
+     set customer_id = p_customer,
+         customer_name = coalesce(o.customer_name, v_name),
+         version = p_expected_version + 1
+   where o.org_id = p_org and o.id = p_order
+  returning o.* into v_out;
+
+  return jsonb_build_object('version', v_out.version, 'customer_id', v_out.customer_id,
+                            'customer_name', v_out.customer_name);
+end;
+$$;
+
+-- Programa y cliente ligado de una cuenta de la sucursal (abierta o no):
+-- {program_active, stamps_required, customer | null}.
+create function public.loyalty_order_state(p_org uuid, p_branch uuid, p_order uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_customer uuid;
+begin
+  perform public._caller_membership(p_org);
+  if not (public.has_permission(p_org, 'order.manage') or public.has_permission(p_org, 'payment.take')) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public._assert_branch_in_org(p_org, p_branch);
+  select o.customer_id into v_customer
+    from public.orders o
+   where o.org_id = p_org and o.branch_id = p_branch and o.id = p_order;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if v_customer is not null and not exists (
+    select 1 from public.customers c
+     where c.org_id = p_org and c.id = v_customer and c.anonymized_at is null
+  ) then
+    v_customer := null;
+  end if;
+
+  return (
+    select jsonb_build_object(
+             'program_active', coalesce(p.active, false),
+             'stamps_required', coalesce(p.stamps_required, 10),
+             'customer', case when v_customer is null then null
+                              else public._loyalty_customer_json(p_org, v_customer) end
+           )
+      from (select 1) x
+      left join public.loyalty_programs p on p.org_id = p_org
+  );
+end;
+$$;
+
+revoke all on function public._loyalty_balance(uuid, uuid) from public, anon, authenticated;
+revoke all on function public._loyalty_customer_json(uuid, uuid) from public, anon, authenticated;
+revoke all on function public._customer_rate_check(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.customer_lookup(uuid, uuid, text) from public, anon, authenticated;
+revoke all on function public.customer_register(uuid, uuid, text, text, text) from public, anon, authenticated;
+revoke all on function public.set_order_customer_link(uuid, uuid, uuid, integer, uuid) from public, anon, authenticated;
+revoke all on function public.loyalty_order_state(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.customer_lookup(uuid, uuid, text) to authenticated, service_role;
+grant execute on function public.customer_register(uuid, uuid, text, text, text) to authenticated, service_role;
+grant execute on function public.set_order_customer_link(uuid, uuid, uuid, integer, uuid) to authenticated, service_role;
+grant execute on function public.loyalty_order_state(uuid, uuid, uuid) to authenticated, service_role;
