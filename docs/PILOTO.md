@@ -79,6 +79,17 @@ Hacerlas en el turno de prueba, con importes pequeños y el efectivo del cajón 
 | ☐ | **Checador de punta a punta** | Un empleado real | Entrada y salida con su PIN de checada; Mary revisa *Equipo*. | Aparecen las dos checadas con la hora de Cancún; Presentes los muestra mientras están dentro. |
 | ☐ | **Un negocio solo ve lo suyo** | Luis | Con otro correo de prueba (si existe un segundo negocio) intentar ver datos de Mary. | No ve nada. (Si solo existe el negocio de Mary, se omite.) |
 
+### 1.6 Clientes y sellos (solo si 0058 ya se aplicó y el aviso de privacidad está revisado)
+
+Guía completa en `docs/CLIENTES.md`. **Sin aviso revisado y cartel en caja no se registra a ningún cliente real** (`PRE_PRODUCCION.md`, Clientes).
+
+| ☐ | Prueba | Quién | Cómo | Criterio de éxito |
+|---|---|---|---|---|
+| ☐ | **Configurar el programa** | Mary | `/clientes/programa`: qué suma sellos (por ejemplo la categoría de kekas), sellos para un premio, qué se regala y tope; encender. | Se guarda y se conserva al recargar. |
+| ☐ | **Alta y sellos** | Cajero | En una cuenta, buscar el teléfono del cliente, registrarlo con la casilla del aviso, cobrar. | El recibo dice "Sellos: X/N"; la ficha en `/clientes` muestra la venta. |
+| ☐ | **Canje manual del piloto** | Cajero + gerente | Con "Premio disponible": agregar la pieza, **descuento con PIN de gerente** por su precio (motivo "Canje de sellos") y **Ajustar sellos** con −N y motivo **"Canje"** (PIN de gerente si el cajero no tiene `loyalty.adjust`). | Total correcto, sellos restados, el historial de la ficha muestra el ajuste con quién autorizó. El canje en caja llega con la Etapa 2. |
+| ☐ | **Reconciliación** | Mary | Revisar `/clientes/programa` al final del día. | No aparece el aviso de ventas sin sellos; si aparece, *Reconciliar* y avisar a Luis. |
+
 ---
 
 ## 2. Plan de datos reales
@@ -214,6 +225,7 @@ Resumen de lo que `PRE_PRODUCCION.md` ya pide marcar en la sección *BLOQUEOS DE
 | ☐ | **Primero en staging**, luego en producción | Regla de `docs/ARQUITECTURA.md`: nunca a mano en el panel. |
 | ☐ | Después de migrar, correr las pruebas de base contra staging | En especial `tests/db/pin_access.test.ts`. |
 | ☐ | La migración `0008` borra los PIN de autorización existentes y exige 6 dígitos | En base nueva no afecta; solo se avisa si algún día se migra una base con datos. |
+| ☐ | **`0058_customers_loyalty.sql` (clientes y sellos) solo con autorización explícita de Luis** y **después de revisar el aviso de privacidad** (`docs/AVISO_PRIVACIDAD_CLIENTES.md`) | Con respaldo previo. Es compatible con la app actual (base primero, luego interfaz); da los permisos nuevos a los negocios existentes. Sin migración de bajada: se corrige hacia adelante o con el interruptor del programa. |
 
 ### 3.5 Respaldos y recuperación
 
