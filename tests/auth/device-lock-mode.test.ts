@@ -34,7 +34,7 @@ describe("deviceLockMode (qué monta DeviceIdleLock)", () => {
 });
 
 describe("idleTimeoutFor (cuánto espera IdleLock)", () => {
-  it("idle: los 2 minutos de la caja; long: 10 horas de cocina; now: inmediato; none: sin bloqueo", () => {
+  it("idle: los 15 minutos de la caja; long: 10 horas de cocina; now: inmediato; none: sin bloqueo", () => {
     expect(idleTimeoutFor("idle")).toBe(IDLE_LOCK_MS);
     expect(idleTimeoutFor("long")).toBe(KITCHEN_IDLE_LOCK_MS);
     expect(idleTimeoutFor("now")).toBe(0);

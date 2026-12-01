@@ -3,8 +3,8 @@ export const APP_NAME = "Table St.";
 /** Eslogan de la plataforma (marca, igual en todos los idiomas). */
 export const APP_TAGLINE = "Tu restaurante, bajo control.";
 
-/** Inactividad tras la que la caja se bloquea y cierra la sesión del empleado (2 minutos). */
-export const IDLE_LOCK_MS = 120_000;
+/** Inactividad tras la que la caja se bloquea y cierra la sesión del empleado (15 minutos). */
+export const IDLE_LOCK_MS = 15 * 60 * 1000;
 
 /**
  * Inactividad tras la que se bloquea la pantalla de cocina del cocinero (10 horas). La tablet
