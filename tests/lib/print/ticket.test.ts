@@ -46,6 +46,13 @@ describe("buildTicket", () => {
     const out = text(buildTicket({ ...base, kind: "recibo", sale }, opts));
     expect(out).toContain("#77");
   });
+
+  it("recibo: pasa los sellos del cliente al armado y sin ellos no cambia", () => {
+    const sale = { ...o, folio: 77, tip_cents: 0, closed_at: "2026-11-17T18:00:00Z", payments: [], refunds: [], refunded_cents: 0, refunded_tip_cents: 0 };
+    const plain = text(buildTicket({ ...base, kind: "recibo", sale }, opts));
+    expect(text(buildTicket({ ...base, kind: "recibo", sale, stamps: { stamps: 7, required: 10 } }, opts))).toContain("Sellos: 7/10");
+    expect(text(buildTicket({ ...base, kind: "recibo", sale, stamps: null }, opts))).toBe(plain);
+  });
 });
 
 describe("buildTicket: comanda reimpresa", () => {

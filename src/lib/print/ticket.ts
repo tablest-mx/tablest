@@ -1,3 +1,4 @@
+import type { SaleStamps } from "@/lib/customers/types";
 import type { OrderDetail, SaleDetail } from "@/lib/orders/service";
 import { buildComanda } from "./comanda";
 import type { PrintConfig, PrintWidth } from "./config";
@@ -21,7 +22,7 @@ export type TicketPayload = PrintConfig & {
 } & (
     | { kind: "comanda"; order: OrderDetail; round: number; reprint?: boolean }
     | { kind: "cuenta"; order: OrderDetail }
-    | { kind: "recibo"; sale: SaleDetail }
+    | { kind: "recibo"; sale: SaleDetail; stamps?: SaleStamps | null }
     | { kind: "prueba" }
   );
 
@@ -36,5 +37,5 @@ export function buildTicket(
   if (p.kind === "comanda") return buildComanda(p.order, p.round, { ...ctx, cols, reprint: p.reprint === true });
   if (p.kind === "prueba") return buildTestTicket(cfg, opts);
   if (p.kind === "cuenta") return buildAccount(p.order, cfg, ctx);
-  return buildReceipt(p.sale, cfg, ctx);
+  return buildReceipt(p.sale, cfg, { ...ctx, stamps: p.stamps ? { count: p.stamps.stamps, required: p.stamps.required } : null });
 }
