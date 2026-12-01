@@ -31,8 +31,13 @@ const AUTHENTICATED_FUNCTIONS = [
   // Clientes en caja (0058): búsqueda y alta con límite por membresía, vínculo a la cuenta
   // abierta y estado de lealtad; exigen order.manage (el estado, también payment.take) y
   // sucursal del negocio dentro de cada función.
+  // Administración de clientes (0058): lista, ficha y edición exigen customer_access
+  // (customer.manage + cuenta con correo) dentro de cada función.
+  "customer_detail",
+  "customer_list",
   "customer_lookup",
   "customer_register",
+  "customer_update",
   "get_shift_summary",
   "has_permission",
   // Inventario (0053): las políticas de las tablas de costeo la invocan con el rol de la sesión
@@ -63,6 +68,8 @@ const AUTHENTICATED_FUNCTIONS = [
   // gerente), sellos de una venta (payment.take) y reconciliación (customer_access).
   "loyalty_adjust",
   "loyalty_order_state",
+  // Programa de sellos (0058): customer_access dentro de la función.
+  "loyalty_program_save",
   "loyalty_reconcile",
   "loyalty_sale_stamps",
   "open_order",

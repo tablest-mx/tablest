@@ -1018,3 +1018,373 @@ revoke all on function public.loyalty_reconcile(uuid) from public, anon, authent
 grant execute on function public.loyalty_adjust(uuid, uuid, integer, text, uuid, uuid) to authenticated, service_role;
 grant execute on function public.loyalty_sale_stamps(uuid, uuid, uuid) to authenticated, service_role;
 grant execute on function public.loyalty_reconcile(uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Administración: programa, lista, ficha y edición de clientes
+-- ---------------------------------------------------------------------------
+--   * Todo exige `customer_access` (customer.manage + cuenta con correo): cajero, mesero, cocina
+--     y cuentas internas `@staff.invalid` reciben `forbidden`.
+--   * Aquí sí se devuelve el teléfono completo (lo ve el dueño o el gerente), nunca a la bitácora.
+
+-- Entero de un valor jsonb (nulo si no es un número entero que quepa en `integer`).
+create function public._loyalty_json_int(p jsonb)
+returns integer
+language sql
+immutable
+set search_path = ''
+as $$
+  -- CASE anidado: el cast a numeric solo se evalúa si el valor es un número.
+  select case when jsonb_typeof(p) = 'number' then
+           case when (p #>> '{}')::numeric = trunc((p #>> '{}')::numeric)
+                     and abs((p #>> '{}')::numeric) <= 2147483647
+                then (p #>> '{}')::integer
+           end
+         end
+$$;
+
+-- Lista de uuid de un valor jsonb: arreglo de textos uuid, ≤ 500, sin repetidos. Nulo si no.
+create function public._loyalty_json_uuids(p jsonb)
+returns uuid[]
+language plpgsql
+immutable
+set search_path = ''
+as $$
+declare
+  v_out uuid[];
+begin
+  if p is null or jsonb_typeof(p) <> 'array' or jsonb_array_length(p) > 500 then
+    return null;
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p) e
+     where jsonb_typeof(e) <> 'string'
+        or (e #>> '{}') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+  ) then
+    return null;
+  end if;
+  select coalesce(array_agg((e #>> '{}')::uuid order by (e #>> '{}')::uuid), '{}') into v_out
+    from jsonb_array_elements(p) e;
+  if cardinality(v_out) <> (select count(distinct x) from unnest(v_out) x) then
+    return null;
+  end if;
+  return v_out;
+end;
+$$;
+
+-- Guarda la configuración del programa (lo crea si no existe) y REEMPLAZA sus objetivos.
+-- p_config = {active, stamps_required, reward_cap_cents|null, max_rewards_per_order,
+-- max_stamps_per_order, stamps_expire_days|null, promo_items_earn, reward_items_earn,
+-- same_sale_redeem, earn: {products, categories}, reward: {products, categories}}.
+-- Devuelve el mismo objeto normalizado (listas ordenadas por id).
+create function public.loyalty_program_save(p_org uuid, p_config jsonb)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member      uuid;
+  c             jsonb := p_config;
+  v_active      boolean;
+  v_required    integer;
+  v_cap         integer;
+  v_max_rewards integer;
+  v_max_stamps  integer;
+  v_expire      integer;
+  v_promo       boolean;
+  v_reward_earn boolean;
+  v_same_sale   boolean;
+  v_earn_p      uuid[];
+  v_earn_c      uuid[];
+  v_reward_p    uuid[];
+  v_reward_c    uuid[];
+  v_program     uuid;
+begin
+  v_member := public._caller_membership(p_org);
+  if not public.customer_access(p_org) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  if c is null or jsonb_typeof(c) <> 'object'
+     or jsonb_typeof(c -> 'active') is distinct from 'boolean'
+     or jsonb_typeof(c -> 'promo_items_earn') is distinct from 'boolean'
+     or jsonb_typeof(c -> 'reward_items_earn') is distinct from 'boolean'
+     or jsonb_typeof(c -> 'same_sale_redeem') is distinct from 'boolean'
+     or not (c ? 'reward_cap_cents') or not (c ? 'stamps_expire_days')
+     or jsonb_typeof(c -> 'earn') is distinct from 'object'
+     or jsonb_typeof(c -> 'reward') is distinct from 'object' then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+  v_active      := (c ->> 'active')::boolean;
+  v_promo       := (c ->> 'promo_items_earn')::boolean;
+  v_reward_earn := (c ->> 'reward_items_earn')::boolean;
+  v_same_sale   := (c ->> 'same_sale_redeem')::boolean;
+  v_required    := public._loyalty_json_int(c -> 'stamps_required');
+  v_max_rewards := public._loyalty_json_int(c -> 'max_rewards_per_order');
+  v_max_stamps  := public._loyalty_json_int(c -> 'max_stamps_per_order');
+  v_cap         := public._loyalty_json_int(c -> 'reward_cap_cents');
+  v_expire      := public._loyalty_json_int(c -> 'stamps_expire_days');
+  v_earn_p      := public._loyalty_json_uuids(c -> 'earn' -> 'products');
+  v_earn_c      := public._loyalty_json_uuids(c -> 'earn' -> 'categories');
+  v_reward_p    := public._loyalty_json_uuids(c -> 'reward' -> 'products');
+  v_reward_c    := public._loyalty_json_uuids(c -> 'reward' -> 'categories');
+
+  if v_required is null or v_required not between 1 and 100
+     or v_max_rewards is null or v_max_rewards not between 1 and 10
+     or v_max_stamps is null or v_max_stamps not between 1 and 100
+     or (jsonb_typeof(c -> 'reward_cap_cents') <> 'null'
+         and (v_cap is null or v_cap not between 1 and 10000000))
+     or (jsonb_typeof(c -> 'stamps_expire_days') <> 'null'
+         and (v_expire is null or v_expire not between 1 and 3650))
+     or v_earn_p is null or v_earn_c is null or v_reward_p is null or v_reward_c is null
+     or (v_active and cardinality(v_earn_p) + cardinality(v_earn_c) = 0) then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+  -- Productos y categorías del negocio.
+  if (select count(*) from public.products p where p.org_id = p_org and p.id = any (v_earn_p || v_reward_p))
+       <> (select count(distinct x) from unnest(v_earn_p || v_reward_p) x)
+     or (select count(*) from public.categories k where k.org_id = p_org and k.id = any (v_earn_c || v_reward_c))
+       <> (select count(distinct x) from unnest(v_earn_c || v_reward_c) x) then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+
+  insert into public.loyalty_programs as p (org_id, active, stamps_required, reward_cap_cents,
+                                            max_rewards_per_order, max_stamps_per_order, stamps_expire_days,
+                                            promo_items_earn, reward_items_earn, same_sale_redeem,
+                                            updated_by, updated_at)
+  values (p_org, v_active, v_required, v_cap, v_max_rewards, v_max_stamps, v_expire,
+          v_promo, v_reward_earn, v_same_sale, v_member, clock_timestamp())
+  on conflict (org_id) do update
+     set active = excluded.active,
+         stamps_required = excluded.stamps_required,
+         reward_cap_cents = excluded.reward_cap_cents,
+         max_rewards_per_order = excluded.max_rewards_per_order,
+         max_stamps_per_order = excluded.max_stamps_per_order,
+         stamps_expire_days = excluded.stamps_expire_days,
+         promo_items_earn = excluded.promo_items_earn,
+         reward_items_earn = excluded.reward_items_earn,
+         same_sale_redeem = excluded.same_sale_redeem,
+         updated_by = excluded.updated_by,
+         updated_at = excluded.updated_at
+  returning p.id into v_program;
+
+  delete from public.loyalty_targets t where t.org_id = p_org and t.program_id = v_program;
+  insert into public.loyalty_targets (org_id, program_id, role, product_id, category_id)
+  select p_org, v_program, 'earn', x, null from unnest(v_earn_p) x
+  union all
+  select p_org, v_program, 'earn', null, x from unnest(v_earn_c) x
+  union all
+  select p_org, v_program, 'reward', x, null from unnest(v_reward_p) x
+  union all
+  select p_org, v_program, 'reward', null, x from unnest(v_reward_c) x;
+
+  insert into public.access_log (org_id, membership_id, event)
+  values (p_org, v_member, 'loyalty_program_saved');
+
+  return jsonb_build_object(
+    'active', v_active,
+    'stamps_required', v_required,
+    'reward_cap_cents', v_cap,
+    'max_rewards_per_order', v_max_rewards,
+    'max_stamps_per_order', v_max_stamps,
+    'stamps_expire_days', v_expire,
+    'promo_items_earn', v_promo,
+    'reward_items_earn', v_reward_earn,
+    'same_sale_redeem', v_same_sale,
+    'earn', jsonb_build_object('products', to_jsonb(v_earn_p), 'categories', to_jsonb(v_earn_c)),
+    'reward', jsonb_build_object('products', to_jsonb(v_reward_p), 'categories', to_jsonb(v_reward_c))
+  );
+end;
+$$;
+
+-- Lista paginada de clientes (sin anonimizados). `p_query`: nulo o vacío = todos; solo dígitos
+-- (≥ 4) = teléfono que los contiene; otro texto = nombre que lo contiene (sin comodines).
+-- {total, rows: [{id, display_name, phone_e164, is_staff, balance, stamps, last_visit_at, created_at}]}.
+create function public.customer_list(p_org uuid, p_query text, p_limit integer, p_offset integer)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_q      text := nullif(btrim(p_query), '');
+  v_digits text;
+  v_like   text;
+  v_total  integer;
+  v_rows   jsonb;
+begin
+  perform public._caller_membership(p_org);
+  if not public.customer_access(p_org) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if p_limit is null or p_limit not between 1 and 100 or p_offset is null or p_offset < 0
+     or length(v_q) > 100 then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+  if v_q ~ '^[0-9]{4,}$' then
+    v_digits := v_q;
+  elsif v_q is not null then
+    v_like := '%' || replace(replace(replace(v_q, '\', '\\'), '%', '\%'), '_', '\_') || '%';
+  end if;
+
+  select count(*)::integer into v_total
+    from public.customers c
+   where c.org_id = p_org and c.anonymized_at is null
+     and (v_digits is null or strpos(c.phone_e164, v_digits) > 0)
+     and (v_like is null or c.display_name ilike v_like escape '\');
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', x.id,
+           'display_name', x.display_name,
+           'phone_e164', x.phone_e164,
+           'is_staff', x.is_staff,
+           'balance', x.balance,
+           'stamps', greatest(0, x.balance),
+           'last_visit_at', x.last_visit_at,
+           'created_at', x.created_at
+         ) order by x.last_visit_at desc nulls last, x.created_at desc, x.id), '[]'::jsonb)
+    into v_rows
+    from (
+      select c.id, c.display_name, c.phone_e164, c.is_staff, c.last_visit_at, c.created_at,
+             public._loyalty_balance(p_org, c.id) as balance
+        from public.customers c
+       where c.org_id = p_org and c.anonymized_at is null
+         and (v_digits is null or strpos(c.phone_e164, v_digits) > 0)
+         and (v_like is null or c.display_name ilike v_like escape '\')
+       order by c.last_visit_at desc nulls last, c.created_at desc, c.id
+       limit p_limit offset p_offset
+    ) x;
+
+  return jsonb_build_object('total', v_total, 'rows', v_rows);
+end;
+$$;
+
+-- Ficha de un cliente: datos y constancia, últimos 200 movimientos del libro (con folio de la
+-- venta y nombres de quién lo hizo y quién autorizó) y últimas 100 ventas cobradas. Anota
+-- `customer_viewed`.
+create function public.customer_detail(p_org uuid, p_customer uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member  uuid;
+  v_c       public.customers%rowtype;
+  v_balance integer;
+begin
+  v_member := public._caller_membership(p_org);
+  if not public.customer_access(p_org) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  select * into v_c
+    from public.customers c
+   where c.org_id = p_org and c.id = p_customer and c.anonymized_at is null;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  v_balance := public._loyalty_balance(p_org, p_customer);
+
+  insert into public.access_log (org_id, membership_id, event, detail)
+  values (p_org, v_member, 'customer_viewed', p_customer::text);
+
+  return jsonb_build_object(
+    'customer', jsonb_build_object(
+      'id', v_c.id,
+      'display_name', v_c.display_name,
+      'phone_e164', v_c.phone_e164,
+      'is_staff', v_c.is_staff,
+      'consent_at', v_c.consent_at,
+      'consent_notice_version', v_c.consent_notice_version,
+      'created_at', v_c.created_at,
+      'last_visit_at', v_c.last_visit_at,
+      'balance', v_balance,
+      'stamps', greatest(0, v_balance)
+    ),
+    'ledger', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'id', x.id, 'kind', x.kind, 'delta', x.delta, 'order_id', x.order_id, 'folio', x.folio,
+               'reason', x.reason, 'created_at', x.created_at,
+               'created_by_name', x.created_by_name, 'authorized_by_name', x.authorized_by_name
+             ) order by x.created_at desc, x.id desc), '[]'::jsonb)
+        from (
+          select l.id, l.kind, l.delta, l.order_id, o.folio, l.reason, l.created_at,
+                 mc.display_name as created_by_name, ma.display_name as authorized_by_name
+            from public.loyalty_ledger l
+            left join public.orders o on o.org_id = l.org_id and o.id = l.order_id
+            left join public.memberships mc on mc.org_id = l.org_id and mc.id = l.created_by
+            left join public.memberships ma on ma.org_id = l.org_id and ma.id = l.authorized_by
+           where l.org_id = p_org and l.customer_id = p_customer
+           order by l.created_at desc, l.id desc
+           limit 200
+        ) x
+    ),
+    'sales', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'order_id', x.id, 'folio', x.folio, 'closed_at', x.closed_at, 'total_cents', x.total_cents
+             ) order by x.closed_at desc, x.id desc), '[]'::jsonb)
+        from (
+          select o.id, o.folio, o.closed_at, o.total_cents
+            from public.orders o
+           where o.org_id = p_org and o.customer_id = p_customer and o.status = 'closed'
+           order by o.closed_at desc, o.id desc
+           limit 100
+        ) x
+    )
+  );
+end;
+$$;
+
+-- Cambia el nombre de pila (vacío = sin nombre) y la marca de personal. {id, display_name, is_staff}.
+create function public.customer_update(p_org uuid, p_customer uuid, p_display_name text, p_is_staff boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member     uuid;
+  v_name       text := nullif(btrim(p_display_name), '');
+  v_anonymized timestamptz;
+begin
+  v_member := public._caller_membership(p_org);
+  if not public.customer_access(p_org) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if p_customer is null or p_is_staff is null
+     or (v_name is not null and (length(v_name) > 60 or v_name ~ '[[:cntrl:]]')) then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+  select c.anonymized_at into v_anonymized
+    from public.customers c
+   where c.org_id = p_org and c.id = p_customer
+     for update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if v_anonymized is not null then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+
+  update public.customers c
+     set display_name = v_name, is_staff = p_is_staff
+   where c.org_id = p_org and c.id = p_customer;
+
+  insert into public.access_log (org_id, membership_id, event, detail)
+  values (p_org, v_member, 'customer_updated', p_customer::text);
+
+  return jsonb_build_object('id', p_customer, 'display_name', v_name, 'is_staff', p_is_staff);
+end;
+$$;
+
+revoke all on function public._loyalty_json_int(jsonb) from public, anon, authenticated;
+revoke all on function public._loyalty_json_uuids(jsonb) from public, anon, authenticated;
+revoke all on function public.loyalty_program_save(uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.customer_list(uuid, text, integer, integer) from public, anon, authenticated;
+revoke all on function public.customer_detail(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.customer_update(uuid, uuid, text, boolean) from public, anon, authenticated;
+grant execute on function public.loyalty_program_save(uuid, jsonb) to authenticated, service_role;
+grant execute on function public.customer_list(uuid, text, integer, integer) to authenticated, service_role;
+grant execute on function public.customer_detail(uuid, uuid) to authenticated, service_role;
+grant execute on function public.customer_update(uuid, uuid, text, boolean) to authenticated, service_role;
