@@ -52,7 +52,9 @@ export type ActionKind =
   | "discount"
   | "undiscount"
   | "unpromo"
-  | "customer";
+  | "customer"
+  /** Ligar o quitar el cliente frecuente (panel de cliente). */
+  | "customerLink";
 
 export type Notice =
   | { kind: "error"; key: OrderErrorKey }
