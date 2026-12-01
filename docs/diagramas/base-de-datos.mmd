@@ -95,6 +95,9 @@ erDiagram
     orders ||--o{ loyalty_ledger : "sellos de la venta"
     refunds ||--o{ loyalty_ledger : "reversa"
     orders ||--o{ loyalty_failures : "falla de acumulacion"
+    order_items ||--o{ order_adjustments : "pieza regalada (reward)"
+    customers ||--o{ order_adjustments : "canje reservado"
+    order_adjustments ||--o| loyalty_ledger : "redeem del canje"
     customers {
         uuid id PK
         uuid org_id FK
@@ -138,7 +141,7 @@ erDiagram
         int delta "con signo"
         uuid order_id FK
         uuid refund_id FK
-        uuid adjustment_id "canje (Etapa 2)"
+        uuid adjustment_id FK "fila reward del canje"
         text reason
         uuid request_id
         uuid created_by FK
@@ -393,13 +396,16 @@ erDiagram
         uuid id PK
         uuid org_id FK
         uuid order_id FK
-        text kind "promotion, discount o promotion_removed"
+        text kind "promotion, discount, promotion_removed o reward"
         uuid promotion_id FK "solo promotion"
+        uuid item_id FK "solo reward: linea regalada"
+        uuid customer_id FK "solo reward: cliente que reserva"
+        int stamps_cost "solo reward: sellos copiados al canjear"
         text name_snapshot
         int amount_cents "importe descontado"
         int percent_bps "descuento por porcentaje"
         int value_cents "descuento por monto"
-        int cap_cents "tope autorizado por el gerente"
+        int cap_cents "tope del gerente o del programa (reward)"
         text reason
         uuid created_by FK
         uuid authorized_by FK
