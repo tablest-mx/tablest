@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CustomerErrorKey, CustomerResult } from "@/lib/customers/errors";
 import { panelMode, stampsText } from "@/lib/customers/panel-view";
 import { maskPhone } from "@/lib/customers/phone";
@@ -188,8 +188,15 @@ export default function CustomerPanel({
   const [adjusting, setAdjusting] = useState(false);
   const [adjusted, setAdjusted] = useState(false);
   const inFlight = useRef(false);
+  const phoneRef = useRef<HTMLInputElement>(null);
 
   const mode = panelMode(state);
+  // El campo toma el foco (lo que teclee el lector USB cae aquí) SIN desplazar la cuenta: con el
+  // atributo de foco automático la página saltaba hasta el panel al abrirla. Oculto (pestaña Productos en
+  // teléfono) no puede tomar el foco y no pasa nada.
+  useEffect(() => {
+    if (mode === "search") phoneRef.current?.focus({ preventScroll: true });
+  }, [mode]);
   if (mode === "hidden") return null;
 
   /** Una petición a la vez; lo que lanza cuenta como `failed`. */
@@ -317,7 +324,7 @@ export default function CustomerPanel({
                   type="tel"
                   inputMode="tel"
                   autoComplete="off"
-                  autoFocus
+                  ref={phoneRef}
                   className={`${field} tnum`}
                   value={phone}
                   maxLength={MAX_PHONE}

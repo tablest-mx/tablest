@@ -124,6 +124,11 @@ describe("integración en las pantallas", () => {
     expect(read("src/app/caja/cuenta/[id]/cobrar/_components/CheckoutScreen.tsx")).toContain("CustomerCheckoutSummary");
     expect(read("src/app/caja/cuenta/[id]/cobrar/page.tsx")).toContain("getOrderLoyalty");
   });
+  it("el campo de teléfono toma el foco sin desplazar la cuenta (nada de autoFocus)", () => {
+    const panelSrc = read("src/app/caja/cuenta/[id]/_components/CustomerPanel.tsx");
+    expect(panelSrc).not.toMatch(/\bautoFocus\b/);
+    expect(panelSrc).toContain("focus({ preventScroll: true })");
+  });
   it("es y en tienen las mismas llaves del panel y el error rate_limited", () => {
     expect(Object.keys(es.caja.customerPanel).sort()).toEqual(Object.keys(en.caja.customerPanel).sort());
     expect(es.caja.errors.rate_limited).toBe("Demasiadas búsquedas; espera unos minutos.");
