@@ -759,7 +759,7 @@
         "promotionName": "{name}"
       },
       "adjustments": {
-        "title": "Promociones y descuento",
+        "title": "Promociones, recompensas y descuento",
         "none": "Esta cuenta no tiene promociones ni descuento.",
         "promotion": "Promoción",
         "promotionAmount": "−{amount}",
@@ -777,6 +777,11 @@
         "changeDiscount": "Cambiar descuento",
         "removeDiscount": "Quitar descuento",
         "removingDiscount": "Quitando…",
+        "reward": "Recompensa: {name}",
+        "rewardAmount": "−{amount}",
+        "rewardNoEffect": "Canje sin efecto: la pieza ya no está en la cuenta",
+        "removeReward": "Quitar canje",
+        "removingReward": "Quitando…",
         "cancel": "Cancelar"
       },
       "discount": {
@@ -858,6 +863,7 @@
       "lineOption": "+ {name}",
       "lineNote": "Nota: {note}",
       "promotion": "Promoción: {name}",
+      "reward": "Recompensa: {name}",
       "discountManual": "Descuento manual",
       "discountReason": "Motivo: {reason}",
       "gross": "Importe bruto",

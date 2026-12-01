@@ -49,6 +49,7 @@ type Labels = {
   refunded: string;
   refundedTip: string;
   reason: string;
+  reward: string;
   stamps: (count: number, required: number) => string;
   rewardReady: string;
   methods: { cash: string; card: string; transfer: string };
@@ -82,6 +83,7 @@ export const LABELS: Record<TicketLocale, Labels> = {
     refunded: "Reembolsado",
     refundedTip: "Propina reembolsada",
     reason: "Motivo",
+    reward: "Recompensa",
     stamps: (c, n) => `Sellos: ${c}/${n}`,
     rewardReady: "Premio disponible",
     methods: { cash: "Efectivo", card: "Tarjeta", transfer: "Transferencia" },
@@ -113,6 +115,7 @@ export const LABELS: Record<TicketLocale, Labels> = {
     refunded: "Refunded",
     refundedTip: "Tip refunded",
     reason: "Reason",
+    reward: "Reward",
     stamps: (c, n) => `Stamps: ${c}/${n}`,
     rewardReady: "Reward available",
     methods: { cash: "Cash", card: "Card", transfer: "Transfer" },

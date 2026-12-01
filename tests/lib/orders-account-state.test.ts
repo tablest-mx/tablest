@@ -15,6 +15,7 @@ import {
   manualDiscount,
   promotionScope,
   visiblePromotions,
+  visibleRewards,
   lineScope,
   orderScope,
   outcomeOf,
@@ -295,6 +296,8 @@ const adj = (p: Partial<OrderAdjustment> & { id: string }): OrderAdjustment => (
   percent_bps: null,
   value_cents: null,
   reason: null,
+  item_id: null,
+  stamps_cost: null,
   ...p,
 });
 
@@ -311,6 +314,23 @@ describe("discountBase: bruto menos promociones", () => {
     });
     expect(discountBase(o)).toBe(17500);
     expect(discountBase(order({ gross_cents: 9000 }))).toBe(9000);
+  });
+});
+
+describe("canje: discountBase y visibleRewards", () => {
+  const rw = (id: string, amount: number) =>
+    adj({ id, kind: "reward", promotion_id: null, name: "Pambazo", amount_cents: amount, item_id: "l1", stamps_cost: 10 });
+  it("discountBase resta promociones y recompensas", () => {
+    const o = order({ gross_cents: 30000, adjustments: [adj({ id: "a1", amount_cents: 7000 }), rw("r1", 7000)] });
+    expect(discountBase(o)).toBe(16000);
+  });
+  it("discountScope usa esa base", () => {
+    const o = order({ gross_cents: 30000, adjustments: [rw("r1", 10000)] });
+    expect(discountScope(o, "percent", 1000, "x")?.amountCents).toBe(2000);
+  });
+  it("visibleRewards conserva el orden, incluye importe 0 y excluye otros tipos", () => {
+    const o = order({ adjustments: [rw("r2", 0), adj({ id: "a1" }), rw("r1", 7000)] });
+    expect(visibleRewards(o).map((a) => a.id)).toEqual(["r2", "r1"]);
   });
 });
 

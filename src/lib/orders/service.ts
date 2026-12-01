@@ -161,13 +161,17 @@ export type OrderDetail = {
  */
 export type OrderAdjustment = {
   id: string;
-  kind: "promotion" | "discount" | "promotion_removed";
+  kind: "promotion" | "discount" | "promotion_removed" | "reward";
   promotion_id: string | null;
   name: string | null;
   amount_cents: number;
   percent_bps: number | null;
   value_cents: number | null;
   reason: string | null;
+  /** Solo en `reward`: la línea que se regala (la fila sigue a la pieza). */
+  item_id: string | null;
+  /** Solo en `reward`: sellos que descuenta el canje, copiados al canjear. */
+  stamps_cost: number | null;
 };
 
 /** Resultado de aplicar o quitar un descuento o una promoción. */
@@ -761,7 +765,7 @@ export async function getOrder(ctx: OrderCtx, orderId: string): Promise<OrderRes
     (from, to) =>
       ctx.db
         .from("order_adjustments")
-        .select("id, kind, promotion_id, name_snapshot, amount_cents, percent_bps, value_cents, reason")
+        .select("id, kind, promotion_id, name_snapshot, amount_cents, percent_bps, value_cents, reason, item_id, stamps_cost")
         .eq("org_id", ctx.orgId)
         .eq("order_id", orderId)
         .order("created_at", { ascending: true })

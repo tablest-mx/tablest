@@ -759,7 +759,7 @@
         "promotionName": "{name}"
       },
       "adjustments": {
-        "title": "Promotions and discount",
+        "title": "Promotions, rewards and discount",
         "none": "This check has no promotions or discount.",
         "promotion": "Promotion",
         "promotionAmount": "−{amount}",
@@ -777,6 +777,11 @@
         "changeDiscount": "Change discount",
         "removeDiscount": "Remove discount",
         "removingDiscount": "Removing…",
+        "reward": "Reward: {name}",
+        "rewardAmount": "−{amount}",
+        "rewardNoEffect": "Reward without effect: the item is no longer on the account",
+        "removeReward": "Remove reward",
+        "removingReward": "Removing…",
         "cancel": "Cancel"
       },
       "discount": {
@@ -858,6 +863,7 @@
       "lineOption": "+ {name}",
       "lineNote": "Note: {note}",
       "promotion": "Promotion: {name}",
+      "reward": "Reward: {name}",
       "discountManual": "Manual discount",
       "discountReason": "Reason: {reason}",
       "gross": "Gross amount",

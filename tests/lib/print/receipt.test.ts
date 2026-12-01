@@ -54,6 +54,21 @@ describe("buildAccount", () => {
     expect(out).toContain("$45.00");
     expect(text(buildAccount(order([line()], { total_cents: 5000 }), cfg, ctx))).not.toContain("Descuento");
   });
+  it("imprime el canje con importe y omite el de importe 0", () => {
+    const rw = (id: string, amount: number) => ({
+      id, kind: "reward" as const, promotion_id: null, name: "Pambazo", amount_cents: amount,
+      percent_bps: null, value_cents: null, reason: null, item_id: "l1", stamps_cost: 10,
+    });
+    const o = order([line({ name_snapshot: "Pambazo", line_total_cents: 7000 })], {
+      gross_cents: 7000, discount_cents: 7000, subtotal_cents: 0, tax_cents: 0, total_cents: 0,
+      adjustments: [rw("r1", 7000), rw("r2", 0)],
+    });
+    const out = text(buildAccount(o, cfg, ctx));
+    expect(out).toContain("Recompensa: Pambazo");
+    expect(out).toContain("-$70.00");
+    expect(out.match(/Recompensa/g)).toHaveLength(1);
+    expect(text(buildAccount(o, cfg, { ...ctx, locale: "en" }))).toContain("Reward: Pambazo");
+  });
   it("encabezado y pie vacíos no dejan líneas vacías en los extremos", () => {
     const out = buildAccount(order([line()], { total_cents: 5000 }), { ...cfg, header: "", footer: "" }, ctx);
     expect(out[0].text.trim()).not.toBe("");
