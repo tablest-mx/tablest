@@ -885,6 +885,340 @@ grant execute on function public.loyalty_order_state(uuid, uuid, uuid) to authen
 
 -- === Sección 4: débito al cobrar, devolución en reembolso total, reconciliación y recibo ===
 
+-- Reglas de esta sección:
+--   * Al cobrar, cada fila `reward` con importe > 0 descuenta del cliente sus `stamps_cost`
+--     (copiados al canjear: cambiar o apagar el programa después no cambia el débito). Es FALLA
+--     CERRADA: el débito va fuera de todo `exception when others`, así que si no entra el cobro
+--     no procede (preferible a regalar sin descontar). Un canje con importe 0 (línea anulada o
+--     sin pieza) no descuenta nada.
+--   * La acumulación (`earn`, última visita) y las reversas siguen en falla abierta
+--     (`loyalty_failures`, `loyalty_reconcile`): nunca bloquean `pay_order` ni `refund_order`.
+--   * La pieza regalada no suma sello salvo `reward_items_earn`.
+--   * Reembolso TOTAL: además del `earn_reversal`, UNA fila `redeem_reversal` con la suma de
+--     los canjes de la venta (índice único por venta y tipo, 0058). Parcial: nada.
+--   * Una venta de total 0 (solo la pieza gratis) no se reembolsa por monto (`refund_order`
+--     pide importe > 0): se corrige con `loyalty_adjust`.
+--   * Candados: el cobro llega con turno → cuenta → folio; aquí se toma el cliente (último).
+--   * Todo insert del libro lleva `on conflict do nothing` (corre dentro de los sub-bloques
+--     `exception when unique_violation` de `pay_order`, 0031, y `refund_order`, 0032).
+
+-- Copia de 0058:643-676; cambios: la pieza regalada no suma sello. Cada línea suma
+-- `qty − nº de canjes con importe > 0 de esa línea` (nunca menos de 0), salvo con
+-- `reward_items_earn`, en que suma `qty` como antes.
+create or replace function public._loyalty_earned_stamps(p_org uuid, p_order uuid)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_program public.loyalty_programs%rowtype;
+  v_qty     bigint;
+begin
+  select * into v_program from public.loyalty_programs p where p.org_id = p_org and p.active;
+  if not found then
+    return 0;
+  end if;
+  select coalesce(sum(
+           case when v_program.reward_items_earn then i.qty
+                else greatest(0, i.qty - (
+                       select count(*)
+                         from public.order_adjustments j
+                        where j.org_id = p_org and j.order_id = p_order and j.kind = 'reward'
+                          and j.item_id = i.id and j.amount_cents > 0
+                     ))
+           end), 0) into v_qty
+    from public.order_items i
+    join public.products pr on pr.org_id = i.org_id and pr.id = i.product_id
+   where i.org_id = p_org and i.order_id = p_order and i.status = 'active'
+     and exists (
+       select 1 from public.loyalty_targets t
+        where t.org_id = p_org and t.program_id = v_program.id and t.role = 'earn'
+          and (t.product_id = i.product_id or t.category_id = pr.category_id)
+     )
+     and (v_program.promo_items_earn or not exists (
+       select 1
+         from public.order_adjustments a
+         join public.promotion_targets pt on pt.org_id = a.org_id and pt.promotion_id = a.promotion_id
+        where a.org_id = p_org and a.order_id = p_order and a.kind = 'promotion' and a.amount_cents > 0
+          and pt.product_id = i.product_id
+     ));
+  return least(v_qty, v_program.max_stamps_per_order)::integer;
+end;
+$$;
+
+-- Inserta el `redeem_reversal` de una venta con reembolso TOTAL (misma condición que
+-- `_loyalty_insert_reversal`, 0058:716-721) que descontó sellos por canjes: UNA fila con la suma
+-- de sus `redeem` (aunque la venta no haya ganado sellos). Devuelve 1 si insertó. El llamador ya
+-- bloqueó al cliente.
+create function public._loyalty_insert_redeem_reversal(p_org uuid, p_order uuid, p_refund uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_total    integer;
+  v_customer uuid;
+  v_sum      bigint;
+  v_by       uuid;
+  v_auth     uuid;
+  v_n        integer;
+begin
+  select o.total_cents into v_total from public.orders o where o.org_id = p_org and o.id = p_order;
+  if v_total is null or v_total <= 0
+     or (select coalesce(sum(r.amount_cents), 0) from public.refunds r
+          where r.org_id = p_org and r.order_id = p_order) < v_total then
+    return 0;
+  end if;
+  select (array_agg(l.customer_id order by l.created_at, l.id))[1], coalesce(sum(l.delta), 0)
+    into v_customer, v_sum
+    from public.loyalty_ledger l
+   where l.org_id = p_org and l.order_id = p_order and l.kind = 'redeem';
+  if v_sum >= 0 then
+    return 0;
+  end if;
+  select r.created_by, r.authorized_by into v_by, v_auth
+    from public.refunds r where r.org_id = p_org and r.id = p_refund;
+  insert into public.loyalty_ledger (org_id, customer_id, kind, delta, order_id, refund_id, created_by, authorized_by)
+  values (p_org, v_customer, 'redeem_reversal', (-v_sum)::integer, p_order, p_refund, v_by, v_auth)
+  on conflict do nothing;
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+
+-- Copia de 0058:738-765; cambios: corre también sin cliente (el disparador se recrea sin
+-- `new.customer_id is not null`): sin cliente y con canjes → `conflict`; sin cliente ni canjes
+-- → nada. El candado del cliente pasa FUERA del sub-bloque y lo sigue el DÉBITO de los canjes
+-- (falla cerrada): canjes de otro cliente → `conflict`; cada canje con importe > 0 inserta su
+-- `redeem` (−stamps_cost, la fila, su autor y su autorizador). Después, el sub-bloque de falla
+-- abierta de siempre (earn y última visita, solo si el cliente no está anonimizado).
+create or replace function public.loyalty_on_close()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_anon timestamptz;
+begin
+  if new.customer_id is null then
+    if exists (
+      select 1 from public.order_adjustments j
+       where j.org_id = new.org_id and j.order_id = new.id and j.kind = 'reward'
+    ) then
+      raise exception 'conflict' using errcode = 'P0001';
+    end if;
+    return null;
+  end if;
+
+  -- Candado 4: el cliente (después del folio que ya tomó `pay_order`).
+  select c.anonymized_at into v_anon
+    from public.customers c
+   where c.org_id = new.org_id and c.id = new.customer_id
+     for update;
+
+  -- Débito de los canjes: FALLA CERRADA (sin `exception when others`).
+  if exists (
+    select 1 from public.order_adjustments j
+     where j.org_id = new.org_id and j.order_id = new.id and j.kind = 'reward'
+       and j.customer_id is distinct from new.customer_id
+  ) then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+  insert into public.loyalty_ledger (org_id, customer_id, kind, delta, order_id, adjustment_id,
+                                     created_by, authorized_by)
+  select new.org_id, new.customer_id, 'redeem', -j.stamps_cost, new.id, j.id, j.created_by, j.authorized_by
+    from public.order_adjustments j
+   where j.org_id = new.org_id and j.order_id = new.id and j.kind = 'reward' and j.amount_cents > 0
+   order by j.created_at, j.id
+  on conflict do nothing;
+
+  -- Acumulación: falla abierta.
+  begin
+    if v_anon is null then
+      perform public._loyalty_insert_earn(new.org_id, new.id, new.customer_id, new.closed_by);
+      update public.customers c
+         set last_visit_at = new.closed_at
+       where c.org_id = new.org_id and c.id = new.customer_id;
+    end if;
+  exception when others then
+    begin
+      insert into public.loyalty_failures (org_id, stage, order_id, message)
+      values (new.org_id, 'earn', new.id, left(coalesce(nullif(sqlerrm, ''), 'error'), 500));
+    exception when others then
+      raise warning 'loyalty_on_close: cuenta %: %', new.id, sqlerrm;
+    end;
+  end;
+  return null;
+end;
+$$;
+
+drop trigger orders_loyalty_on_close on public.orders;
+create trigger orders_loyalty_on_close
+  after update of status on public.orders
+  for each row
+  when (old.status = 'open' and new.status = 'closed')
+  execute function public.loyalty_on_close();
+
+-- Copia de 0058:774-802; cambios: dentro del mismo sub-bloque de falla abierta, también la
+-- devolución de los canjes (`_loyalty_insert_redeem_reversal`).
+create or replace function public.loyalty_on_refund()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_customer uuid;
+begin
+  begin
+    select o.customer_id into v_customer
+      from public.orders o where o.org_id = new.org_id and o.id = new.order_id;
+    if v_customer is not null then
+      perform 1 from public.customers c
+       where c.org_id = new.org_id and c.id = v_customer
+         for update;
+      perform public._loyalty_insert_reversal(new.org_id, new.order_id, new.id);
+      perform public._loyalty_insert_redeem_reversal(new.org_id, new.order_id, new.id);
+    end if;
+  exception when others then
+    begin
+      insert into public.loyalty_failures (org_id, stage, order_id, refund_id, message)
+      values (new.org_id, 'reversal', new.order_id, new.id, left(coalesce(nullif(sqlerrm, ''), 'error'), 500));
+    exception when others then
+      raise warning 'loyalty_on_refund: reembolso %: %', new.id, sqlerrm;
+    end;
+  end;
+  return null;
+end;
+$$;
+
+-- Copia de 0058:903-945; cambios: el corte es el ÚLTIMO movimiento `earn` o `redeem` de esa
+-- venta (o su cierre si no tiene). `closed_at` se toma antes de cerrar (0031:225), así que con
+-- el corte viejo una venta sin `earn` (solo la pieza gratis) dejaba fuera su `redeem` y el
+-- recibo mostraba los sellos sin descontar.
+create or replace function public.loyalty_sale_stamps(p_org uuid, p_branch uuid, p_order uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_customer uuid;
+  v_closed   timestamptz;
+  v_cutoff   timestamptz;
+  v_balance  integer;
+begin
+  perform public._caller_membership(p_org);
+  if not public.has_permission(p_org, 'payment.take') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public._assert_branch_in_org(p_org, p_branch);
+  select o.customer_id, o.closed_at into v_customer, v_closed
+    from public.orders o
+   where o.org_id = p_org and o.branch_id = p_branch and o.id = p_order and o.status = 'closed';
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if v_customer is null then
+    return jsonb_build_object('customer', false);
+  end if;
+
+  select max(l.created_at) into v_cutoff
+    from public.loyalty_ledger l
+   where l.org_id = p_org and l.order_id = p_order and l.kind in ('earn', 'redeem');
+  v_cutoff := coalesce(v_cutoff, v_closed);
+  select coalesce(sum(l.delta), 0)::integer into v_balance
+    from public.loyalty_ledger l
+   where l.org_id = p_org and l.customer_id = v_customer and l.created_at <= v_cutoff;
+
+  return jsonb_build_object(
+    'customer', true,
+    'stamps', greatest(0, v_balance),
+    'required', coalesce((select p.stamps_required from public.loyalty_programs p where p.org_id = p_org), 10)
+  );
+end;
+$$;
+
+-- Copia de 0058:951-1011; cambios: tras la reversa de lo ganado, también la devolución de los
+-- canjes (`_loyalty_insert_redeem_reversal`), que suma a `reversed`. El débito del canje no se
+-- reconstruye: es falla cerrada (si faltara, la venta no se habría cobrado).
+create or replace function public.loyalty_reconcile(p_org uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member   uuid;
+  r          record;
+  v_order    public.orders%rowtype;
+  v_refund   uuid;
+  v_earned   integer := 0;
+  v_reversed integer := 0;
+begin
+  v_member := public._caller_membership(p_org);
+  if not public.customer_access(p_org) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  for r in
+    select f.order_id, bool_or(f.stage = 'earn') as earn, bool_or(f.stage = 'reversal') as reversal
+      from public.loyalty_failures f
+     where f.org_id = p_org and f.order_id is not null
+     group by f.order_id
+     order by f.order_id
+  loop
+    select * into v_order from public.orders o where o.org_id = p_org and o.id = r.order_id;
+    if v_order.status = 'closed' and v_order.customer_id is not null then
+      perform 1 from public.customers c
+       where c.org_id = p_org and c.id = v_order.customer_id
+         for update;
+      if r.earn and not exists (
+        select 1 from public.customers c
+         where c.org_id = p_org and c.id = v_order.customer_id and c.anonymized_at is not null
+      ) then
+        v_earned := v_earned
+          + public._loyalty_insert_earn(p_org, v_order.id, v_order.customer_id, v_order.closed_by);
+        update public.customers c
+           set last_visit_at = greatest(c.last_visit_at, v_order.closed_at)
+         where c.org_id = p_org and c.id = v_order.customer_id and c.anonymized_at is null;
+      end if;
+      -- La reversa también se revisa tras recuperar un earn (el reembolso total pudo llegar antes).
+      select rf.id into v_refund
+        from public.refunds rf
+       where rf.org_id = p_org and rf.order_id = v_order.id
+       order by rf.position desc
+       limit 1;
+      if v_refund is not null then
+        v_reversed := v_reversed + public._loyalty_insert_reversal(p_org, v_order.id, v_refund);
+        v_reversed := v_reversed + public._loyalty_insert_redeem_reversal(p_org, v_order.id, v_refund);
+      end if;
+    end if;
+    delete from public.loyalty_failures f where f.org_id = p_org and f.order_id = r.order_id;
+  end loop;
+
+  if v_earned + v_reversed > 0 then
+    insert into public.access_log (org_id, membership_id, event, detail)
+    values (p_org, v_member, 'loyalty_reconciled', format('earned=%s reversed=%s', v_earned, v_reversed));
+  end if;
+  return jsonb_build_object('earned', v_earned, 'reversed', v_reversed);
+end;
+$$;
+
+revoke all on function public._loyalty_earned_stamps(uuid, uuid) from public, anon, authenticated;
+revoke all on function public._loyalty_insert_redeem_reversal(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.loyalty_on_close() from public, anon, authenticated;
+revoke all on function public.loyalty_on_refund() from public, anon, authenticated;
+revoke all on function public.loyalty_sale_stamps(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.loyalty_reconcile(uuid) from public, anon, authenticated;
+grant execute on function public.loyalty_sale_stamps(uuid, uuid, uuid) to authenticated, service_role;
+grant execute on function public.loyalty_reconcile(uuid) to authenticated, service_role;
+
 -- === Sección 5: canjes en reportes y CSV ===
 
 -- Los canjes son una categoría de descuento propia, separada de promociones y descuento manual:
