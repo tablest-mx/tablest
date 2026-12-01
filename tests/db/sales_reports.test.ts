@@ -474,7 +474,7 @@ describe("permiso reports.view", () => {
   it("un negocio nuevo lo da a dueño y gerente; no a cajero, mesero ni cocina", async () => {
     expect(await permsOf(a.orgId, "owner")).toContain("reports.view");
     expect(await permsOf(a.orgId, "manager")).toContain("reports.view");
-    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "shift.manage"]);
+    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "reward.redeem", "shift.manage"]);
     expect(await permsOf(a.orgId, "waiter")).toEqual(["order.manage"]);
     expect(await permsOf(a.orgId, "cook")).toEqual(["kitchen.manage"]);
   });

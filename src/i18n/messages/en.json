@@ -1015,6 +1015,15 @@
         "inventory": {
           "view": "View costs and inventory",
           "manage": "Enter supplies, prices and recipes"
+        },
+        "customer": {
+          "manage": "Manage customers and the stamp program"
+        },
+        "reward": {
+          "redeem": "Redeem rewards"
+        },
+        "loyalty": {
+          "adjust": "Adjust stamps"
         }
       },
       "emailOnly": "Viewing sales reports and inventory costs is only for the owner and managers (accounts with an email); it cannot be given to cashiers, waiters or kitchen staff, who sign in with a PIN.",
@@ -2538,6 +2547,7 @@
     "skipToContent": "Skip to content",
     "groups": {
       "ventas": "Sales",
+      "clientes": "Customers",
       "reportes": "Reports",
       "catalogo": "Catalog",
       "inventario": "Inventory",
@@ -2551,6 +2561,8 @@
       "turno": "Cash shift",
       "estacion": "Print station",
       "menu": "Menu",
+      "clientes": "Customers",
+      "clientes_programa": "Stamp program",
       "reportes": "Sales reports",
       "productos": "Products",
       "categorias": "Categories",
