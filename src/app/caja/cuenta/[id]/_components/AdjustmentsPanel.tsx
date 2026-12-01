@@ -3,7 +3,13 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
-import { discountBase, manualDiscount, reasonError, visiblePromotions } from "@/lib/orders/account-state";
+import {
+  discountBase,
+  manualDiscount,
+  reasonError,
+  visiblePromotions,
+  visibleRewards,
+} from "@/lib/orders/account-state";
 import type { OrderAdjustment, OrderDetail } from "@/lib/orders/service";
 import { bpsToPercent } from "@/lib/orders/tips";
 import { btn, btnPrimary, card, errorText, field } from "../../../_components/ui";
@@ -24,6 +30,7 @@ export default function AdjustmentsPanel({
   onRemovePromotion,
   onOpenDiscount,
   onRemoveDiscount,
+  onRemoveReward,
 }: {
   order: OrderDetail;
   busyKind: ActionKind | null;
@@ -32,15 +39,18 @@ export default function AdjustmentsPanel({
   onRemovePromotion: ActionHandler<[promotionId: string, reason: string]>;
   onOpenDiscount: () => void;
   onRemoveDiscount: ActionHandler<[]>;
+  /** Quitar un canje de recompensa; sin esta prop no se ofrece el botón. */
+  onRemoveReward?: ActionHandler<[rewardId: string]>;
 }) {
   const t = useTranslations("caja.account.adjustments");
   const locale = useLocale() === "en" ? "en" : "es";
   const open = order.status === "open";
   const busy = busyKind !== null;
   const promotions = visiblePromotions(order);
+  const rewards = visibleRewards(order);
   const manual = manualDiscount(order);
 
-  if (!open && promotions.length === 0 && !manual) return null;
+  if (!open && promotions.length === 0 && rewards.length === 0 && !manual) return null;
 
   return (
     <section aria-labelledby="account-adjustments" className={`${card} flex flex-col gap-3`}>
@@ -48,7 +58,9 @@ export default function AdjustmentsPanel({
         {t("title")}
       </h3>
 
-      {promotions.length === 0 && !manual && <p className="text-sm text-ink-2">{t("none")}</p>}
+      {promotions.length === 0 && rewards.length === 0 && !manual && (
+        <p className="text-sm text-ink-2">{t("none")}</p>
+      )}
 
       {promotions.length > 0 && (
         <ul className="flex flex-col gap-2">
@@ -61,6 +73,32 @@ export default function AdjustmentsPanel({
               canRemove={canRemovePromotion}
               onRemove={onRemovePromotion}
             />
+          ))}
+        </ul>
+      )}
+
+      {rewards.length > 0 && (
+        <ul className="flex flex-col gap-2">
+          {rewards.map((r) => (
+            <li key={r.id} className="flex flex-col gap-1">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="min-w-0 flex-1 break-words font-medium">{t("reward", { name: r.name ?? "" })}</p>
+                {r.amount_cents > 0 && (
+                  <p className="font-medium">{t("rewardAmount", { amount: formatCents(r.amount_cents, locale) })}</p>
+                )}
+                {open && onRemoveReward && (
+                  <button
+                    type="button"
+                    className={btn}
+                    disabled={busy}
+                    onClick={() => void onRemoveReward(r.id)}
+                  >
+                    {busyKind === "unreward" ? t("removingReward") : t("removeReward")}
+                  </button>
+                )}
+              </div>
+              {r.amount_cents === 0 && <p className="text-sm text-ink-2">{t("rewardNoEffect")}</p>}
+            </li>
           ))}
         </ul>
       )}

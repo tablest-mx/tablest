@@ -52,6 +52,8 @@ export type ActionKind =
   | "discount"
   | "undiscount"
   | "unpromo"
+  /** Quitar un canje de recompensa de la cuenta. */
+  | "unreward"
   | "customer"
   /** Ligar o quitar el cliente frecuente (panel de cliente). */
   | "customerLink";
@@ -325,12 +327,22 @@ export function authChangedSince(intent: AuthIntent, snapshot: AuthSnapshot): bo
 
 // ------------------------------------------------------------------ promociones, descuento y cobro
 
-/** Base sobre la que se calcula el descuento manual: bruto menos las promociones aplicadas. */
+/**
+ * Base sobre la que se calcula el descuento manual: bruto menos las promociones aplicadas y las
+ * recompensas canjeadas (el canje se calcula antes que las promociones y antes que el manual).
+ */
 export function discountBase(order: Pick<OrderDetail, "gross_cents" | "adjustments">): number {
   return (
     order.gross_cents -
-    order.adjustments.filter((a) => a.kind === "promotion").reduce((sum, a) => sum + a.amount_cents, 0)
+    order.adjustments
+      .filter((a) => a.kind === "promotion" || a.kind === "reward")
+      .reduce((sum, a) => sum + a.amount_cents, 0)
   );
+}
+
+/** Canjes de la cuenta en el orden de `getOrder`, también los que quedaron en $0.00. */
+export function visibleRewards(order: Pick<OrderDetail, "adjustments">): OrderAdjustment[] {
+  return order.adjustments.filter((a) => a.kind === "reward");
 }
 
 /**

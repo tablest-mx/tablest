@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
-import { manualDiscount, visiblePromotions } from "@/lib/orders/account-state";
+import { manualDiscount, visiblePromotions, visibleRewards } from "@/lib/orders/account-state";
 import { boardErrorKey, type OrderErrorKey } from "@/lib/orders/errors";
 import { formatWhen } from "@/lib/orders/format-when";
 import { receiptTotals, refundable, saleStatus } from "@/lib/orders/sale-view";
@@ -92,6 +92,7 @@ export default function SaleReceipt({
   const canRefund = left.amountCents > 0 || left.tipCents > 0;
   const lines = sale.lines.filter((l) => l.status === "active");
   const promotions = visiblePromotions(sale);
+  const rewards = visibleRewards(sale).filter((a) => a.amount_cents > 0);
   const manual = manualDiscount(sale);
   const isTakeout = sale.kind === "takeout" || sale.table_id === null;
   const place = isTakeout
@@ -145,11 +146,17 @@ export default function SaleReceipt({
               </li>
             ))}
           </ul>
-          {(promotions.length > 0 || manual) && (
+          {(promotions.length > 0 || rewards.length > 0 || manual) && (
             <ul className="flex flex-col gap-1 border-t border-line pt-2">
               {promotions.map((a) => (
                 <li key={a.promotion_id ?? a.id} className={row}>
                   <span className="min-w-0 break-words">{t("promotion", { name: a.name ?? "" })}</span>
+                  <span className={`${moneyText} shrink-0`}>-{money(a.amount_cents)}</span>
+                </li>
+              ))}
+              {rewards.map((a) => (
+                <li key={a.id} className={row}>
+                  <span className="min-w-0 break-words">{t("reward", { name: a.name ?? "" })}</span>
                   <span className={`${moneyText} shrink-0`}>-{money(a.amount_cents)}</span>
                 </li>
               ))}
