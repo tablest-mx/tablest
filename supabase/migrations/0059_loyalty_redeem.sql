@@ -476,6 +476,412 @@ create trigger order_items_discount_clamp
 
 -- === Sección 3: redeem_reward, remove_reward y estado de canje de la cuenta ===
 
+-- Reglas de esta sección:
+--   * Canjear pide `order.manage` y además `reward.redeem` o un comprobante de gerente de
+--     `reward.redeem` atado a la cuenta, su versión, el motivo (obligatorio con comprobante) y el
+--     importe del canje. Quitar un canje solo pide `order.manage` (siempre beneficia al negocio).
+--   * La fila `reward` de una cuenta ABIERTA es la reserva de sus `stamps_cost` sellos.
+--     Disponible = saldo del libro − reservas, leído en sentencias posteriores al `for update`
+--     del cliente: dos cajas no reservan los mismos sellos. Los sellos de la venta en curso no
+--     están en el libro, así que no sirven (`same_sale_redeem` se ignora).
+--   * `stamps_cost` y `cap_cents` se copian del programa al canjear.
+--   * Todo rechazo de negocio → `conflict`; la pieza de $0 → `invalid`. Un canje que SUBE el
+--     total (tope bajo que saca la pieza de una promoción) → `conflict`: canjear nunca sube lo
+--     que paga el cliente. La regla vive aquí, no en `_recalc_order`.
+--   * Candados: turno → cuenta (`_lock_open_order`) → cliente. Quitar o cancelar solo liberan.
+--   * Idempotente por `p_request_id`: repetir la petición devuelve el mismo canje sin escribir;
+--     el mismo id para otra cuenta, otra línea u otra persona → `conflict`.
+
+-- Idempotencia del canje: el id de la petición que lo creó (solo filas `reward`), único por
+-- negocio y sin cambio posible. Nace nula para todas las filas existentes.
+alter table public.order_adjustments
+  add column request_id uuid,
+  add constraint order_adjustments_request_ck check (request_id is null or kind = 'reward');
+create unique index order_adjustments_request_uq
+  on public.order_adjustments (org_id, request_id) where request_id is not null;
+
+create function public.order_adjustments_request_guard()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  raise exception 'conflict' using errcode = 'P0001';
+end;
+$$;
+
+revoke all on function public.order_adjustments_request_guard() from public, anon, authenticated;
+
+create trigger order_adjustments_request_guard
+  before update of request_id on public.order_adjustments
+  for each row
+  when (old.request_id is distinct from new.request_id)
+  execute function public.order_adjustments_request_guard();
+
+-- Precio de UNA pieza de la línea para el canje: base + opciones de grupos obligatorios (la
+-- misma expresión que `_recalc_order`, 0026:317-323). Los extras se cobran.
+create function public._loyalty_reward_unit(p_org uuid, p_item uuid)
+returns bigint
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select i.base_price_cents::bigint + coalesce((
+           select sum(om.price_cents)
+             from public.order_item_modifiers om
+             join public.modifiers m on m.org_id = om.org_id and m.id = om.modifier_id
+             join public.modifier_groups g on g.org_id = m.org_id and g.id = m.group_id
+            where om.org_id = p_org and om.item_id = i.id and g.min_select >= 1
+         ), 0)::bigint
+    from public.order_items i
+   where i.org_id = p_org and i.id = p_item
+$$;
+
+-- ¿El producto se regala en el programa? Objetivo `reward` por producto o por su categoría vigente.
+create function public._loyalty_is_reward_target(p_org uuid, p_program uuid, p_product uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1
+      from public.loyalty_targets t
+      join public.products pr on pr.org_id = p_org and pr.id = p_product
+     where t.org_id = p_org and t.program_id = p_program and t.role = 'reward'
+       and (t.product_id = pr.id or t.category_id = pr.category_id)
+  )
+$$;
+
+-- Sellos reservados del cliente: Σ `stamps_cost` de sus canjes en cuentas ABIERTAS.
+create function public._loyalty_reserved(p_org uuid, p_customer uuid)
+returns integer
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(sum(j.stamps_cost), 0)::integer
+    from public.order_adjustments j
+    join public.orders o on o.org_id = j.org_id and o.id = j.order_id
+   where j.org_id = p_org and j.customer_id = p_customer and j.kind = 'reward'
+     and o.status = 'open'
+$$;
+
+-- Regala una pieza de la línea `p_item` de una cuenta abierta al cliente ligado.
+-- Devuelve {version, subtotal_cents, tax_cents, total_cents, discount_cents, reward_id, amount_cents}.
+create function public.redeem_reward(
+  p_org              uuid,
+  p_branch           uuid,
+  p_order            uuid,
+  p_expected_version integer,
+  p_item             uuid,
+  p_request_id       uuid,
+  p_reason           text default null,
+  p_authorization    uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member     uuid;
+  v_reason     text := nullif(btrim(p_reason), '');
+  v_can        boolean;
+  v_prev       public.order_adjustments%rowtype;
+  v_customer   uuid;
+  v_anon       timestamptz;
+  v_program    public.loyalty_programs%rowtype;
+  v_line       public.order_items%rowtype;
+  v_before     integer;
+  v_id         uuid;
+  v_created    timestamptz;
+  v_amount     integer;
+  v_totals     jsonb;
+  v_authorizer uuid;
+  v_o          public.orders%rowtype;
+begin
+  v_member := public._caller_membership(p_org);
+  if not public.has_permission(p_org, 'order.manage') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  v_can := public.has_permission(p_org, 'reward.redeem');
+  if not v_can and p_authorization is null then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public._assert_branch_in_org(p_org, p_branch);
+  if p_order is null or p_expected_version is null or p_item is null or p_request_id is null
+     or (v_reason is not null and (length(v_reason) > 200 or v_reason ~ '[[:cntrl:]]'))
+     or (p_authorization is not null and v_reason is null) then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+
+  -- Petición repetida: el mismo canje, sin escribir nada.
+  select * into v_prev
+    from public.order_adjustments j
+   where j.org_id = p_org and j.request_id = p_request_id;
+  if found then
+    if v_prev.order_id <> p_order or v_prev.item_id <> p_item or v_prev.created_by <> v_member then
+      raise exception 'conflict' using errcode = 'P0001';
+    end if;
+    select * into v_o from public.orders o
+     where o.org_id = p_org and o.branch_id = p_branch and o.id = p_order;
+    if not found then
+      raise exception 'not_found' using errcode = 'P0001';
+    end if;
+    return jsonb_build_object(
+      'version', v_o.version, 'subtotal_cents', v_o.subtotal_cents, 'tax_cents', v_o.tax_cents,
+      'total_cents', v_o.total_cents, 'discount_cents', v_o.discount_cents,
+      'reward_id', v_prev.id, 'amount_cents', v_prev.amount_cents
+    );
+  end if;
+
+  -- Candados 1-2: turno y cuenta.
+  perform public._lock_open_order(p_org, p_branch, p_order, p_expected_version);
+  select o.customer_id, o.total_cents into v_customer, v_before
+    from public.orders o where o.org_id = p_org and o.id = p_order;
+  if v_customer is null then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+
+  -- Candado 3: cliente. Todo lo que sigue lee lo ya confirmado por otras cajas.
+  select c.anonymized_at into v_anon
+    from public.customers c
+   where c.org_id = p_org and c.id = v_customer
+     for update;
+  if not found or v_anon is not null then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+
+  select * into v_program from public.loyalty_programs p where p.org_id = p_org and p.active;
+  if not found then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+
+  select * into v_line from public.order_items i
+   where i.org_id = p_org and i.order_id = p_order and i.id = p_item;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if v_line.status <> 'active'
+     or not public._loyalty_is_reward_target(p_org, v_program.id, v_line.product_id)
+     or (select count(*) from public.order_adjustments j
+          where j.org_id = p_org and j.order_id = p_order and j.kind = 'reward'
+            and j.item_id = p_item) >= v_line.qty
+     or (select count(*) from public.order_adjustments j
+          where j.org_id = p_org and j.order_id = p_order and j.kind = 'reward')
+        >= v_program.max_rewards_per_order then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+  if public._loyalty_balance(p_org, v_customer) - public._loyalty_reserved(p_org, v_customer)
+     < v_program.stamps_required then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+
+  insert into public.order_adjustments (org_id, order_id, kind, amount_cents, item_id, customer_id,
+                                        stamps_cost, cap_cents, name_snapshot, reason, created_by,
+                                        request_id)
+  values (p_org, p_order, 'reward', 0, p_item, v_customer, v_program.stamps_required,
+          v_program.reward_cap_cents, left(v_line.name_snapshot, 120), v_reason, v_member,
+          p_request_id)
+  returning id, created_at into v_id, v_created;
+  v_totals := public._recalc_order(p_org, p_order, p_expected_version + 1);
+
+  select j.amount_cents into v_amount from public.order_adjustments j
+   where j.org_id = p_org and j.id = v_id;
+  if v_amount = 0 then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+  -- Canjear nunca sube lo que paga el cliente (tope bajo sobre una pieza de una promoción).
+  if (v_totals ->> 'total_cents')::bigint > v_before then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+
+  if not v_can then
+    v_authorizer := public._consume_subject_authorization(
+      p_org, v_member, p_authorization, 'reward.redeem', p_order, p_expected_version, true, v_reason, v_amount
+    );
+    if v_authorizer is null then
+      raise exception 'forbidden' using errcode = '42501';
+    end if;
+    -- La fila no deja cambiar su autorizador: se reemplaza por otra idéntica (mismo id, misma
+    -- hora y mismo importe ya calculado) con el autorizador.
+    delete from public.order_adjustments j where j.org_id = p_org and j.id = v_id;
+    insert into public.order_adjustments (id, org_id, order_id, kind, amount_cents, item_id, customer_id,
+                                          stamps_cost, cap_cents, name_snapshot, reason, created_by,
+                                          authorized_by, created_at, request_id)
+    values (v_id, p_org, p_order, 'reward', v_amount, p_item, v_customer, v_program.stamps_required,
+            v_program.reward_cap_cents, left(v_line.name_snapshot, 120), v_reason, v_member,
+            v_authorizer, v_created, p_request_id);
+  end if;
+
+  insert into public.access_log (org_id, membership_id, event, detail)
+  values (p_org, v_member, 'reward_redeemed', v_id::text);
+
+  return jsonb_build_object(
+    'version', p_expected_version + 1,
+    'subtotal_cents', v_totals -> 'subtotal_cents',
+    'tax_cents', v_totals -> 'tax_cents',
+    'total_cents', v_totals -> 'total_cents',
+    'discount_cents', v_totals -> 'discount_cents',
+    'reward_id', v_id,
+    'amount_cents', v_amount
+  );
+end;
+$$;
+
+-- Quita un canje de una cuenta abierta y recalcula (libera la reserva).
+-- Devuelve {version, subtotal_cents, tax_cents, total_cents, discount_cents}.
+create function public.remove_reward(
+  p_org              uuid,
+  p_branch           uuid,
+  p_order            uuid,
+  p_expected_version integer,
+  p_reward           uuid
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member uuid;
+  v_totals jsonb;
+begin
+  v_member := public._caller_membership(p_org);
+  if not public.has_permission(p_org, 'order.manage') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public._assert_branch_in_org(p_org, p_branch);
+  if p_order is null or p_expected_version is null or p_reward is null then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+
+  perform public._lock_open_order(p_org, p_branch, p_order, p_expected_version);
+  delete from public.order_adjustments j
+   where j.org_id = p_org and j.order_id = p_order and j.id = p_reward and j.kind = 'reward';
+  if not found then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+  v_totals := public._recalc_order(p_org, p_order, p_expected_version + 1);
+
+  insert into public.access_log (org_id, membership_id, event, detail)
+  values (p_org, v_member, 'reward_removed', p_reward::text);
+
+  return jsonb_build_object(
+    'version', p_expected_version + 1,
+    'subtotal_cents', v_totals -> 'subtotal_cents',
+    'tax_cents', v_totals -> 'tax_cents',
+    'total_cents', v_totals -> 'total_cents',
+    'discount_cents', v_totals -> 'discount_cents'
+  );
+end;
+$$;
+
+-- Copia de 0058:573-612; cambios: llave `redeem` (solo si hay cliente vigente y el programa está
+-- activo; si no, la llave NO va, para que la respuesta de la Etapa 1 no cambie):
+-- {available, reserved, rewards_in_order, max_rewards_per_order, can_redeem, options}.
+-- available = saldo − reservado (puede ser negativo); can_redeem = cuenta abierta, available ≥
+-- stamps_required y rewards_in_order < max_rewards_per_order; options = líneas activas
+-- canjeables con piezas sin canje e importe least(unidad, tope) > 0, en orden de alta (vacío si
+-- la cuenta no está abierta).
+create or replace function public.loyalty_order_state(p_org uuid, p_branch uuid, p_order uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_customer uuid;
+  v_status   text;
+  v_program  public.loyalty_programs%rowtype;
+  v_reserved integer;
+  v_avail    integer;
+  v_in_order integer;
+  v_options  jsonb := '[]'::jsonb;
+  v_redeem   jsonb := '{}'::jsonb;
+begin
+  perform public._caller_membership(p_org);
+  if not (public.has_permission(p_org, 'order.manage') or public.has_permission(p_org, 'payment.take')) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public._assert_branch_in_org(p_org, p_branch);
+  select o.customer_id, o.status into v_customer, v_status
+    from public.orders o
+   where o.org_id = p_org and o.branch_id = p_branch and o.id = p_order;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if v_customer is not null and not exists (
+    select 1 from public.customers c
+     where c.org_id = p_org and c.id = v_customer and c.anonymized_at is null
+  ) then
+    v_customer := null;
+  end if;
+
+  select * into v_program from public.loyalty_programs p where p.org_id = p_org and p.active;
+  if v_customer is not null and found then
+    v_reserved := public._loyalty_reserved(p_org, v_customer);
+    v_avail := public._loyalty_balance(p_org, v_customer) - v_reserved;
+    select count(*)::integer into v_in_order
+      from public.order_adjustments j
+     where j.org_id = p_org and j.order_id = p_order and j.kind = 'reward';
+    if v_status = 'open' then
+      select coalesce(jsonb_agg(jsonb_build_object('item_id', x.id, 'amount_cents', x.amt)
+                                order by x.created_at, x.id), '[]'::jsonb)
+        into v_options
+        from (
+          select i.id, i.created_at,
+                 least(u.unit, coalesce(v_program.reward_cap_cents::bigint, u.unit)) as amt
+            from public.order_items i
+           cross join lateral (select public._loyalty_reward_unit(p_org, i.id) as unit) u
+           where i.org_id = p_org and i.order_id = p_order and i.status = 'active'
+             and public._loyalty_is_reward_target(p_org, v_program.id, i.product_id)
+             and (select count(*) from public.order_adjustments j
+                   where j.org_id = p_org and j.order_id = p_order and j.kind = 'reward'
+                     and j.item_id = i.id) < i.qty
+        ) x
+       where x.amt > 0;
+    end if;
+    v_redeem := jsonb_build_object('redeem', jsonb_build_object(
+      'available', v_avail,
+      'reserved', v_reserved,
+      'rewards_in_order', v_in_order,
+      'max_rewards_per_order', v_program.max_rewards_per_order,
+      'can_redeem', v_status = 'open' and v_avail >= v_program.stamps_required
+                    and v_in_order < v_program.max_rewards_per_order,
+      'options', v_options
+    ));
+  end if;
+
+  return (
+    select jsonb_build_object(
+             'program_active', coalesce(p.active, false),
+             'stamps_required', coalesce(p.stamps_required, 10),
+             'customer', case when v_customer is null then null
+                              else public._loyalty_customer_json(p_org, v_customer) end
+           ) || v_redeem
+      from (select 1) x
+      left join public.loyalty_programs p on p.org_id = p_org
+  );
+end;
+$$;
+
+revoke all on function public._loyalty_reward_unit(uuid, uuid) from public, anon, authenticated;
+revoke all on function public._loyalty_is_reward_target(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public._loyalty_reserved(uuid, uuid) from public, anon, authenticated;
+revoke all on function public.redeem_reward(uuid, uuid, uuid, integer, uuid, uuid, text, uuid) from public, anon, authenticated;
+revoke all on function public.remove_reward(uuid, uuid, uuid, integer, uuid) from public, anon, authenticated;
+revoke all on function public.loyalty_order_state(uuid, uuid, uuid) from public, anon, authenticated;
+grant execute on function public.redeem_reward(uuid, uuid, uuid, integer, uuid, uuid, text, uuid) to authenticated, service_role;
+grant execute on function public.remove_reward(uuid, uuid, uuid, integer, uuid) to authenticated, service_role;
+grant execute on function public.loyalty_order_state(uuid, uuid, uuid) to authenticated, service_role;
+
 -- === Sección 4: débito al cobrar, devolución en reembolso total, reconciliación y recibo ===
 
 -- === Sección 5: canjes en reportes y CSV ===

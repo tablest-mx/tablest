@@ -86,11 +86,15 @@ const AUTHENTICATED_FUNCTIONS = [
   "print_retry",
   "print_station_heartbeat",
   "print_station_save",
+  // Canje de sellos (0059): order.manage y reward.redeem o comprobante de gerente; quitarlo,
+  // solo order.manage. Sucursal del negocio dentro de cada función.
+  "redeem_reward",
   "refund_order",
   "register_org",
   "remove_discount",
   "remove_item",
   "remove_promotion",
+  "remove_reward",
   // Reportes de ventas (0048): solo leen; exigen reports.view y que la sucursal sea del negocio.
   "sales_orders_page",
   "sales_report",
