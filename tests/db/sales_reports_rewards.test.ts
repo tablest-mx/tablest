@@ -221,10 +221,10 @@ describe("summary", () => {
     expect(s.promotions_cents).toBe(7000);
   });
 
-  it("promociones + descuento manual + canjes = descuento total (con el canje en _recalc_order)", async (ctx) => {
-    // El dinero del canje lo pone `_recalc_order` (sección 2 de 0059). Hasta que esa sección
-    // esté en la rama, esta igualdad no puede cumplirse y la prueba se salta.
-    if (!(await recalcCountsRewards(v1.orderId))) ctx.skip();
+  it("promociones + descuento manual + canjes = descuento total (con el canje en _recalc_order)", async () => {
+    // El dinero del canje lo pone `_recalc_order` (sección 2 de 0059, ya en la rama): si deja
+    // de contarlo, esto debe fallar, no saltarse.
+    expect(await recalcCountsRewards(v1.orderId)).toBe(true);
     const s = await report("summary");
     expect(Number(s.promotions_cents) + Number(s.manual_discount_cents) + Number(s.rewards_cents)).toBe(s.discount_cents);
     // V1: bruto 28000, canje 7000, 3x2 7000, 10 % de 14000 = 1400. V2: bruto 3500, canje 3500.
@@ -281,8 +281,8 @@ describe("sales_orders_page", () => {
 });
 
 describe("products", () => {
-  it("el descuento del pambazo incluye el canje (con el canje en _recalc_order)", async (ctx) => {
-    if (!(await recalcCountsRewards(v1.orderId))) ctx.skip();
+  it("el descuento del pambazo incluye el canje (con el canje en _recalc_order)", async () => {
+    expect(await recalcCountsRewards(v1.orderId)).toBe(true);
     const rows = (await report("products")).rows as J[];
     const pambazo = rows.find((r) => r.product_id === mk.pambazo)!;
     // 7000 canje + 7000 3x2 + 1400 manual.
