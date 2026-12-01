@@ -48,6 +48,8 @@ import { usePolling } from "@/lib/orders/use-polling";
 import { getOrderAction } from "../../../../orders-actions";
 import { payOrderAction } from "../../../../checkout-actions";
 import { btn, btnPrimary, btnPrimaryXl, card, errorText, moneyText } from "../../../../_components/ui";
+import type { OrderLoyaltyState } from "@/lib/customers/types";
+import { CustomerCheckoutSummary } from "../../_components/CustomerPanel";
 import PaymentRow from "./PaymentRow";
 
 const POLL_MS = 5000;
@@ -78,11 +80,14 @@ export default function CheckoutScreen({
   initialOrder,
   tableName,
   shiftOpen,
+  loyalty,
 }: {
   initialOrder: OrderDetail;
   tableName: string | null;
   /** El turno de la cuenta está abierto; si no, Confirmar queda deshabilitado desde el principio. */
   shiftOpen: boolean;
+  /** Cliente frecuente ligado (solo lectura); null si no se pudo leer. */
+  loyalty: OrderLoyaltyState | null;
 }) {
   const mounted = useMounted();
   const t = useTranslations("caja.checkout");
@@ -94,17 +99,19 @@ export default function CheckoutScreen({
       </p>
     );
   }
-  return <CheckoutForm initialOrder={initialOrder} tableName={tableName} shiftOpen={shiftOpen} />;
+  return <CheckoutForm initialOrder={initialOrder} tableName={tableName} shiftOpen={shiftOpen} loyalty={loyalty} />;
 }
 
 function CheckoutForm({
   initialOrder,
   tableName,
   shiftOpen,
+  loyalty,
 }: {
   initialOrder: OrderDetail;
   tableName: string | null;
   shiftOpen: boolean;
+  loyalty: OrderLoyaltyState | null;
 }) {
   const t = useTranslations("caja.checkout");
   const tCaja = useTranslations("caja");
@@ -372,6 +379,8 @@ function CheckoutForm({
   return (
     <div className="flex w-full flex-col gap-4">
       {header}
+
+      {loyalty && <CustomerCheckoutSummary state={loyalty} />}
 
       {changedTotal !== null && (
         <p role="status" className={`${card} font-medium`}>

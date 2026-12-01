@@ -230,3 +230,54 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **`npm run seed:demo-ventas` es SOLO local** (rechaza URLs de Supabase o Postgres que no sean de esta máquina, también con `?host=`/`?hostaddr=`). Nunca correrlo en el alojado. Si un día falló a medias (turno con nota `demo-ventas-fallido:`), reiniciar la base local.
 - [ ] `pg-connection-string` quedó como dependencia de desarrollo explícita (la usa la guarda del seed; ya venía con `pg`).
 - [ ] Sin probar con impresora: los reportes no se imprimen (no hay ticket de corte de periodo).
+
+## CLIENTES Y RECOMPENSAS, Etapa 1 (rama `clientes-recompensas`) — requisitos y pendientes
+
+- [ ] **BLOQUEO: no registrar clientes reales sin el aviso de privacidad revisado.** `docs/AVISO_PRIVACIDAD_CLIENTES.md` es un BORRADOR pendiente de revisión por su abogado o contador (finalidades, proveedores en el extranjero, menores, plazos ARCO y de conservación, reforma del 14-11-2025 y Reglamento). Llenar los datos entre corchetes (responsable, domicilio, contacto ARCO, vigencia de sellos) y decidir lo que el documento deja abierto.
+- [ ] **Versión del aviso = `CUSTOMER_NOTICE_VERSION`** (`src/lib/customers/notice.ts`, hoy `2026-11-30`). El documento y la constante llevan la misma versión; cualquier cambio de texto sube las dos, porque cada cliente guarda la versión que se le mostró.
+- [ ] **Cartel o QR en caja:** imprimir el aviso corto (sección A del documento) con el requisito del premio y la vigencia de sellos si la hay, y un QR o enlace al aviso integral publicado. Sin cartel visible, el cajero no da de alta.
+- [ ] **Tratamiento fiscal de la pieza gratis:** lo decide el contador (descuento u obsequio, IVA, ISR, CFDI). Con la Etapa 2 el canje queda en la cuenta como fila `reward` (descuento por línea en `order_items.discount_cents`, columna "Recompensas" en el CSV); confirmar con el contador que ese registro le sirve.
+- [ ] **Solicitudes ARCO y baja por inactividad a mano** hasta que llegue la herramienta de exportar y anonimizar (Etapa 4); designar a la persona y el correo de contacto. La propuesta de 24 meses sin visitas es criterio interno, no legal.
+- [ ] **Acuerdos de tratamiento de datos** con los proveedores de nube y hospedaje: guardarlos y que el abogado confirme si hacen falta cláusulas específicas.
+- [ ] **Migración 0058 a producción solo con autorización explícita de Luis**, después de revisar el aviso y con respaldo previo (`docs/DESPLIEGUE.md`, paso 5).
+- [ ] **Recorrido en navegador de la Etapa 1 incompleto** (`docs/RECORRIDO_CLIENTES.md`): el de la Etapa 2 (2026-12-01) pasó por programa, alta, ajuste con PIN, reembolso total y ficha; faltan los pasos 4, 10 y 11 de la Etapa 1 y la edición de la ficha.
+- [x] **Revisión de seguridad (T13), corregido:** el comprobante de gerente para "Ajustar sellos" se ataba al cliente, al motivo y a |sellos|, no al signo (un comprobante para "−10 Canje" servía para "+10 Canje"). Ahora el importe atado codifica el signo: +n → n, −n → 100000 + n (`stampAdjustAuthAmount` en `src/lib/customers/validate.ts` y `loyalty_adjust` en 0058, editada en su lugar porque aún no está en producción). Prueba: `tests/db/loyalty_accrual.test.ts`.
+- [ ] Menores de la revisión: las altas nuevas de clientes no cuentan para el límite de búsquedas (un empleado podría registrar muchos teléfonos inventados; cada alta queda en `access_log`); el límite se cuenta sin candado (peticiones simultáneas pueden pasar unas cuantas de más); `loyalty_reconcile` borra las filas de `loyalty_failures` que resuelve (queda solo el conteo en `access_log`).
+
+### Clientes y sellos — hallazgos menores de la revisión final (diferidos)
+
+Revisión independiente de la rama `clientes-recompensas` (informe completo en las notas de la sesión: `revision-clientes-etapa-1.md`). No hay hallazgos críticos ni de seguridad. El importante (la pieza regalada suma su propio sello en el canje manual) se resolvió documentando el ajuste **−(N+1)**; el canje real de la Etapa 2 la excluye.
+
+- [ ] Con "piezas con promoción no suman" apagado, un 3x2 da 0 sellos en vez de 2 (se excluye todo el producto).
+- [ ] Posible interbloqueo entre `loyalty_reconcile` y reembolso (bloquear la venta antes que al cliente). No pierde datos.
+- [ ] `loyalty_reconcile` con el programa apagado borra la falla sin dar los sellos; una falla persistente impide reconciliar las demás (falta sub-bloque por venta).
+- [ ] El recibo imprime "Sellos X/N" aunque el programa esté apagado.
+- [ ] Llamando a las RPC directo se salta la normalización del teléfono y la casilla de consentimiento (la normalización solo vive en TS).
+- [ ] Las altas exitosas no cuentan para el límite de búsquedas; el límite se revisa sin candado.
+- [ ] 0058: `NOT VALID`+`VALIDATE` en la misma transacción y índices no `concurrently` sobre `orders` y `access_log`. Aplicarla fuera de horario.
+- [ ] La ficha muestra "Ajustar sellos" aunque el gerente no tenga `loyalty.adjust` (responde "sin permiso", no ofrece PIN).
+- [ ] El folio de la ficha enlaza a `/caja/venta/[id]`, que falla sin caja vinculada o si la venta es de otra sucursal.
+- [ ] En `/clientes`, buscar un teléfono con espacios o `+` se trata como nombre.
+- [ ] `CustomerPanel` enfoca el teléfono en cada cuenta que se abre; probar en la tableta Android del piloto.
+- [ ] Al quitar el cliente, el nombre copiado a la cuenta se queda.
+
+## CLIENTES Y RECOMPENSAS, Etapa 2 — canje en caja (rama `clientes-recompensas`, migración 0059)
+
+Verificación y recorrido local del 2026-12-01 en `docs/RECORRIDO_CLIENTES.md`. Revisión independiente (Tarea 10) hecha el 2026-12-01 (informe en las notas de la sesión: `revision-clientes-etapa-2.md`).
+
+- [x] **C1 (crítico) e I1 (importante) de la revisión, corregidos:** un canje con tope podía hacer pagar más que sin canjear tras agregar piezas (3x$100) y debitaba los sellos; se aceptaba un canje que no ahorraba nada (3 pambazos en 3x2). Ahora `_recalc_order` (paso 1b) acepta cada canje solo si baja **estrictamente** el total simulado (`_recalc_order_sim_total`), en cada recálculo; si no, queda en $0 y no se debita. `redeem_reward` rechaza con `conflict` el canje que no ahorra y `loyalty_order_state` no lo ofrece. Detalle y pruebas en `docs/RECORRIDO_CLIENTES.md`. El texto del rechazo (M6) ya menciona el caso "no bajaría el total".
+- [ ] **I2 de la revisión, despliegue de 0058 + 0059:** respaldo manual (`supabase db dump` de esquema y datos) y conteo de filas de `orders`, `order_items`, `order_adjustments`, `access_log`; verificar que existan `order_adjustments_kind_check` y `orders_loyalty_on_close` con esos nombres; ensayo restaurando el respaldo en una base local aparte; ventana fuera de horario sin cuentas abiertas y `set lock_timeout = '5s'`; orden 0058 → humo → 0059 → humo → app nueva (la app nueva NO puede ir antes que 0059: `getOrder` lee `item_id, stamps_cost`); script de reversa probado en local (`_recalc_order`, `sales_report`, `sales_orders_page`, `loyalty_on_close` de 0026/0051/0048/0058).
+- [ ] Menor (M1): repetir un `request_id` después de **Quitar canje** crea otro canje (`remove_reward` borra la fila que lo guardaba). Riesgo bajo en la UI (cambia de id tras un resultado definitivo), pero un reintento de red tardío volvería a canjear.
+- [ ] Menor (M2): dos peticiones simultáneas con el mismo `request_id` → una `ok` y la otra `stale` (la búsqueda idempotente va antes de los candados). Sin daño de dinero.
+- [ ] Menor (M3): el comprobante de gerente de `reward.redeem` no ata la línea (`p_item`): sirve para otra línea del mismo importe en esa versión.
+- [ ] Menor (M4, por diseño): un canje "sin efecto" ($0: línea anulada o, desde la corrección C1/I1, un canje que ya no ahorra) sigue **reservando** sus sellos y ocupando el cupo `max_rewards_per_order` hasta que alguien pulse **Quitar canje** (así puede volver a valer si la cuenta cambia sin dejar el saldo en negativo). No se debita al cobrar. La cuenta lo muestra con "Canje sin efecto … quítalo para liberarlos".
+- [ ] Menor (M5): `loyalty_on_close` corre ahora en todo cobro (también sin cliente); un `exists` indexado sobre `order_adjustments`. Solo nota de rendimiento.
+
+- [ ] **Migración 0059 a producción solo con autorización explícita de Luis**, después de 0058, **fuera de horario** (reemplaza `_recalc_order`, `sales_report` y `sales_orders_page` y añade disparadores a `orders`; aplicarla sin cuentas abiertas) y con respaldo previo. **Hoy no está aplicada** en staging ni en producción.
+- [ ] **Decisiones que fijó el plan y Luis debe confirmar** (`docs/superpowers/plans/2026-12-01-clientes-etapa-2-canje.md`): canje **antes** de promociones; se regalan base + opciones obligatorias y se cobran los extras; con tope se cobra la diferencia; por omisión 1 premio por cuenta; mesero con PIN de gerente y motivo; la pieza regalada no suma sello salvo que el dueño lo encienda; el reembolso total devuelve los sellos canjeados.
+- [ ] **"Los sellos de la venta en curso sirven para canjear" deshabilitado** en `/clientes/programa` (honrarlo permitiría saldos negativos fuera de reversas). Si Mary lo quiere, es trabajo aparte.
+- [ ] **Ventas de total $0** (solo la pieza gratis): se cobran con folio y sin pagos, pero **no se pueden reembolsar** (`refund_order` rechaza un reembolso de $0). Si hay que deshacerla, devolver los sellos con **Ajustar sellos** (+N, motivo "Canje devuelto").
+- [ ] Observación del recorrido: con un canje reservado, el panel del cliente sigue diciendo "Sellos 10/10 · Premio disponible" junto a "Disponibles para canjear: 0" (el saldo se descuenta al cobrar). Puede confundir al cajero; valorar ocultar "Premio disponible" cuando lo disponible no alcanza.
+- [ ] Observación del recorrido: el motivo de un canje autorizado con PIN se guarda en el canje, pero el historial de la ficha no lo muestra en "Motivo".
+- [ ] Sin probar con impresora física: la línea "Recompensa: … −$X" del recibo y de la cuenta impresa (solo vista previa).
+- [ ] Nota de desarrollo: en un worktree, `next dev --webpack` sirve la app sin estilos (Tailwind solo entra por el cargador de Turbopack); para recorridos usar Turbopack con `turbopack.root` temporal y no commitearlo.

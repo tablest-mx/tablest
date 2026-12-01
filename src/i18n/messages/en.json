@@ -210,7 +210,8 @@
       "opened": "Opened",
       "closed": "Charged",
       "accounts": "{count} accounts",
-      "tips": "Tips: {amount}"
+      "tips": "Tips: {amount}",
+      "rewards": "Rewards: {count} · {amount}"
     },
     "export": {
       "title": "Download CSV",
@@ -360,7 +361,8 @@
       "invalid": "Check the details and try again.",
       "not_found": "We couldn't find that: it may no longer exist.",
       "conflict": "That action is no longer possible in the order's current state.",
-      "failed": "Couldn't complete that. Please try again."
+      "failed": "Couldn't complete that. Please try again.",
+      "rate_limited": "Too many searches; wait a few minutes."
     },
     "checkout": {
       "errors": {
@@ -647,7 +649,8 @@
         "item": "The line that was going to be voided is no longer active on the order (someone changed or voided it). We updated the order; the manager did not authorize anything.",
         "order": "The order that was going to be cancelled can no longer be cancelled this way (it changed or has no sent lines). We updated it; the manager did not authorize anything.",
         "discount": "The discount that was going to be authorized can no longer be applied to the current order (the base or the amount changed). We updated it; the manager did not authorize anything.",
-        "promotion": "The promotion that was going to be removed is no longer on the order (the recalculation dropped it or it was already removed). We updated it; the manager did not authorize anything."
+        "promotion": "The promotion that was going to be removed is no longer on the order (the recalculation dropped it or it was already removed). We updated it; the manager did not authorize anything.",
+        "reward": "The item to be given for free can no longer be redeemed this way (someone changed or voided the line). We already refreshed the account; the manager authorized nothing."
       },
       "linkComputer": "Link this computer",
       "menu": {
@@ -723,7 +726,16 @@
           "new": "New",
           "preparing": "In preparation",
           "ready": "Ready"
-        }
+        },
+        "redeem": "Redeem reward",
+        "redeemLabel": "Redeem reward: {name}, free −{amount}",
+        "redeemFree": "Free −{amount}",
+        "redeemConfirm": "Give 1 {name} for free? Uses {stamps, plural, one {# stamp} other {# stamps}}",
+        "redeemDo": "Give for free",
+        "redeeming": "Redeeming…",
+        "redeemReasonLabel": "Reason for the reward",
+        "redeemNeedsManager": "A manager must authorize the reward with their PIN.",
+        "redeemAskManager": "Ask for authorization"
       },
       "actions": {
         "send": "Send to the kitchen",
@@ -755,10 +767,12 @@
         "discountKindPercent": "{percent}% discount",
         "discountKindAmount": "Fixed amount",
         "promotionTitle": "This promotion will be removed",
-        "promotionName": "{name}"
+        "promotionName": "{name}",
+        "rewardTitle": "This item will be given for free",
+        "rewardStamps": "Uses {stamps, plural, one {# stamp} other {# stamps}} from the customer"
       },
       "adjustments": {
-        "title": "Promotions and discount",
+        "title": "Promotions, rewards and discount",
         "none": "This check has no promotions or discount.",
         "promotion": "Promotion",
         "promotionAmount": "−{amount}",
@@ -776,6 +790,11 @@
         "changeDiscount": "Change discount",
         "removeDiscount": "Remove discount",
         "removingDiscount": "Removing…",
+        "reward": "Reward: {name}",
+        "rewardAmount": "−{amount}",
+        "rewardNoEffect": "Reward without effect: the item is no longer on the account or the reward no longer lowers the total. No stamps are deducted at payment; remove it to release them",
+        "removeReward": "Remove reward",
+        "removingReward": "Removing…",
         "cancel": "Cancel"
       },
       "discount": {
@@ -801,7 +820,52 @@
         "save": "Save",
         "saving": "Saving…",
         "clear": "Remove name"
+      },
+      "rewardErrors": {
+        "conflict": "Couldn't redeem: the reward wouldn't lower the total (a promotion already discounts that item or the total can't go lower), the customer no longer has enough stamps, the item is no longer a reward, or the account already has the maximum rewards.",
+        "forbidden": "You don't have permission to redeem rewards: ask a manager to authorize it with their PIN.",
+        "no_open_shift": "Open the register shift to redeem rewards.",
+        "invalid": "That item can't be given for free. Check the account and try again.",
+        "not_found": "That line is no longer on the account.",
+        "removeConflict": "That reward is no longer on the account."
       }
+    },
+    "customerPanel": {
+      "title": "Loyalty customer",
+      "phoneLabel": "Customer phone",
+      "search": "Search",
+      "searching": "Searching…",
+      "notFound": "No customer has that phone number.",
+      "registerOffer": "Register this customer",
+      "registerTitle": "Register customer",
+      "nameLabel": "First name (optional)",
+      "consent": "The customer has been shown the privacy notice",
+      "register": "Register",
+      "registering": "Registering…",
+      "duplicate": "That phone is already registered: search for it.",
+      "cancel": "Cancel",
+      "link": "Link to the check",
+      "linking": "Linking…",
+      "unlink": "Remove",
+      "noName": "No name",
+      "stamps": "Stamps {count}",
+      "rewardReady": "Reward available",
+      "staff": "Staff",
+      "programOff": "Program off",
+      "adjust": "Adjust stamps",
+      "adjustDelta": "Stamps (positive adds, negative subtracts)",
+      "adjustReason": "Reason",
+      "adjustSave": "Save adjustment",
+      "adjustSaving": "Saving…",
+      "adjustInvalid": "Enter a whole number from −100 to 100 (not 0) and a reason.",
+      "adjustDone": "Stamps adjusted.",
+      "adjustAuthTitle": "Stamp adjustment",
+      "adjustAuthCustomer": "Customer: {name}",
+      "adjustAuthDelta": "Stamps: {delta}",
+      "checkout": "Customer: {name} · Stamps {count}",
+      "checkoutNoProgram": "Customer: {name}",
+      "availableToRedeem": "Available to redeem: {count}",
+      "unlinkBlocked": "Remove the reward to change the customer."
     },
     "sale": {
       "title": "Receipt",
@@ -822,6 +886,7 @@
       "lineOption": "+ {name}",
       "lineNote": "Note: {note}",
       "promotion": "Promotion: {name}",
+      "reward": "Reward: {name}",
       "discountManual": "Manual discount",
       "discountReason": "Reason: {reason}",
       "gross": "Gross amount",
@@ -1015,6 +1080,15 @@
         "inventory": {
           "view": "View costs and inventory",
           "manage": "Enter supplies, prices and recipes"
+        },
+        "customer": {
+          "manage": "Manage customers and the stamp program"
+        },
+        "reward": {
+          "redeem": "Redeem rewards"
+        },
+        "loyalty": {
+          "adjust": "Adjust stamps"
         }
       },
       "emailOnly": "Viewing sales reports and inventory costs is only for the owner and managers (accounts with an email); it cannot be given to cashiers, waiters or kitchen staff, who sign in with a PIN.",
@@ -2527,6 +2601,164 @@
     "basePrice": "Price",
     "tapHint": "Tap a product to see its options."
   },
+  "clientes": {
+    "title": "Customers",
+    "intro": "Customers registered at the register and their stamps. Only an owner or manager signed in with email sees this list.",
+    "switchBusiness": "Switch business",
+    "noAccess": "Only an owner or manager signed in with email and allowed to manage customers can see this screen.",
+    "loadFailed": "Couldn't load the information. Try again.",
+    "programLink": "Stamp program",
+    "back": "Back to the customer list",
+    "searchLabel": "Search by name or phone",
+    "searchButton": "Search",
+    "clearSearch": "Clear search",
+    "searchHint": "Type at least 4 digits of the phone or part of the name.",
+    "total": "{count, plural, =0 {No customers} one {# customer} other {# customers}}",
+    "empty": "No customers yet. They're registered at the register, on the account, with their phone.",
+    "emptySearch": "No customer matches the search.",
+    "noName": "No name",
+    "staff": "Staff",
+    "never": "Never",
+    "listLabel": "Customer list",
+    "col": {
+      "name": "Name",
+      "phone": "Phone",
+      "stamps": "Stamps",
+      "lastVisit": "Last visit"
+    },
+    "openLabel": "Open {name}'s record",
+    "pagination": {
+      "label": "Pages",
+      "page": "Page {page} of {pages}",
+      "prev": "Previous",
+      "next": "Next"
+    },
+    "detail": {
+      "title": "Customer record",
+      "phone": "Phone",
+      "stamps": "Stamps",
+      "stampsValue": "{stamps}/{required}",
+      "rewardReady": "Reward available",
+      "consent": "Privacy notice record",
+      "consentValue": "{date} · version {version}",
+      "created": "Registered",
+      "lastVisit": "Last visit",
+      "ledgerTitle": "Stamp history",
+      "ledgerEmpty": "No stamp movements yet.",
+      "salesTitle": "Purchases",
+      "salesEmpty": "No paid purchases with this customer yet.",
+      "when": "Date",
+      "kind": "Movement",
+      "delta": "Stamps",
+      "folio": "Folio",
+      "reason": "Reason",
+      "by": "Who",
+      "total": "Total",
+      "folioValue": "#{folio}",
+      "byAuthorized": "{by} · authorized by {auth}",
+      "noFolio": "—"
+    },
+    "kinds": {
+      "earn": "Earned",
+      "earn_reversal": "Reversed",
+      "adjust": "Adjustment",
+      "redeem": "Redeemed",
+      "redeem_reversal": "Redemption returned",
+      "other": "Other"
+    },
+    "edit": {
+      "title": "Customer details",
+      "name": "First name (optional)",
+      "staff": "Is staff of the business",
+      "staffHint": "Their purchases still earn stamps; the mark helps review abuse.",
+      "save": "Save details",
+      "saving": "Saving…",
+      "saved": "Details saved.",
+      "nameInvalid": "The name must be 1 to 60 characters, with no control characters."
+    },
+    "adjust": {
+      "title": "Adjust stamps",
+      "hint": "Add (for example 3) or remove (for example −3) stamps with a reason. It stays in the history.",
+      "delta": "Stamps (+ or −)",
+      "reason": "Reason",
+      "save": "Apply adjustment",
+      "saving": "Applying…",
+      "done": "Adjustment applied: they now have {stamps} stamps.",
+      "invalid": "Enter the stamps (−100 to 100, not 0) and the reason (up to 200 characters).",
+      "noPermission": "You don't have permission to adjust stamps. Ask an owner or manager to do it."
+    },
+    "program": {
+      "title": "Stamp program",
+      "intro": "You decide how many stamps are needed, which products earn them and what is given away.",
+      "active": "Program on",
+      "activeHint": "When off, the register doesn't offer customer search and no stamps are earned. Stamps already earned are kept.",
+      "basics": "Stamps and limits",
+      "stampsRequired": "Stamps for a reward",
+      "rewardCap": "Price cap of the free item (pesos)",
+      "rewardCapHint": "Empty = no cap. If the item costs more, the customer pays the difference.",
+      "maxRewards": "Maximum rewards per account",
+      "maxStamps": "Maximum stamps per sale",
+      "expireDays": "Stamp validity (days)",
+      "expireHint": "Empty = no expiry. It's announced in the notice; automatic expiry arrives with Stage 4.",
+      "earnTitle": "What earns stamps",
+      "earnHint": "Each paid item of these products or categories earns one stamp.",
+      "rewardTitle": "What is given away",
+      "rewardHint": "Products or categories that can be given free once the stamps are collected. Can differ from what earns.",
+      "rulesTitle": "Rules",
+      "promoItemsEarn": "Items on a promotion (for example 3-for-2) earn stamps",
+      "rewardItemsEarn": "The free item also earns a stamp",
+      "sameSaleRedeem": "Stamps from the current sale can be redeemed in that same sale",
+      "save": "Save program",
+      "saving": "Saving…",
+      "saved": "Program saved.",
+      "failures": "{count, plural, one {# sale didn't earn or reverse its stamps} other {# sales didn't earn or reverse their stamps}} because of a failure. Reconcile recovers them without duplicates.",
+      "reconcile": "Reconcile",
+      "reconciling": "Reconciling…",
+      "reconciled": "Done: {earned} sales earned their stamps and {reversed} were reversed.",
+      "errors": {
+        "stampsRequired": "Stamps for a reward: a whole number from 1 to 100.",
+        "rewardCap": "Cap: an amount above 0 (for example 45 or 45.50), or empty for no cap.",
+        "maxRewards": "Rewards per account: a whole number from 1 to 10.",
+        "maxStamps": "Stamps per sale: a whole number from 1 to 100.",
+        "expireDays": "Validity: a whole number from 1 to 3650 days, or empty so they don't expire.",
+        "earnRequired": "To turn the program on, choose at least one product or category that earns stamps.",
+        "tooMany": "Choose at most 500 products or categories per list."
+      },
+      "redeemHelp": "The cashier redeems from the account, choosing the item among those given as rewards.",
+      "sameSaleSoon": "For now, stamps from the current sale can’t be redeemed in that same sale."
+    },
+    "picker": {
+      "categories": "Categories",
+      "products": "Products",
+      "search": "Search product",
+      "noProducts": "There are no products in the catalog yet.",
+      "noCategories": "There are no categories in the catalog yet.",
+      "noResults": "No product matches.",
+      "results": "Products found",
+      "chosen": "Chosen",
+      "none": "Nothing chosen yet.",
+      "add": "+ {name}",
+      "addLabel": "Add {name}",
+      "remove": "Remove",
+      "removeLabel": "Remove {name}",
+      "inactive": "(inactive)",
+      "unknown": "Product or category that no longer exists"
+    },
+    "errors": {
+      "unauthenticated": "Your session ended. Sign in again.",
+      "no_device": "This computer isn't linked as a register.",
+      "forbidden": "You're not allowed to manage this business's customers.",
+      "stale": "Someone else changed this data. Reload the screen.",
+      "no_open_shift": "The branch has no open shift.",
+      "shift_already_open": "A shift is already open.",
+      "open_orders": "There are open accounts.",
+      "invalid": "Some data isn't valid. Check the fields.",
+      "not_found": "That customer no longer exists or was anonymized.",
+      "conflict": "That change is no longer possible. Reload the screen.",
+      "failed": "Couldn't complete it. Try again.",
+      "rate_limited": "Too many attempts; wait a few minutes."
+    }
+  },
   "nav": {
     "label": "Main navigation",
     "home": "Home",
@@ -2538,6 +2770,7 @@
     "skipToContent": "Skip to content",
     "groups": {
       "ventas": "Sales",
+      "clientes": "Customers",
       "reportes": "Reports",
       "catalogo": "Catalog",
       "inventario": "Inventory",
@@ -2551,6 +2784,8 @@
       "turno": "Cash shift",
       "estacion": "Print station",
       "menu": "Menu",
+      "clientes": "Customers",
+      "clientes_programa": "Stamp program",
       "reportes": "Sales reports",
       "productos": "Products",
       "categorias": "Categories",

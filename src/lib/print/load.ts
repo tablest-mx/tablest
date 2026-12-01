@@ -2,6 +2,7 @@ import "server-only";
 import { getTranslations } from "next-intl/server";
 import { isUuid } from "@/lib/catalog/service-core";
 import { authorizeDeviceManager } from "@/lib/auth/link";
+import { getSaleStamps } from "@/lib/customers/service";
 import { requireOrderCtx } from "@/lib/orders/context";
 import { fail, type OrderResult } from "@/lib/orders/errors";
 import { getOrder, getSale, type OrderCtx } from "@/lib/orders/service";
@@ -127,5 +128,10 @@ export async function loadTicket(req: TicketRequest): Promise<OrderResult<Ticket
   if (req.kind === "comanda") return { ok: true, data: { ...base, kind: "comanda", order, round, reprint: req.reprint === true } };
   const withLogo = { ...base, logoUrl: cfg.data.logoUrl };
   if (req.kind === "cuenta") return { ok: true, data: { ...withLogo, kind: "cuenta", order } };
-  return { ok: true, data: { ...withLogo, kind: "recibo", sale: data.data as Extract<TicketPayload, { kind: "recibo" }>["sale"] } };
+  // Los sellos son un extra: si la lectura falla, el recibo sale igual, sin la línea.
+  const stamps = await getSaleStamps(ctx.data, req.orderId).then(
+    (r) => (r.ok ? r.data : null),
+    () => null,
+  );
+  return { ok: true, data: { ...withLogo, kind: "recibo", sale: data.data as Extract<TicketPayload, { kind: "recibo" }>["sale"], stamps } };
 }

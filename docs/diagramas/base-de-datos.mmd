@@ -84,6 +84,79 @@ erDiagram
     orders ||--o{ print_jobs : "comanda por ronda"
     memberships ||--o{ print_jobs : "reclama / reimprime"
     orders ||--o{ print_failures : "falla del disparador"
+    orgs ||--o{ customers : "clientes"
+    customers ||--o{ orders : "cliente de la cuenta"
+    memberships ||--o{ customers : "registra / consentimiento"
+    orgs ||--o| loyalty_programs : "programa de sellos"
+    loyalty_programs ||--o{ loyalty_targets : "suma / se regala"
+    products ||--o{ loyalty_targets : "producto objetivo"
+    categories ||--o{ loyalty_targets : "categoria objetivo"
+    customers ||--o{ loyalty_ledger : "libro de sellos"
+    orders ||--o{ loyalty_ledger : "sellos de la venta"
+    refunds ||--o{ loyalty_ledger : "reversa"
+    orders ||--o{ loyalty_failures : "falla de acumulacion"
+    order_items ||--o{ order_adjustments : "pieza regalada (reward)"
+    customers ||--o{ order_adjustments : "canje reservado"
+    order_adjustments ||--o| loyalty_ledger : "redeem del canje"
+    customers {
+        uuid id PK
+        uuid org_id FK
+        text phone_e164 "E.164, unico por negocio; nulo si anonimizado"
+        text display_name "nombre de pila opcional"
+        bool is_staff "telefono del personal"
+        timestamptz consent_at
+        text consent_notice_version "AAAA-MM-DD"
+        uuid consent_by FK
+        uuid created_by FK
+        timestamptz last_visit_at
+        timestamptz anonymized_at "sin vuelta atras"
+    }
+    loyalty_programs {
+        uuid id PK
+        uuid org_id FK "uno por negocio"
+        bool active
+        int stamps_required "10 por omision"
+        int reward_cap_cents "opcional"
+        int max_rewards_per_order
+        int max_stamps_per_order
+        int stamps_expire_days "opcional"
+        bool promo_items_earn
+        bool reward_items_earn
+        bool same_sale_redeem
+        uuid updated_by FK
+    }
+    loyalty_targets {
+        uuid id PK
+        uuid org_id FK
+        uuid program_id FK
+        text role "earn, reward"
+        uuid product_id FK "o categoria"
+        uuid category_id FK "o producto"
+    }
+    loyalty_ledger {
+        uuid id PK
+        uuid org_id FK
+        uuid customer_id FK
+        text kind "earn, redeem, earn_reversal, redeem_reversal, adjust"
+        int delta "con signo"
+        uuid order_id FK
+        uuid refund_id FK
+        uuid adjustment_id FK "fila reward del canje"
+        text reason
+        uuid request_id
+        uuid created_by FK
+        uuid authorized_by FK
+        timestamptz created_at "solo insercion"
+    }
+    loyalty_failures {
+        uuid id PK
+        uuid org_id FK
+        text stage "earn, reversal"
+        uuid order_id FK
+        uuid refund_id FK
+        text message
+        timestamptz created_at
+    }
     orgs {
         uuid id PK
         text name
@@ -256,7 +329,7 @@ erDiagram
         int total_cents "sin propina"
         int tip_cents "propina total cobrada"
         int folio "por sucursal; se repite entre sucursales"
-        uuid customer_id "opcional"
+        uuid customer_id FK "opcional (orders_customer_fk)"
         uuid payment_request_id "idempotencia del cobro"
         timestamptz closed_at
     }
@@ -323,13 +396,16 @@ erDiagram
         uuid id PK
         uuid org_id FK
         uuid order_id FK
-        text kind "promotion, discount o promotion_removed"
+        text kind "promotion, discount, promotion_removed o reward"
         uuid promotion_id FK "solo promotion"
+        uuid item_id FK "solo reward: linea regalada"
+        uuid customer_id FK "solo reward: cliente que reserva"
+        int stamps_cost "solo reward: sellos copiados al canjear"
         text name_snapshot
         int amount_cents "importe descontado"
         int percent_bps "descuento por porcentaje"
         int value_cents "descuento por monto"
-        int cap_cents "tope autorizado por el gerente"
+        int cap_cents "tope del gerente o del programa (reward)"
         text reason
         uuid created_by FK
         uuid authorized_by FK

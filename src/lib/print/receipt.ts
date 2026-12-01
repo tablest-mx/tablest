@@ -1,5 +1,5 @@
 import { formatCents } from "@/lib/catalog/money";
-import { manualDiscount, visiblePromotions } from "@/lib/orders/account-state";
+import { manualDiscount, visiblePromotions, visibleRewards } from "@/lib/orders/account-state";
 import { formatWhen } from "@/lib/orders/format-when";
 import { receiptTotals } from "@/lib/orders/sale-view";
 import type { OrderDetail, SaleDetail } from "@/lib/orders/service";
@@ -47,9 +47,11 @@ function body(s: Sheet, order: OrderDetail, cols: number) {
   }
   const promos = visiblePromotions(order);
   const manual = manualDiscount(order);
-  if (promos.length > 0 || manual) {
+  const rewards = visibleRewards(order).filter((a) => a.amount_cents > 0);
+  if (promos.length > 0 || rewards.length > 0 || manual) {
     s.rule();
     for (const a of promos) row(a.name ?? t.discount, `-${money(a.amount_cents)}`);
+    for (const a of rewards) row(`${t.reward}: ${a.name ?? ""}`, `-${money(a.amount_cents)}`);
     if (manual) {
       row(t.discount, `-${money(manual.amount_cents)}`);
       if (manual.reason?.trim()) add(hang(`  ${t.reason}: `, manual.reason, cols, "    "));
@@ -131,6 +133,12 @@ export function buildReceipt(rawSale: SaleDetail, cfg: Cfg, rawCtx: TicketCtx): 
     }
     row(t.refunded, `-${money(sale.refunded_cents)}`, "bold");
     if (sale.refunded_tip_cents > 0) row(t.refundedTip, `-${money(sale.refunded_tip_cents)}`);
+  }
+
+  if (ctx.stamps) {
+    s.rule();
+    add([t.stamps(ctx.stamps.count, ctx.stamps.required)], "bold", "center");
+    if (ctx.stamps.count >= ctx.stamps.required) add([t.rewardReady], undefined, "center");
   }
 
   s.footer(cfg.footer);

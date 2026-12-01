@@ -78,6 +78,7 @@ npx supabase db push --remote                        # aplica 0001…última en 
 ```
 
 - **Ojo con el CLI 3.x** (el del proyecto): `db push` y `db dump` trabajan con la base **local** salvo que se pase `--remote` (el proyecto vinculado). Sin `--remote` no toca la nube. Comprobar con `npx supabase db push --help` si se actualiza el CLI.
+- **`0058_customers_loyalty.sql` (clientes y sellos)** se aplica a producción **solo con autorización explícita de Luis** y **después de revisar el aviso de privacidad** (`docs/AVISO_PRIVACIDAD_CLIENTES.md`; pendientes en `docs/PRE_PRODUCCION.md`, Clientes). Si al desplegar aún no está autorizada, dejarla fuera de la rama que se empuja. Guía en `docs/CLIENTES.md`.
 - En una base **nueva** el orden de archivos es el correcto. La nota de `0029` (se aplicó en desarrollo después de `0030`-`0032`) solo importa en una base ya migrada, donde haría falta `--include-all`.
 - Después de migrar staging: correr las pruebas de base contra staging, en especial `tests/db/pin_access.test.ts` (`PILOTO.md` 3.3). **Ojo:** las pruebas se niegan a correr contra algo que no sea local (`tests/db/helpers/local-env.ts`); para staging hay que decidir cómo (por ejemplo, un túnel local o una copia de la prueba con su propia guardia), y **nunca** contra producción.
 - Cuando staging esté bien: `npx supabase link --project-ref <ref-de-produccion>` y repetir `db push --remote --dry-run` y `db push --remote`. Antes de cada `push`, confirmar a qué proyecto está vinculada la carpeta (lo muestra el `--dry-run`).

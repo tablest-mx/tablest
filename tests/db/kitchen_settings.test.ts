@@ -84,7 +84,7 @@ describe("rol cook y permiso kitchen.manage", () => {
     expect(await permsOf(a.orgId, "cook")).toEqual(["kitchen.manage"]);
     expect(await permsOf(a.orgId, "owner")).toContain("kitchen.manage");
     expect(await permsOf(a.orgId, "manager")).toContain("kitchen.manage");
-    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "shift.manage"]);
+    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "reward.redeem", "shift.manage"]);
     expect(await permsOf(a.orgId, "waiter")).toEqual(["order.manage"]);
   });
 

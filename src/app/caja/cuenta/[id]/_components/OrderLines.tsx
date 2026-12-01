@@ -3,7 +3,9 @@
 import { useLocale, useTranslations } from "next-intl";
 import { useId, useState } from "react";
 import { formatCents } from "@/lib/catalog/money";
+import { reasonError } from "@/lib/orders/account-state";
 import { orderTotals, sortLineModifiers } from "@/lib/orders/configurator";
+import type { RedeemOption } from "@/lib/customers/types";
 import type { MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/service";
 import { roundBadge, type AccountKitchen } from "@/lib/kitchen/integration";
 import { reprintRounds } from "@/lib/print/frame";
@@ -36,6 +38,10 @@ export default function OrderLines({
   printStatusOf,
   onRetryPrint,
   printBusy,
+  redeemOptionOf,
+  redeemStamps = 0,
+  needsManagerToRedeem = false,
+  onRedeem,
 }: {
   order: OrderDetail;
   /** Producto del menú vigente por id (para ordenar las opciones de cada línea). */
@@ -55,6 +61,14 @@ export default function OrderLines({
   printStatusOf: (round: number) => PrintEntry | null;
   onRetryPrint: (jobId: string) => void;
   printBusy: boolean;
+  /** Opción de canje de cada línea (de `loyalty_order_state`); null o sin la prop: no se ofrece. */
+  redeemOptionOf?: (lineId: string) => RedeemOption | null;
+  /** Sellos que cuesta un premio (se muestran al confirmar). */
+  redeemStamps?: number;
+  /** Quien opera no tiene `reward.redeem`: se pide motivo y un gerente autoriza con su PIN. */
+  needsManagerToRedeem?: boolean;
+  /** Canjea una pieza gratis de la línea (motivo vacío si no se pidió); true si se hizo o se pidió al gerente. */
+  onRedeem?: ActionHandler<[line: OrderLine, option: RedeemOption, reason: string]>;
 }) {
   const t = useTranslations("caja.account.lines");
   const tPrint = useTranslations("print");
@@ -81,6 +95,10 @@ export default function OrderLines({
       onUpdate={onUpdate}
       onRemove={onRemove}
       onVoid={onVoid}
+      redeemOption={open && mode !== "void" && onRedeem ? (redeemOptionOf?.(line.id) ?? null) : null}
+      redeemStamps={redeemStamps}
+      needsManagerToRedeem={needsManagerToRedeem}
+      onRedeem={onRedeem}
     />
   );
 
@@ -200,6 +218,10 @@ function LineRow({
   onUpdate,
   onRemove,
   onVoid,
+  redeemOption,
+  redeemStamps,
+  needsManagerToRedeem,
+  onRedeem,
 }: {
   line: OrderLine;
   groupOf: ReadonlyMap<string, string>;
@@ -210,6 +232,10 @@ function LineRow({
   onUpdate: ActionHandler<[line: OrderLine, qty: number, note: string]>;
   onRemove: ActionHandler<[line: OrderLine]>;
   onVoid: ActionHandler<[line: OrderLine, reason: string]>;
+  redeemOption: RedeemOption | null;
+  redeemStamps: number;
+  needsManagerToRedeem: boolean;
+  onRedeem?: ActionHandler<[line: OrderLine, option: RedeemOption, reason: string]>;
 }) {
   const t = useTranslations("caja.account.lines");
   const locale = useLocale() === "en" ? "en" : "es";
@@ -221,6 +247,10 @@ function LineRow({
   const [voiding, setVoiding] = useState(false);
   const [reason, setReason] = useState("");
   const [needsReason, setNeedsReason] = useState(false);
+  const redeemReasonId = useId();
+  const [redeeming, setRedeeming] = useState(false);
+  const [redeemReason, setRedeemReason] = useState("");
+  const [redeemIssue, setRedeemIssue] = useState<"empty" | "control" | null>(null);
 
   // "Guisado · Verde: Quesillo": el grupo distingue dos opciones con el mismo nombre y sección.
   // La línea guarda solo la opción y su sección; el grupo sale del menú vigente (sin él, se omite).
@@ -395,6 +425,87 @@ function LineRow({
               {busyKind === "void" ? t("voiding") : t("voidConfirm")}
             </button>
             <button type="button" className={btn} disabled={busy} onClick={() => setVoiding(false)}>
+              {t("cancel")}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {redeemOption && onRedeem && !redeeming && !editing && !voiding && (
+        <div>
+          <button
+            type="button"
+            className={`${btn} flex-wrap gap-x-2`}
+            disabled={busy}
+            aria-label={t("redeemLabel", { name, amount: formatCents(redeemOption.amountCents, locale) })}
+            onClick={() => {
+              setRedeemReason("");
+              setRedeemIssue(null);
+              setRedeeming(true);
+            }}
+          >
+            <span>{t("redeem")}</span>
+            <span className={moneyText}>{t("redeemFree", { amount: formatCents(redeemOption.amountCents, locale) })}</span>
+          </button>
+        </div>
+      )}
+
+      {redeemOption && onRedeem && redeeming && (
+        <form
+          className="flex flex-col gap-3 rounded-xl border border-accent p-3"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            let r = "";
+            if (needsManagerToRedeem) {
+              r = redeemReason.trim();
+              const issue = reasonError(r);
+              if (issue) {
+                setRedeemIssue(issue);
+                return;
+              }
+            }
+            setRedeemIssue(null);
+            if (await onRedeem(line, redeemOption, r)) {
+              setRedeeming(false);
+              setRedeemReason("");
+            }
+          }}
+        >
+          <p className="break-words font-medium">{t("redeemConfirm", { name, stamps: redeemStamps })}</p>
+          <p className={`${moneyText} text-sm`}>
+            {t("redeemFree", { amount: formatCents(redeemOption.amountCents, locale) })}
+          </p>
+          {needsManagerToRedeem && (
+            <>
+              <label htmlFor={redeemReasonId} className="flex flex-col gap-1 text-sm">
+                {t("redeemReasonLabel")}
+                <input
+                  id={redeemReasonId}
+                  className={field}
+                  value={redeemReason}
+                  maxLength={MAX_REASON}
+                  autoComplete="off"
+                  autoFocus
+                  aria-invalid={redeemIssue !== null}
+                  onChange={(e) => {
+                    setRedeemReason(e.target.value);
+                    setRedeemIssue(null);
+                  }}
+                />
+              </label>
+              <p className="text-sm text-ink-2">{t("redeemNeedsManager")}</p>
+            </>
+          )}
+          {redeemIssue && (
+            <p role="alert" className={errorText}>
+              {redeemIssue === "control" ? t("reasonControl") : t("needsReason")}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={btnPrimary} disabled={busy}>
+              {busyKind === "reward" ? t("redeeming") : needsManagerToRedeem ? t("redeemAskManager") : t("redeemDo")}
+            </button>
+            <button type="button" className={btn} disabled={busy} onClick={() => setRedeeming(false)}>
               {t("cancel")}
             </button>
           </div>

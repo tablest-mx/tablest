@@ -136,6 +136,8 @@ export type OrderDetail = {
   table_id: string | null;
   takeout_number: number | null;
   customer_name: string | null;
+  /** Cliente de lealtad ligado a la cuenta (0058); null si no hay. */
+  customer_id: string | null;
   status: "open" | "cancelled" | "closed";
   version: number;
   /** Suma de las líneas activas antes de promociones y descuento. */
@@ -159,13 +161,17 @@ export type OrderDetail = {
  */
 export type OrderAdjustment = {
   id: string;
-  kind: "promotion" | "discount" | "promotion_removed";
+  kind: "promotion" | "discount" | "promotion_removed" | "reward";
   promotion_id: string | null;
   name: string | null;
   amount_cents: number;
   percent_bps: number | null;
   value_cents: number | null;
   reason: string | null;
+  /** Solo en `reward`: la línea que se regala (la fila sigue a la pieza). */
+  item_id: string | null;
+  /** Solo en `reward`: sellos que descuenta el canje, copiados al canjear. */
+  stamps_cost: number | null;
 };
 
 /** Resultado de aplicar o quitar un descuento o una promoción. */
@@ -705,7 +711,7 @@ export async function getOrder(ctx: OrderCtx, orderId: string): Promise<OrderRes
   const { data, error } = await ctx.db
     .from("orders")
     .select(
-      "id, shift_id, kind, table_id, takeout_number, customer_name, status, version, gross_cents, discount_cents, subtotal_cents, tax_cents, total_cents, opened_by, opened_at, cancel_reason",
+      "id, shift_id, kind, table_id, takeout_number, customer_name, customer_id, status, version, gross_cents, discount_cents, subtotal_cents, tax_cents, total_cents, opened_by, opened_at, cancel_reason",
     )
     .eq("org_id", ctx.orgId)
     .eq("branch_id", ctx.branchId)
@@ -759,7 +765,7 @@ export async function getOrder(ctx: OrderCtx, orderId: string): Promise<OrderRes
     (from, to) =>
       ctx.db
         .from("order_adjustments")
-        .select("id, kind, promotion_id, name_snapshot, amount_cents, percent_bps, value_cents, reason")
+        .select("id, kind, promotion_id, name_snapshot, amount_cents, percent_bps, value_cents, reason, item_id, stamps_cost")
         .eq("org_id", ctx.orgId)
         .eq("order_id", orderId)
         .order("created_at", { ascending: true })

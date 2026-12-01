@@ -78,7 +78,7 @@ describe("permisos order.manage y shift.manage", () => {
     }
     expect(await permsOf(a.orgId, "waiter")).not.toContain("shift.manage");
     // Cajero y mesero no reciben nada más.
-    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "shift.manage"]);
+    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "reward.redeem", "shift.manage"]);
     expect(await permsOf(a.orgId, "waiter")).toEqual(["order.manage"]);
     // Y lo ven a través de has_permission con su propia sesión.
     const has = async (u: TestUser, key: string) =>

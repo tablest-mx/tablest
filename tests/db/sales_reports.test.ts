@@ -442,6 +442,8 @@ const ZERO_SUMMARY = {
   gross_cents: 0,
   promotions_cents: 0,
   manual_discount_cents: 0,
+  rewards_cents: 0,
+  rewards_count: 0,
   discount_cents: 0,
   sales_cents: 0,
   tax_cents: 0,
@@ -474,7 +476,7 @@ describe("permiso reports.view", () => {
   it("un negocio nuevo lo da a dueño y gerente; no a cajero, mesero ni cocina", async () => {
     expect(await permsOf(a.orgId, "owner")).toContain("reports.view");
     expect(await permsOf(a.orgId, "manager")).toContain("reports.view");
-    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "shift.manage"]);
+    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "reward.redeem", "shift.manage"]);
     expect(await permsOf(a.orgId, "waiter")).toEqual(["order.manage"]);
     expect(await permsOf(a.orgId, "cook")).toEqual(["kitchen.manage"]);
   });
@@ -664,6 +666,8 @@ describe("summary", () => {
       gross_cents: 20880, // 2320 + 12760 + 5800 (la línea anulada no cuenta)
       promotions_cents: 2320,
       manual_discount_cents: 1044,
+      rewards_cents: 0,
+      rewards_count: 0,
       discount_cents: 3364,
       sales_cents: 17516, // 2320 + 9396 + 5800, sin propinas
       tax_cents: 2416, // 320 + 1296 + 800
@@ -953,6 +957,8 @@ describe("staff", () => {
       closed_count: 2,
       closed_sales_cents: 11716,
       closed_tips_cents: 500,
+      rewards_count: 0,
+      rewards_cents: 0,
     });
     expect(by[waiter.membershipId]).toMatchObject({ opened_count: 1, opened_sales_cents: 9396, closed_count: 0, closed_sales_cents: 0, closed_tips_cents: 0 });
     expect(by[a.membershipId]).toMatchObject({ role: "owner", opened_count: 1, opened_sales_cents: 5800, closed_count: 1, closed_sales_cents: 5800, closed_tips_cents: 300 });
@@ -1146,6 +1152,7 @@ describe("sales_orders_page", () => {
       gross_cents: 12760,
       promotions_cents: 2320,
       manual_discount_cents: 1044,
+      rewards_cents: 0,
       discount_cents: 3364,
       total_cents: 9396,
       tax_cents: 1296,

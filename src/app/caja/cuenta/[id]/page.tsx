@@ -6,6 +6,7 @@ import { isStaffAccount } from "@/lib/auth/accounts";
 import { isUuid } from "@/lib/catalog/service-core";
 import { requireOrderCtx } from "@/lib/orders/context";
 import { getAccountKitchen } from "@/lib/kitchen/account";
+import { getOrderLoyalty } from "@/lib/customers/service";
 import { boardErrorKey } from "@/lib/orders/errors";
 import { getMenu, getOrder } from "@/lib/orders/service";
 import { createServerClient } from "@/lib/supabase/server";
@@ -13,7 +14,14 @@ import { btn, btnPrimary, errorText } from "../../_components/ui";
 import AccountScreen from "./_components/AccountScreen";
 
 /** Permisos que cambian lo que la pantalla de la cuenta ofrece (la base los exige de nuevo). */
-const ACCOUNT_PERMISSIONS = ["sale.cancel", "discount.apply", "promotion.remove", "payment.take"] as const;
+const ACCOUNT_PERMISSIONS = [
+  "sale.cancel",
+  "discount.apply",
+  "promotion.remove",
+  "payment.take",
+  "loyalty.adjust",
+  "reward.redeem",
+] as const;
 
 /**
  * Cuenta de una mesa o para llevar: productos, configurador, líneas y envío a cocina. La carga
@@ -53,10 +61,11 @@ export default async function AccountPage({ params }: PageProps<"/caja/cuenta/[i
     // Solo deciden qué se ofrece y si se pide a un gerente; la base vuelve a exigir cada permiso.
     const checkPermission = (key: string) =>
       ctx.data.db.rpc("has_permission", { p_org: ctx.data.orgId, p_key: key });
-    const [order, menu, kitchen, ...granted] = await Promise.all([
+    const [order, menu, kitchen, loyalty, ...granted] = await Promise.all([
       getOrder(ctx.data, id),
       getMenu(ctx.data),
       getAccountKitchen(ctx.data, id),
+      getOrderLoyalty(ctx.data, id),
       ...ACCOUNT_PERMISSIONS.map(checkPermission),
     ]);
     const permissions = ACCOUNT_PERMISSIONS.filter((_, i) => granted[i].data === true);
@@ -98,6 +107,8 @@ export default async function AccountPage({ params }: PageProps<"/caja/cuenta/[i
           permissions={permissions}
           canLink={!staff}
           shiftOpen={shiftOpen}
+          // Si la lectura del programa falla, la cuenta funciona igual (sin panel de cliente).
+          initialLoyalty={loyalty.ok ? loyalty.data : null}
         />
       );
     }
