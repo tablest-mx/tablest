@@ -20,6 +20,16 @@ describe("permisos que solo se dan a cuentas con correo (reports.view)", () => {
       expect(isGrantable("owner", key)).toBe(true);
     }
   });
+  it("customer.manage: solo dueño y gerente; reward.redeem y loyalty.adjust no son solo-correo", () => {
+    expect(EMAIL_ONLY_PERMISSIONS).toContain("customer.manage");
+    for (const role of ["cashier", "waiter", "cook"] as const) {
+      expect(isGrantable(role, "customer.manage"), role).toBe(false);
+    }
+    expect(isGrantable("manager", "customer.manage")).toBe(true);
+    expect(isGrantable("owner", "customer.manage")).toBe(true);
+    expect(isGrantable("cashier", "reward.redeem")).toBe(true);
+    expect(isGrantable("cashier", "loyalty.adjust")).toBe(true);
+  });
   it("el menú consulta inventory.view", () => {
     expect(NAV_PERMISSION_KEYS).toContain(INVENTORY_PERMISSION);
     expect(INVENTORY_PERMISSION).toBe("inventory.view");

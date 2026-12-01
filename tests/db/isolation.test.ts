@@ -526,7 +526,33 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
     org.orgId,
     orderId,
   ]);
+  // Clientes y sellos (0058): solo los escriben las funciones y los disparadores (aquí, el
+  // administrador); los lee customer.manage con correo. Un cliente con su `earn` de la venta
+  // cobrada, el programa con un objetivo "earn" (la quesadilla), y una falla de acumulación.
+  // El programa es uno por negocio (llave única en org_id): su inserción la frena el privilegio.
+  const customerId = await idOf(
+    `insert into public.customers (org_id, phone_e164, display_name, consent_at, consent_notice_version, consent_by, created_by)
+     values ($1, '+529981234567', 'Ana', now(), '2026-11-30', $2, $2) returning id`,
+    [org.orgId, org.membershipId],
+  );
+  await db.query(
+    "insert into public.loyalty_ledger (org_id, customer_id, kind, delta, order_id) values ($1, $2, 'earn', 1, $3)",
+    [org.orgId, customerId, saleOrderId],
+  );
+  const programId = await idOf("insert into public.loyalty_programs (org_id, active) values ($1, true) returning id", [
+    org.orgId,
+  ]);
+  await db.query(
+    "insert into public.loyalty_targets (org_id, program_id, role, product_id) values ($1, $2, 'earn', $3)",
+    [org.orgId, programId, productId],
+  );
+  await db.query(
+    "insert into public.loyalty_failures (org_id, stage, order_id, message) values ($1, 'earn', $2, 'programa roto')",
+    [org.orgId, saleOrderId],
+  );
   seeded.set(org.orgId, {
+    customerId,
+    programId,
     stationId,
     chorizoId,
     salId,
@@ -551,6 +577,8 @@ async function seedOrgData(org: OrgWithOwner): Promise<void> {
 const seeded = new Map<
   string,
   {
+    customerId: string;
+    programId: string;
     stationId: string;
     chorizoId: string;
     salId: string;
@@ -939,6 +967,33 @@ const PROBE_ROWS: Record<string, (orgId: string) => Row> = {
     item_id: seededOf(orgId).salId,
     qty_milli: 500,
   }),
+  // Clientes y sellos (0058): teléfono único por negocio, un objetivo por (programa, papel,
+  // producto, categoría) y un ajuste por request_id; clonar lo sembrado chocaría. Otro cliente,
+  // el objetivo "reward" de la quesadilla y un ajuste nuevo del cliente sembrado.
+  customers: (orgId) => ({
+    org_id: orgId,
+    phone_e164: "+529987654321",
+    display_name: "Intruso",
+    consent_at: new Date().toISOString(),
+    consent_notice_version: "2026-11-30",
+    consent_by: seededOf(orgId).membershipId,
+    created_by: seededOf(orgId).membershipId,
+  }),
+  loyalty_targets: (orgId) => ({
+    org_id: orgId,
+    program_id: seededOf(orgId).programId,
+    role: "reward",
+    product_id: seededOf(orgId).productId,
+  }),
+  loyalty_ledger: (orgId) => ({
+    org_id: orgId,
+    customer_id: seededOf(orgId).customerId,
+    kind: "adjust",
+    delta: 5,
+    reason: "Ataque",
+    request_id: randomUUID(),
+    created_by: seededOf(orgId).membershipId,
+  }),
   // cashier no tiene permisos sembrados: la fila no existe todavía.
   role_permissions: (orgId) => ({ org_id: orgId, role: "cashier", permission_key: "sale.cancel" }),
   // Las dos tablas de ligadura tienen la llave primaria en sus columnas de referencia:
@@ -1005,14 +1060,18 @@ const OPTION_RECIPES = ["modifier_consumption", "modifier_product_override"];
 // Existencias (0054): movimientos, compras, interruptor y fallas apuntan a sucursales,
 // membresías, insumos y líneas de cuenta (sin cascada); los movimientos antes que las compras.
 const INVENTORY_STOCK = ["inventory_failures", "inventory_movements", "inventory_purchases", "inventory_branch_settings"];
+// Sellos (0058): el libro y las fallas apuntan a cuentas y reembolsos (sin cascada); van antes que
+// ellos. Los clientes apuntan a membresías, y las cuentas a los clientes: van después de las cuentas.
+const LOYALTY_ORDER_REFS = ["loyalty_ledger", "loyalty_failures"];
 const OWN_ROW_CLEANUP: Record<string, string[]> = {
   // update de category_id/tax_id con un uuid al azar y delete de un producto con precio
-  // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción).
-  products: [...ORDER_LINES, ...PRODUCT_RECIPES, "products"],
+  // (las líneas de cuenta guardan una clave restrictiva hacia el producto y la opción; los
+  // objetivos del programa de sellos, hacia el producto y la categoría).
+  products: [...ORDER_LINES, ...PRODUCT_RECIPES, "loyalty_targets", "products"],
   // update de image_path con un valor fuera de formato; delete de una categoría en uso.
-  categories: [...ORDER_LINES, ...PRODUCT_RECIPES, "products", "categories"],
+  categories: [...ORDER_LINES, ...PRODUCT_RECIPES, "loyalty_targets", "products", "categories"],
   // update de rate_bps de un "exento"; delete de un impuesto en uso.
-  taxes: [...ORDER_LINES, ...PRODUCT_RECIPES, "products", "taxes"],
+  taxes: [...ORDER_LINES, ...PRODUCT_RECIPES, "loyalty_targets", "products", "taxes"],
   // update de min/max_select (mínimo > máximo); delete de un grupo con secciones,
   // opciones o ligado a un producto.
   modifier_groups: [
@@ -1057,6 +1116,7 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   branches: [
     "kitchen_rounds",
     ...INVENTORY_STOCK,
+    ...LOYALTY_ORDER_REFS,
     ...ORDER_CHILDREN,
     "orders",
     "cash_movements",
@@ -1069,11 +1129,14 @@ const OWN_ROW_CLEANUP: Record<string, string[]> = {
   ],
   // Las correcciones de checadas (Tarea 2) guardan quién corrigió y quién autorizó; el
   // historial de precios (0053), quién cotizó.
+  // Los clientes (0058) guardan quién los registró y quién tomó el consentimiento.
   memberships: [
     "kitchen_rounds",
     ...INVENTORY_STOCK,
+    ...LOYALTY_ORDER_REFS,
     ...ORDER_CHILDREN,
     "orders",
+    "customers",
     "cash_movements",
     "shift_tip_shares",
     "shifts",
@@ -1103,6 +1166,8 @@ const IMMUTABLE_TABLES = [
   "inventory_price_log",
   "inventory_movements",
   "inventory_purchases",
+  "loyalty_ledger",
+  "customers",
 ];
 
 async function clearOwnConstrainedRows(t: OrgTable, attacker: Attacker): Promise<void> {
@@ -1248,6 +1313,12 @@ const NOT_READABLE_BY_PLAIN_MEMBER = new Set([
   "refunds",
   "folio_counters",
   "shift_tip_shares",
+  // Clientes y sellos (0058): solo customer.manage con correo (cajero y mesero no listan clientes).
+  "customers",
+  "loyalty_programs",
+  "loyalty_targets",
+  "loyalty_ledger",
+  "loyalty_failures",
 ]);
 
 describe("descubrimiento y datos de prueba", () => {
