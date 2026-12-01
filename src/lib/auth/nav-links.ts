@@ -45,3 +45,6 @@ export function canSeeReportsLink(permissions: string[]): boolean {
 
 /** Permiso que abre la sección Inventario (costos, recetas y márgenes); solo con correo. */
 export const INVENTORY_PERMISSION = "inventory.view";
+
+/** Permiso que abre la sección Clientes (lista, ficha y programa de sellos); solo con correo. */
+export const CUSTOMERS_PERMISSION = "customer.manage";

@@ -4,7 +4,7 @@ import { buildNav, MINIMAL_NAV, type NavGroup } from "@/lib/nav/menu";
 
 const ALL = [
   "order.manage", "payment.take", "shift.manage", "reports.view", "catalog.manage", "clock.view",
-  "staff.manage", "settings.manage", "kitchen.manage", "inventory.view", "inventory.manage",
+  "staff.manage", "settings.manage", "kitchen.manage", "inventory.view", "inventory.manage", "customer.manage",
 ];
 const build = (
   role: MemberRole,
@@ -23,7 +23,7 @@ const hrefs = (nav: NavGroup[]) => nav.flatMap((g) => g.items.map((i) => i.href)
 describe("buildNav", () => {
   it("dueño con todo: todos los grupos en orden", () => {
     const nav = build("owner", ALL);
-    expect(ids(nav)).toEqual(["ventas", "reportes", "catalogo", "inventario", "equipo", "cocina", "ajustes"]);
+    expect(ids(nav)).toEqual(["ventas", "clientes", "reportes", "catalogo", "inventario", "equipo", "cocina", "ajustes"]);
     expect(hrefs(nav)).toEqual(
       expect.arrayContaining([
         "/caja", "/caja/ventas", "/caja/turno", "/menu", "/reportes", "/catalog/products", "/catalog/tables",
@@ -76,6 +76,31 @@ describe("buildNav", () => {
         ["inventario_compras", "/inventario/compras", "nav.items.inventario_compras"],
         ["inventario_conteos", "/inventario/conteos", "nav.items.inventario_conteos"],
       ]);
+    }
+  });
+
+  it("Clientes: dueño y gerente con correo y customer.manage ven Clientes y Programa de sellos, en orden y con ?org=", () => {
+    const org = "0b9c2c1e-7f4a-4a54-9d1e-6a4f0c1d2e3f";
+    for (const role of ["owner", "manager"] as const) {
+      const nav = buildNav({ role, permissions: ["customer.manage"], hasEmailSession: true, kitchenMode: "screen", orgId: org });
+      const g = nav.find((x) => x.id === "clientes");
+      expect(g, role).toMatchObject({ labelKey: "nav.groups.clientes", icon: "coins" });
+      expect(g?.items.map((i) => [i.id, i.href, i.labelKey, i.icon]), role).toEqual([
+        ["clientes", `/clientes?org=${org}`, "nav.items.clientes", "users"],
+        ["clientes_programa", `/clientes/programa?org=${org}`, "nav.items.clientes_programa", "tag"],
+      ]);
+    }
+  });
+
+  it("Clientes: sin customer.manage o sin correo no hay grupo; cajero, mesero y cocina no lo ven aunque tengan el permiso", () => {
+    expect(ids(build("owner", ALL.filter((p) => p !== "customer.manage")))).not.toContain("clientes");
+    expect(ids(build("owner", ALL, { hasEmailSession: false }))).not.toContain("clientes");
+    for (const role of ["cashier", "waiter", "cook"] as const) {
+      for (const hasEmailSession of [false, true]) {
+        const nav = build(role, ALL, { hasEmailSession });
+        expect(ids(nav), `${role} ${hasEmailSession}`).not.toContain("clientes");
+        expect(hrefs(nav).some((h) => h.startsWith("/clientes")), `${role} ${hasEmailSession}`).toBe(false);
+      }
     }
   });
 

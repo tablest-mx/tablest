@@ -27,6 +27,25 @@ describe("mensajes", () => {
   });
 });
 
+describe("menú de Clientes", () => {
+  it("el grupo, las pantallas y los permisos nuevos tienen nombre en es y en", () => {
+    expect(es.nav.groups).toMatchObject({ clientes: "Clientes" });
+    expect(en.nav.groups).toMatchObject({ clientes: "Customers" });
+    expect(es.nav.items).toMatchObject({ clientes: "Clientes", clientes_programa: "Programa de sellos" });
+    expect(en.nav.items).toMatchObject({ clientes: "Customers", clientes_programa: "Stamp program" });
+    expect(es.settings.permissions.names).toMatchObject({
+      customer: { manage: "Administrar clientes y el programa de sellos" },
+      reward: { redeem: "Canjear premios" },
+      loyalty: { adjust: "Ajustar sellos" },
+    });
+    expect(en.settings.permissions.names).toMatchObject({
+      customer: { manage: "Manage customers and the stamp program" },
+      reward: { redeem: "Redeem rewards" },
+      loyalty: { adjust: "Adjust stamps" },
+    });
+  });
+});
+
 describe("menú de Inventario", () => {
   it("el grupo y las tres pestañas tienen su nombre en es y en", () => {
     expect(es.nav.groups).toMatchObject({ inventario: "Inventario" });

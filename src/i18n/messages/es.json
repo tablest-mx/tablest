@@ -1015,6 +1015,15 @@
         "inventory": {
           "view": "Ver costos e inventario",
           "manage": "Capturar insumos, precios y recetas"
+        },
+        "customer": {
+          "manage": "Administrar clientes y el programa de sellos"
+        },
+        "reward": {
+          "redeem": "Canjear premios"
+        },
+        "loyalty": {
+          "adjust": "Ajustar sellos"
         }
       },
       "emailOnly": "Ver reportes de ventas y los costos del inventario es solo para dueño y gerentes (cuentas con correo); no se puede dar a cajero, mesero ni cocina, que entran con PIN.",
@@ -2538,6 +2547,7 @@
     "skipToContent": "Saltar al contenido",
     "groups": {
       "ventas": "Ventas",
+      "clientes": "Clientes",
       "reportes": "Reportes",
       "catalogo": "Catálogo",
       "inventario": "Inventario",
@@ -2551,6 +2561,8 @@
       "turno": "Turno de caja",
       "estacion": "Estación de impresión",
       "menu": "Menú",
+      "clientes": "Clientes",
+      "clientes_programa": "Programa de sellos",
       "reportes": "Reportes de ventas",
       "productos": "Productos",
       "categorias": "Categorías",
