@@ -28,6 +28,10 @@ export type SummaryReport = {
   grossCents: number;
   promotionsCents: number;
   manualDiscountCents: number;
+  /** Canjes de sellos (0059): promociones + manual + canjes = descuento total. */
+  rewardsCents: number;
+  /** Canjes con importe > 0. */
+  rewardsCount: number;
   discountCents: number;
   /** Lo cobrado SIN propina (ya con descuentos). */
   salesCents: number;
@@ -110,6 +114,9 @@ export type StaffRow = {
   closedCount: number;
   closedSalesCents: number;
   closedTipsCents: number;
+  /** Canjes que hizo (con importe > 0) en las ventas cobradas del periodo (0059). */
+  rewardsCount: number;
+  rewardsCents: number;
 };
 
 export type ShiftMethodCut = {
@@ -191,6 +198,8 @@ export type OrderSaleRow = {
   grossCents: number;
   promotionsCents: number;
   manualDiscountCents: number;
+  /** Canjes de sellos de la cuenta (0059). */
+  rewardsCents: number;
   discountCents: number;
   totalCents: number;
   taxCents: number;
@@ -280,6 +289,8 @@ function parseSummary(data: unknown): SummaryReport {
     grossCents: int(o, "gross_cents"),
     promotionsCents: int(o, "promotions_cents"),
     manualDiscountCents: int(o, "manual_discount_cents"),
+    rewardsCents: int(o, "rewards_cents"),
+    rewardsCount: int(o, "rewards_count"),
     discountCents: int(o, "discount_cents"),
     salesCents: int(o, "sales_cents"),
     taxCents: int(o, "tax_cents"),
@@ -371,6 +382,8 @@ const PARSERS: { [K in ReportKind]: (data: unknown) => ReportMap[K] } = {
       closedCount: int(r, "closed_count"),
       closedSalesCents: int(r, "closed_sales_cents"),
       closedTipsCents: int(r, "closed_tips_cents"),
+      rewardsCount: int(r, "rewards_count"),
+      rewardsCents: int(r, "rewards_cents"),
     })),
   shifts: (data) =>
     rowsOf(data).map((r) => {
@@ -427,6 +440,7 @@ function parseOrderRow(r: J): OrderSaleRow {
     grossCents: int(r, "gross_cents"),
     promotionsCents: int(r, "promotions_cents"),
     manualDiscountCents: int(r, "manual_discount_cents"),
+    rewardsCents: int(r, "rewards_cents"),
     discountCents: int(r, "discount_cents"),
     totalCents: int(r, "total_cents"),
     taxCents: int(r, "tax_cents"),

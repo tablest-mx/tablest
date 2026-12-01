@@ -139,6 +139,7 @@ const ORDER_COLS: Col<OrderSaleRow>[] = [
   { header: t("Cobró", "Charged by"), value: (r) => r.closedByName, freeText: true },
   { header: t("Importe bruto", "Gross amount"), value: (r) => r.grossCents, money: true },
   { header: t("Promociones", "Promotions"), value: (r) => r.promotionsCents, money: true },
+  { header: t("Recompensas", "Rewards"), value: (r) => r.rewardsCents, money: true },
   { header: t("Descuento manual", "Manual discount"), value: (r) => r.manualDiscountCents, money: true },
   { header: t("Descuento total", "Total discount"), value: (r) => r.discountCents, money: true },
   { header: t("Venta sin propina", "Sale without tip"), value: (r) => r.totalCents, money: true },
