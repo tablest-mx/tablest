@@ -74,6 +74,12 @@ function NoticeBody({ notice, canLink, onDismiss }: Props) {
           )}
         </div>
       );
+    case "rewardError":
+      return (
+        <p role="alert" className={errorText}>
+          {t(`rewardErrors.${notice.key}`)}
+        </p>
+      );
     case "gone":
       return (
         <p role="alert" className={errorText}>

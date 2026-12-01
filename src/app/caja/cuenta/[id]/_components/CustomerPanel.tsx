@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { CustomerErrorKey, CustomerResult } from "@/lib/customers/errors";
 import { panelMode, stampsText } from "@/lib/customers/panel-view";
 import { maskPhone } from "@/lib/customers/phone";
+import { availableToRedeem, unlinkBlocked } from "@/lib/customers/redeem-view";
 import type { CustomerSummary, OrderLoyaltyState } from "@/lib/customers/types";
 import { displayNameOf } from "@/lib/customers/validate";
 import { badge, btn, btnPrimary, card, errorText, field } from "../../../_components/ui";
@@ -251,6 +252,9 @@ export default function CustomerPanel({
   };
 
   const locked = busy || pending !== null;
+  // Con canjes en la cuenta no se quita ni se cambia el cliente (la base lo rechaza con `conflict`).
+  const blocked = unlinkBlocked(state);
+  const available = availableToRedeem(state);
   const errorLine = error && (
     <p role="alert" className={errorText}>
       {tErr(error)}
@@ -266,6 +270,9 @@ export default function CustomerPanel({
       {mode === "linked" && state.customer ? (
         <>
           <CustomerCard customer={state.customer} programActive={state.programActive} />
+          {available !== null && (
+            <p className="tnum text-sm font-medium">{t("availableToRedeem", { count: available })}</p>
+          )}
           {errorLine}
           {adjusted && !adjusting && (
             <p role="status" className="text-sm text-ink-2">
@@ -274,7 +281,13 @@ export default function CustomerPanel({
           )}
           {!adjusting && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={btn} disabled={locked} onClick={() => void link(null)}>
+              <button
+                type="button"
+                className={btn}
+                disabled={locked || blocked}
+                aria-describedby={blocked ? `${id}-unlink-blocked` : undefined}
+                onClick={() => void link(null)}
+              >
                 {pending === "link" ? t("linking") : t("unlink")}
               </button>
               <button
@@ -289,6 +302,11 @@ export default function CustomerPanel({
                 {t("adjust")}
               </button>
             </div>
+          )}
+          {!adjusting && blocked && (
+            <p id={`${id}-unlink-blocked`} className="text-sm text-ink-2">
+              {t("unlinkBlocked")}
+            </p>
           )}
           {adjusting && (
             <StampsAdjustForm

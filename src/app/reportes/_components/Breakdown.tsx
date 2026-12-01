@@ -142,7 +142,7 @@ export function CategoriesBlock({ rows }: { rows: CategoryRow[] }) {
   );
 }
 
-/** Por empleado: quién abrió y quién cobró las cuentas del periodo. */
+/** Por empleado: quién abrió y quién cobró las cuentas del periodo, y los premios que canjeó. */
 export function StaffBlock({ rows }: { rows: StaffRow[] }) {
   const t = useTranslations("reportes.staff");
   const tRoles = useTranslations("common.roles");
@@ -159,6 +159,7 @@ export function StaffBlock({ rows }: { rows: StaffRow[] }) {
             `${t("closed")}: ${t("accounts", { count: r.closedCount })} · ${money(r.closedSalesCents)}`,
             `${t("opened")}: ${t("accounts", { count: r.openedCount })} · ${money(r.openedSalesCents)}`,
             ...(r.closedTipsCents !== 0 ? [t("tips", { amount: money(r.closedTipsCents) })] : []),
+            ...(r.rewardsCount > 0 ? [t("rewards", { count: r.rewardsCount, amount: money(r.rewardsCents) })] : []),
           ],
           value: money(r.closedSalesCents),
         }))}

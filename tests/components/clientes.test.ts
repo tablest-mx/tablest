@@ -116,8 +116,19 @@ describe("ProgramForm", () => {
     expect(html).toMatch(/role="switch"[^>]*aria-checked="false"|aria-checked="false"[^>]*role="switch"/);
     expect(html).toContain("Qué suma sellos");
     expect(html).toContain("Qué se regala");
-    expect(html).toContain("El canje en caja llega en la Etapa 2");
+    expect(html).toContain("El cajero canjea desde la cuenta, eligiendo la pieza entre las que se regalan.");
+    expect(html).not.toContain("Etapa 2");
     expect(html).not.toContain("Reconciliar");
+  });
+
+  it("el interruptor de canjear con los sellos de la venta en curso queda deshabilitado con su aviso", () => {
+    const html = form();
+    expect(html).toMatch(/<input[^>]*id="lp-sameSaleRedeem"[^>]*disabled=""|<input[^>]*disabled=""[^>]*id="lp-sameSaleRedeem"/);
+    expect(html).not.toMatch(/<input[^>]*id="lp-promoItemsEarn"[^>]*disabled=""/);
+    expect(html).toContain("Por ahora los sellos de la venta en curso no sirven para canjear en ella.");
+    const inEnglish = form(0, "en");
+    expect(inEnglish).toContain("The cashier redeems from the account");
+    expect(inEnglish).toContain("For now, stamps from the current sale can’t be redeemed in that same sale.");
   });
 
   it("con fallas pendientes ofrece Reconciliar", () => {

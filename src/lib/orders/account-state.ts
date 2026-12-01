@@ -52,6 +52,8 @@ export type ActionKind =
   | "discount"
   | "undiscount"
   | "unpromo"
+  /** Canjear un premio (pieza gratis) en una línea. */
+  | "reward"
   /** Quitar un canje de recompensa de la cuenta. */
   | "unreward"
   | "customer"
@@ -67,7 +69,27 @@ export type Notice =
   /** Otra acción seguía en curso: el toque se descartó (se avisa, no se pierde en silencio). */
   | { kind: "busy" }
   /** El producto que se configuraba ya no está en el menú. */
-  | { kind: "gone" };
+  | { kind: "gone" }
+  /** Rechazo al canjear o quitar un canje, con su texto propio (ver `rewardNotice`). */
+  | { kind: "rewardError"; key: RewardErrorKey };
+
+/** Rechazos del canje con texto propio; los demás usan los avisos de siempre. */
+export type RewardErrorKey = "conflict" | "forbidden" | "no_open_shift" | "invalid" | "not_found" | "removeConflict";
+
+const REDEEM_ERROR_KEYS: readonly OrderErrorKey[] = ["conflict", "forbidden", "no_open_shift", "invalid", "not_found"];
+
+/**
+ * Aviso tras un rechazo al canjear (`redeem`) o al quitar un canje (`remove`): `stale` como
+ * siempre (la cuenta se relee); los rechazos propios del canje con su texto; el resto, el genérico.
+ */
+export function rewardNotice(action: "redeem" | "remove", error: OrderErrorKey): Notice {
+  if (error === "stale") return { kind: "stale" };
+  if (action === "remove" && error === "conflict") return { kind: "rewardError", key: "removeConflict" };
+  if (action === "redeem" && REDEEM_ERROR_KEYS.includes(error)) {
+    return { kind: "rewardError", key: error as RewardErrorKey };
+  }
+  return { kind: "error", key: boardErrorKey(error) };
+}
 
 /** Errores tras los que el menú pudo haber cambiado: se vuelve a pedir. */
 const MENU_RELOAD_ERRORS: readonly OrderErrorKey[] = ["stale", "invalid", "not_found", "conflict"];
@@ -199,7 +221,9 @@ export type AuthIntent =
       reason: string;
       openedVersion: number;
     }
-  | { kind: "promotion"; promotionId: string; reason: string; openedVersion: number };
+  | { kind: "promotion"; promotionId: string; reason: string; openedVersion: number }
+  /** Canje de una pieza gratis sin `reward.redeem`: `amountCents` es el importe que vio el cajero. */
+  | { kind: "reward"; itemId: string; amountCents: number; reason: string; openedVersion: number };
 
 export type AuthSnapshot =
   | { kind: "item"; line: OrderLine; scope: ReceiptScope }
@@ -212,7 +236,8 @@ export type AuthSnapshot =
       amountCents: number;
       scope: ReceiptScope;
     }
-  | { kind: "promotion"; promotion: OrderAdjustment; scope: ReceiptScope };
+  | { kind: "promotion"; promotion: OrderAdjustment; scope: ReceiptScope }
+  | { kind: "reward"; line: OrderLine; amountCents: number; scope: ReceiptScope };
 
 /**
  * Lo que ve el gerente ahora: la línea, o las líneas enviadas que se anularán y el total, con el
@@ -243,6 +268,11 @@ export function authSnapshot(intent: AuthIntent | null, order: OrderDetail): Aut
     const promotion = visiblePromotions(order).find((a) => a.promotion_id === intent.promotionId);
     return scope && promotion ? { kind: "promotion", promotion, scope } : null;
   }
+  if (intent.kind === "reward") {
+    const scope = rewardScope(order, intent.itemId, intent.reason, intent.amountCents);
+    const line = order.lines.find((l) => l.id === intent.itemId);
+    return scope && line ? { kind: "reward", line, amountCents: intent.amountCents, scope } : null;
+  }
   const scope = orderScope(order, intent.reason);
   return scope ? { kind: "order", lines: sentLines(order), totalCents: order.total_cents, scope } : null;
 }
@@ -258,6 +288,8 @@ export function snapshotScope(shown: AuthSnapshot, order: OrderDetail): ReceiptS
       return discountScope(order, shown.discountKind, shown.value, shown.scope.reason);
     case "promotion":
       return promotionScope(order, shown.promotion.promotion_id ?? "", shown.scope.reason);
+    case "reward":
+      return rewardScope(order, shown.line.id, shown.scope.reason, shown.amountCents);
   }
 }
 
@@ -397,6 +429,31 @@ export function promotionScope(order: OrderDetail, promotionId: string, reason: 
     reason: r,
     seen: JSON.stringify([order.id, promo.promotion_id, promo.name, promo.amount_cents]),
     amountCents: promo.amount_cents,
+  };
+}
+
+/**
+ * Alcance de canjear una pieza gratis de la línea `itemId` con PIN de gerente: la cuenta, su
+ * versión, el motivo y el importe que ve el gerente (la base compara los cuatro); el contenido
+ * (`seen`) cubre la línea tal como se vio. Null si la cuenta no está abierta, el motivo está vacío
+ * o la línea no está activa.
+ */
+export function rewardScope(
+  order: OrderDetail,
+  itemId: string,
+  reason: string,
+  amountCents: number,
+): ReceiptScope | null {
+  const r = reason.trim();
+  if (order.status !== "open" || r === "") return null;
+  const line = order.lines.find((l) => l.id === itemId);
+  if (!line || line.status !== "active") return null;
+  return {
+    subject: order.id,
+    version: order.version,
+    reason: r,
+    seen: JSON.stringify([order.id, itemId, line.qty, line.line_total_cents, amountCents]),
+    amountCents,
   };
 }
 

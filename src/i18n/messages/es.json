@@ -210,7 +210,8 @@
       "opened": "Abrió",
       "closed": "Cobró",
       "accounts": "{count} cuentas",
-      "tips": "Propinas: {amount}"
+      "tips": "Propinas: {amount}",
+      "rewards": "Canjes: {count} · {amount}"
     },
     "export": {
       "title": "Descargar CSV",
@@ -648,7 +649,8 @@
         "item": "La línea que se iba a anular ya no está activa en la cuenta (alguien la cambió o la anuló). Ya actualizamos la cuenta; el gerente no autorizó nada.",
         "order": "La cuenta que se iba a cancelar ya no se puede cancelar así (cambió o ya no tiene líneas enviadas). Ya la actualizamos; el gerente no autorizó nada.",
         "discount": "El descuento que se iba a autorizar ya no se puede aplicar con la cuenta actual (cambió la base o el importe). Ya la actualizamos; el gerente no autorizó nada.",
-        "promotion": "La promoción que se iba a quitar ya no está en la cuenta (el recálculo la quitó o ya la habían quitado). Ya la actualizamos; el gerente no autorizó nada."
+        "promotion": "La promoción que se iba a quitar ya no está en la cuenta (el recálculo la quitó o ya la habían quitado). Ya la actualizamos; el gerente no autorizó nada.",
+        "reward": "La pieza que se iba a regalar ya no se puede canjear así (alguien cambió o anuló la línea). Ya actualizamos la cuenta; el gerente no autorizó nada."
       },
       "linkComputer": "Vincular esta computadora",
       "menu": {
@@ -724,7 +726,16 @@
           "new": "Nueva",
           "preparing": "En preparación",
           "ready": "Lista"
-        }
+        },
+        "redeem": "Canjear premio",
+        "redeemLabel": "Canjear premio: {name}, gratis −{amount}",
+        "redeemFree": "Gratis −{amount}",
+        "redeemConfirm": "¿Regalar 1 {name}? Usa {stamps, plural, one {# sello} other {# sellos}}",
+        "redeemDo": "Regalar",
+        "redeeming": "Canjeando…",
+        "redeemReasonLabel": "Motivo del canje",
+        "redeemNeedsManager": "Un gerente debe autorizar el canje con su PIN.",
+        "redeemAskManager": "Pedir autorización"
       },
       "actions": {
         "send": "Enviar a cocina",
@@ -756,7 +767,9 @@
         "discountKindPercent": "{percent} % de descuento",
         "discountKindAmount": "Monto fijo",
         "promotionTitle": "Se quitará esta promoción",
-        "promotionName": "{name}"
+        "promotionName": "{name}",
+        "rewardTitle": "Se regalará esta pieza",
+        "rewardStamps": "Usa {stamps, plural, one {# sello} other {# sellos}} del cliente"
       },
       "adjustments": {
         "title": "Promociones, recompensas y descuento",
@@ -807,6 +820,14 @@
         "save": "Guardar",
         "saving": "Guardando…",
         "clear": "Quitar nombre"
+      },
+      "rewardErrors": {
+        "conflict": "No se pudo canjear: el cliente ya no tiene sellos suficientes, la pieza ya no se regala o la cuenta ya tiene el máximo de premios.",
+        "forbidden": "No tienes permiso para canjear premios: pide a un gerente que lo autorice con su PIN.",
+        "no_open_shift": "Abre el turno de caja para canjear premios.",
+        "invalid": "Esa pieza no se puede regalar. Revisa la cuenta e inténtalo de nuevo.",
+        "not_found": "Esa línea ya no está en la cuenta.",
+        "removeConflict": "Ese canje ya no está en la cuenta."
       }
     },
     "customerPanel": {
@@ -842,7 +863,9 @@
       "adjustAuthCustomer": "Cliente: {name}",
       "adjustAuthDelta": "Sellos: {delta}",
       "checkout": "Cliente: {name} · Sellos {count}",
-      "checkoutNoProgram": "Cliente: {name}"
+      "checkoutNoProgram": "Cliente: {name}",
+      "availableToRedeem": "Disponibles para canjear: {count}",
+      "unlinkBlocked": "Quita el canje para cambiar de cliente."
     },
     "sale": {
       "title": "Recibo",
@@ -2685,7 +2708,6 @@
       "promoItemsEarn": "Las piezas con promoción (por ejemplo 3x2) suman sellos",
       "rewardItemsEarn": "La pieza gratis también suma sello",
       "sameSaleRedeem": "Los sellos de la venta en curso sirven para canjear en esa misma venta",
-      "stage2": "El canje en caja llega en la Etapa 2; mientras tanto: descuento con PIN de gerente y ajuste de sellos en la ficha del cliente.",
       "save": "Guardar programa",
       "saving": "Guardando…",
       "saved": "Programa guardado.",
@@ -2701,7 +2723,9 @@
         "expireDays": "Vigencia: un número entero de 1 a 3650 días, o vacío para que no venzan.",
         "earnRequired": "Para encender el programa elige al menos un producto o categoría que sume sellos.",
         "tooMany": "Elige como máximo 500 productos o categorías por lista."
-      }
+      },
+      "redeemHelp": "El cajero canjea desde la cuenta, eligiendo la pieza entre las que se regalan.",
+      "sameSaleSoon": "Por ahora los sellos de la venta en curso no sirven para canjear en ella."
     },
     "picker": {
       "categories": "Categorías",

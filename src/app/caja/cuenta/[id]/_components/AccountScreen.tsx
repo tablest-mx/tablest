@@ -20,6 +20,8 @@ import {
   planAuthorized,
   planReceiptUse,
   promotionScope,
+  rewardNotice,
+  rewardScope,
   sentLines,
   settleReceipt,
   thrownResult,
@@ -27,6 +29,8 @@ import {
   type AuthSnapshot,
   type Receipt,
 } from "@/lib/orders/account-state";
+import type { CustomerResult } from "@/lib/customers/errors";
+import { createRedeemRequests, redeemOptionFor, settlesRedeemRequest } from "@/lib/customers/redeem-view";
 import { modifierGroupNames, orderTotals, sortLineModifiers } from "@/lib/orders/configurator";
 import { bpsToPercent } from "@/lib/orders/tips";
 import { boardErrorKey, type OrderErrorKey, type OrderResult } from "@/lib/orders/errors";
@@ -34,7 +38,7 @@ import type { Menu, MenuProduct, OrderDetail, OrderLine } from "@/lib/orders/ser
 import { takeoutLabel } from "@/lib/orders/tables-view";
 import { usePolling } from "@/lib/orders/use-polling";
 import type { AccountKitchen } from "@/lib/kitchen/integration";
-import type { OrderLoyaltyState } from "@/lib/customers/types";
+import type { OrderLoyaltyState, RedeemOption } from "@/lib/customers/types";
 import { newRequestId } from "@/lib/orders/payments";
 import { orderPrintStatusAction, reprintRoundAction, retryJobAction } from "@/app/estacion/actions";
 import { cuentaUrl } from "@/lib/print/frame";
@@ -52,7 +56,9 @@ import {
   linkCustomerAction,
   lookupCustomerAction,
   orderLoyaltyAction,
+  redeemRewardAction,
   registerCustomerAction,
+  removeRewardAction,
 } from "../../../customer-actions";
 import { getAccountKitchenAction } from "../../../kitchen-actions";
 import {
@@ -140,6 +146,8 @@ export default function AccountScreen({
   const [printBusy, setPrintBusy] = useState(false);
   const [printError, setPrintError] = useState<"retryError" | "reprintError" | null>(null);
   const [reprintRequests] = useState(() => createReprintRequests(newRequestId));
+  // Un requestId por intento de canje (por línea): el mismo al reintentar tras una falla de red.
+  const [redeemRequests] = useState(() => createRedeemRequests(newRequestId));
   const [notice, setNotice] = useState<Notice | null>(null);
   const [pollError, setPollError] = useState<OrderErrorKey | null>(null);
   const [menuError, setMenuError] = useState(false);
@@ -163,6 +171,7 @@ export default function AccountScreen({
   const canDiscount =permissions.includes("discount.apply");
   const canRemovePromotion = permissions.includes("promotion.remove");
   const canAdjustStamps = permissions.includes("loyalty.adjust");
+  const canRedeemReward = permissions.includes("reward.redeem");
   const groupOf = useMemo(() => modifierGroupNames(menu.products), [menu.products]);
   const productOf = useMemo(() => {
     const byId = new Map(menu.products.map((p) => [p.id, p]));
@@ -565,21 +574,93 @@ export default function AccountScreen({
 
   // Cliente frecuente: estado del programa y del cliente ligado. Secundario: si una lectura falla
   // se conserva lo último (la base vuelve a decidir en cada acción).
+  // Solo se aplica la respuesta de la lectura más reciente (una vieja no pisa a una nueva).
+  const loyaltySeq = useRef(0);
   const refreshLoyalty = useCallback(async () => {
+    const seq = ++loyaltySeq.current;
     try {
       const r = await orderLoyaltyAction(orderId);
-      if (r.ok) setLoyalty(r.data);
+      if (r.ok && seq === loyaltySeq.current) setLoyalty(r.data);
     } catch {
       // se conserva el último estado
     }
   }, [orderId]);
-  // El cliente ligado cambió (aquí o en otro dispositivo, visto por el sondeo): se relee su resumen.
-  const loyaltyFor = useRef(initialOrder.customer_id);
+  // El cliente ligado cambió (aquí o en otro dispositivo, visto por el sondeo), o la cuenta cambió
+  // con cliente ligado (líneas nuevas o cambiadas, canjes): se relee su resumen y lo que se puede canjear.
+  const loyaltyFor = useRef({ customer: initialOrder.customer_id, version: initialOrder.version });
   useEffect(() => {
-    if (order.customer_id === loyaltyFor.current) return;
-    loyaltyFor.current = order.customer_id;
-    void refreshLoyalty();
-  }, [order.customer_id, refreshLoyalty]);
+    const prev = loyaltyFor.current;
+    loyaltyFor.current = { customer: order.customer_id, version: order.version };
+    const customerChanged = order.customer_id !== prev.customer;
+    const versionChanged = order.version !== prev.version;
+    if (customerChanged || (order.customer_id !== null && versionChanged)) void refreshLoyalty();
+  }, [order.customer_id, order.version, refreshLoyalty]);
+
+  /** Resultado del cliente frecuente como el de la cuenta (`rate_limited` no aplica aquí: `failed`). */
+  const asOrderResult = <T,>(r: CustomerResult<T>): OrderResult<T> =>
+    r.ok ? r : { ok: false, error: r.error === "rate_limited" ? "failed" : r.error };
+
+  /**
+   * Canjea una pieza gratis de la línea. Con comprobante, la versión y el motivo que se mandan son
+   * los que vio el gerente (la base compara además el importe). El requestId es el del intento: el
+   * mismo si se reintenta tras una falla sin respuesta, uno nuevo tras un resultado definitivo.
+   * Después se releen la cuenta (lo hace `run`) y el estado de canje.
+   */
+  const doRedeem = async (itemId: string, reason: string, receipt: Receipt | null): Promise<boolean> => {
+    const requestId = redeemRequests.take(itemId);
+    const plain = reason.trim();
+    const res = await run("reward", async () =>
+      asOrderResult(
+        await redeemRewardAction({
+          orderId,
+          version: receipt ? receipt.version : version(),
+          itemId,
+          reason: receipt ? receipt.reason : plain === "" ? null : plain,
+          authorizationId: receipt ? receipt.id : null,
+          requestId,
+        }),
+      ),
+    );
+    if (settlesRedeemRequest(res)) redeemRequests.settle(itemId);
+    if (receipt) receiptRef.current = settleReceipt(receipt, res);
+    if (res && !res.ok) setNotice(rewardNotice("redeem", res.error));
+    if (res) await refreshLoyalty();
+    return res?.ok === true;
+  };
+
+  /** Con `reward.redeem` canjea (ya confirmado en la línea); sin él, un gerente autoriza con su PIN. */
+  const redeemLine = async (line: OrderLine, option: RedeemOption, reason: string): Promise<boolean> => {
+    if (canRedeemReward) return doRedeem(line.id, "", null);
+    const live = orderRef.current;
+    const scope = rewardScope(live, line.id, reason, option.amountCents);
+    const plan = planReceiptUse(receiptRef.current, scope);
+    receiptRef.current = plan.retained;
+    if (plan.action === "unavailable" || !scope) {
+      setNotice({ kind: "authGone", subject: "reward" });
+      return false;
+    }
+    if (plan.action === "ask") {
+      setAuth({
+        kind: "reward",
+        itemId: line.id,
+        amountCents: option.amountCents,
+        reason: scope.reason,
+        openedVersion: live.version,
+      });
+      return false;
+    }
+    return doRedeem(line.id, scope.reason, plan.retained);
+  };
+
+  /** Quita un canje de la cuenta (basta `order.manage`); luego se releen la cuenta y el estado de canje. */
+  const removeReward = async (rewardId: string): Promise<boolean> => {
+    const res = await run("unreward", async () =>
+      asOrderResult(await removeRewardAction({ orderId, version: version(), rewardId })),
+    );
+    if (res && !res.ok) setNotice(rewardNotice("remove", res.error));
+    if (res) await refreshLoyalty();
+    return res?.ok === true;
+  };
 
   /** Liga o quita el cliente por el mismo camino que el nombre: una acción a la vez y la cuenta se relee. */
   const linkCustomer = async (customerId: string | null): Promise<boolean> =>
@@ -624,6 +705,9 @@ export default function AccountScreen({
       case "promotion":
         void doRemovePromotion(shown.promotion.promotion_id ?? "", shown.scope.reason, receipt);
         break;
+      case "reward":
+        void doRedeem(shown.line.id, shown.scope.reason, receipt);
+        break;
     }
   };
 
@@ -650,7 +734,9 @@ export default function AccountScreen({
       ? "discount.apply"
       : snapshot?.kind === "promotion"
         ? "promotion.remove"
-        : "sale.cancel";
+        : snapshot?.kind === "reward"
+          ? "reward.redeem"
+          : "sale.cancel";
 
   const authDetails = (shown: AuthSnapshot, intent: AuthIntent) => {
     const changed = authChangedSince(intent, shown) ? (
@@ -690,6 +776,18 @@ export default function AccountScreen({
               : tauth("discountKindAmount")}
           </p>
           <p className={moneyText}>{tauth("discountBase", { amount: formatCents(shown.baseCents, locale) })}</p>
+          <p className="break-words">{tauth("where", { label })}</p>
+        </div>
+      );
+    }
+    if (shown.kind === "reward") {
+      return (
+        <div className="flex flex-col gap-1 text-left">
+          {changed}
+          <p className="font-semibold">{tauth("rewardTitle")}</p>
+          <p className="break-words font-medium">{tl("qtyName", { qty: 1, name: shown.line.name_snapshot })}</p>
+          <p className={moneyText}>{tauth("amount", { amount: formatCents(shown.amountCents, locale) })}</p>
+          {loyalty && <p>{tauth("rewardStamps", { stamps: loyalty.stampsRequired })}</p>}
           <p className="break-words">{tauth("where", { label })}</p>
         </div>
       );
@@ -850,6 +948,10 @@ export default function AccountScreen({
             printStatusOf={(round) => visiblePrintStatus(printStatus, kitchen, round)}
             onRetryPrint={(jobId) => void retryPrint(jobId)}
             printBusy={printBusy}
+            redeemOptionOf={(lineId) => redeemOptionFor(loyalty, lineId)}
+            redeemStamps={loyalty?.stampsRequired ?? 0}
+            needsManagerToRedeem={!canRedeemReward}
+            onRedeem={redeemLine}
           />
           {printError && (
             <p role="alert" className={errorText}>
@@ -871,6 +973,7 @@ export default function AccountScreen({
               setDiscountOpen(true);
             }}
             onRemoveDiscount={removeDiscount}
+            onRemoveReward={removeReward}
           />
           {isOpen && <CustomerField saved={order.customer_name} busyKind={busyKind} onSave={saveCustomer} />}
           {isOpen && loyalty && (

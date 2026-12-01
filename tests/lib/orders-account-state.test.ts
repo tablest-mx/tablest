@@ -22,6 +22,8 @@ import {
   pickOrder,
   receiptUsable,
   reconcileReceipt,
+  rewardNotice,
+  rewardScope,
   sentLines,
   settleReceipt,
   shouldReloadMenu,
@@ -593,5 +595,67 @@ describe("payState: botón Cobrar", () => {
     expect(payState(order(), ["order.manage"], true)).toBeNull();
     expect(payState(order({ lines: [] }), perms, false)).toBeNull();
     expect(payState(order({ status: "closed" }), perms, true)).toBeNull();
+  });
+});
+
+describe("canje con PIN: rewardScope, authSnapshot y snapshotScope", () => {
+  const o = order();
+  it("rewardScope: atado a la cuenta, su versión, el motivo, el importe y la línea", () => {
+    expect(rewardScope(o, "l1", " Cumpleaños ", 7000)).toEqual({
+      subject: "o1",
+      version: 5,
+      reason: "Cumpleaños",
+      seen: JSON.stringify(["o1", "l1", 1, 5800, 7000]),
+      amountCents: 7000,
+    });
+  });
+  it("rewardScope: línea anulada, inexistente, motivo vacío o cuenta cerrada → null", () => {
+    expect(rewardScope({ ...o, lines: [line({ id: "l1", status: "void" })] }, "l1", "x", 7000)).toBeNull();
+    expect(rewardScope(o, "zz", "x", 7000)).toBeNull();
+    expect(rewardScope(o, "l1", "  ", 7000)).toBeNull();
+    expect(rewardScope({ ...o, status: "closed" }, "l1", "x", 7000)).toBeNull();
+  });
+  it("authSnapshot de una intención reward trae la línea vigente y el importe", () => {
+    const intent: AuthIntent = { kind: "reward", itemId: "l1", amountCents: 7000, reason: "Cumpleaños", openedVersion: 5 };
+    const s = authSnapshot(intent, o);
+    expect(s?.kind).toBe("reward");
+    if (s?.kind !== "reward") return;
+    expect(s.line.id).toBe("l1");
+    expect(s.amountCents).toBe(7000);
+    expect(s.scope.amountCents).toBe(7000);
+    expect(authGone(intent, { ...o, lines: [line({ id: "l1", status: "void" })] })).toBe(true);
+  });
+  it("snapshotScope cambia si cambia la cantidad de la línea: el comprobante ya no sirve", () => {
+    const intent: AuthIntent = { kind: "reward", itemId: "l1", amountCents: 7000, reason: "x", openedVersion: 5 };
+    const shown = authSnapshot(intent, o)!;
+    const same = snapshotScope(shown, o);
+    expect(same).toEqual(shown.scope);
+    const changed = snapshotScope(shown, { ...o, lines: [line({ id: "l1", qty: 2 }), line({ id: "l2" })] });
+    expect(changed).not.toBeNull();
+    expect(changed!.seen).not.toBe(shown.scope.seen);
+    expect(planAuthorized(shown, "auth-1", { ...o, lines: [line({ id: "l1", qty: 2 })] })).toEqual({ action: "reask" });
+    expect(planAuthorized(shown, "auth-1", o)).toMatchObject({ action: "run", receipt: { id: "auth-1", amountCents: 7000 } });
+  });
+  it("planReceiptUse reutiliza el comprobante retenido solo con el mismo alcance", () => {
+    const scope = rewardScope(o, "l1", "x", 7000)!;
+    const receipt: Receipt = { ...scope, id: "auth-1" };
+    expect(planReceiptUse(receipt, scope).action).toBe("use");
+    expect(planReceiptUse(receipt, rewardScope(o, "l1", "x", 6999)).action).toBe("ask");
+  });
+});
+
+describe("rewardNotice: avisos propios del canje", () => {
+  it("conflict, forbidden, no_open_shift, invalid y not_found con su texto; stale como siempre", () => {
+    expect(rewardNotice("redeem", "conflict")).toEqual({ kind: "rewardError", key: "conflict" });
+    expect(rewardNotice("redeem", "forbidden")).toEqual({ kind: "rewardError", key: "forbidden" });
+    expect(rewardNotice("redeem", "no_open_shift")).toEqual({ kind: "rewardError", key: "no_open_shift" });
+    expect(rewardNotice("redeem", "invalid")).toEqual({ kind: "rewardError", key: "invalid" });
+    expect(rewardNotice("redeem", "not_found")).toEqual({ kind: "rewardError", key: "not_found" });
+    expect(rewardNotice("redeem", "stale")).toEqual({ kind: "stale" });
+    expect(rewardNotice("redeem", "failed")).toEqual({ kind: "error", key: "failed" });
+  });
+  it("quitar un canje que ya no está: su propio aviso", () => {
+    expect(rewardNotice("remove", "conflict")).toEqual({ kind: "rewardError", key: "removeConflict" });
+    expect(rewardNotice("remove", "stale")).toEqual({ kind: "stale" });
   });
 });

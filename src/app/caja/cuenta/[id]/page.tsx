@@ -20,6 +20,7 @@ const ACCOUNT_PERMISSIONS = [
   "promotion.remove",
   "payment.take",
   "loyalty.adjust",
+  "reward.redeem",
 ] as const;
 
 /**

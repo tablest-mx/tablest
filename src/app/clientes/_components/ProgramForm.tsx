@@ -119,9 +119,17 @@ export default function ProgramForm({
     </label>
   );
 
-  const rule = (key: "promoItemsEarn" | "rewardItemsEarn" | "sameSaleRedeem") => (
-    <label htmlFor={`lp-${key}`} className="flex min-h-11 items-center gap-3 text-sm">
-      <input id={`lp-${key}`} type="checkbox" className="h-5 w-5 shrink-0" checked={v[key]} onChange={(e) => set(key, e.target.checked)} />
+  const rule = (key: "promoItemsEarn" | "rewardItemsEarn" | "sameSaleRedeem", disabled = false) => (
+    <label htmlFor={`lp-${key}`} className={`flex min-h-11 items-center gap-3 text-sm ${disabled ? "text-ink-3" : ""}`}>
+      <input
+        id={`lp-${key}`}
+        type="checkbox"
+        className="h-5 w-5 shrink-0"
+        checked={v[key]}
+        disabled={disabled}
+        aria-describedby={disabled ? `lp-${key}-soon` : undefined}
+        onChange={(e) => set(key, e.target.checked)}
+      />
       {t(key)}
     </label>
   );
@@ -208,10 +216,14 @@ export default function ProgramForm({
         <legend className="px-1 text-xl font-semibold">{t("rulesTitle")}</legend>
         {rule("promoItemsEarn")}
         {rule("rewardItemsEarn")}
-        {rule("sameSaleRedeem")}
+        {/* La base no lo honra (saldos negativos fuera de reversas): queda visible pero apagado. */}
+        {rule("sameSaleRedeem", true)}
+        <p id="lp-sameSaleRedeem-soon" className="text-xs text-ink-3">
+          {t("sameSaleSoon")}
+        </p>
       </fieldset>
 
-      <p className={`${card} text-sm text-ink-2`}>{t("stage2")}</p>
+      <p className={`${card} text-sm text-ink-2`}>{t("redeemHelp")}</p>
 
       <div className="flex flex-wrap items-center gap-3">
         <button type="submit" disabled={pending} className={btnPrimary}>

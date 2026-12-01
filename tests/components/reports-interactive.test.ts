@@ -11,7 +11,8 @@ import PeriodBar from "@/app/reportes/_components/PeriodBar";
 import SeriesExplorer from "@/app/reportes/_components/SeriesExplorer";
 import SummaryCards from "@/app/reportes/_components/SummaryCards";
 import { SERIES_KEYS } from "@/lib/reports/series";
-import type { DailyPoint, SummaryReport } from "@/lib/reports/service";
+import { StaffBlock } from "@/app/reportes/_components/Breakdown";
+import type { DailyPoint, StaffRow, SummaryReport } from "@/lib/reports/service";
 
 const nav = vi.hoisted(() => ({ search: "" }));
 vi.mock("next/navigation", () => ({
@@ -274,6 +275,31 @@ describe("filtros como menús desplegables nativos", () => {
     nav.search = "s=tips";
     const html = bar();
     expect(html).toMatch(/href="[^"]*s=tips[^"]*"[^>]*rel="prev"|rel="prev"[^>]*href="[^"]*s=tips/);
+  });
+});
+
+describe("StaffBlock: canjes por empleado", () => {
+  const staff = (over: Partial<StaffRow> = {}): StaffRow => ({
+    membershipId: "m1",
+    displayName: "Pepe",
+    role: "cashier",
+    openedCount: 2,
+    openedSalesCents: 14000,
+    closedCount: 1,
+    closedSalesCents: 7000,
+    closedTipsCents: 0,
+    rewardsCount: 0,
+    rewardsCents: 0,
+    ...over,
+  });
+  it("con canjes muestra Canjes: {count} · {amount} (es y en)", () => {
+    const rows = [staff({ rewardsCount: 2, rewardsCents: 14000 })];
+    expect(render(StaffBlock, { rows })).toContain("Canjes: 2 · $140.00");
+    expect(render(StaffBlock, { rows }, "en")).toContain("Rewards: 2 · MX$140.00");
+  });
+  it("sin canjes no muestra la línea", () => {
+    expect(render(StaffBlock, { rows: [staff()] })).not.toContain("Canjes");
+    expect(render(StaffBlock, { rows: [staff()] }, "en")).not.toContain("Rewards");
   });
 });
 
