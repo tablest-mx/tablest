@@ -6,13 +6,16 @@ import type { OrderCtx } from "@/lib/orders/service";
 import { normalizePhone } from "@/lib/customers/phone";
 import { displayNameOf, reasonOf, stampDeltaOf } from "@/lib/customers/validate";
 import type { CustomerResult } from "@/lib/customers/errors";
-import type { CustomerSummary, OrderLoyaltyState } from "@/lib/customers/types";
+import type { TotalsChange } from "@/lib/orders/service";
+import type { CustomerSummary, OrderLoyaltyState, RewardChange } from "@/lib/customers/types";
 import {
   adjustStamps,
   getOrderLoyalty,
   linkCustomer,
   lookupCustomer,
+  redeemReward,
   registerCustomer,
+  removeReward,
 } from "@/lib/customers/service";
 
 /**
@@ -104,5 +107,52 @@ export async function adjustStampsAction(
   const requestId = b.requestId;
   return run("adjustStampsAction", "order.manage", (ctx) =>
     adjustStamps(ctx, { customerId, delta, reason, requestId, authorizationId: auth }),
+  );
+}
+
+const isVersion = (v: unknown): v is number =>
+  typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= INT32_MAX;
+
+export async function redeemRewardAction(raw: unknown): Promise<CustomerResult<RewardChange>> {
+  const b = obj(raw);
+  const version = b.version;
+  const rawReason = b.reason === undefined || b.reason === null ? null : b.reason;
+  const rawAuth = b.authorizationId === undefined || b.authorizationId === null ? null : b.authorizationId;
+  const rawReq = b.requestId === undefined || b.requestId === null ? undefined : b.requestId;
+  if (!isUuid(b.orderId) || !isUuid(b.itemId) || !isVersion(version)) return INVALID;
+  if (rawAuth !== null && !isUuid(rawAuth)) return INVALID;
+  if (rawReq !== undefined && !isUuid(rawReq)) return INVALID;
+  let reason: string | null = null;
+  if (rawReason !== null) {
+    if (typeof rawReason !== "string") return INVALID;
+    if (rawReason.trim() !== "") {
+      reason = reasonOf(rawReason);
+      if (reason === null) return INVALID;
+    }
+  }
+  // El comprobante de gerente se consume con motivo (la base lo exige).
+  if (rawAuth !== null && reason === null) return INVALID;
+  const orderId = b.orderId;
+  const itemId = b.itemId;
+  return run("redeemRewardAction", "order.manage", (ctx) =>
+    redeemReward(ctx, {
+      orderId,
+      expectedVersion: version,
+      itemId,
+      reason,
+      authorizationId: rawAuth,
+      ...(rawReq !== undefined ? { requestId: rawReq } : {}),
+    }),
+  );
+}
+
+export async function removeRewardAction(raw: unknown): Promise<CustomerResult<TotalsChange>> {
+  const b = obj(raw);
+  const version = b.version;
+  if (!isUuid(b.orderId) || !isUuid(b.rewardId) || !isVersion(version)) return INVALID;
+  const orderId = b.orderId;
+  const rewardId = b.rewardId;
+  return run("removeRewardAction", "order.manage", (ctx) =>
+    removeReward(ctx, { orderId, expectedVersion: version, rewardId }),
   );
 }

@@ -6,7 +6,9 @@ import {
   getSaleStamps,
   linkCustomer,
   lookupCustomer,
+  redeemReward,
   registerCustomer,
+  removeReward,
 } from "@/lib/customers/service";
 
 const ORG = "00000001-0000-4000-8000-000000000000";
@@ -98,13 +100,13 @@ describe("getOrderLoyalty / getSaleStamps / adjustStamps", () => {
     const a = mk({ data: { program_active: true, stamps_required: 10, customer: json } });
     expect(await getOrderLoyalty(a.ctx, "o1")).toEqual({
       ok: true,
-      data: { programActive: true, stampsRequired: 10, customer: summary },
+      data: { programActive: true, stampsRequired: 10, customer: summary, redeem: null },
     });
     expect(a.rpc).toHaveBeenCalledWith("loyalty_order_state", { p_org: ORG, p_branch: BR, p_order: "o1" });
     const b = mk({ data: { program_active: false, stamps_required: 10, customer: null } });
     expect(await getOrderLoyalty(b.ctx, "o1")).toEqual({
       ok: true,
-      data: { programActive: false, stampsRequired: 10, customer: null },
+      data: { programActive: false, stampsRequired: 10, customer: null, redeem: null },
     });
   });
   it("sellos de la venta", async () => {
@@ -132,5 +134,77 @@ describe("getOrderLoyalty / getSaleStamps / adjustStamps", () => {
       p_request_id: "r1",
       p_authorization: null,
     });
+  });
+});
+
+describe("canje de sellos", () => {
+  const redeemArgs = { orderId: "o", expectedVersion: 1, itemId: "i", reason: null, authorizationId: null };
+  it("getOrderLoyalty mapea redeem a camelCase", async () => {
+    const a = mk({
+      data: {
+        program_active: true,
+        stamps_required: 10,
+        customer: json,
+        redeem: {
+          available: 10,
+          reserved: 0,
+          rewards_in_order: 0,
+          max_rewards_per_order: 1,
+          can_redeem: true,
+          options: [{ item_id: "i1", amount_cents: 7000 }],
+        },
+      },
+    });
+    expect(await getOrderLoyalty(a.ctx, "o1")).toEqual({
+      ok: true,
+      data: {
+        programActive: true,
+        stampsRequired: 10,
+        customer: summary,
+        redeem: {
+          available: 10,
+          reserved: 0,
+          rewardsInOrder: 0,
+          maxRewardsPerOrder: 1,
+          canRedeem: true,
+          options: [{ itemId: "i1", amountCents: 7000 }],
+        },
+      },
+    });
+  });
+  it("redeemReward manda los parámetros reales y mapea la respuesta", async () => {
+    const { rpc, ctx } = mk({
+      data: { version: 4, subtotal_cents: 100, tax_cents: 16, total_cents: 116, discount_cents: 70, reward_id: "r1", amount_cents: 70 },
+    });
+    const r = await redeemReward(ctx, { orderId: "o1", expectedVersion: 3, itemId: "i1", reason: null, authorizationId: null });
+    expect(r).toEqual({
+      ok: true,
+      data: { version: 4, subtotal_cents: 100, tax_cents: 16, total_cents: 116, discount_cents: 70, rewardId: "r1", amountCents: 70 },
+    });
+    expect(rpc.mock.calls[0][0]).toBe("redeem_reward");
+    const args = rpc.mock.calls[0][1] as Record<string, unknown>;
+    expect(args).toMatchObject({
+      p_org: ORG, p_branch: BR, p_order: "o1", p_expected_version: 3, p_item: "i1", p_reason: null, p_authorization: null,
+    });
+    expect(args.p_request_id).toMatch(/^[0-9a-f-]{36}$/);
+  });
+  it("redeemReward respeta requestId, motivo y comprobante dados", async () => {
+    const { rpc, ctx } = mk({
+      data: { version: 4, subtotal_cents: 1, tax_cents: 0, total_cents: 1, discount_cents: 0, reward_id: "r1", amount_cents: 0 },
+    });
+    await redeemReward(ctx, { ...redeemArgs, reason: "cortesía", authorizationId: "a1", requestId: "q1" });
+    expect(rpc.mock.calls[0][1]).toMatchObject({ p_reason: "cortesía", p_authorization: "a1", p_request_id: "q1" });
+  });
+  it("redeemReward: conflict, stale y forbidden llegan como claves", async () => {
+    for (const m of ["conflict", "stale", "no_open_shift", "not_found", "invalid"]) {
+      expect(await redeemReward(mk({ error: { code: "P0001", message: m } }).ctx, redeemArgs)).toEqual({ ok: false, error: m });
+    }
+    expect(await redeemReward(mk({ error: { code: "42501", message: "forbidden" } }).ctx, redeemArgs)).toEqual({ ok: false, error: "forbidden" });
+  });
+  it("removeReward", async () => {
+    const { rpc, ctx } = mk({ data: { version: 5, subtotal_cents: 100, tax_cents: 16, total_cents: 116, discount_cents: 0 } });
+    const r = await removeReward(ctx, { orderId: "o1", expectedVersion: 4, rewardId: "r1" });
+    expect(r).toEqual({ ok: true, data: { version: 5, subtotal_cents: 100, tax_cents: 16, total_cents: 116, discount_cents: 0 } });
+    expect(rpc).toHaveBeenCalledWith("remove_reward", { p_org: ORG, p_branch: BR, p_order: "o1", p_expected_version: 4, p_reward: "r1" });
   });
 });

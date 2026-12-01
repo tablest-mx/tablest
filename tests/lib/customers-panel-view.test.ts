@@ -16,6 +16,7 @@ const state = (programActive: boolean, customer: CustomerSummary | null): OrderL
   programActive,
   stampsRequired: 10,
   customer,
+  redeem: null,
 });
 
 describe("panelMode", () => {

@@ -9,7 +9,9 @@ import {
   getSaleStamps,
   linkCustomer,
   lookupCustomer,
+  redeemReward,
   registerCustomer,
+  removeReward,
 } from "@/lib/customers/service";
 import { getOrder, type OrderCtx } from "@/lib/orders/service";
 
@@ -131,7 +133,7 @@ describe("cuenta: vínculo, estado y sellos de la venta", () => {
     const ctx = ctxOf(waiter.client, o.branch);
     expect(await getOrderLoyalty(ctx, o.orderId)).toEqual({
       ok: true,
-      data: { programActive: true, stampsRequired: 10, customer: null },
+      data: { programActive: true, stampsRequired: 10, customer: null, redeem: null },
     });
     await linkCustomer(ctx, o.orderId, o.version, anaId);
     const r = await getOrderLoyalty(ctx, o.orderId);
@@ -180,5 +182,108 @@ describe("adjustStamps (sin sucursal)", () => {
       { customerId: anaId, delta: 0, reason: "x", requestId: randomUUID(), authorizationId: null },
     );
     expect(zero).toEqual({ ok: false, error: "invalid" });
+  });
+});
+
+describe("canje de sellos (0059)", () => {
+  const PHONE2 = "+529981112233";
+  let bobId = "";
+
+  beforeAll(async () => {
+    const category = (
+      await admin.from("products").select("category_id").eq("id", cat.bebida).single<{ category_id: string }>()
+    ).data!.category_id;
+    const program = await admin.from("loyalty_programs").select("id").eq("org_id", a.orgId).single<{ id: string }>();
+    const t = await admin
+      .from("loyalty_targets")
+      .insert({ org_id: a.orgId, program_id: program.data!.id, role: "reward", category_id: category });
+    expect(t.error).toBeNull();
+    const r = await registerCustomer(ctxOf(a.client), { phoneE164: PHONE2, displayName: "Beto" });
+    if (!r.ok || !r.data.customer) throw new Error("sin cliente");
+    bobId = r.data.customer.id;
+    const adj = await adjustStamps(
+      { db: a.client, orgId: a.orgId },
+      { customerId: bobId, delta: 10, reason: "saldo de prueba", requestId: randomUUID(), authorizationId: null },
+    );
+    expect(adj.ok).toBe(true);
+  }, 60_000);
+
+  it("getOrderLoyalty trae redeem; redeemReward y removeReward cuadran con la base", async () => {
+    const o = await freshOrder(a);
+    const ctx = ctxOf(a.client, o.branch);
+    const linked = await linkCustomer(ctx, o.orderId, o.version, bobId);
+    if (!linked.ok) throw new Error(linked.error);
+    o.version = linked.data.version;
+    const item = await addOk(a.orgId, a.client, o, cat.bebida, 1, []);
+
+    const before = await getOrderLoyalty(ctx, o.orderId);
+    expect(before).toMatchObject({
+      ok: true,
+      data: {
+        redeem: {
+          available: 10,
+          reserved: 0,
+          rewardsInOrder: 0,
+          canRedeem: true,
+          options: [{ itemId: item.item_id, amountCents: 3500 }],
+        },
+      },
+    });
+
+    const red = await redeemReward(ctx, {
+      orderId: o.orderId,
+      expectedVersion: o.version,
+      itemId: item.item_id,
+      reason: null,
+      authorizationId: null,
+    });
+    if (!red.ok) throw new Error(red.error);
+    expect(red.data).toMatchObject({ rewardId: expect.any(String), amountCents: 3500, discount_cents: 3500 });
+    expect(red.data.version).toBe(o.version + 1);
+
+    const mid = await getOrderLoyalty(ctx, o.orderId);
+    expect(mid).toMatchObject({ ok: true, data: { redeem: { reserved: 10, rewardsInOrder: 1, canRedeem: false } } });
+
+    const again = { orderId: o.orderId, itemId: item.item_id, reason: null, authorizationId: null };
+    expect(await redeemReward(ctx, { ...again, expectedVersion: o.version })).toEqual({ ok: false, error: "stale" });
+    expect(await redeemReward(ctx, { ...again, expectedVersion: red.data.version })).toEqual({
+      ok: false,
+      error: "conflict",
+    });
+
+    const rem = await removeReward(ctx, {
+      orderId: o.orderId,
+      expectedVersion: red.data.version,
+      rewardId: red.data.rewardId,
+    });
+    expect(rem).toEqual({
+      ok: true,
+      data: {
+        version: red.data.version + 1,
+        subtotal_cents: expect.any(Number),
+        tax_cents: expect.any(Number),
+        total_cents: expect.any(Number),
+        discount_cents: 0,
+      },
+    });
+    const after = await getOrderLoyalty(ctx, o.orderId);
+    expect(after).toMatchObject({ ok: true, data: { redeem: { reserved: 0, rewardsInOrder: 0, canRedeem: true } } });
+  });
+
+  it("cuenta sin cliente: redeem es null; mesero sin permiso: forbidden", async () => {
+    const o = await freshOrder(a);
+    const bare = await getOrderLoyalty(ctxOf(a.client, o.branch), o.orderId);
+    expect(bare).toMatchObject({ ok: true, data: { redeem: null } });
+    const item = await addOk(a.orgId, a.client, o, cat.bebida, 1, []);
+    const linked = await linkCustomer(ctxOf(a.client, o.branch), o.orderId, o.version, bobId);
+    if (!linked.ok) throw new Error(linked.error);
+    const denied = await redeemReward(ctxOf(waiter.client, o.branch), {
+      orderId: o.orderId,
+      expectedVersion: linked.data.version,
+      itemId: item.item_id,
+      reason: null,
+      authorizationId: null,
+    });
+    expect(denied).toEqual({ ok: false, error: "forbidden" });
   });
 });

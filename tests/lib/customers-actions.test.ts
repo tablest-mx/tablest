@@ -8,6 +8,8 @@ const h = vi.hoisted(() => ({
     linkCustomer: vi.fn(),
     getOrderLoyalty: vi.fn(),
     adjustStamps: vi.fn(),
+    redeemReward: vi.fn(),
+    removeReward: vi.fn(),
   },
 }));
 vi.mock("@/lib/orders/context", () => ({ requireOrderCtx: h.require }));
@@ -18,7 +20,9 @@ import {
   linkCustomerAction,
   lookupCustomerAction,
   orderLoyaltyAction,
+  redeemRewardAction,
   registerCustomerAction,
+  removeRewardAction,
 } from "@/app/caja/customer-actions";
 
 const u = (n: number) => `${String(n).padStart(8, "0")}-0000-4000-8000-000000000000`;
@@ -88,5 +92,44 @@ describe("acciones de clientes: camino feliz", () => {
   it("sin contexto devuelve el error del contexto", async () => {
     h.require.mockResolvedValue({ ok: false, error: "forbidden" });
     expect(await lookupCustomerAction("9981234567")).toEqual({ ok: false, error: "forbidden" });
+  });
+});
+
+describe("acciones de canje", () => {
+  const base = { orderId: u(5), version: 3, itemId: u(6), reason: null, authorizationId: null };
+  it("forma mala no llega al contexto", async () => {
+    expect(await redeemRewardAction({ ...base, orderId: "x" })).toEqual(INVALID);
+    expect(await redeemRewardAction({ ...base, itemId: "x" })).toEqual(INVALID);
+    expect(await redeemRewardAction({ ...base, version: 0 })).toEqual(INVALID);
+    expect(await redeemRewardAction({ ...base, version: 1.5 })).toEqual(INVALID);
+    expect(await redeemRewardAction({ ...base, reason: "a	b" })).toEqual(INVALID);
+    expect(await redeemRewardAction({ ...base, authorizationId: u(8) })).toEqual(INVALID);
+    expect(await redeemRewardAction({ ...base, authorizationId: "x", reason: "ok" })).toEqual(INVALID);
+    expect(await redeemRewardAction({ ...base, requestId: "x" })).toEqual(INVALID);
+    expect(await removeRewardAction({ orderId: u(5), version: 0, rewardId: u(7) })).toEqual(INVALID);
+    expect(await removeRewardAction({ orderId: u(5), version: 2, rewardId: "x" })).toEqual(INVALID);
+    expect(await removeRewardAction(null)).toEqual(INVALID);
+    expect(h.require).not.toHaveBeenCalled();
+    expect(h.service.redeemReward).not.toHaveBeenCalled();
+    expect(h.service.removeReward).not.toHaveBeenCalled();
+  });
+  it("sin motivo manda null", async () => {
+    await redeemRewardAction(base);
+    expect(h.require).toHaveBeenCalledWith("order.manage", null);
+    expect(h.service.redeemReward).toHaveBeenCalledWith(ctx, {
+      orderId: u(5), expectedVersion: 3, itemId: u(6), reason: null, authorizationId: null,
+    });
+  });
+  it("motivo en blanco cuenta como sin motivo; con comprobante y requestId", async () => {
+    await redeemRewardAction({ ...base, reason: "  " });
+    expect(h.service.redeemReward).toHaveBeenLastCalledWith(ctx, expect.objectContaining({ reason: null }));
+    await redeemRewardAction({ ...base, reason: " cortesía ", authorizationId: u(8), requestId: u(9) });
+    expect(h.service.redeemReward).toHaveBeenLastCalledWith(ctx, {
+      orderId: u(5), expectedVersion: 3, itemId: u(6), reason: "cortesía", authorizationId: u(8), requestId: u(9),
+    });
+  });
+  it("quitar", async () => {
+    await removeRewardAction({ orderId: u(5), version: 4, rewardId: u(7) });
+    expect(h.service.removeReward).toHaveBeenCalledWith(ctx, { orderId: u(5), expectedVersion: 4, rewardId: u(7) });
   });
 });

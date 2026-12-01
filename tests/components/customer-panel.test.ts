@@ -33,6 +33,7 @@ const state = (customer: CustomerSummary | null, programActive = true): OrderLoy
   programActive,
   stampsRequired: 10,
   customer,
+  redeem: null,
 });
 const never = () => new Promise<never>(() => {});
 const panel = (s: OrderLoyaltyState, locale: "es" | "en" = "es", canAdjust = false) =>
