@@ -15,6 +15,7 @@ const GROUP_PREFIXES: readonly [string, GroupId][] = [
   ["/caja", "ventas"],
   ["/menu", "ventas"],
   ["/estacion", "ventas"],
+  ["/clientes", "clientes"],
   ["/reportes", "reportes"],
   ["/catalog", "catalogo"],
   ["/inventario", "inventario"],
@@ -41,6 +42,8 @@ const EXTRA_PREFIXES: Record<string, readonly string[]> = {
 /** ¿Es este el enlace de la pantalla actual? Solo uno por ruta. */
 export function isItemActive(pathname: string, item: Pick<NavItem, "id" | "href">): boolean {
   const path = cleanPath(pathname);
+  // /clientes/programa es su propia pantalla: no enciende "Clientes" (la lista y las fichas sí).
+  if (item.id === "clientes" && under(path, "/clientes/programa")) return false;
   if (item.id === "caja") return path === "/caja" || EXTRA_PREFIXES.caja.some((p) => under(path, p));
   return under(path, cleanPath(item.href)) || (EXTRA_PREFIXES[item.id] ?? []).some((p) => under(path, p));
 }

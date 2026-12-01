@@ -40,3 +40,10 @@ describe("enlace de Equipo", () => {
     expect(canSeeTeamLink(undefined as unknown as string[])).toBe(false);
   });
 });
+
+describe("permiso de clientes", () => {
+  it("CUSTOMERS_PERMISSION es customer.manage", async () => {
+    const { CUSTOMERS_PERMISSION } = await import("@/lib/auth/nav-links");
+    expect(CUSTOMERS_PERMISSION).toBe("customer.manage");
+  });
+});

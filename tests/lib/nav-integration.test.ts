@@ -67,6 +67,10 @@ describe("permisos que se leen para el menú", () => {
     expect(NAV_PERMISSION_KEYS).toContain("inventory.view");
   });
 
+  it("incluyen customer.manage (el menú de Clientes depende de él)", () => {
+    expect(NAV_PERMISSION_KEYS).toContain("customer.manage");
+  });
+
   it("con todos los permisos leídos, dueño y gerente ven Inventario; sin inventory.view, no", () => {
     for (const role of ["owner", "manager"] as const) {
       expect(buildNavSafe(base({ role }), ORG).map((g) => g.id), role).toContain("inventario");

@@ -101,7 +101,7 @@ describe("permiso payment.take", () => {
   it("un negocio nuevo da payment.take a dueño, gerente y cajero, y no al mesero", async () => {
     expect(await permsOf(a.orgId, "owner")).toContain("payment.take");
     expect(await permsOf(a.orgId, "manager")).toContain("payment.take");
-    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "shift.manage"]);
+    expect(await permsOf(a.orgId, "cashier")).toEqual(["order.manage", "payment.take", "reward.redeem", "shift.manage"]);
     expect(await permsOf(a.orgId, "waiter")).toEqual(["order.manage"]);
     const has = async (u: { client: SupabaseClient }) =>
       (await u.client.rpc("has_permission", { p_org: a.orgId, p_key: "payment.take" })).data;

@@ -20,14 +20,17 @@ const SEEDED_PERMISSIONS = [
   "clock.correct",
   "clock.export",
   "clock.view",
+  "customer.manage",
   "discount.apply",
   "inventory.manage",
   "inventory.view",
   "kitchen.manage",
+  "loyalty.adjust",
   "order.manage",
   "payment.take",
   "promotion.remove",
   "reports.view",
+  "reward.redeem",
   "sale.cancel",
   "sale.refund",
   "schedule.manage",
@@ -306,10 +309,10 @@ describe("políticas (humo, transacción revertida)", () => {
       [ids.orgA],
     );
     expect(rows).toEqual([
-      { role: "cashier", n: 3 },
+      { role: "cashier", n: 4 },
       { role: "cook", n: 1 },
-      { role: "manager", n: 17 },
-      { role: "owner", n: 18 },
+      { role: "manager", n: 20 },
+      { role: "owner", n: 21 },
       { role: "waiter", n: 1 },
     ]);
   });
