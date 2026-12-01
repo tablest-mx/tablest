@@ -22,7 +22,8 @@ import {
  * `redeem_reversal` aunque la venta tenga varios canjes; la acumulación y las reversas siguen en
  * falla abierta; el recibo muestra los sellos ya descontados aunque la venta no gane ninguno.
  *
- * Programa de cada negocio: la categoría "Mary Kekas" suma y se regala, 10 sellos, sin tope.
+ * Programa de cada negocio: la categoría "Mary Kekas" suma y se regala, 10 sellos, sin tope;
+ * promociones apagadas (el dinero del canje con promociones está en `loyalty_recalc*.test.ts`).
  * El refresco va a "Bebidas": ni suma ni se regala. Cada prueba usa su propio cliente.
  * `broken` es un negocio aparte para las fallas forzadas: sus restricciones de prueba solo
  * tocan su `org_id` (otros archivos corren a la vez) y su `loyalty_reconcile` solo ve sus fallas.
@@ -56,6 +57,9 @@ async function setupShop(label: string): Promise<Shop> {
   const waiter = await createOrgMember(org.orgId, "waiter");
   users.push(cashier.userId, waiter.userId);
   const mk = await seedMaryKekasPromos(org.orgId);
+  // Sin promociones: aquí se prueba el sello, no el dinero. Con el 3x2 activo, el canje de uno de
+  // 3 pambazos no ahorraría nada y se rechazaría (un canje solo se acepta si baja el total).
+  await pg.query("update public.promotions set active = false where org_id = $1", [org.orgId]);
   const drinks = await ins("categories", { org_id: org.orgId, name: "Bebidas", sort_order: 10 }, "categoría Bebidas");
   await pg.query("update public.products set category_id = $2 where id = $1", [mk.refresco, drinks]);
   const kekas = (

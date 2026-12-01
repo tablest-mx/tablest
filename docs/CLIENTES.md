@@ -68,7 +68,7 @@ Límites contra abuso: cada empleado puede fallar **20 búsquedas** (o altas de 
 Cuando el cliente junta los sellos:
 
 1. Con el cliente ligado a la cuenta, agregar la pieza que se regala **a precio normal**, con su guisado.
-2. En la línea aparece **Canjear premio** con el importe ("Gratis −$70.00"). Solo aparece si el producto (o su categoría) está en "Qué se regala", si al cliente le alcanzan los sellos **disponibles** y si la cuenta no llegó al máximo de premios.
+2. En la línea aparece **Canjear premio** con el importe ("Gratis −$70.00"). Solo aparece si el producto (o su categoría) está en "Qué se regala", si al cliente le alcanzan los sellos **disponibles**, si la cuenta no llegó al máximo de premios y si canjear esa pieza **baja** el total de la cuenta.
 3. **Con permiso `reward.redeem`** (dueño, gerente y cajero): confirma "¿Regalar 1 Pambazo? Usa 10 sellos" → **Regalar**.
    **Sin el permiso** (mesero): pide **Motivo del canje** → **Pedir autorización** → el gerente o dueño ve la pieza, el importe, los sellos, la mesa y el motivo, y teclea su **PIN de autorización**. El comprobante queda atado a la cuenta, su versión, el motivo y el importe, y se usa una sola vez.
 4. La cuenta muestra "Recompensa: Pambazo −$70.00" con **Quitar canje** (cualquiera con `order.manage` puede quitarlo; los sellos vuelven a quedar disponibles).
@@ -78,6 +78,7 @@ Reglas del canje:
 
 - **Qué se regala**: la pieza a su precio base más las opciones de grupos **obligatorios** (el guisado). Los **extras** (grupos opcionales) se cobran. Con **tope**, se regala hasta el tope y el cliente paga la diferencia.
 - **Antes de las promociones**: la pieza regalada sale primero; las promociones (3x2…) se calculan con las piezas que quedan, y el descuento manual se calcula sobre lo que queda después de ambos.
+- **Canjear nunca hace pagar más**: un canje solo vale si el total de la cuenta queda **por debajo** del que tendría sin canjear. Si no ahorraría nada (3 pambazos en 3x2: la promoción ya regala uno) o subiría el total (tope bajo que saca la pieza de un 3x$100), **Canjear premio** no aparece en esa línea y, si se intenta, se rechaza sin gastar sellos. La regla se revisa en **cada** cambio posterior de la cuenta (agregar o quitar piezas, cambiar cantidades, quitar promociones): si un canje deja de ahorrar, pasa a "sin efecto" ($0, se cobra lo mismo que sin canje y **no** descuenta sellos al cobrar); si la cuenta vuelve a cambiar y el canje vuelve a ahorrar, recupera su importe solo. Mientras está "sin efecto" sigue **reservando** sus sellos y ocupando el cupo de premios de la cuenta (así puede volver a valer sin dejar al cliente en negativo): para liberarlos, **Quitar canje**.
 - **Reserva**: mientras la cuenta está abierta, los sellos del canje quedan **reservados**: el mismo cliente en otra cuenta no ve el botón si ya no le alcanzan. Dos cajas a la vez con saldo para un solo premio: solo una gana.
 - **Lo copiado al canjear manda**: si el dueño cambia los sellos requeridos, el tope o apaga el programa después de canjear, la cuenta se cobra con lo copiado.
 - **Si la pieza cambia**: cambiar el guisado ajusta el importe; anular o quitar la línea deja el canje "sin efecto" ($0, no descuenta sellos al cobrar). Una cuenta solo con la pieza gratis se cobra en **$0** sin pagos y con folio.

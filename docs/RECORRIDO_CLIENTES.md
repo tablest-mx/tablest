@@ -4,6 +4,16 @@ Rama `clientes-recompensas` (sin fusionar). Reglas y operación en `docs/CLIENTE
 
 **Ojo en un worktree:** `npx next dev --webpack` arranca pero las pantallas salen **sin estilos** (Tailwind entra solo por el cargador de Turbopack de `next.config.ts`). Para ver la app como es, usar Turbopack (`npx next dev`) con `turbopack.root` apuntando a la carpeta que contiene `node_modules` **solo mientras se prueba**, y revertir ese cambio antes de commitear.
 
+## Etapa 2: corrección C1/I1 de la revisión independiente (2026-12-01)
+
+Hallazgos: **C1** (con tope y 3x$100, agregar piezas DESPUÉS del canje hacía pagar $110 en vez de $100 y además debitaba 10 sellos) e **I1** (se aceptaba un canje que no ahorraba nada, p. ej. 3 pambazos en 3x2, y se debitaban los sellos). Regla fijada: **un canje nunca hace pagar más que sin canjear, en ningún recálculo, y un canje que no ahorra estrictamente no se acepta ni debita.**
+
+- `0059` editada en su lugar (no aplicada fuera de local). Nueva función interna `_recalc_order_sim_total` (simula sin escribir el total: líneas, canjes dados, promociones y manual, con la misma lógica de `_recalc_order`). En `_recalc_order` solo cambia el paso 1b: cada canje, en orden, se acepta solo si con él el total simulado baja **estrictamente**; si no, importe 0 (la fila no se borra) y la pieza sigue en promociones. Un canje en 0 no se debita al cobrar (ya era así) y vuelve a valer solo si la cuenta cambia y vuelve a ahorrar. Sin canjes, `_recalc_order` no llama a la simulación (diferencial contra 0026 sin cambios).
+- `redeem_reward`: rechaza con `conflict` si el canje queda en 0 o el total no baja estrictamente (pieza de $0 sigue siendo `invalid`, ahora revisado antes de insertar). `loyalty_order_state.redeem.options` solo ofrece líneas cuyo canje ahorraría (misma simulación); `redeem_reward` sigue siendo la autoridad.
+- Un canje "sin efecto" sigue **reservando** sus sellos y ocupando el cupo de premios (diseño: así puede volver a valer sin dejar el saldo en negativo); la cuenta lo muestra con **Quitar canje** y el texto nuevo "Canje sin efecto: … No se descuentan sellos al cobrar; quítalo para liberarlos". Texto de rechazo `rewardErrors.conflict` (es/en) menciona el caso "no bajaría el total".
+- Pruebas: `loyalty_redeem.test.ts` (C1 con `add_item`, `update_item` y `remove_item`; 3 pambazos en 3x2 → conflict y sin opción; 4 pambazos sí; manual que deja la cuenta en 0 → conflict; sin débito al cobrar un canje en 0), `loyalty_recalc.test.ts` (casos a y k ahora quedan en 0; e con 2 pambazos; l = C1; m = dos canjes, solo uno ahorra) y propiedad **P9** en `loyalty_recalc_property.test.ts` (tras cada operación al azar, total con canjes ≤ total sin canjes, y < si alguno vale > 0; P6 ahora "insertar nunca sube"). `loyalty_redeem_close.test.ts` apaga las promociones (prueba sellos, no dinero).
+- Verificación: `npx supabase db reset` limpio; `npx vitest run` completo 245 archivos, 6451 pruebas pasan, 186 omitidas; `PROPERTY_RUNS=1000` de `loyalty_recalc_property` pasa; `next typegen` + `tsc --noEmit` limpio; eslint 0 errores (1 aviso previo ajeno); `next build --webpack` compila. Sin recorrido nuevo en navegador.
+
 ## Etapa 2 (canje en caja): verificación automática (2026-12-01)
 
 | Comprobación | Resultado |
@@ -43,7 +53,7 @@ Observaciones (no bloquean):
 
 - Con el canje reservado, el resumen sigue diciendo "Sellos 10/10 · Premio disponible" junto a "Disponibles para canjear: 0" (el saldo aún no se descuenta hasta cobrar). Anotado en `docs/PRE_PRODUCCION.md`.
 - El motivo del canje con PIN ("Premio de tarjeta") se guarda en el canje, pero el historial de la ficha no lo muestra en la columna Motivo.
-- El 3x2 de pambazos aplica solo a los "tradicionales", así que la combinación canje + 3x2 no se vio en navegador con estos productos; la cubren las pruebas de base (`tests/db/loyalty_recalc.test.ts`, casos a y b).
+- El 3x2 de pambazos aplica solo a los "tradicionales", así que la combinación canje + 3x2 no se vio en navegador con estos productos; la cubren las pruebas de base (`tests/db/loyalty_recalc.test.ts`, casos a y b). Desde la corrección C1/I1 (arriba), 3 pambazos en 3x2 ya **no** ofrecen canje (no ahorraría nada).
 
 ## Etapa 2: NO verificado
 

@@ -261,11 +261,11 @@ export interface MoneyState {
  *      `promotion` + `reward` + `discount`;
  *   P2 0 ≤ descuento de línea ≤ importe de la línea y `tax_cents = _line_tax(neto)`;
  *   P3 gross = Σ líneas, total = gross − descuento, subtotal = total − impuesto, impuesto ≤ total;
- *   P4 por línea, canjes con importe > 0 ≤ `qty`, y los que exceden `qty` (por `created_at, id`)
- *      valen 0;
- *   P5 cada canje con importe vale `least(unit, cap)`, con `unit` recalculado aquí desde
+ *   P4 por línea, canjes con importe > 0 ≤ `qty`;
+ *   P5 cada canje con importe > 0 vale `least(unit, cap)`, con `unit` recalculado aquí desde
  *      `base_price_cents` + opciones de grupos con `min_select ≥ 1`; un canje de una línea anulada
- *      o inexistente vale 0.
+ *      o inexistente vale 0. Un canje que no ahorra también vale 0 (P9, en
+ *      `loyalty_recalc_property.test.ts`, compara contra la cuenta sin canjes).
  */
 export async function checkMoney(pg: Client, org: string, order: string, what: string): Promise<MoneyState> {
   const o = (
@@ -345,8 +345,12 @@ export async function checkMoney(pg: Client, org: string, order: string, what: s
       continue;
     }
     const unit = line.base + sum(line.mods.filter((m) => m.min >= 1).map((m) => m.price));
-    const expected = r.rk <= line.qty ? Math.min(unit, r.cap ?? unit) : 0;
-    expect(r.amount, `${what} P4/P5 canje ${r.rk} de ${line.qty} (unit ${unit}, tope ${r.cap})`).toBe(expected);
+    // Un canje que no ahorra queda en 0 (P9 lo comprueba contra la cuenta sin canjes).
+    if (r.amount !== 0) {
+      expect(r.amount, `${what} P5 canje ${r.rk} de ${line.qty} (unit ${unit}, tope ${r.cap})`).toBe(
+        Math.min(unit, r.cap ?? unit),
+      );
+    }
   }
   for (const l of lines) {
     const n = rewardRows.filter((r) => r.item_id === l.id && r.amount > 0).length;

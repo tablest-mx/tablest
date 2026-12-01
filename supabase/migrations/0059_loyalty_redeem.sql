@@ -189,16 +189,185 @@ create trigger orders_reward_customer_lock
 
 -- === Sección 2: _recalc_order con el paso 1b (canje antes de promociones) ===
 
+-- Simulación SIN ESCRITURAS del total de una cuenta abierta (bruto − promociones − canjes −
+-- manual) si sus canjes fueran exactamente `p_items` (línea de cada canje, en orden) con los topes
+-- `p_caps` (nulo = sin tope). Repite, sin escribir, los pasos 1, 1b, 2 y 3 de `_recalc_order`:
+-- misma lista de líneas y piezas, misma asignación de una pieza por canje `least(unit, tope)`,
+-- mismas promociones elegibles (respeta `promotion_removed`) en el mismo orden de elección y el
+-- mismo descuento manual (%, monto y tope). La usan `_recalc_order` (paso 1b), `redeem_reward` y
+-- `loyalty_order_state` para decidir si un canje AHORRA: un canje se acepta solo si el total con
+-- él es estrictamente menor que sin él. Si cambia la lógica de `_recalc_order`, cambia esta
+-- también (prueba de propiedad P9 en `tests/db/loyalty_recalc_property.test.ts`).
+create function public._recalc_order_sim_total(p_org uuid, p_order uuid, p_items uuid[], p_caps bigint[])
+returns bigint
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_tz           text;
+  v_ids          uuid[];
+  v_products     uuid[];
+  v_local        timestamp[];
+  v_units        bigint[];
+  v_avail        integer[];
+  v_n            integer;
+  v_gross        bigint;
+  v_elig         jsonb;
+  v_done         uuid[] := '{}'::uuid[];
+  v_pick         record;
+  v_promos       bigint := 0;
+  v_rewards      bigint := 0;
+  v_base         bigint;
+  v_d            record;
+  v_manual       bigint := 0;
+  v_i            integer;
+  v_k            integer;
+begin
+  select b.timezone into v_tz
+    from public.orders o
+    join public.branches b on b.org_id = o.org_id and b.id = o.branch_id
+   where o.org_id = p_org and o.id = p_order;
+
+  -- 1. Igual que `_recalc_order`.
+  select coalesce(array_agg(l.id order by l.created_at, l.id), '{}'::uuid[]),
+         coalesce(array_agg(l.product_id order by l.created_at, l.id), '{}'::uuid[]),
+         coalesce(array_agg((l.created_at at time zone v_tz) order by l.created_at, l.id), '{}'::timestamp[]),
+         coalesce(array_agg(l.unit order by l.created_at, l.id), '{}'::bigint[]),
+         coalesce(array_agg(l.qty order by l.created_at, l.id), '{}'::integer[]),
+         count(*)::integer,
+         coalesce(sum(l.line_total_cents), 0)
+    into v_ids, v_products, v_local, v_units, v_avail, v_n, v_gross
+    from (
+      select i.id, i.product_id, i.created_at, i.line_total_cents, i.qty,
+             i.base_price_cents::bigint + coalesce((
+               select sum(om.price_cents)
+                 from public.order_item_modifiers om
+                 join public.modifiers m on m.org_id = om.org_id and m.id = om.modifier_id
+                 join public.modifier_groups g on g.org_id = m.org_id and g.id = m.group_id
+                where om.org_id = p_org and om.item_id = i.id and g.min_select >= 1
+             ), 0)::bigint as unit
+        from public.order_items i
+       where i.org_id = p_org and i.order_id = p_order and i.status = 'active'
+    ) l;
+
+  -- 1b. Los canjes dados, en orden: una pieza de su línea si le queda.
+  for v_i in 1 .. coalesce(array_length(p_items, 1), 0) loop
+    v_k := array_position(v_ids, p_items[v_i]);
+    if v_k is not null and v_avail[v_k] >= 1 then
+      v_rewards := v_rewards + least(v_units[v_k], coalesce(p_caps[v_i], v_units[v_k]));
+      v_avail[v_k] := v_avail[v_k] - 1;
+    end if;
+  end loop;
+
+  -- 2. Promociones: la misma elección que `_recalc_order`, sin insertar filas.
+  if v_n > 0 then
+    select coalesce(jsonb_object_agg(q.id::text, q.elig), '{}'::jsonb) into v_elig
+      from (
+        select p.id, to_jsonb(array_agg(e.ok order by l.ord)) as elig
+          from public.promotions p
+         cross join unnest(v_ids, v_products, v_local) with ordinality as l(id, product, loc, ord)
+         cross join lateral (
+           select (
+             p.days_of_week @> array[extract(isodow from l.loc)::smallint]
+             and (p.time_from is null or (l.loc::time >= p.time_from and l.loc::time < p.time_to))
+             and (p.valid_from is null or l.loc::date >= p.valid_from)
+             and (p.valid_to is null or l.loc::date <= p.valid_to)
+             and exists (
+               select 1
+                 from public.promotion_targets t
+                where t.org_id = p_org and t.promotion_id = p.id and t.product_id = l.product
+                  and (t.section_id is null
+                       or exists (
+                         select 1
+                           from public.order_item_modifiers om
+                           join public.modifiers m on m.org_id = om.org_id and m.id = om.modifier_id
+                          where om.org_id = p_org and om.item_id = l.id
+                            and m.section_id = t.section_id
+                       ))
+             )
+           ) as ok
+         ) e
+         where p.org_id = p_org and p.active
+           and not exists (
+             select 1 from public.order_adjustments r
+              where r.org_id = p_org and r.order_id = p_order
+                and r.kind = 'promotion_removed' and r.promotion_id = p.id
+           )
+         group by p.id
+        having bool_or(e.ok)
+      ) q;
+
+    loop
+      select p.id, e.o_used,
+             (select coalesce(sum(x), 0)::bigint from unnest(e.o_parts) x) as tot
+        into v_pick
+        from jsonb_each(v_elig) k
+        join public.promotions p on p.org_id = p_org and p.id = k.key::uuid
+       cross join lateral (
+         select coalesce(
+                  array_agg(case when el.val = 'true'::jsonb then av.n else 0 end order by av.ord),
+                  '{}'::integer[]
+                ) as avail
+           from unnest(v_avail) with ordinality as av(n, ord)
+           join jsonb_array_elements(k.value) with ordinality as el(val, ord) on el.ord = av.ord
+       ) z
+       cross join lateral public._promotion_eval(
+         p.kind, p.buy_qty, p.pay_qty, p.qty, p.price_cents, v_units, z.avail
+       ) e
+       where not (p.id = any (v_done))
+       order by p.priority desc, tot desc, p.id
+       limit 1;
+      exit when not found;
+      v_done := v_done || v_pick.id;
+      if v_pick.tot > 0 then
+        select array_agg(a.n - b.used order by a.ord) into v_avail
+          from unnest(v_avail) with ordinality as a(n, ord)
+          join unnest(v_pick.o_used::integer[]) with ordinality as b(used, ord) on b.ord = a.ord;
+        v_promos := v_promos + v_pick.tot;
+      end if;
+    end loop;
+  end if;
+
+  -- 3. Descuento manual sobre `gross − promociones − canjes`, como `_recalc_order`.
+  v_base := v_gross - v_promos - v_rewards;
+  select j.percent_bps, j.value_cents, j.cap_cents into v_d
+    from public.order_adjustments j
+   where j.org_id = p_org and j.order_id = p_order and j.kind = 'discount';
+  if found then
+    if v_d.percent_bps is not null then
+      v_manual := (v_base * v_d.percent_bps + 5000) / 10000;
+    else
+      v_manual := least(v_d.value_cents::bigint, v_base);
+    end if;
+    if v_d.cap_cents is not null then
+      v_manual := least(v_manual, v_d.cap_cents::bigint);
+    end if;
+  end if;
+
+  return v_gross - v_promos - v_rewards - v_manual;
+end;
+$$;
+
+revoke all on function public._recalc_order_sim_total(uuid, uuid, uuid[], bigint[]) from public, anon, authenticated;
+
 -- Copia de 0026:268-477; cambios:
 --   * variables `v_reward_parts bigint[]`, `v_rewards bigint := 0`, `v_rw record`,
---     `v_k integer`, `v_amt bigint` (no `r`/`k`: chocarían con los alias `r` y `k` de las
---     consultas de promociones);
+--     `v_k integer`, `v_amt bigint`, `v_acc_items uuid[]`, `v_acc_caps bigint[]`, `v_best` y
+--     `v_try bigint` (no `r`/`k`: chocarían con los alias `r` y `k` de las consultas de
+--     promociones);
 --   * paso 1b, entre el chequeo de `v_gross` y el paso 2 (corre también sin líneas): CANJE ANTES
 --     DE LAS PROMOCIONES. Cada fila `reward`, en orden `created_at, id`, toma UNA pieza de su
 --     línea (`item_id`) si la línea está activa y le quedan piezas: importe
 --     `least(unit, coalesce(cap_cents, unit))`, con `unit` = base + opciones de grupos
 --     obligatorios (los extras se cobran). Esa pieza sale de `v_avail`: ninguna promoción la
---     usa. Sin pieza (línea anulada o más canjes que piezas) el importe es 0. Solo se escribe
+--     usa. Sin pieza (línea anulada o más canjes que piezas) el importe es 0. CANJEAR NUNCA HACE
+--     PAGAR MÁS: un canje solo se acepta si, con él y los aceptados antes, el total simulado
+--     (`_recalc_order_sim_total`) baja ESTRICTAMENTE; si no (tope bajo que saca la pieza de una
+--     promoción, 3x2 que ya la regalaba, manual que ya deja la cuenta en 0…), importe 0 y la
+--     pieza sigue disponible para promociones. Se revisa en CADA recálculo (agregar o quitar
+--     líneas, cambiar qty, promociones), no solo al canjear. Solo se escribe
 --     `amount_cents` si cambió; la fila NUNCA se borra aquí. No se lee ninguna tabla de lealtad;
 --   * pesos del manual `t − p − r` y base `gross − promociones − canjes`;
 --   * descuento de cada línea = promociones + canjes + manual;
@@ -239,6 +408,10 @@ declare
   v_rw           record;
   v_k            integer;
   v_amt          bigint;
+  v_acc_items    uuid[] := '{}'::uuid[];
+  v_acc_caps     bigint[] := '{}'::bigint[];
+  v_best         bigint;
+  v_try          bigint;
 begin
   -- Zona horaria de la sucursal de la cuenta: con ella se decide la vigencia de cada línea.
   select b.timezone into v_tz
@@ -275,20 +448,33 @@ begin
 
   -- 1b. Canjes, ANTES de las promociones: cada uno toma una pieza de su línea (si la línea
   --     está activa y le quedan piezas) por `least(unit, tope)`; si no, importe 0. Nunca se
-  --     borra una fila `reward` aquí.
+  --     borra una fila `reward` aquí. Un canje solo se acepta si AHORRA: con él (y los ya
+  --     aceptados antes, en orden) el total simulado de la cuenta es estrictamente menor que sin
+  --     él; si no, importe 0 y la pieza sigue en promociones. Así, en CUALQUIER recálculo, el
+  --     total con canjes es ≤ al de la cuenta sin canjes (y < si alguno vale > 0) y un canje en
+  --     0 no se debita al cobrar. La simulación solo corre si la cuenta tiene canjes.
   v_reward_parts := case when v_n = 0 then '{}'::bigint[] else array_fill(0::bigint, array[v_n]) end;
   for v_rw in select j.id, j.item_id, j.cap_cents, j.amount_cents
                 from public.order_adjustments j
                where j.org_id = p_org and j.order_id = p_order and j.kind = 'reward'
                order by j.created_at, j.id loop
     v_k := array_position(v_ids, v_rw.item_id);  -- nulo: línea anulada o inexistente
+    v_amt := 0;
     if v_k is not null and v_avail[v_k] >= 1 then
-      v_amt := least(v_units[v_k], coalesce(v_rw.cap_cents::bigint, v_units[v_k]));
-      v_avail[v_k] := v_avail[v_k] - 1;
-      v_reward_parts[v_k] := v_reward_parts[v_k] + v_amt;
-      v_rewards := v_rewards + v_amt;
-    else
-      v_amt := 0;
+      if v_best is null then
+        v_best := public._recalc_order_sim_total(p_org, p_order, v_acc_items, v_acc_caps);
+      end if;
+      v_try := public._recalc_order_sim_total(p_org, p_order, v_acc_items || v_rw.item_id,
+                                              v_acc_caps || v_rw.cap_cents::bigint);
+      if v_try < v_best then
+        v_amt := least(v_units[v_k], coalesce(v_rw.cap_cents::bigint, v_units[v_k]));
+        v_avail[v_k] := v_avail[v_k] - 1;
+        v_reward_parts[v_k] := v_reward_parts[v_k] + v_amt;
+        v_rewards := v_rewards + v_amt;
+        v_acc_items := v_acc_items || v_rw.item_id;
+        v_acc_caps := v_acc_caps || v_rw.cap_cents::bigint;
+        v_best := v_try;
+      end if;
     end if;
     if v_amt <> v_rw.amount_cents then
       update public.order_adjustments j
@@ -486,9 +672,11 @@ create trigger order_items_discount_clamp
 --     del cliente: dos cajas no reservan los mismos sellos. Los sellos de la venta en curso no
 --     están en el libro, así que no sirven (`same_sale_redeem` se ignora).
 --   * `stamps_cost` y `cap_cents` se copian del programa al canjear.
---   * Todo rechazo de negocio → `conflict`; la pieza de $0 → `invalid`. Un canje que SUBE el
---     total (tope bajo que saca la pieza de una promoción) → `conflict`: canjear nunca sube lo
---     que paga el cliente. La regla vive aquí, no en `_recalc_order`.
+--   * Todo rechazo de negocio → `conflict`; la pieza de $0 → `invalid`. Un canje que no baja
+--     ESTRICTAMENTE el total (no ahorra nada o lo subiría) → `conflict`: canjear nunca hace
+--     pagar más ni gasta sellos sin ahorro. La regla vive en `_recalc_order` (paso 1b, en cada
+--     recálculo: el canje que deja de ahorrar queda en 0 y no se debita); aquí se rechaza el alta.
+--     `loyalty_order_state` solo ofrece líneas cuyo canje ahorraría (misma simulación).
 --   * Candados: turno → cuenta (`_lock_open_order`) → cliente. Quitar o cancelar solo liberan.
 --   * Idempotente por `p_request_id`: repetir la petición devuelve el mismo canje sin escribir;
 --     el mismo id para otra cuenta, otra línea u otra persona → `conflict`.
@@ -682,6 +870,11 @@ begin
      < v_program.stamps_required then
     raise exception 'conflict' using errcode = 'P0001';
   end if;
+  -- Pieza de $0 (o tope 0): nada que regalar.
+  if least(public._loyalty_reward_unit(p_org, p_item),
+           coalesce(v_program.reward_cap_cents::bigint, public._loyalty_reward_unit(p_org, p_item))) <= 0 then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
 
   insert into public.order_adjustments (org_id, order_id, kind, amount_cents, item_id, customer_id,
                                         stamps_cost, cap_cents, name_snapshot, reason, created_by,
@@ -694,11 +887,10 @@ begin
 
   select j.amount_cents into v_amount from public.order_adjustments j
    where j.org_id = p_org and j.id = v_id;
-  if v_amount = 0 then
-    raise exception 'invalid' using errcode = 'P0001';
-  end if;
-  -- Canjear nunca sube lo que paga el cliente (tope bajo sobre una pieza de una promoción).
-  if (v_totals ->> 'total_cents')::bigint > v_before then
+  -- Un canje que no ahorra nada queda en 0 en el recálculo (3x2 que ya regalaba la pieza, tope
+  -- bajo que la sacaría de una promoción, manual que ya deja la cuenta en 0): no se acepta. La
+  -- segunda condición es defensa: el total tiene que bajar ESTRICTAMENTE.
+  if v_amount = 0 or (v_totals ->> 'total_cents')::bigint >= v_before then
     raise exception 'conflict' using errcode = 'P0001';
   end if;
 
@@ -788,8 +980,9 @@ $$;
 -- {available, reserved, rewards_in_order, max_rewards_per_order, can_redeem, options}.
 -- available = saldo − reservado (puede ser negativo); can_redeem = cuenta abierta, available ≥
 -- stamps_required y rewards_in_order < max_rewards_per_order; options = líneas activas
--- canjeables con piezas sin canje e importe least(unidad, tope) > 0, en orden de alta (vacío si
--- la cuenta no está abierta).
+-- canjeables con piezas sin canje, importe least(unidad, tope) > 0 y cuyo canje AHORRARÍA (total
+-- simulado con `_recalc_order_sim_total` estrictamente menor), en orden de alta (vacío si la
+-- cuenta no está abierta). `redeem_reward` sigue siendo la autoridad.
 create or replace function public.loyalty_order_state(p_org uuid, p_branch uuid, p_order uuid)
 returns jsonb
 language plpgsql
@@ -806,6 +999,8 @@ declare
   v_in_order integer;
   v_options  jsonb := '[]'::jsonb;
   v_redeem   jsonb := '{}'::jsonb;
+  v_acc_items uuid[];
+  v_acc_caps  bigint[];
 begin
   perform public._caller_membership(p_org);
   if not (public.has_permission(p_org, 'order.manage') or public.has_permission(p_org, 'payment.take')) then
@@ -833,6 +1028,13 @@ begin
       from public.order_adjustments j
      where j.org_id = p_org and j.order_id = p_order and j.kind = 'reward';
     if v_status = 'open' then
+      -- Canjes que hoy ahorran (importe > 0), en orden: con ellos se simula el total actual y el
+      -- total con un canje más de cada línea; solo se ofrece la línea si el total baja.
+      select coalesce(array_agg(j.item_id order by j.created_at, j.id), '{}'::uuid[]),
+             coalesce(array_agg(j.cap_cents::bigint order by j.created_at, j.id), '{}'::bigint[])
+        into v_acc_items, v_acc_caps
+        from public.order_adjustments j
+       where j.org_id = p_org and j.order_id = p_order and j.kind = 'reward' and j.amount_cents > 0;
       select coalesce(jsonb_agg(jsonb_build_object('item_id', x.id, 'amount_cents', x.amt)
                                 order by x.created_at, x.id), '[]'::jsonb)
         into v_options
@@ -847,7 +1049,10 @@ begin
                    where j.org_id = p_org and j.order_id = p_order and j.kind = 'reward'
                      and j.item_id = i.id) < i.qty
         ) x
-       where x.amt > 0;
+       where x.amt > 0
+         and public._recalc_order_sim_total(p_org, p_order, v_acc_items || x.id,
+                                            v_acc_caps || v_program.reward_cap_cents::bigint)
+             < public._recalc_order_sim_total(p_org, p_order, v_acc_items, v_acc_caps);
     end if;
     v_redeem := jsonb_build_object('redeem', jsonb_build_object(
       'available', v_avail,

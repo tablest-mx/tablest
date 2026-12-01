@@ -476,6 +476,140 @@ describe("redeem_reward: rechazos de negocio → conflict sin efectos", () => {
     expect(res.error?.message).toBe("conflict");
     expect(await rewards(o)).toEqual([]);
   });
+
+  it("un canje que no ahorra nada: 3 pambazos en 3x2 + canje → conflict y no se ofrece la línea", async () => {
+    const o = await openOrder(await newCustomer(10), [mk.tinga], mk.pambazo, 3);
+    expect((await orderRow(o)).total_cents).toBe(14000);
+    expect(((await state(o)).redeem as J).options).toEqual([]);
+    await expectRejected(o, redeem(cashier.client, o, o.item), "conflict");
+    expect((await orderRow(o)).total_cents).toBe(14000);
+  });
+
+  it("4 pambazos en 3x2 sí ahorran con el canje: se ofrecen y se canjean (21000 → 14000)", async () => {
+    const o = await openOrder(await newCustomer(10), [mk.tinga], mk.pambazo, 4);
+    expect((await orderRow(o)).total_cents).toBe(21000);
+    expect(((await state(o)).redeem as J).options).toEqual([{ item_id: o.item, amount_cents: 7000 }]);
+    const out = await redeemOk(cashier.client, o);
+    expect(out).toMatchObject({ amount_cents: 7000, total_cents: 14000 });
+  });
+
+  it("descuento manual que ya deja la cuenta en 0: el canje no ahorra → conflict", async () => {
+    const o = await openOrder(await newCustomer(10));
+    const res = await a.client.rpc("apply_discount", {
+      p_org: a.orgId,
+      p_branch: o.branch,
+      p_order: o.orderId,
+      p_expected_version: o.version,
+      p_kind: "amount",
+      p_value: 7000,
+      p_reason: "Cortesía",
+    });
+    if (res.error) throw new Error(`apply_discount: ${res.error.message}`);
+    o.version = (res.data as { version: number }).version;
+    expect((await orderRow(o)).total_cents).toBe(0);
+    expect(((await state(o)).redeem as J).options).toEqual([]);
+    await expectRejected(o, redeem(cashier.client, o, o.item), "conflict");
+  });
+});
+
+describe("un canje nunca hace pagar más que sin canjear, en ningún recálculo posterior", () => {
+  const updateItem = async (o: Order, item: string, qty: number, mods: string[]) => {
+    const res = await a.client.rpc("update_item", {
+      p_org: a.orgId,
+      p_order: o.orderId,
+      p_expected_version: o.version,
+      p_item: item,
+      p_qty: qty,
+      p_note: null,
+      p_modifier_ids: mods,
+    });
+    if (res.error) throw new Error(`update_item: ${res.error.message}`);
+    o.version = (res.data as { version: number }).version;
+  };
+  const removeItem = async (o: Order, item: string) => {
+    const res = await a.client.rpc("remove_item", {
+      p_org: a.orgId,
+      p_order: o.orderId,
+      p_expected_version: o.version,
+      p_item: item,
+    });
+    if (res.error) throw new Error(`remove_item: ${res.error.message}`);
+    o.version = (res.data as { version: number }).version;
+  };
+  const promotions = async (o: Order) =>
+    (
+      await pg.query<{ n: number }>(
+        "select count(*)::int as n from public.order_adjustments where order_id = $1 and kind = 'promotion'",
+        [o.orderId],
+      )
+    ).rows[0].n;
+  const redeemDebits = async (o: Order) =>
+    (
+      await pg.query(
+        "select delta from public.loyalty_ledger where order_id = $1 and kind = 'redeem'",
+        [o.orderId],
+      )
+    ).rows;
+
+  it("tope $10 y 3x$100: 2 quesadillas $80 → canje $70; agregar la 3a cobra $100 y no debita sellos", async () => {
+    await withProgram({ reward_cap_cents: 1000 }, async () => {
+      const ana = await newCustomer(10);
+      const o = await openOrder(ana, [mk.rajas], mk.quesadilla, 2);
+      expect((await orderRow(o)).total_cents).toBe(8000);
+      const out = await redeemOk(cashier.client, o);
+      expect(out).toMatchObject({ amount_cents: 1000, total_cents: 7000 });
+
+      await addOk(a.orgId, a.client, o, mk.quesadilla, 1, [mk.rajas]);
+      expect((await orderRow(o)).total_cents).toBe(10000);
+      expect((await rewards(o))[0]).toMatchObject({ id: out.reward_id, amount_cents: 0 });
+      expect(await promotions(o)).toBe(1);
+      // El canje en $0 sigue apartando sus sellos (puede volver a valer si cambia la cuenta) y se
+      // puede quitar: la cuenta lo muestra como "sin efecto".
+      expect((await state(o)).redeem).toMatchObject({ reserved: 10, available: 0, rewards_in_order: 1 });
+
+      const paid = await payCash(a, o);
+      expect(paid.total_cents).toBe(10000);
+      expect(await redeemDebits(o)).toEqual([]);
+    });
+  });
+
+  it("subir la qty de 2 a 3 con update_item: total 10000 y canje 0; bajarla otra vez lo reactiva", async () => {
+    await withProgram({ reward_cap_cents: 1000 }, async () => {
+      const o = await openOrder(await newCustomer(10), [mk.rajas], mk.quesadilla, 2);
+      const out = await redeemOk(cashier.client, o);
+      expect(out.total_cents).toBe(7000);
+      await updateItem(o, o.item, 3, [mk.rajas]);
+      expect((await orderRow(o)).total_cents).toBe(10000);
+      expect((await rewards(o))[0]).toMatchObject({ amount_cents: 0 });
+      await updateItem(o, o.item, 2, [mk.rajas]);
+      expect((await orderRow(o)).total_cents).toBe(7000);
+      expect((await rewards(o))[0]).toMatchObject({ amount_cents: 1000 });
+    });
+  });
+
+  it("quitar la línea que completaba la promoción devuelve el canje", async () => {
+    await withProgram({ reward_cap_cents: 1000 }, async () => {
+      const o = await openOrder(await newCustomer(10), [mk.rajas], mk.quesadilla, 2);
+      await redeemOk(cashier.client, o);
+      const third = await addOk(a.orgId, a.client, o, mk.quesadilla, 1, [mk.rajas]);
+      expect((await orderRow(o)).total_cents).toBe(10000);
+      await removeItem(o, third.item_id);
+      expect((await orderRow(o)).total_cents).toBe(7000);
+      expect((await rewards(o))[0]).toMatchObject({ amount_cents: 1000 });
+    });
+  });
+
+  it("3x2 después del canje: 2 pambazos + canje (7000) y luego 1 más → el canje deja de ahorrar y vale 0", async () => {
+    const o = await openOrder(await newCustomer(10), [mk.tinga], mk.pambazo, 2);
+    const out = await redeemOk(cashier.client, o);
+    expect(out.total_cents).toBe(7000);
+    await updateItem(o, o.item, 3, [mk.tinga]);
+    // Sin canje: 3x2 → 14000. Con canje: 21000 − 7000 = 14000: no ahorra → canje 0, paga 14000.
+    expect((await orderRow(o)).total_cents).toBe(14000);
+    expect((await rewards(o))[0]).toMatchObject({ amount_cents: 0 });
+    await payCash(a, o);
+    expect(await redeemDebits(o)).toEqual([]);
+  });
 });
 
 describe("redeem_reward: otros errores", () => {

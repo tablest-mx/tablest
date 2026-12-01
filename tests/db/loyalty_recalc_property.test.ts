@@ -33,15 +33,14 @@ import {
  * (% o monto, con o sin tope) y 0–3 canjes con o sin tope; después operaciones al azar (agregar,
  * cambiar qty, anular, quitar línea sin enviar, insertar canje, borrar canje, quitar promoción).
  *
- * Tras CADA operación: P1–P5 (`checkMoney`). Al insertar un canje: P6. Al final: P7 (sin filas
- * `reward`, igual que la 0026) y P8 (se cobra por su total).
+ * Tras CADA operación: P1–P5 (`checkMoney`) y P9. Al insertar un canje: P6. Al final: P7 (sin
+ * filas `reward`, igual que la 0026) y P8 (se cobra por su total).
  *
- * P6, tal como resulta de "canje antes de promociones": borrar el canje recién insertado devuelve
- * EXACTAMENTE el dinero anterior, y sin promociones aplicadas insertar un canje nunca sube el
- * total. Con promociones el canje puede sacar piezas de una promoción que descontaba más que él
- * (p. ej. tope bajo), así que la cota es: total' − total ≤ max(0, promos − promos' − canje)
- * (el manual es monótono y 1-Lipschitz en su base). El caso concreto está en
- * `loyalty_recalc.test.ts`, caso (k).
+ * P6: borrar el canje recién insertado devuelve EXACTAMENTE el dinero anterior; insertarlo nunca
+ * sube el total y, si vale > 0, lo baja estrictamente (un canje que no ahorra queda en 0).
+ * P9 (corrección C1/I1): tras CUALQUIER secuencia de ediciones, total con canjes ≤ total sin
+ * canjes, y estrictamente menor si algún canje vale > 0. Los casos concretos están en
+ * `loyalty_recalc.test.ts` (a), (k) y (l).
  */
 
 const env = loadLocalEnv();
@@ -87,7 +86,36 @@ async function rewardIds(o: GenOrder): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-/** Inserta un canje y comprueba P6. */
+/**
+ * P9: con canjes, el total nunca supera el de la misma cuenta sin canjes (borrados y recalculada
+ * en una transacción que se deshace); si algún canje vale > 0, es estrictamente menor.
+ */
+async function checkNeverCostsMore(o: GenOrder, what: string): Promise<void> {
+  const { rows } = await pg.query<{ total: number; n: number; amount: number }>(
+    `select o.total_cents as total,
+            (select count(*)::int from public.order_adjustments j where j.order_id = o.id and j.kind = 'reward') as n,
+            (select coalesce(sum(j.amount_cents), 0)::int from public.order_adjustments j
+              where j.order_id = o.id and j.kind = 'reward') as amount
+       from public.orders o where o.id = $1`,
+    [o.orderId],
+  );
+  const withRewards = rows[0];
+  if (withRewards.n === 0) return;
+  let without: number;
+  await pg.query("begin");
+  try {
+    await pg.query("delete from public.order_adjustments where order_id = $1 and kind = 'reward'", [o.orderId]);
+    await recalcPg(pg, a.orgId, o.orderId);
+    without = (await pg.query<{ t: number }>("select total_cents as t from public.orders where id = $1", [o.orderId]))
+      .rows[0].t;
+  } finally {
+    await pg.query("rollback");
+  }
+  expect(withRewards.total, `${what} P9 con canje ≤ sin canje`).toBeLessThanOrEqual(without);
+  if (withRewards.amount > 0) expect(withRewards.total, `${what} P9 canje > 0 ahorra`).toBeLessThan(without);
+}
+
+/** Inserta un canje y comprueba P6 y P9. */
 async function insertRewardChecked(rnd: Rng, o: GenOrder, what: string): Promise<void> {
   if (o.lines.length === 0) return;
   const before = await checkMoney(pg, a.orgId, o.orderId, `${what} antes del canje`);
@@ -103,11 +131,10 @@ async function insertRewardChecked(rnd: Rng, o: GenOrder, what: string): Promise
   await recalcPg(pg, a.orgId, o.orderId);
   const after = await checkMoney(pg, a.orgId, o.orderId, `${what} tras el canje`);
   const amount = after.rewards.get(id) ?? 0;
-  // P6: cota del total al insertar; sin promociones aplicadas, nunca sube.
-  expect(after.total - before.total, `${what} P6 cota al insertar`).toBeLessThanOrEqual(
-    Math.max(0, before.promos - after.promos - amount),
-  );
-  if (before.promos === 0) expect(after.total, `${what} P6 sin promociones no sube`).toBeLessThanOrEqual(before.total);
+  // P6: insertar un canje nunca sube el total; si vale > 0, lo baja estrictamente.
+  expect(after.total, `${what} P6 no sube al insertar`).toBeLessThanOrEqual(before.total);
+  if (amount > 0) expect(after.total, `${what} P6 un canje > 0 ahorra`).toBeLessThan(before.total);
+  await checkNeverCostsMore(o, `${what} tras el canje`);
   // P6: borrarlo devuelve exactamente el dinero anterior.
   await pg.query("begin");
   try {
@@ -194,6 +221,7 @@ async function operate(rnd: Rng, o: GenOrder, op: Op, what: string): Promise<voi
     }
   }
   await checkMoney(pg, a.orgId, o.orderId, `${what} tras ${op}`);
+  await checkNeverCostsMore(o, `${what} tras ${op}`);
 }
 
 describe("propiedades del dinero con canjes (P1–P8)", () => {

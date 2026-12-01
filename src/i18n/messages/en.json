@@ -792,7 +792,7 @@
         "removingDiscount": "Removing…",
         "reward": "Reward: {name}",
         "rewardAmount": "−{amount}",
-        "rewardNoEffect": "Reward without effect: the item is no longer on the account",
+        "rewardNoEffect": "Reward without effect: the item is no longer on the account or the reward no longer lowers the total. No stamps are deducted at payment; remove it to release them",
         "removeReward": "Remove reward",
         "removingReward": "Removing…",
         "cancel": "Cancel"
@@ -822,7 +822,7 @@
         "clear": "Remove name"
       },
       "rewardErrors": {
-        "conflict": "Couldn't redeem: the customer no longer has enough stamps, the item is no longer a reward, or the account already has the maximum rewards.",
+        "conflict": "Couldn't redeem: the reward wouldn't lower the total (a promotion already discounts that item or the total can't go lower), the customer no longer has enough stamps, the item is no longer a reward, or the account already has the maximum rewards.",
         "forbidden": "You don't have permission to redeem rewards: ask a manager to authorize it with their PIN.",
         "no_open_shift": "Open the register shift to redeem rewards.",
         "invalid": "That item can't be given for free. Check the account and try again.",

@@ -792,7 +792,7 @@
         "removingDiscount": "Quitando…",
         "reward": "Recompensa: {name}",
         "rewardAmount": "−{amount}",
-        "rewardNoEffect": "Canje sin efecto: la pieza ya no está en la cuenta",
+        "rewardNoEffect": "Canje sin efecto: la pieza ya no está en la cuenta o el canje ya no baja el total. No se descuentan sellos al cobrar; quítalo para liberarlos",
         "removeReward": "Quitar canje",
         "removingReward": "Quitando…",
         "cancel": "Cancelar"
@@ -822,7 +822,7 @@
         "clear": "Quitar nombre"
       },
       "rewardErrors": {
-        "conflict": "No se pudo canjear: el cliente ya no tiene sellos suficientes, la pieza ya no se regala o la cuenta ya tiene el máximo de premios.",
+        "conflict": "No se pudo canjear: el canje no bajaría el total (una promoción ya descuenta esa pieza o el total ya no baja), el cliente ya no tiene sellos suficientes, la pieza ya no se regala o la cuenta ya tiene el máximo de premios.",
         "forbidden": "No tienes permiso para canjear premios: pide a un gerente que lo autorice con su PIN.",
         "no_open_shift": "Abre el turno de caja para canjear premios.",
         "invalid": "Esa pieza no se puede regalar. Revisa la cuenta e inténtalo de nuevo.",

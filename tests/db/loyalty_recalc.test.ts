@@ -38,7 +38,9 @@ import {
  * `reward`) se calcula ANTES de las promociones: toma una pieza de su línea (base + opciones de
  * grupos obligatorios; los extras se cobran), con tope `least(unit, cap)`, y esa pieza ya no
  * entra a ninguna promoción. Sin pieza válida (línea anulada, o más canjes que piezas) el canje
- * queda con importe 0 y no se borra. Sin filas `reward` el dinero es idéntico al de la 0026
+ * queda con importe 0 y no se borra. Un canje que no baja ESTRICTAMENTE el total de la cuenta
+ * (comparado con la misma cuenta sin él, en cada recálculo) también queda en 0: canjear nunca
+ * hace pagar más ni gasta sellos sin ahorro. Sin filas `reward` el dinero es idéntico al de la 0026
  * (prueba diferencial contra una copia literal, al final de este archivo).
  *
  * Las filas `reward` se insertan directo (superusuario): `redeem_reward` llega en la sección 3.
@@ -133,13 +135,13 @@ async function checkAndPay(o: Ord, what: string) {
 }
 
 describe("canje antes de las promociones (casos)", () => {
-  it("(a) 3 pambazos tinga en una línea con 3x2 y un canje: canje 7000, sin promoción, total 14000", async () => {
+  it("(a) 3 pambazos tinga en una línea con 3x2 y un canje: no ahorra nada → canje 0, sigue el 3x2, total 14000", async () => {
     const o = await caseOrder();
     const line = await add(o, mk.pambazo, 3, [mk.tinga]);
     expect(await kinds(o, "promotion")).toEqual([{ amount_cents: 7000, promotion_id: mk.promo3x2 }]);
     const r = await reward(o, line.item_id);
-    expect((await rewardRow(r)).amount_cents).toBe(7000);
-    expect(await kinds(o, "promotion")).toEqual([]);
+    expect((await rewardRow(r)).amount_cents).toBe(0);
+    expect(await kinds(o, "promotion")).toEqual([{ amount_cents: 7000, promotion_id: mk.promo3x2 }]);
     expect(await money(o)).toEqual({ gross: 21000, discount: 7000, total: 14000 });
     await checkAndPay(o, "(a)");
   });
@@ -174,7 +176,7 @@ describe("canje antes de las promociones (casos)", () => {
 
   it("(e) canje y descuento manual 10 %: la base del manual es bruto − canje", async () => {
     const o = await caseOrder();
-    const line = await add(o, mk.pambazo, 3, [mk.tinga]);
+    const line = await add(o, mk.pambazo, 2, [mk.tinga]);
     await reward(o, line.item_id);
     await orderRpc(a.client, a.orgId, o, "apply_discount", {
       p_branch: o.branch,
@@ -182,14 +184,14 @@ describe("canje antes de las promociones (casos)", () => {
       p_value: 1000,
       p_reason: "Cortesía",
     });
-    // Bruto 21000, canje 7000, sin 3x2 (quedan 2 piezas): base 14000 → manual 1400.
-    expect(await kinds(o, "discount")).toEqual([{ amount_cents: 1400, promotion_id: null }]);
+    // Bruto 14000, canje 7000 (sin 3x2: 2 piezas): base 7000 → manual 700.
+    expect(await kinds(o, "discount")).toEqual([{ amount_cents: 700, promotion_id: null }]);
     const { rows } = await pg.query<{ s: number }>(
       "select sum(discount_cents)::integer as s from public.order_items where order_id = $1 and status = 'active'",
       [o.orderId],
     );
-    expect(rows[0].s).toBe(8400);
-    expect(await money(o)).toEqual({ gross: 21000, discount: 8400, total: 12600 });
+    expect(rows[0].s).toBe(7700);
+    expect(await money(o)).toEqual({ gross: 14000, discount: 7700, total: 6300 });
     await checkAndPay(o, "(e)");
   });
 
@@ -274,18 +276,42 @@ describe("canje antes de las promociones (casos)", () => {
     await checkAndPay(o, "(i)");
   });
 
-  it("(k) canje con tope menor que lo que descontaba la promoción: el total SUBE (canje antes de promociones)", async () => {
+  it("(k) canje con tope menor que lo que descontaba la promoción: subiría el total → canje 0, total 10000", async () => {
     // 3 quesadillas verdes en 3x$100: 12000 − 2000 = 10000. Con un canje topado a 1000 la pieza
-    // sale del 3x$100 y el canje solo descuenta 1000: 12000 − 1000 = 11000. Así lo fija la spec
-    // (el canje va antes de las promociones); la caja muestra el total antes de cobrar.
+    // saldría del 3x$100 y el total subiría a 11000: el canje nunca hace pagar más, queda en 0.
     const o = await caseOrder();
     const line = await add(o, mk.quesadilla, 3, [mk.chicharron]);
     expect(await money(o)).toEqual({ gross: 12000, discount: 2000, total: 10000 });
     const r = await reward(o, line.item_id, 1000);
-    expect((await rewardRow(r)).amount_cents).toBe(1000);
-    expect(await kinds(o, "promotion")).toEqual([]);
-    expect(await money(o)).toEqual({ gross: 12000, discount: 1000, total: 11000 });
+    expect((await rewardRow(r)).amount_cents).toBe(0);
+    expect(await kinds(o, "promotion")).toHaveLength(1);
+    expect(await money(o)).toEqual({ gross: 12000, discount: 2000, total: 10000 });
     await checkAndPay(o, "(k)");
+  });
+
+  it("(l) C1: tope 1000, 2 quesadillas (8000 → 7000 con canje); agregar la 3a → canje 0 y total 10000", async () => {
+    const o = await caseOrder();
+    const line = await add(o, mk.quesadilla, 2, [mk.chicharron]);
+    const r = await reward(o, line.item_id, 1000);
+    expect((await rewardRow(r)).amount_cents).toBe(1000);
+    expect(await money(o)).toEqual({ gross: 8000, discount: 1000, total: 7000 });
+    await add(o, mk.quesadilla, 1, [mk.chicharron]);
+    expect((await rewardRow(r)).amount_cents).toBe(0);
+    expect(await money(o)).toEqual({ gross: 12000, discount: 2000, total: 10000 });
+    await checkAndPay(o, "(l)");
+  });
+
+  it("(m) dos canjes: el que no ahorra queda en 0 y el otro conserva su importe", async () => {
+    // 3 pambazos en 3x2 + 1 refresco. El canje del pambazo no ahorra (3x2); el del refresco sí.
+    const o = await caseOrder();
+    const pambazos = await add(o, mk.pambazo, 3, [mk.tinga]);
+    const soda = await add(o, mk.refresco, 1, []);
+    const first = await reward(o, pambazos.item_id);
+    const second = await reward(o, soda.item_id);
+    expect((await rewardRow(first)).amount_cents).toBe(0);
+    expect((await rewardRow(second)).amount_cents).toBe(3500);
+    expect(await money(o)).toEqual({ gross: 24500, discount: 10500, total: 14000 });
+    await checkAndPay(o, "(m)");
   });
 
   it("borrar el canje devuelve exactamente el dinero anterior", async () => {
