@@ -17,6 +17,8 @@ export type ClientesScope =
       timeZone: string | undefined;
       /** Quien mira puede abrir el recibo de una venta (`payment.take`). */
       canSeeSales: boolean;
+      /** Quien mira tiene `loyalty.adjust`: sin él no se ofrece el ajuste de sellos. */
+      canAdjust: boolean;
     };
 
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -60,9 +62,10 @@ export async function resolveClientesScope(
   const ctx = await requireCustomersCtx(org.id);
   if (!ctx.ok) return { ok: false };
 
-  const [branches, sales] = await Promise.all([
+  const [branches, sales, adjust] = await Promise.all([
     supabase.from("branches").select("timezone").eq("org_id", org.id).order("name").limit(1),
     supabase.rpc("has_permission", { p_org: org.id, p_key: "payment.take" }),
+    supabase.rpc("has_permission", { p_org: org.id, p_key: "loyalty.adjust" }),
   ]);
   const tz = (branches.data as { timezone: string }[] | null)?.[0]?.timezone;
   return {
@@ -72,5 +75,6 @@ export async function resolveClientesScope(
     org,
     timeZone: tz,
     canSeeSales: !sales.error && sales.data === true,
+    canAdjust: !adjust.error && adjust.data === true,
   };
 }

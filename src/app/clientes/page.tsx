@@ -3,6 +3,7 @@ import Link from "next/link";
 import { btn, btnPrimary, errorText, field } from "@/components/ui/classes";
 import { listCustomers } from "@/lib/customers/admin-service";
 import { formatPhone } from "@/lib/customers/admin-view";
+import { customerSearchQuery } from "@/lib/customers/search";
 import { formatLastSeen } from "@/lib/devices/view";
 import ClientesShell from "./_components/ClientesShell";
 import CustomersList, { type CustomerListItem } from "./_components/CustomersList";
@@ -33,7 +34,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/client
   const query = (first(sp.q) ?? "").trim().slice(0, 60);
   const rawPage = Number(first(sp.page) ?? "1");
   const page = Number.isInteger(rawPage) && rawPage >= 1 && rawPage <= 100_000 ? rawPage : 1;
-  const res = await listCustomers(scope.ctx, { query: query === "" ? null : query, page });
+  const res = await listCustomers(scope.ctx, { query: query === "" ? null : customerSearchQuery(query), page });
 
   const orgQ = `org=${scope.org.id}`;
   const href = (p: number) =>

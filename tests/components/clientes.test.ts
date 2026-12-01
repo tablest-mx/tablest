@@ -173,9 +173,11 @@ describe("CustomersList", () => {
 });
 
 describe("CustomerDetail", () => {
-  const view = (canSeeSales: boolean): CustomerDetailView => ({
+  const SALE = "55555555-5555-4555-8555-555555555555";
+  const view = (canSeeSales: boolean, canAdjust = true): CustomerDetailView => ({
     orgId: ORG,
-    canSeeSales,
+    linkableOrderIds: canSeeSales ? [SALE] : [],
+    canAdjust,
     customer: {
       id: CUST,
       displayName: "Ana",
@@ -213,6 +215,20 @@ describe("CustomerDetail", () => {
   it("enlaza el folio a la venta solo con payment.take", () => {
     expect(provide(h(CustomerDetail, view(true)))).toContain('href="/caja/venta/55555555-5555-4555-8555-555555555555"');
     expect(provide(h(CustomerDetail, view(false)))).not.toContain("/caja/venta/");
+  });
+
+  it("solo enlaza los folios de ventas con recibo accesible (otra sucursal = sin enlace)", () => {
+    const v = view(true);
+    const html = provide(h(CustomerDetail, { ...v, linkableOrderIds: [] }));
+    expect(html).not.toContain("/caja/venta/");
+    expect(html).toContain("#12");
+  });
+
+  it("sin loyalty.adjust no ofrece el formulario de ajuste y avisa", () => {
+    const html = provide(h(CustomerDetail, view(true, false)));
+    expect(html).not.toContain("Aplicar ajuste");
+    expect(html).toContain("No tienes permiso para ajustar sellos");
+    expect(provide(h(CustomerDetail, view(true, true)))).toContain("Aplicar ajuste");
   });
 
   it("en inglés", () => {

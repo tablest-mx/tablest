@@ -7,8 +7,10 @@ import CustomerEditForm from "./CustomerEditForm";
 
 export type CustomerDetailView = {
   orgId: string;
-  /** Quien mira tiene `payment.take`: el folio enlaza al recibo de la venta. */
-  canSeeSales: boolean;
+  /** Ventas cuyo recibo puede abrir quien mira (`payment.take` y caja vinculada a su sucursal). */
+  linkableOrderIds: string[];
+  /** Quien mira tiene `loyalty.adjust`; sin él no se ofrece el ajuste de sellos. */
+  canAdjust: boolean;
   customer: {
     id: string;
     displayName: string | null;
@@ -43,7 +45,7 @@ export default function CustomerDetail(v: CustomerDetailView) {
   const folio = (orderId: string | null, n: number | null) => {
     if (n === null || orderId === null) return t("detail.noFolio");
     const text = t("detail.folioValue", { folio: n });
-    return v.canSeeSales ? (
+    return v.linkableOrderIds.includes(orderId) ? (
       <Link href={`/caja/venta/${orderId}`} className="inline-flex min-h-11 items-center underline">
         {text}
       </Link>
@@ -86,7 +88,16 @@ export default function CustomerDetail(v: CustomerDetailView) {
 
       <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-2">
         <CustomerEditForm orgId={v.orgId} customerId={c.id} displayName={c.displayName} isStaff={c.isStaff} />
-        <AdminStampsForm orgId={v.orgId} customerId={c.id} />
+        {v.canAdjust ? (
+          <AdminStampsForm orgId={v.orgId} customerId={c.id} />
+        ) : (
+          <section className="flex min-w-0 flex-col gap-3 rounded-xl border border-line p-4">
+            <h2 className="text-xl font-semibold">{t("adjust.title")}</h2>
+            <p role="status" className="text-sm text-ink-2">
+              {t("adjust.noPermission")}
+            </p>
+          </section>
+        )}
       </div>
 
       <section aria-labelledby="cd-ledger" className="flex min-w-0 flex-col gap-2">

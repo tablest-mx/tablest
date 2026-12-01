@@ -2655,7 +2655,8 @@
       "save": "Apply adjustment",
       "saving": "Applying…",
       "done": "Adjustment applied: they now have {stamps} stamps.",
-      "invalid": "Enter the stamps (−100 to 100, not 0) and the reason (up to 200 characters)."
+      "invalid": "Enter the stamps (−100 to 100, not 0) and the reason (up to 200 characters).",
+      "noPermission": "You don't have permission to adjust stamps. Ask an owner or manager to do it."
     },
     "program": {
       "title": "Stamp program",

@@ -2655,7 +2655,8 @@
       "save": "Aplicar ajuste",
       "saving": "Aplicando…",
       "done": "Ajuste aplicado: ahora tiene {stamps} sellos.",
-      "invalid": "Escribe los sellos (de −100 a 100, distinto de 0) y el motivo (máximo 200 caracteres)."
+      "invalid": "Escribe los sellos (de −100 a 100, distinto de 0) y el motivo (máximo 200 caracteres).",
+      "noPermission": "No tienes permiso para ajustar sellos. Pídele a un dueño o gerente que lo haga."
     },
     "program": {
       "title": "Programa de sellos",

@@ -1,6 +1,7 @@
 import { getLocale, getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { btn, errorText } from "@/components/ui/classes";
+import { readDevice } from "@/lib/auth/session";
 import { formatCents } from "@/lib/catalog/money";
 import { isUuid } from "@/lib/catalog/service-core";
 import { getCustomerDetail, getProgram } from "@/lib/customers/admin-service";
@@ -52,6 +53,24 @@ export default async function CustomerPage({ params, searchParams }: PageProps<"
   const d = detail.data;
   const c = d.customer;
   const tz = scope.timeZone;
+  // El recibo vive en /caja/venta/[id]: exige payment.take y la caja vinculada a la sucursal de la
+  // venta. Solo se enlazan las ventas de la sucursal de la caja vinculada de este negocio.
+  const orderIds = [
+    ...new Set([...d.sales.map((s) => s.orderId), ...d.ledger.flatMap((l) => (l.orderId ? [l.orderId] : []))]),
+  ];
+  let linkableOrderIds: string[] = [];
+  if (scope.canSeeSales && orderIds.length > 0) {
+    const device = await readDevice();
+    if (device && device.orgId === scope.org.id) {
+      const { data } = await scope.ctx.db
+        .from("orders")
+        .select("id")
+        .eq("org_id", scope.org.id)
+        .eq("branch_id", device.branchId)
+        .in("id", orderIds);
+      linkableOrderIds = ((data ?? []) as { id: string }[]).map((o) => o.id);
+    }
+  }
   const when = (iso: string | null) => (iso ? formatDateTime(iso, locale, tz) : t("never"));
   const by = (a: string | null, b: string | null) =>
     a && b ? t("detail.byAuthorized", { by: a, auth: b }) : (a ?? b ?? "");
@@ -61,7 +80,8 @@ export default async function CustomerPage({ params, searchParams }: PageProps<"
       {back}
       <CustomerDetail
         orgId={scope.org.id}
-        canSeeSales={scope.canSeeSales}
+        linkableOrderIds={linkableOrderIds}
+        canAdjust={scope.canAdjust}
         customer={{
           id: c.id,
           displayName: c.displayName,
