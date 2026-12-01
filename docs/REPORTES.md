@@ -17,7 +17,10 @@ Diseño: `docs/superpowers/specs/2026-11-19-reportes-de-ventas-design.md`. Recor
 - **Por producto y categoría:** líneas activas de cuentas cerradas del periodo (cantidad e importe), **antes de reembolsos**: los reembolsos se descuentan
   por monto, no por producto (la pantalla lo dice en ambos bloques). La categoría es la **actual** del producto: si se cambia de categoría, sus ventas
   pasadas aparecen en la nueva.
-- **Por empleado:** quien abrió la cuenta y quien la cobró, por separado.
+- **Por empleado:** quien abrió la cuenta y quien la cobró, por separado; con la Etapa 2 de clientes (0059), "Canjes: N · $X" de quien **canjeó**
+  el premio (cuenta aunque no haya cobrado; solo canjes con importe > 0 de ventas cobradas del periodo).
+- **Descuentos:** el resumen separa promociones, **recompensas** (canjes de sellos, `rewards_cents`/`rewards_count`) y descuento manual; las tres suman
+  el descuento total.
 - **Periodos:** semana de lunes a domingo, mes calendario o rango libre de hasta 366 días. Un día sin ventas vale 0 (la gráfica no se salta días).
 - **Comparación:** contra la semana pasada, el mes pasado o los mismos días justo antes. **Periodo en curso** (la semana o el mes que contiene
   el instante actual): se compara contra el **mismo tramo** del periodo anterior, de su inicio a `inicio + (ahora - inicio del actual)`, sin pasar
@@ -68,7 +71,7 @@ Cinco botones al final de `/reportes`, con el **mismo periodo** que se está vie
 
 | Archivo | Para qué sirve |
 | --- | --- |
-| `ventas-ordenes-...` | Una fila por cuenta cobrada: folio, hora local, mesa o para llevar, quién abrió y cobró, bruto, promociones, descuentos, venta sin propina, IVA incluido, subtotal, propina, cuánto se pagó en efectivo, terminal y transferencia, y lo reembolsado de esa cuenta. Es el detalle para conciliar contra recibos y para facturar. |
+| `ventas-ordenes-...` | Una fila por cuenta cobrada: folio, hora local, mesa o para llevar, quién abrió y cobró, bruto, promociones, recompensas (canjes de sellos), descuento manual, descuento total, venta sin propina, IVA incluido, subtotal, propina, cuánto se pagó en efectivo, terminal y transferencia, y lo reembolsado de esa cuenta. Es el detalle para conciliar contra recibos y para facturar. |
 | `ventas-dias-...` | Una fila por día del periodo (también los días en 0): cuentas, ventas, IVA, descuentos, propinas, reembolsos y ventas netas. Es el cierre diario del mes. |
 | `ventas-productos-...` | Qué se vendió: cantidad, importe bruto, descuentos, neto e IVA por producto y categoría (antes de reembolsos). |
 | `ventas-pagos-...` | Por efectivo, terminal y transferencia: ventas, propinas, reembolsos y total movido. Se concilia con el estado de cuenta de la terminal y con el efectivo contado en los cortes. |

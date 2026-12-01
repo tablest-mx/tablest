@@ -236,11 +236,11 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **BLOQUEO: no registrar clientes reales sin el aviso de privacidad revisado.** `docs/AVISO_PRIVACIDAD_CLIENTES.md` es un BORRADOR pendiente de revisión por su abogado o contador (finalidades, proveedores en el extranjero, menores, plazos ARCO y de conservación, reforma del 14-11-2025 y Reglamento). Llenar los datos entre corchetes (responsable, domicilio, contacto ARCO, vigencia de sellos) y decidir lo que el documento deja abierto.
 - [ ] **Versión del aviso = `CUSTOMER_NOTICE_VERSION`** (`src/lib/customers/notice.ts`, hoy `2026-11-30`). El documento y la constante llevan la misma versión; cualquier cambio de texto sube las dos, porque cada cliente guarda la versión que se le mostró.
 - [ ] **Cartel o QR en caja:** imprimir el aviso corto (sección A del documento) con el requisito del premio y la vigencia de sellos si la hay, y un QR o enlace al aviso integral publicado. Sin cartel visible, el cajero no da de alta.
-- [ ] **Tratamiento fiscal de la pieza gratis:** lo decide el contador (descuento u obsequio, IVA, ISR, CFDI). En el piloto el canje es manual (descuento con PIN de gerente más ajuste de sellos).
+- [ ] **Tratamiento fiscal de la pieza gratis:** lo decide el contador (descuento u obsequio, IVA, ISR, CFDI). Con la Etapa 2 el canje queda en la cuenta como fila `reward` (descuento por línea en `order_items.discount_cents`, columna "Recompensas" en el CSV); confirmar con el contador que ese registro le sirve.
 - [ ] **Solicitudes ARCO y baja por inactividad a mano** hasta que llegue la herramienta de exportar y anonimizar (Etapa 4); designar a la persona y el correo de contacto. La propuesta de 24 meses sin visitas es criterio interno, no legal.
 - [ ] **Acuerdos de tratamiento de datos** con los proveedores de nube y hospedaje: guardarlos y que el abogado confirme si hacen falta cláusulas específicas.
 - [ ] **Migración 0058 a producción solo con autorización explícita de Luis**, después de revisar el aviso y con respaldo previo (`docs/DESPLIEGUE.md`, paso 5).
-- [ ] **Recorrido en navegador pendiente** (`docs/RECORRIDO_CLIENTES.md`): la Etapa 1 pasó tipos, lint, build y todas las pruebas automáticas, pero los pasos a mano no se han hecho.
+- [ ] **Recorrido en navegador de la Etapa 1 incompleto** (`docs/RECORRIDO_CLIENTES.md`): el de la Etapa 2 (2026-12-01) pasó por programa, alta, ajuste con PIN, reembolso total y ficha; faltan los pasos 4, 10 y 11 de la Etapa 1 y la edición de la ficha.
 - [x] **Revisión de seguridad (T13), corregido:** el comprobante de gerente para "Ajustar sellos" se ataba al cliente, al motivo y a |sellos|, no al signo (un comprobante para "−10 Canje" servía para "+10 Canje"). Ahora el importe atado codifica el signo: +n → n, −n → 100000 + n (`stampAdjustAuthAmount` en `src/lib/customers/validate.ts` y `loyalty_adjust` en 0058, editada en su lugar porque aún no está en producción). Prueba: `tests/db/loyalty_accrual.test.ts`.
 - [ ] Menores de la revisión: las altas nuevas de clientes no cuentan para el límite de búsquedas (un empleado podría registrar muchos teléfonos inventados; cada alta queda en `access_log`); el límite se cuenta sin candado (peticiones simultáneas pueden pasar unas cuantas de más); `loyalty_reconcile` borra las filas de `loyalty_failures` que resuelve (queda solo el conteo en `access_log`).
 
@@ -260,3 +260,16 @@ Revisión independiente de la rama `clientes-recompensas` (informe completo en l
 - [ ] En `/clientes`, buscar un teléfono con espacios o `+` se trata como nombre.
 - [ ] `CustomerPanel` enfoca el teléfono en cada cuenta que se abre; probar en la tableta Android del piloto.
 - [ ] Al quitar el cliente, el nombre copiado a la cuenta se queda.
+
+## CLIENTES Y RECOMPENSAS, Etapa 2 — canje en caja (rama `clientes-recompensas`, migración 0059)
+
+Verificación y recorrido local del 2026-12-01 en `docs/RECORRIDO_CLIENTES.md`. La revisión independiente obligatoria (Tarea 10 del plan) **todavía no se ha hecho**.
+
+- [ ] **Migración 0059 a producción solo con autorización explícita de Luis**, después de 0058, **fuera de horario** (reemplaza `_recalc_order`, `sales_report` y `sales_orders_page` y añade disparadores a `orders`; aplicarla sin cuentas abiertas) y con respaldo previo. **Hoy no está aplicada** en staging ni en producción.
+- [ ] **Decisiones que fijó el plan y Luis debe confirmar** (`docs/superpowers/plans/2026-12-01-clientes-etapa-2-canje.md`): canje **antes** de promociones; se regalan base + opciones obligatorias y se cobran los extras; con tope se cobra la diferencia; por omisión 1 premio por cuenta; mesero con PIN de gerente y motivo; la pieza regalada no suma sello salvo que el dueño lo encienda; el reembolso total devuelve los sellos canjeados.
+- [ ] **"Los sellos de la venta en curso sirven para canjear" deshabilitado** en `/clientes/programa` (honrarlo permitiría saldos negativos fuera de reversas). Si Mary lo quiere, es trabajo aparte.
+- [ ] **Ventas de total $0** (solo la pieza gratis): se cobran con folio y sin pagos, pero **no se pueden reembolsar** (`refund_order` rechaza un reembolso de $0). Si hay que deshacerla, devolver los sellos con **Ajustar sellos** (+N, motivo "Canje devuelto").
+- [ ] Observación del recorrido: con un canje reservado, el panel del cliente sigue diciendo "Sellos 10/10 · Premio disponible" junto a "Disponibles para canjear: 0" (el saldo se descuenta al cobrar). Puede confundir al cajero; valorar ocultar "Premio disponible" cuando lo disponible no alcanza.
+- [ ] Observación del recorrido: el motivo de un canje autorizado con PIN se guarda en el canje, pero el historial de la ficha no lo muestra en "Motivo".
+- [ ] Sin probar con impresora física: la línea "Recompensa: … −$X" del recibo y de la cuenta impresa (solo vista previa).
+- [ ] Nota de desarrollo: en un worktree, `next dev --webpack` sirve la app sin estilos (Tailwind solo entra por el cargador de Turbopack); para recorridos usar Turbopack con `turbopack.root` temporal y no commitearlo.

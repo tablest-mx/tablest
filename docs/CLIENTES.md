@@ -1,6 +1,6 @@
-# Clientes y sellos: Etapa 1 (sin tocar el dinero)
+# Clientes y sellos: Etapa 1 (sellos) y Etapa 2 (canje en caja)
 
-Especificación: `docs/superpowers/specs/2026-11-30-clientes-recompensas-design.md` (sección 5, E1). Plan: `docs/superpowers/plans/2026-11-30-clientes-etapa-1.md`. Migración **0058** (`supabase/migrations/0058_customers_loyalty.sql`). Aviso de privacidad (borrador): `docs/AVISO_PRIVACIDAD_CLIENTES.md`. Pasos de prueba: `docs/RECORRIDO_CLIENTES.md`.
+Especificación: `docs/superpowers/specs/2026-11-30-clientes-recompensas-design.md` (sección 5, E1 y E2). Planes: `docs/superpowers/plans/2026-11-30-clientes-etapa-1.md` y `docs/superpowers/plans/2026-12-01-clientes-etapa-2-canje.md`. Migraciones **0058** (`supabase/migrations/0058_customers_loyalty.sql`) y **0059** (`supabase/migrations/0059_loyalty_redeem.sql`). Aviso de privacidad (borrador): `docs/AVISO_PRIVACIDAD_CLIENTES.md`. Pasos de prueba: `docs/RECORRIDO_CLIENTES.md`.
 
 ## Qué hace la Etapa 1
 
@@ -12,7 +12,13 @@ Tarjeta de sellos del tipo "junta N y lleva una pieza gratis":
 - El **recibo** trae la línea "Sellos: 7/10" (y "Premio disponible" al juntar los requeridos).
 - El dueño o gerente ve la **lista de clientes**, la **ficha** con su historial de sellos y compras, y **configura el programa**.
 
-**No hay canje en caja todavía** (llega en la Etapa 2, migración 0059). En el piloto el canje es manual: ver "Canje manual del piloto" abajo.
+## Qué añade la Etapa 2 (migración 0059)
+
+- **Canje en caja**: en la cuenta, el cajero pulsa **Canjear premio** en la línea de la pieza que se regala. Queda en la cuenta como "Recompensa: Pambazo −$70.00" y se ve en la cuenta impresa, el cobro y el recibo.
+- **Al cobrar** se descuentan los sellos del canje (si algo falla, el cobro **no** se hace: falla cerrada). Los sellos que gana la venta se siguen sumando como en la Etapa 1.
+- **Reembolso total** devuelve los sellos canjeados (movimiento "Canje devuelto") además de revertir los ganados.
+- **Reportes**: el resumen separa las recompensas de las promociones y del descuento manual; "Por empleado" muestra "Canjes: N · $X" de quien canjeó; el CSV de cuentas trae la columna **Recompensas**.
+- El canje manual del piloto (descuento con PIN + ajuste −(N+1)) **ya no se usa**: queda solo como corrección (ver más abajo).
 
 ## Configurar el programa (`/clientes/programa`)
 
@@ -22,21 +28,21 @@ En el menú: **Clientes → Programa de sellos**. Solo la ve un dueño o gerente
 |---|---|---|
 | **Programa encendido** | Interruptor general. Apagado, la caja no ofrece buscar clientes en cuentas sin cliente y no se suman sellos. Los sellos ya ganados se conservan. | Apagado |
 | **Sellos para un premio** | Cuántos sellos junta el cliente para una pieza gratis (1 a 100). | 10 |
-| **Tope de precio de la pieza gratis** | En pesos. Si la pieza cuesta más, el cliente paga la diferencia. Vacío = sin tope. (Se aplica en el canje de la Etapa 2.) | Sin tope |
-| **Máximo de premios por cuenta** | Cuántas piezas gratis caben en una sola cuenta (1 a 10). (Etapa 2.) | 1 |
+| **Tope de precio de la pieza gratis** | En pesos. Si la pieza cuesta más, el cliente paga la diferencia. Vacío = sin tope. Se copia al canje: cambiarlo después no altera un canje ya hecho. | Sin tope |
+| **Máximo de premios por cuenta** | Cuántas piezas gratis caben en una sola cuenta (1 a 10). | 1 |
 | **Máximo de sellos por venta** | Tope de sellos que puede sumar una sola cuenta (1 a 100). Evita que un pedido grande llene la tarjeta. | 10 |
 | **Vigencia de los sellos (días)** | Se guarda y se anuncia en el aviso, pero **el vencimiento automático llega con la Etapa 4**. Vacío = no vencen. | Sin vencimiento |
 | **Qué suma sellos** | Productos o categorías: **cada pieza pagada** de ellos suma un sello. Obligatorio para encender el programa. Por categoría cuenta la categoría vigente del producto al cobrar. | Nada |
-| **Qué se regala** | Productos o categorías que se pueden dar gratis. Puede ser distinto de lo que suma. (Etapa 2.) | Nada |
+| **Qué se regala** | Productos o categorías que se pueden dar gratis. Puede ser distinto de lo que suma. Solo esas líneas muestran **Canjear premio**. | Nada |
 | **Las piezas con promoción suman sellos** | Si se apaga, las líneas de un producto que recibió una promoción (3x2, 3x$100) en esa cuenta no suman. Es una aproximación por producto: la promoción no guarda qué piezas exactas tocó. | Sí |
-| **La pieza gratis también suma sello** | (Etapa 2.) | No |
-| **Los sellos de la venta en curso sirven para canjear en esa misma venta** | (Etapa 2.) | No |
+| **La pieza gratis también suma sello** | Encendido, la pieza regalada suma su sello al cobrar; apagado no. | No |
+| **Los sellos de la venta en curso sirven para canjear en esa misma venta** | **Deshabilitado** en esta versión ("Por ahora los sellos de la venta en curso no sirven para canjear en ella."): honrarlo permitiría saldos negativos. | No |
 
 Reglas que conviene saber:
 
 - Los sellos se calculan con el programa **vigente al cobrar**. Cambiar los productos que suman o apagar el programa después **no cambia** los sellos ya ganados.
 - Una línea anulada no suma. Una venta sin cliente ligado no suma.
-- El saldo puede quedar **negativo** solo por reversas (por ejemplo, se canjeó a mano y luego se reembolsó la venta); en pantalla se muestra 0.
+- El saldo puede quedar **negativo** solo por reversas o ajustes; en pantalla se muestra 0.
 - Sin configuración guardada, el programa está apagado con los valores por omisión de la tabla.
 
 ## Lista y ficha de clientes (`/clientes`)
@@ -52,25 +58,40 @@ El panel **Cliente frecuente** aparece en la cuenta abierta (junto al nombre de 
 1. **Buscar**: un solo campo de teléfono; Enter busca. Se acepta como lo diga el cliente: `998 123 4567`, `+52 1 998 123 4567`, `044 998 123 4567`, `52 998 123 4567`… todos son el mismo cliente.
 2. **Encontrado**: muestra nombre de pila, `••••4567` (nunca el teléfono completo), "Sellos 7/10", "Premio disponible" si ya juntó, "Personal" si está marcado. **Ligar a la cuenta**.
 3. **No encontrado**: **Registrar a este cliente**, con nombre de pila opcional y la casilla obligatoria **"El cliente conoce el aviso de privacidad"** (sin ella no se habilita Registrar). Al registrarse queda ligado. Si el teléfono ya existía, dice "Ese teléfono ya está registrado: búscalo".
-4. **Ligado**: resumen, **Quitar** (desliga, conserva el nombre de la cuenta) y **Ajustar sellos** (motivo y ± sellos). Sin permiso `loyalty.adjust`, el ajuste pide **PIN de gerente** (el gerente ve cliente, sellos y motivo).
-5. En **Cobrar** se ve "Cliente: Ana ••••4567 · Sellos 7/10", sin acciones. Al cobrar se suman los sellos y el recibo trae "Sellos: X/N".
+4. **Ligado**: resumen con "Disponibles para canjear: N" (saldo menos lo ya reservado en cuentas abiertas; nunca negativo), **Quitar** (desliga, conserva el nombre de la cuenta) y **Ajustar sellos** (motivo y ± sellos). Sin permiso `loyalty.adjust`, el ajuste pide **PIN de gerente** (el gerente ve cliente, sellos y motivo). Con un canje en la cuenta, **Quitar** queda deshabilitado con "Quita el canje para cambiar de cliente."
+5. En **Cobrar** se ve "Cliente: Ana ••••4567 · Sellos 7/10", sin acciones. Al cobrar se suman los sellos (y se descuentan los del canje) y el recibo trae "Sellos: X/N" con el saldo ya actualizado.
 
 Límites contra abuso: cada empleado puede fallar **20 búsquedas** (o altas de teléfonos ya registrados) en 10 minutos, o hacer 120 en total; luego ve "Demasiadas búsquedas; espera unos minutos". Cajero y mesero **no pueden listar clientes** ni ver teléfonos completos.
 
-## Canje manual del piloto (hasta la Etapa 2)
+## Canjear un premio en la caja (Etapa 2)
 
-Cuando el cliente junta los sellos ("Premio disponible"):
+Cuando el cliente junta los sellos:
 
-1. Con el cliente ligado a la cuenta, agregar la pieza que se regala a precio normal.
-2. En **Cobrar**, aplicar un **descuento manual con PIN de gerente** por el precio de esa pieza (respetando el tope que haya decidido el dueño), con motivo "Canje de sellos".
-3. En la cuenta, **Ajustar sellos** con **−(N+1)** (los sellos del premio más uno, por ejemplo −11 si el premio cuesta 10) y motivo **"Canje"**. El "+1" es porque en la Etapa 1 la pieza regalada sigue contando como una pieza elegible y al cobrar suma su propio sello; el canje real de la Etapa 2 ya no la cuenta. Sin `loyalty.adjust` lo autoriza el gerente con su PIN; el comprobante queda atado al cliente, al motivo y a los sellos **con su signo** (el de −10 no sirve para +10) y se usa una sola vez. También se puede hacer desde la ficha del cliente en `/clientes`.
-4. Cobrar. El recibo muestra los sellos que le quedan.
+1. Con el cliente ligado a la cuenta, agregar la pieza que se regala **a precio normal**, con su guisado.
+2. En la línea aparece **Canjear premio** con el importe ("Gratis −$70.00"). Solo aparece si el producto (o su categoría) está en "Qué se regala", si al cliente le alcanzan los sellos **disponibles** y si la cuenta no llegó al máximo de premios.
+3. **Con permiso `reward.redeem`** (dueño, gerente y cajero): confirma "¿Regalar 1 Pambazo? Usa 10 sellos" → **Regalar**.
+   **Sin el permiso** (mesero): pide **Motivo del canje** → **Pedir autorización** → el gerente o dueño ve la pieza, el importe, los sellos, la mesa y el motivo, y teclea su **PIN de autorización**. El comprobante queda atado a la cuenta, su versión, el motivo y el importe, y se usa una sola vez.
+4. La cuenta muestra "Recompensa: Pambazo −$70.00" con **Quitar canje** (cualquiera con `order.manage` puede quitarlo; los sellos vuelven a quedar disponibles).
+5. Cobrar. Al cobrar se descuentan los sellos; el recibo trae "Recompensa: Pambazo −$70.00" y "Sellos: X/N" ya descontados.
 
-Si la venta se reembolsa completa después, se revierten los sellos que ganó esa venta, pero **el ajuste del canje no se devuelve solo**: si corresponde, hacer otro ajuste (+N, motivo "Canje devuelto por reembolso").
+Reglas del canje:
+
+- **Qué se regala**: la pieza a su precio base más las opciones de grupos **obligatorios** (el guisado). Los **extras** (grupos opcionales) se cobran. Con **tope**, se regala hasta el tope y el cliente paga la diferencia.
+- **Antes de las promociones**: la pieza regalada sale primero; las promociones (3x2…) se calculan con las piezas que quedan, y el descuento manual se calcula sobre lo que queda después de ambos.
+- **Reserva**: mientras la cuenta está abierta, los sellos del canje quedan **reservados**: el mismo cliente en otra cuenta no ve el botón si ya no le alcanzan. Dos cajas a la vez con saldo para un solo premio: solo una gana.
+- **Lo copiado al canjear manda**: si el dueño cambia los sellos requeridos, el tope o apaga el programa después de canjear, la cuenta se cobra con lo copiado.
+- **Si la pieza cambia**: cambiar el guisado ajusta el importe; anular o quitar la línea deja el canje "sin efecto" ($0, no descuenta sellos al cobrar). Una cuenta solo con la pieza gratis se cobra en **$0** sin pagos y con folio.
+- **No se cambia de cliente** con un canje en la cuenta (la base lo rechaza aunque se intente por fuera de la pantalla).
+- **Los sellos de la venta en curso no sirven para canjear en ella.**
+- La bitácora registra `reward_redeemed` / `reward_removed` con el id del canje, nunca el teléfono.
+
+### Corrección manual (solo si algo salió mal)
+
+**Ajustar sellos** (cuenta o ficha) sigue disponible para corregir: por ejemplo, un canje que se hizo a mano con descuento manual antes de tener la Etapa 2, o una venta de **$0** (solo la pieza gratis) que hay que deshacer: un reembolso por monto no aplica a una venta de $0, así que los sellos se devuelven con un ajuste (+N, motivo "Canje devuelto").
 
 ## Reconciliación
 
-La suma y la reversa de sellos **nunca frenan el cobro ni el reembolso**: si algo falla (programa roto, base ocupada…), la venta se cobra igual y la falla se anota en `loyalty_failures`. En `/clientes/programa` aparece entonces el aviso "N ventas no sumaron o no revirtieron sus sellos" con el botón **Reconciliar**, que inserta lo que faltó **sin duplicar** (se puede pulsar varias veces) y limpia el aviso. La reconciliación usa el programa vigente en el momento de reconciliar.
+La suma y la reversa de sellos (también la devolución del canje en un reembolso total) **nunca frenan el cobro ni el reembolso**; la única excepción es el **descuento de los sellos de un canje al cobrar**, que si falla impide el cobro (la cuenta sigue abierta y se puede reintentar o quitar el canje): si algo falla (programa roto, base ocupada…), la venta se cobra igual y la falla se anota en `loyalty_failures`. En `/clientes/programa` aparece entonces el aviso "N ventas no sumaron o no revirtieron sus sellos" con el botón **Reconciliar**, que inserta lo que faltó **sin duplicar** (se puede pulsar varias veces) y limpia el aviso. La reconciliación usa el programa vigente en el momento de reconciliar.
 
 ## Permisos
 
@@ -78,7 +99,7 @@ La suma y la reversa de sellos **nunca frenan el cobro ni el reembolso**: si alg
 |---|---|---|
 | `customer.manage` | Dueño y gerente, **solo con sesión de correo** (la base impide darlo a cajero, mesero o cocina; una cuenta de PIN no lee nada aunque lo tenga) | Lista, ficha, configurar el programa, reconciliar |
 | `loyalty.adjust` | Dueño y gerente | Ajustar sellos sin pedir PIN; los demás piden PIN de gerente |
-| `reward.redeem` | Dueño, gerente y cajero (no mesero) | Canje en caja (lo usa la Etapa 2) |
+| `reward.redeem` | Dueño, gerente y cajero (no mesero) | Canjear premio sin pedir PIN; los demás (con `order.manage`) piden PIN de gerente y motivo |
 
 Los negocios que ya existían reciben estos permisos al aplicar la migración (relleno idempotente).
 
@@ -91,11 +112,13 @@ Los negocios que ya existían reciben estos permisos al aplicar la migración (r
 
 ## Despliegue
 
-La migración **0058** se aplica a producción **solo con autorización explícita de Luis** y **después de revisar el aviso de privacidad** (y con respaldo previo). Es compatible con la app actual (base primero, luego interfaz). Sin migración de bajada: se corrige hacia adelante o con el interruptor del programa.
+Las migraciones **0058** y **0059** **no están aplicadas en producción**. Se aplican **solo con autorización explícita de Luis**, **después de revisar el aviso de privacidad**, **fuera de horario** y con respaldo previo, en orden (0058 y luego 0059). Son compatibles con la app actual (base primero, luego interfaz). Sin migración de bajada: se corrige hacia adelante o con el interruptor del programa.
 
-## Límites de la Etapa 1
+## Límites (Etapas 1 y 2)
 
-- Sin canje en caja (Etapa 2), sin tarjeta QR ni lector (Etapa 3), sin exportar/anonimizar ni vencimiento automático (Etapa 4).
+- Sin tarjeta QR ni lector (Etapa 3), sin exportar/anonimizar ni vencimiento automático (Etapa 4).
+- "Los sellos de la venta en curso sirven para canjear" está deshabilitado.
 - Con "piezas con promoción no suman", la exclusión es por producto (aproximación).
-- El reembolso total no devuelve los sellos de un canje manual (solo revierte lo ganado).
+- Una venta de $0 (solo la pieza gratis) no se reembolsa por monto: los sellos se devuelven con un ajuste.
+- El reembolso total no devuelve los sellos de un canje **manual** hecho con descuento + ajuste (solo los de un canje en caja).
 - Programa por negocio (no por sucursal).
