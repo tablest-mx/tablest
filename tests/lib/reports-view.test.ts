@@ -125,6 +125,8 @@ const summary = (over: Partial<SummaryReport> = {}): SummaryReport => ({
   grossCents: 0,
   promotionsCents: 0,
   manualDiscountCents: 0,
+  rewardsCents: 0,
+  rewardsCount: 0,
   discountCents: 0,
   salesCents: 0,
   taxCents: 0,

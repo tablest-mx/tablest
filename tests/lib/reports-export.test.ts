@@ -113,6 +113,7 @@ const row = (n: number, extra: Partial<OrderSaleRow> = {}): OrderSaleRow => ({
   grossCents: 12000,
   promotionsCents: 2320,
   manualDiscountCents: 1044,
+  rewardsCents: 0,
   discountCents: 3364,
   totalCents: 9396,
   taxCents: 1296,
@@ -188,6 +189,30 @@ describe("CSV por tipo", () => {
     expect(head).toContain('"Pagado con terminal"');
     expect(head).not.toMatch(/tarjeta/i);
   });
+  it("canjes: columna 'Recompensas' / 'Rewards' entre promociones y descuento manual", () => {
+    for (const [lang, promo, rewards, manual] of [
+      ["es", "Promociones", "Recompensas", "Descuento manual"],
+      ["en", "Promotions", "Rewards", "Manual discount"],
+    ] as const) {
+      const [head, line] = ordersCsv([row(1, { promotionsCents: 7000, rewardsCents: 7000, manualDiscountCents: 1400 })], lang).split("\r\n");
+      const cols = head.replace(/^﻿/, "").split(",");
+      const at = cols.indexOf(`"${rewards}"`);
+      expect(at, lang).toBeGreaterThan(0);
+      expect(cols[at - 1], lang).toBe(`"${promo}"`);
+      expect(cols[at + 1], lang).toBe(`"${manual}"`);
+      expect(line.split(",")[at], lang).toBe("70.00");
+      expect(line.split(",")[at + 1], lang).toBe("14.00");
+    }
+  });
+  it("el CSV de cuentas lee rewards_cents de la base", async () => {
+    const { ctx } = fakeCtx(1);
+    const r = await buildExportFile(ctx, params("kind=ordenes&p=week&d=2026-11-05"), NOW);
+    expect(r.ok).toBe(true);
+    const [head, line] = r.ok ? r.data.csv.split("\r\n") : [];
+    const at = head.replace(/^﻿/, "").split(",").indexOf('"Recompensas"');
+    expect(at).toBeGreaterThan(0);
+    expect(line.split(",")[at]).toBe("0.00");
+  });
   it("reembolsos: importes y texto", () => {
     const csv = refundsCsv(
       [
@@ -236,6 +261,7 @@ const dbRow = (r: OrderSaleRow) => ({
   gross_cents: r.grossCents,
   promotions_cents: r.promotionsCents,
   manual_discount_cents: r.manualDiscountCents,
+  rewards_cents: r.rewardsCents,
   discount_cents: r.discountCents,
   total_cents: r.totalCents,
   tax_cents: r.taxCents,

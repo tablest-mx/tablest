@@ -18,6 +18,8 @@ const summaryBody = {
   gross_cents: 0,
   promotions_cents: 0,
   manual_discount_cents: 0,
+  rewards_cents: 0,
+  rewards_count: 0,
   discount_cents: 0,
   sales_cents: 0,
   tax_cents: 0,
@@ -34,15 +36,64 @@ const summaryBody = {
   by_kind: { dine_in: { orders_count: 0, sales_cents: 0 }, takeout: { orders_count: 0, sales_cents: 0 } },
 };
 
-function fakeCtx(calls: Call[]): ReportsCtx {
+function fakeCtx(calls: Call[], bodies: Record<string, unknown> = {}): ReportsCtx {
   const db = {
     rpc: async (_fn: string, args: Record<string, string>) => {
       calls.push({ kind: args.p_kind, from: args.p_from, to: args.p_to });
+      if (args.p_kind in bodies) return { data: bodies[args.p_kind], error: null };
       return { data: args.p_kind === "summary" ? summaryBody : { rows: [] }, error: null };
     },
   };
   return { db, orgId: ORG, branchId: BRANCH } as unknown as ReportsCtx;
 }
+
+describe("loadReports: canjes (0059)", () => {
+  const staffRow = {
+    membership_id: "5b0c1f0e-0000-4000-8000-0000000000c1",
+    display_name: "Caja",
+    role: "cashier",
+    opened_count: 0,
+    opened_sales_cents: 0,
+    closed_count: 0,
+    closed_sales_cents: 0,
+    closed_tips_cents: 0,
+    rewards_count: 2,
+    rewards_cents: 10500,
+  };
+  const period = resolvePeriod("week", "2026-11-05", CUN);
+  const now = new Date("2026-11-18T20:30:00.000Z");
+
+  it("mapea rewards_cents / rewards_count del resumen y de cada empleado", async () => {
+    const summary = { ...summaryBody, rewards_cents: 10500, rewards_count: 2 };
+    const data = await loadReports(fakeCtx([], { summary, staff: { rows: [staffRow] } }), period, now);
+    expect(data.summary.ok && data.summary.data).toMatchObject({ rewardsCents: 10500, rewardsCount: 2 });
+    expect(data.staff.ok && data.staff.data).toEqual([
+      {
+        membershipId: staffRow.membership_id,
+        displayName: "Caja",
+        role: "cashier",
+        openedCount: 0,
+        openedSalesCents: 0,
+        closedCount: 0,
+        closedSalesCents: 0,
+        closedTipsCents: 0,
+        rewardsCount: 2,
+        rewardsCents: 10500,
+      },
+    ]);
+  });
+
+  it("sin las llaves de canjes la respuesta no tiene la forma esperada: esa sección no carga", async () => {
+    const { rewards_cents: _c, rewards_count: _n, ...old } = summaryBody;
+    void _c;
+    void _n;
+    const { rewards_count: _r, ...oldStaff } = staffRow;
+    void _r;
+    const data = await loadReports(fakeCtx([], { summary: old, staff: { rows: [oldStaff] } }), period, now);
+    expect(data.summary).toEqual({ ok: false, error: "failed" });
+    expect(data.staff).toEqual({ ok: false, error: "failed" });
+  });
+});
 
 describe("loadReports: comparación del periodo en curso", () => {
   it("semana en curso: el anterior es el MISMO tramo (no la semana completa)", async () => {
