@@ -136,6 +136,8 @@ export type OrderDetail = {
   table_id: string | null;
   takeout_number: number | null;
   customer_name: string | null;
+  /** Cliente de lealtad ligado a la cuenta (0058); null si no hay. */
+  customer_id: string | null;
   status: "open" | "cancelled" | "closed";
   version: number;
   /** Suma de las líneas activas antes de promociones y descuento. */
@@ -705,7 +707,7 @@ export async function getOrder(ctx: OrderCtx, orderId: string): Promise<OrderRes
   const { data, error } = await ctx.db
     .from("orders")
     .select(
-      "id, shift_id, kind, table_id, takeout_number, customer_name, status, version, gross_cents, discount_cents, subtotal_cents, tax_cents, total_cents, opened_by, opened_at, cancel_reason",
+      "id, shift_id, kind, table_id, takeout_number, customer_name, customer_id, status, version, gross_cents, discount_cents, subtotal_cents, tax_cents, total_cents, opened_by, opened_at, cancel_reason",
     )
     .eq("org_id", ctx.orgId)
     .eq("branch_id", ctx.branchId)

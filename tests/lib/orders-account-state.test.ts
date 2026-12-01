@@ -59,6 +59,7 @@ const order = (p: Partial<OrderDetail> = {}): OrderDetail => ({
   table_id: "t1",
   takeout_number: null,
   customer_name: null,
+  customer_id: null,
   status: "open",
   version: 5,
   gross_cents: 11600,
