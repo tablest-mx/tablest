@@ -4,6 +4,7 @@
 
 import {
   CLOCK_VIEW_PERMISSION,
+  CUSTOMERS_PERMISSION,
   INVENTORY_PERMISSION,
   REPORTS_PERMISSION,
   SETTINGS_PERMISSION,
@@ -56,6 +57,7 @@ export type NavInput = {
 export const ORG_SCOPED: ReadonlySet<string> = new Set([
   "reportes", "productos", "categorias", "opciones", "impuestos", "promociones", "mesas",
   "cocina", "negocio", "impresion", "ajustes-cocina", "dispositivos", "permisos", "pin-autorizacion",
+  "clientes", "clientes_programa",
   "inventario_insumos", "inventario_recetas", "inventario_costos",
   "inventario_existencias", "inventario_compras", "inventario_conteos",
 ]);
@@ -69,11 +71,12 @@ const KITCHEN_PERMISSION = "kitchen.manage";
 /** Puestos que trabajan en Ventas y pueden consultar la carta. */
 const SALES_ROLES: readonly MemberRole[] = ["owner", "manager", "cashier", "waiter"];
 
-export type GroupId = "ventas" | "reportes" | "catalogo" | "inventario" | "equipo" | "cocina" | "ajustes";
+export type GroupId = "ventas" | "clientes" | "reportes" | "catalogo" | "inventario" | "equipo" | "cocina" | "ajustes";
 
 /** Orden y datos fijos de los grupos. */
 export const GROUPS: readonly { id: GroupId; icon: IconName }[] = [
   { id: "ventas", icon: "sales" },
+  { id: "clientes", icon: "coins" },
   { id: "reportes", icon: "chart" },
   { id: "catalogo", icon: "box" },
   { id: "inventario", icon: "basket" },
@@ -95,6 +98,10 @@ export const NAV_DEFS: readonly Def[] = [
   { id: "estacion", href: "/estacion", icon: "printer", group: "ventas", show: (c) => c.has(PAYMENT_PERMISSION) },
   // Carta de solo lectura: para quien trabaja en Ventas (dueño, gerente, cajero, mesero) y tiene algún permiso de caja.
   { id: "menu", href: "/menu", icon: "list", group: "ventas", show: (c) => SALES_ROLES.includes(c.role) && (c.has(ORDER_PERMISSION) || c.has(PAYMENT_PERMISSION) || c.has(SHIFT_PERMISSION)) },
+
+  // Clientes y programa de sellos: solo dueño y gerente con correo (la base exige correo para `customer.manage`).
+  { id: "clientes", href: "/clientes", icon: "users", group: "clientes", show: (c) => c.admin && c.email && c.has(CUSTOMERS_PERMISSION) },
+  { id: "clientes_programa", href: "/clientes/programa", icon: "tag", group: "clientes", show: (c) => c.admin && c.email && c.has(CUSTOMERS_PERMISSION) },
 
   // Los reportes son solo para cuentas con correo (la base rechaza a las de PIN).
   { id: "reportes", href: "/reportes", icon: "chart", group: "reportes", show: (c) => c.admin && c.email && c.has(REPORTS_PERMISSION) },

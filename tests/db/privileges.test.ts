@@ -25,6 +25,19 @@ const AUTHENTICATED_FUNCTIONS = [
   "clock_correct",
   "clock_photo_forget",
   "close_shift",
+  // Clientes (0058): las políticas de las tablas de clientes y sellos la invocan con el rol de la
+  // sesión (customer.manage y cuenta con correo); solo dice algo de la propia sesión.
+  "customer_access",
+  // Clientes en caja (0058): búsqueda y alta con límite por membresía, vínculo a la cuenta
+  // abierta y estado de lealtad; exigen order.manage (el estado, también payment.take) y
+  // sucursal del negocio dentro de cada función.
+  // Administración de clientes (0058): lista, ficha y edición exigen customer_access
+  // (customer.manage + cuenta con correo) dentro de cada función.
+  "customer_detail",
+  "customer_list",
+  "customer_lookup",
+  "customer_register",
+  "customer_update",
   "get_shift_summary",
   "has_permission",
   // Inventario (0053): las políticas de las tablas de costeo la invocan con el rol de la sesión
@@ -51,6 +64,14 @@ const AUTHENTICATED_FUNCTIONS = [
   // Tablero de cocina (0043): exige kitchen.manage y que la sucursal sea del negocio.
   "kitchen_board",
   "list_present",
+  // Sellos (0058): ajuste (order.manage o customer_access, y loyalty.adjust o comprobante de
+  // gerente), sellos de una venta (payment.take) y reconciliación (customer_access).
+  "loyalty_adjust",
+  "loyalty_order_state",
+  // Programa de sellos (0058): customer_access dentro de la función.
+  "loyalty_program_save",
+  "loyalty_reconcile",
+  "loyalty_sale_stamps",
   "open_order",
   "open_shift",
   "pay_order",
@@ -86,6 +107,7 @@ const AUTHENTICATED_FUNCTIONS = [
   "set_kitchen_round_status",
   "set_member_tip_area",
   "set_order_customer",
+  "set_order_customer_link",
   "set_print_config",
   "set_tip_config",
   "shift_clocked_members",

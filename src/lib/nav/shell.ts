@@ -7,6 +7,7 @@ import {
   SHIFT_PERMISSION,
   STAFF_PERMISSION,
   CLOCK_VIEW_PERMISSION,
+  CUSTOMERS_PERMISSION,
   INVENTORY_PERMISSION,
 } from "@/lib/auth/nav-links";
 import { CATALOG_PERMISSION } from "@/lib/catalog/access";
@@ -26,6 +27,7 @@ export const NAV_PERMISSION_KEYS = [
   SETTINGS_PERMISSION,
   "kitchen.manage",
   INVENTORY_PERMISSION,
+  CUSTOMERS_PERMISSION,
 ] as const;
 
 /** Menú de quien mira; con datos ausentes o cualquier fallo, el menú mínimo (solo Inicio y Cerrar sesión). */
