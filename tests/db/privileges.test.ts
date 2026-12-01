@@ -59,7 +59,12 @@ const AUTHENTICATED_FUNCTIONS = [
   // Tablero de cocina (0043): exige kitchen.manage y que la sucursal sea del negocio.
   "kitchen_board",
   "list_present",
+  // Sellos (0058): ajuste (order.manage o customer_access, y loyalty.adjust o comprobante de
+  // gerente), sellos de una venta (payment.take) y reconciliación (customer_access).
+  "loyalty_adjust",
   "loyalty_order_state",
+  "loyalty_reconcile",
+  "loyalty_sale_stamps",
   "open_order",
   "open_shift",
   "pay_order",

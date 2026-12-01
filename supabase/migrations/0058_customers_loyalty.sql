@@ -622,3 +622,399 @@ grant execute on function public.customer_lookup(uuid, uuid, text) to authentica
 grant execute on function public.customer_register(uuid, uuid, text, text, text) to authenticated, service_role;
 grant execute on function public.set_order_customer_link(uuid, uuid, uuid, integer, uuid) to authenticated, service_role;
 grant execute on function public.loyalty_order_state(uuid, uuid, uuid) to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- Sellos: acumulación al cobrar, reversa por reembolso total, ajuste, sellos de una venta y
+-- reconciliación
+-- ---------------------------------------------------------------------------
+--   * Los disparadores NUNCA lanzan hacia `pay_order` ni `refund_order` (falla abierta): todo va
+--     en un sub-bloque `exception when others` que anota en `loyalty_failures` y, si eso también
+--     falla, `raise warning` (patrón de `inventory_consume_on_send`, 0054). Todo insert del libro
+--     lleva `on conflict do nothing`: corren dentro de los sub-bloques `exception when
+--     unique_violation` de `pay_order` (0031) y `refund_order` (0032).
+--   * Orden de candados: turno → cuenta → folio (los toma quien cobra o reembolsa) → cliente.
+--   * Los sellos se calculan con el programa vigente AL COBRAR; cambiarlo después no mueve lo ya
+--     ganado. Reembolso parcial no toca sellos; el total revierte lo ganado en esa venta.
+
+-- Sellos que gana una venta: 0 sin programa activo; si no, Σ qty de las líneas ACTIVAS cuyo
+-- producto (o su categoría vigente) es objetivo `earn`; con `promo_items_earn = false` se excluyen
+-- las líneas de un producto objetivo de una promoción aplicada en esa cuenta (las filas de
+-- promoción no guardan piezas: aproximación por producto). Topado por `max_stamps_per_order`.
+create function public._loyalty_earned_stamps(p_org uuid, p_order uuid)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_program public.loyalty_programs%rowtype;
+  v_qty     bigint;
+begin
+  select * into v_program from public.loyalty_programs p where p.org_id = p_org and p.active;
+  if not found then
+    return 0;
+  end if;
+  select coalesce(sum(i.qty), 0) into v_qty
+    from public.order_items i
+    join public.products pr on pr.org_id = i.org_id and pr.id = i.product_id
+   where i.org_id = p_org and i.order_id = p_order and i.status = 'active'
+     and exists (
+       select 1 from public.loyalty_targets t
+        where t.org_id = p_org and t.program_id = v_program.id and t.role = 'earn'
+          and (t.product_id = i.product_id or t.category_id = pr.category_id)
+     )
+     and (v_program.promo_items_earn or not exists (
+       select 1
+         from public.order_adjustments a
+         join public.promotion_targets pt on pt.org_id = a.org_id and pt.promotion_id = a.promotion_id
+        where a.org_id = p_org and a.order_id = p_order and a.kind = 'promotion' and a.amount_cents > 0
+          and pt.product_id = i.product_id
+     ));
+  return least(v_qty, v_program.max_stamps_per_order)::integer;
+end;
+$$;
+
+-- Inserta el `earn` de una venta cobrada con cliente (si gana algo). Devuelve 1 si insertó.
+-- El llamador ya bloqueó al cliente.
+create function public._loyalty_insert_earn(p_org uuid, p_order uuid, p_customer uuid, p_by uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_stamps integer := public._loyalty_earned_stamps(p_org, p_order);
+  v_n      integer;
+begin
+  if v_stamps <= 0 then
+    return 0;
+  end if;
+  insert into public.loyalty_ledger (org_id, customer_id, kind, delta, order_id, created_by)
+  values (p_org, p_customer, 'earn', v_stamps, p_order, p_by)
+  on conflict do nothing;
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+
+-- Inserta el `earn_reversal` de una venta con reembolso TOTAL (Σ reembolsos ≥ total > 0) que tuvo
+-- `earn`. Devuelve 1 si insertó. El llamador ya bloqueó al cliente.
+create function public._loyalty_insert_reversal(p_org uuid, p_order uuid, p_refund uuid)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_total integer;
+  v_earn  public.loyalty_ledger%rowtype;
+  v_by    uuid;
+  v_auth  uuid;
+  v_n     integer;
+begin
+  select o.total_cents into v_total from public.orders o where o.org_id = p_org and o.id = p_order;
+  if v_total is null or v_total <= 0
+     or (select coalesce(sum(r.amount_cents), 0) from public.refunds r
+          where r.org_id = p_org and r.order_id = p_order) < v_total then
+    return 0;
+  end if;
+  select * into v_earn from public.loyalty_ledger l
+   where l.org_id = p_org and l.order_id = p_order and l.kind = 'earn';
+  if not found then
+    return 0;
+  end if;
+  select r.created_by, r.authorized_by into v_by, v_auth
+    from public.refunds r where r.org_id = p_org and r.id = p_refund;
+  insert into public.loyalty_ledger (org_id, customer_id, kind, delta, order_id, refund_id, created_by, authorized_by)
+  values (p_org, v_earn.customer_id, 'earn_reversal', -v_earn.delta, p_order, p_refund, v_by, v_auth)
+  on conflict do nothing;
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+
+-- Disparador: sellos al cerrar (cobrar) una cuenta con cliente. Nunca lanza.
+create function public.loyalty_on_close()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  begin
+    perform 1 from public.customers c
+     where c.org_id = new.org_id and c.id = new.customer_id and c.anonymized_at is null
+       for update;
+    if found then
+      perform public._loyalty_insert_earn(new.org_id, new.id, new.customer_id, new.closed_by);
+      update public.customers c
+         set last_visit_at = new.closed_at
+       where c.org_id = new.org_id and c.id = new.customer_id;
+    end if;
+  exception when others then
+    begin
+      insert into public.loyalty_failures (org_id, stage, order_id, message)
+      values (new.org_id, 'earn', new.id, left(coalesce(nullif(sqlerrm, ''), 'error'), 500));
+    exception when others then
+      raise warning 'loyalty_on_close: cuenta %: %', new.id, sqlerrm;
+    end;
+  end;
+  return null;
+end;
+$$;
+
+create trigger orders_loyalty_on_close
+  after update of status on public.orders
+  for each row
+  when (old.status = 'open' and new.status = 'closed' and new.customer_id is not null)
+  execute function public.loyalty_on_close();
+
+-- Disparador: reversa de los sellos ganados cuando un reembolso completa el total. Nunca lanza.
+create function public.loyalty_on_refund()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_customer uuid;
+begin
+  begin
+    select o.customer_id into v_customer
+      from public.orders o where o.org_id = new.org_id and o.id = new.order_id;
+    if v_customer is not null then
+      perform 1 from public.customers c
+       where c.org_id = new.org_id and c.id = v_customer
+         for update;
+      perform public._loyalty_insert_reversal(new.org_id, new.order_id, new.id);
+    end if;
+  exception when others then
+    begin
+      insert into public.loyalty_failures (org_id, stage, order_id, refund_id, message)
+      values (new.org_id, 'reversal', new.order_id, new.id, left(coalesce(nullif(sqlerrm, ''), 'error'), 500));
+    exception when others then
+      raise warning 'loyalty_on_refund: reembolso %: %', new.id, sqlerrm;
+    end;
+  end;
+  return null;
+end;
+$$;
+
+create trigger refunds_loyalty_on_refund
+  after insert on public.refunds
+  for each row
+  execute function public.loyalty_on_refund();
+
+-- Ajuste manual de sellos. Pide `order.manage` (caja) o `customer_access` (administración), y
+-- además `loyalty.adjust` o un comprobante de gerente (sujeto = cliente, sin versión, motivo e
+-- importe = |delta|). Idempotente por `p_request_id`. Devuelve {ledger_id, balance, stamps}.
+create function public.loyalty_adjust(
+  p_org           uuid,
+  p_customer      uuid,
+  p_delta         integer,
+  p_reason        text,
+  p_request_id    uuid,
+  p_authorization uuid default null
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member     uuid;
+  v_reason     text := btrim(p_reason);
+  v_can        boolean;
+  v_anonymized timestamptz;
+  v_existing   public.loyalty_ledger%rowtype;
+  v_authorizer uuid;
+  v_id         uuid;
+  v_balance    integer;
+begin
+  v_member := public._caller_membership(p_org);
+  if not (public.has_permission(p_org, 'order.manage') or public.customer_access(p_org)) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  v_can := public.has_permission(p_org, 'loyalty.adjust');
+  if not v_can and p_authorization is null then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  if p_customer is null or p_request_id is null or p_delta is null
+     or p_delta = 0 or p_delta not between -100 and 100
+     or v_reason is null or length(v_reason) not between 1 and 200 or v_reason ~ '[[:cntrl:]]' then
+    raise exception 'invalid' using errcode = 'P0001';
+  end if;
+
+  select c.anonymized_at into v_anonymized
+    from public.customers c
+   where c.org_id = p_org and c.id = p_customer
+     for update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if v_anonymized is not null then
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+
+  -- Idempotencia: el mismo ajuste repetido devuelve la misma fila (sin canjear comprobante).
+  select * into v_existing
+    from public.loyalty_ledger l
+   where l.org_id = p_org and l.request_id = p_request_id and l.kind = 'adjust';
+  if found then
+    if v_existing.customer_id = p_customer and v_existing.delta = p_delta and v_existing.reason = v_reason then
+      v_balance := public._loyalty_balance(p_org, p_customer);
+      return jsonb_build_object('ledger_id', v_existing.id, 'balance', v_balance, 'stamps', greatest(0, v_balance));
+    end if;
+    raise exception 'conflict' using errcode = 'P0001';
+  end if;
+
+  if not v_can then
+    v_authorizer := public._consume_subject_authorization(
+      p_org, v_member, p_authorization, 'loyalty.adjust', p_customer, 0, false, v_reason, abs(p_delta)
+    );
+    if v_authorizer is null then
+      raise exception 'forbidden' using errcode = '42501';
+    end if;
+  end if;
+
+  begin
+    insert into public.loyalty_ledger (org_id, customer_id, kind, delta, reason, request_id, created_by, authorized_by)
+    values (p_org, p_customer, 'adjust', p_delta, v_reason, p_request_id, v_member, v_authorizer)
+    returning id into v_id;
+  exception when unique_violation then
+    raise exception 'conflict' using errcode = 'P0001';
+  end;
+
+  insert into public.access_log (org_id, membership_id, event, detail)
+  values (p_org, v_member, 'loyalty_adjusted', v_id::text);
+
+  v_balance := public._loyalty_balance(p_org, p_customer);
+  return jsonb_build_object('ledger_id', v_id, 'balance', v_balance, 'stamps', greatest(0, v_balance));
+end;
+$$;
+
+-- Sellos del cliente tras una venta cobrada (para el recibo): saldo con los movimientos hasta el
+-- `earn` de esa venta (o hasta su cierre si no ganó), para que reimprimir dé el mismo número.
+-- {customer: false} o {customer: true, stamps, required}.
+create function public.loyalty_sale_stamps(p_org uuid, p_branch uuid, p_order uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_customer uuid;
+  v_closed   timestamptz;
+  v_cutoff   timestamptz;
+  v_balance  integer;
+begin
+  perform public._caller_membership(p_org);
+  if not public.has_permission(p_org, 'payment.take') then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+  perform public._assert_branch_in_org(p_org, p_branch);
+  select o.customer_id, o.closed_at into v_customer, v_closed
+    from public.orders o
+   where o.org_id = p_org and o.branch_id = p_branch and o.id = p_order and o.status = 'closed';
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
+  if v_customer is null then
+    return jsonb_build_object('customer', false);
+  end if;
+
+  select l.created_at into v_cutoff
+    from public.loyalty_ledger l
+   where l.org_id = p_org and l.order_id = p_order and l.kind = 'earn';
+  v_cutoff := coalesce(v_cutoff, v_closed);
+  select coalesce(sum(l.delta), 0)::integer into v_balance
+    from public.loyalty_ledger l
+   where l.org_id = p_org and l.customer_id = v_customer and l.created_at <= v_cutoff;
+
+  return jsonb_build_object(
+    'customer', true,
+    'stamps', greatest(0, v_balance),
+    'required', coalesce((select p.stamps_required from public.loyalty_programs p where p.org_id = p_org), 10)
+  );
+end;
+$$;
+
+-- Recupera lo que la falla abierta dejó pendiente: por cada cuenta citada en `loyalty_failures`,
+-- inserta el `earn` faltante (venta cobrada con cliente; programa vigente al reconciliar) y el
+-- `earn_reversal` faltante (venta con reembolso total). Con los mismos índices únicos:
+-- idempotente. Borra las fallas que quedaron resueltas. Devuelve {earned, reversed}.
+create function public.loyalty_reconcile(p_org uuid)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_member   uuid;
+  r          record;
+  v_order    public.orders%rowtype;
+  v_refund   uuid;
+  v_earned   integer := 0;
+  v_reversed integer := 0;
+begin
+  v_member := public._caller_membership(p_org);
+  if not public.customer_access(p_org) then
+    raise exception 'forbidden' using errcode = '42501';
+  end if;
+
+  for r in
+    select f.order_id, bool_or(f.stage = 'earn') as earn, bool_or(f.stage = 'reversal') as reversal
+      from public.loyalty_failures f
+     where f.org_id = p_org and f.order_id is not null
+     group by f.order_id
+     order by f.order_id
+  loop
+    select * into v_order from public.orders o where o.org_id = p_org and o.id = r.order_id;
+    if v_order.status = 'closed' and v_order.customer_id is not null then
+      perform 1 from public.customers c
+       where c.org_id = p_org and c.id = v_order.customer_id
+         for update;
+      if r.earn and not exists (
+        select 1 from public.customers c
+         where c.org_id = p_org and c.id = v_order.customer_id and c.anonymized_at is not null
+      ) then
+        v_earned := v_earned
+          + public._loyalty_insert_earn(p_org, v_order.id, v_order.customer_id, v_order.closed_by);
+        update public.customers c
+           set last_visit_at = greatest(c.last_visit_at, v_order.closed_at)
+         where c.org_id = p_org and c.id = v_order.customer_id and c.anonymized_at is null;
+      end if;
+      -- La reversa también se revisa tras recuperar un earn (el reembolso total pudo llegar antes).
+      select rf.id into v_refund
+        from public.refunds rf
+       where rf.org_id = p_org and rf.order_id = v_order.id
+       order by rf.position desc
+       limit 1;
+      if v_refund is not null then
+        v_reversed := v_reversed + public._loyalty_insert_reversal(p_org, v_order.id, v_refund);
+      end if;
+    end if;
+    delete from public.loyalty_failures f where f.org_id = p_org and f.order_id = r.order_id;
+  end loop;
+
+  if v_earned + v_reversed > 0 then
+    insert into public.access_log (org_id, membership_id, event, detail)
+    values (p_org, v_member, 'loyalty_reconciled', format('earned=%s reversed=%s', v_earned, v_reversed));
+  end if;
+  return jsonb_build_object('earned', v_earned, 'reversed', v_reversed);
+end;
+$$;
+
+revoke all on function public._loyalty_earned_stamps(uuid, uuid) from public, anon, authenticated;
+revoke all on function public._loyalty_insert_earn(uuid, uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public._loyalty_insert_reversal(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.loyalty_on_close() from public, anon, authenticated;
+revoke all on function public.loyalty_on_refund() from public, anon, authenticated;
+revoke all on function public.loyalty_adjust(uuid, uuid, integer, text, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.loyalty_sale_stamps(uuid, uuid, uuid) from public, anon, authenticated;
+revoke all on function public.loyalty_reconcile(uuid) from public, anon, authenticated;
+grant execute on function public.loyalty_adjust(uuid, uuid, integer, text, uuid, uuid) to authenticated, service_role;
+grant execute on function public.loyalty_sale_stamps(uuid, uuid, uuid) to authenticated, service_role;
+grant execute on function public.loyalty_reconcile(uuid) to authenticated, service_role;
