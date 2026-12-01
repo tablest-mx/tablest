@@ -243,3 +243,20 @@ Revisión final del Bloque 4 (`final-review.md`). Ya resueltos: `/checador` no m
 - [ ] **Recorrido en navegador pendiente** (`docs/RECORRIDO_CLIENTES.md`): la Etapa 1 pasó tipos, lint, build y todas las pruebas automáticas, pero los pasos a mano no se han hecho.
 - [x] **Revisión de seguridad (T13), corregido:** el comprobante de gerente para "Ajustar sellos" se ataba al cliente, al motivo y a |sellos|, no al signo (un comprobante para "−10 Canje" servía para "+10 Canje"). Ahora el importe atado codifica el signo: +n → n, −n → 100000 + n (`stampAdjustAuthAmount` en `src/lib/customers/validate.ts` y `loyalty_adjust` en 0058, editada en su lugar porque aún no está en producción). Prueba: `tests/db/loyalty_accrual.test.ts`.
 - [ ] Menores de la revisión: las altas nuevas de clientes no cuentan para el límite de búsquedas (un empleado podría registrar muchos teléfonos inventados; cada alta queda en `access_log`); el límite se cuenta sin candado (peticiones simultáneas pueden pasar unas cuantas de más); `loyalty_reconcile` borra las filas de `loyalty_failures` que resuelve (queda solo el conteo en `access_log`).
+
+### Clientes y sellos — hallazgos menores de la revisión final (diferidos)
+
+Revisión independiente de la rama `clientes-recompensas` (informe completo en las notas de la sesión: `revision-clientes-etapa-1.md`). No hay hallazgos críticos ni de seguridad. El importante (la pieza regalada suma su propio sello en el canje manual) se resolvió documentando el ajuste **−(N+1)**; el canje real de la Etapa 2 la excluye.
+
+- [ ] Con "piezas con promoción no suman" apagado, un 3x2 da 0 sellos en vez de 2 (se excluye todo el producto).
+- [ ] Posible interbloqueo entre `loyalty_reconcile` y reembolso (bloquear la venta antes que al cliente). No pierde datos.
+- [ ] `loyalty_reconcile` con el programa apagado borra la falla sin dar los sellos; una falla persistente impide reconciliar las demás (falta sub-bloque por venta).
+- [ ] El recibo imprime "Sellos X/N" aunque el programa esté apagado.
+- [ ] Llamando a las RPC directo se salta la normalización del teléfono y la casilla de consentimiento (la normalización solo vive en TS).
+- [ ] Las altas exitosas no cuentan para el límite de búsquedas; el límite se revisa sin candado.
+- [ ] 0058: `NOT VALID`+`VALIDATE` en la misma transacción y índices no `concurrently` sobre `orders` y `access_log`. Aplicarla fuera de horario.
+- [ ] La ficha muestra "Ajustar sellos" aunque el gerente no tenga `loyalty.adjust` (responde "sin permiso", no ofrece PIN).
+- [ ] El folio de la ficha enlaza a `/caja/venta/[id]`, que falla sin caja vinculada o si la venta es de otra sucursal.
+- [ ] En `/clientes`, buscar un teléfono con espacios o `+` se trata como nombre.
+- [ ] `CustomerPanel` enfoca el teléfono en cada cuenta que se abre; probar en la tableta Android del piloto.
+- [ ] Al quitar el cliente, el nombre copiado a la cuenta se queda.

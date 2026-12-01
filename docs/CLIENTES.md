@@ -63,7 +63,7 @@ Cuando el cliente junta los sellos ("Premio disponible"):
 
 1. Con el cliente ligado a la cuenta, agregar la pieza que se regala a precio normal.
 2. En **Cobrar**, aplicar un **descuento manual con PIN de gerente** por el precio de esa pieza (respetando el tope que haya decidido el dueño), con motivo "Canje de sellos".
-3. En la cuenta, **Ajustar sellos** con **−N** (los sellos del premio, por ejemplo −10) y motivo **"Canje"**. Sin `loyalty.adjust` lo autoriza el gerente con su PIN; el comprobante queda atado al cliente, al motivo y a los sellos **con su signo** (el de −10 no sirve para +10) y se usa una sola vez. También se puede hacer desde la ficha del cliente en `/clientes`.
+3. En la cuenta, **Ajustar sellos** con **−(N+1)** (los sellos del premio más uno, por ejemplo −11 si el premio cuesta 10) y motivo **"Canje"**. El "+1" es porque en la Etapa 1 la pieza regalada sigue contando como una pieza elegible y al cobrar suma su propio sello; el canje real de la Etapa 2 ya no la cuenta. Sin `loyalty.adjust` lo autoriza el gerente con su PIN; el comprobante queda atado al cliente, al motivo y a los sellos **con su signo** (el de −10 no sirve para +10) y se usa una sola vez. También se puede hacer desde la ficha del cliente en `/clientes`.
 4. Cobrar. El recibo muestra los sellos que le quedan.
 
 Si la venta se reembolsa completa después, se revierten los sellos que ganó esa venta, pero **el ajuste del canje no se devuelve solo**: si corresponde, hacer otro ajuste (+N, motivo "Canje devuelto por reembolso").
