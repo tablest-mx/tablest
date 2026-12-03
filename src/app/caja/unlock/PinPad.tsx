@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import type { PinFailure, PinStaff } from "@/lib/auth/pin-access";
 import PinDots from "@/components/ui/PinDots";
+import { usePinKeys } from "@/components/ui/usePinKeys";
 import { authKey, authKeyFn, authSubmit, authLink, btn, errorBox } from "@/components/ui/classes";
 import { unlockWithPin } from "./actions";
 
@@ -42,6 +43,18 @@ export default function PinPad({ staff }: { staff: PinStaff[] }) {
       }
     });
   };
+
+  // Teclado físico aunque el foco haya quedado en una tecla en pantalla (el campo oculto lo maneja solo).
+  usePinKeys({
+    enabled: selected !== null && !pending,
+    onDigit: (d) => {
+      setPin((p) => (p + d).slice(0, MAX_PIN));
+      setError(null);
+    },
+    onBack: () => setPin((p) => p.slice(0, -1)),
+    onClear: () => setPin(""),
+    onSubmit: submit,
+  });
 
   if (!selected) {
     return (

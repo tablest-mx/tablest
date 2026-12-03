@@ -23,6 +23,7 @@ import {
 } from "@/lib/clock/pad-state";
 import type { PunchDone, PunchFailure, PunchResult } from "@/lib/clock/punch";
 import PinDots from "@/components/ui/PinDots";
+import { usePinKeys } from "@/components/ui/usePinKeys";
 import { authKey, authKeyFn, authSubmit, btn, errorBox } from "@/components/ui/classes";
 import { punchAction } from "../actions";
 import CameraCapture, { type CameraHandle } from "./CameraCapture";
@@ -73,6 +74,21 @@ export default function ClockPad({ timezone }: { timezone: string }) {
     setFailure(null);
     setPad((p) => pressDigit(p, d));
   };
+
+  // Teclado físico: dígitos, Backspace, Delete y Enter, además de las teclas en pantalla.
+  usePinKeys({
+    enabled: !done && !pending,
+    onDigit: press,
+    onBack: () => {
+      setFailure(null);
+      setPad((p) => backspace(p));
+    },
+    onClear: () => {
+      setFailure(null);
+      setPad((p) => ({ ...p, digits: "" }));
+    },
+    onSubmit: () => void submit(),
+  });
 
   async function submit() {
     if (pending || !canSubmit(pad) || !guard.current.tryAcquire()) return;
