@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { btn, btnPrimary, card, errorText, field } from "@/app/caja/_components/ui";
 import type { LinkableMember, StaffRow } from "@/lib/clock/service";
 import { clockPinInputProps, newPinError, staffFormError, teamErrorKey } from "@/lib/clock/team-view";
@@ -36,6 +36,8 @@ export default function StaffManager({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  // Fila donde se muestra el aviso (null = arriba, junto al alta): así se ve sin subir la página.
+  const [msgRow, setMsgRow] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
   const [guard] = useState(createBusyGuard);
 
@@ -58,8 +60,9 @@ export default function StaffManager({
     setError(pinFlow && r.error === "conflict" ? t("pinTaken") : tErr(teamErrorKey(r.error)));
 
   /** Una a la vez; al terminar relee personas y cuentas enlazables. Los fallos de relectura se avisan. */
-  const run = (work: () => Promise<boolean>) => {
+  const run = (work: () => Promise<boolean>, row: string | null = null) => {
     if (!guard.tryAcquire()) return;
+    setMsgRow(row);
     setError(null);
     setNotice(null);
     startTransition(async () => {
@@ -82,6 +85,7 @@ export default function StaffManager({
     e.preventDefault();
     const bad = staffFormError({ name, pin, creating: true });
     if (bad) {
+      setMsgRow(null);
       setError(t(bad === "name" ? "nameError" : "pinError"));
       return;
     }
@@ -129,6 +133,7 @@ export default function StaffManager({
   const saveEdit = (e: React.FormEvent, p: StaffRow) => {
     e.preventDefault();
     if (staffFormError({ name: editName, pin: null, creating: false })) {
+      setMsgRow(p.id);
       setError(t("nameError"));
       return;
     }
@@ -149,12 +154,13 @@ export default function StaffManager({
       setPanel(null);
       setNotice(t("saved"));
       return true;
-    });
+    }, p.id);
   };
 
   const savePin = (e: React.FormEvent, p: StaffRow) => {
     e.preventDefault();
     if (newPinError(newPin)) {
+      setMsgRow(p.id);
       setError(t("pinError"));
       return;
     }
@@ -169,7 +175,7 @@ export default function StaffManager({
       setPanel(null);
       setNotice(t("pinSaved", { name: p.name }));
       return true;
-    });
+    }, p.id);
   };
 
   const toggleActive = (p: StaffRow) =>
@@ -181,7 +187,7 @@ export default function StaffManager({
       }
       if (panel?.id === p.id) setPanel(null);
       return true;
-    });
+    }, p.id);
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
@@ -234,16 +240,7 @@ export default function StaffManager({
         </div>
       </form>
 
-      {error && (
-        <p role="alert" className={errorText}>
-          {error}
-        </p>
-      )}
-      {notice && (
-        <p role="status" className="text-sm font-medium">
-          {notice}
-        </p>
-      )}
+      {msgRow === null && <Messages error={error} notice={notice} />}
 
       {staff.length === 0 ? (
         <p>{t("empty")}</p>
@@ -270,6 +267,8 @@ export default function StaffManager({
                   {p.active ? t("deactivate") : t("reactivate")}
                 </button>
               </div>
+
+              {msgRow === p.id && <Messages error={error} notice={notice} />}
 
               {panel?.id === p.id && panel.kind === "edit" && (
                 <form onSubmit={(e) => saveEdit(e, p)} className="flex flex-col gap-3" noValidate>
@@ -364,6 +363,29 @@ export default function StaffManager({
             </li>
           ))}
         </ul>
+      )}
+    </div>
+  );
+}
+
+/** Aviso de error o de guardado; se acerca a la vista para que se vea aunque la lista sea larga. */
+function Messages({ error, notice }: { error: string | null; notice: string | null }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error || notice) ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+  }, [error, notice]);
+  if (!error && !notice) return null;
+  return (
+    <div ref={ref} className="flex flex-col gap-1">
+      {error && (
+        <p role="alert" className={errorText}>
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="text-sm font-medium">
+          {notice}
+        </p>
       )}
     </div>
   );
