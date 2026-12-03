@@ -134,7 +134,7 @@ function ProductDetail({ product, onClose }: { product: MenuProduct; onClose: ()
         className="flex max-h-[95dvh] w-full max-w-lg flex-col gap-4 overflow-y-auto rounded-xl bg-surface p-4 text-ink outline-none"
       >
         {photo && (
-          <span className="grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-lg bg-surface-2">
+          <span className="grid aspect-[4/3] w-full shrink-0 place-items-center overflow-hidden rounded-lg bg-surface-2">
             {/* eslint-disable-next-line @next/next/no-img-element -- URL pública del almacenamiento */}
             <img src={photo} alt={t("photoAlt", { name: product.name })} className="h-full w-full object-cover" />
           </span>
